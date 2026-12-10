@@ -25,3 +25,22 @@ entry says what was chosen for now and why.
 - **High-DPI screens render at 1× resolution** (slightly blurry). Getting
   `devicePixelRatio` would need a flag passed from JS, and supersampling
   costs fill rate. Deferred until the slice works.
+
+## Player and units
+
+- **Budget: 200, paid when a unit is ordered.** There is no refund, income,
+  or way to cancel an order.
+- **Two unit types**, with numbers picked by feel:
+  | Unit | Cost | HP | Speed |
+  | --- | --- | --- | --- |
+  | Footman | 10 | 30 | 1.6 m/s |
+  | Ram | 30 | 120 | 0.8 m/s |
+- **Deploying is allowed both before and during the assault.** Orders queue
+  up and enter their lane one by one, 0.75 m apart.
+- **Units on a lane don't collide.** Faster footmen walk through a slower ram.
+- **Units stop at the end of their lane**, next to the keep, until keep
+  damage exists (Step 5).
+- **Simulation runs at 60 ticks per second** (fixed timestep), capped at 5
+  ticks per frame.
+- **Pause:** hiding the tab pauses the game, and the player must click
+  "Resume". There is no manual pause button yet.

@@ -6,15 +6,23 @@ module Game.Level exposing
     , TowerSite
     , keepTiles
     , laneAt
+    , laneLength
     , laneTiles
     , level
+    , pointOnLane
     )
 
 {-| The fixed level: where the lanes run, where the keep stands, and where the
 defenders' towers are. This is data, not rules.
 -}
 
-import Game.Board exposing (Tile)
+import Game.Board as Board exposing (Tile)
+import Game.World exposing (WorldCoordinates)
+import Length exposing (Length, Meters)
+import LineSegment2d exposing (LineSegment2d)
+import Point2d exposing (Point2d)
+import Polyline2d exposing (Polyline2d)
+import Quantity
 
 
 type alias Level =
@@ -127,3 +135,65 @@ keepTiles =
     in
     List.range r1 r2
         |> List.concatMap (\row -> List.range c1 c2 |> List.map (\column -> ( column, row )))
+
+
+{-| The path units walk along a lane: from tile center to tile center, through
+the start tile and the tile at the end of every leg.
+-}
+lanePath : Lane -> Polyline2d Meters WorldCoordinates
+lanePath lane =
+    lane.legs
+        |> List.foldl (\( heading, count ) corners -> move heading count (List.head corners |> Maybe.withDefault lane.start) :: corners) [ lane.start ]
+        |> List.reverse
+        |> List.map Board.tileCenter
+        |> Polyline2d.fromVertices
+
+
+laneLength : Lane -> Length
+laneLength lane =
+    Polyline2d.length (lanePath lane)
+
+
+{-| The point a given distance along a lane's path. Distances before the
+start or past the end are clamped to the path's ends.
+-}
+pointOnLane : Lane -> Length -> Point2d Meters WorldCoordinates
+pointOnLane lane distance =
+    let
+        path : Polyline2d Meters WorldCoordinates
+        path =
+            lanePath lane
+
+        walk : Length -> List (LineSegment2d Meters WorldCoordinates) -> Point2d Meters WorldCoordinates
+        walk remaining segments =
+            case segments of
+                [] ->
+                    List.reverse (Polyline2d.vertices path)
+                        |> List.head
+                        |> Maybe.withDefault Point2d.origin
+
+                [ last ] ->
+                    LineSegment2d.interpolate last (fractionOf last remaining)
+
+                segment :: rest ->
+                    if remaining |> Quantity.lessThanOrEqualTo (LineSegment2d.length segment) then
+                        LineSegment2d.interpolate segment (fractionOf segment remaining)
+
+                    else
+                        walk (remaining |> Quantity.minus (LineSegment2d.length segment)) rest
+    in
+    walk (Quantity.max Quantity.zero distance) (Polyline2d.segments path)
+
+
+fractionOf : LineSegment2d Meters WorldCoordinates -> Length -> Float
+fractionOf segment distance =
+    let
+        segmentLength : Length
+        segmentLength =
+            LineSegment2d.length segment
+    in
+    if segmentLength |> Quantity.greaterThanZero then
+        clamp 0 1 (Quantity.ratio distance segmentLength)
+
+    else
+        0

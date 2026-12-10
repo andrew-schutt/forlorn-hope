@@ -1,9 +1,18 @@
 module MainProgramTest exposing (suite)
 
+import Browser.Events exposing (Visibility(..))
 import Expect
+import Game.Board as Board exposing (Tile)
+import Html.Attributes
 import Json.Encode as Encode
-import Main
+import Main exposing (Msg(..))
+import Point2d
+import Point3d
+import Point3d.Projection
 import ProgramTest exposing (ProgramTest)
+import Quantity
+import Rectangle2d
+import Render.Camera
 import Test exposing (Test)
 import Test.Html.Query as Query
 import Test.Html.Selector as Selector
@@ -12,48 +21,153 @@ import Test.Html.Selector as Selector
 suite : Test
 suite =
     Test.describe "Main"
-        [ Test.test "the page shows the title and the board container" <|
+        [ Test.test "the page shows the title, the budget and the board" <|
             \_ ->
                 start
                     |> ProgramTest.expectViewHas
                         [ Selector.text "Forlorn Hope"
+                        , Selector.text "Budget: 200"
                         , Selector.class "board"
                         ]
-        , Test.describe "mouse over the board (event decoding: offsetX/offsetY -> tile)"
-            [ Test.test "moving the mouse to the canvas center hovers the tile the camera is aimed at" <|
-                \_ ->
-                    start
-                        |> mouseOnBoard "mousemove" 480 300
-                        |> ProgramTest.expectModel (.hoveredTile >> Expect.equal (Just ( 7, 4 )))
-            , Test.test "moving the mouse over empty space hovers nothing" <|
-                \_ ->
-                    start
-                        |> mouseOnBoard "mousemove" 480 300
-                        |> mouseOnBoard "mousemove" 1 1
-                        |> ProgramTest.expectModel (.hoveredTile >> Expect.equal Nothing)
-            , Test.test "leaving the canvas clears the hover" <|
-                \_ ->
-                    start
-                        |> mouseOnBoard "mousemove" 480 300
-                        |> ProgramTest.simulateDomEvent (Query.find [ Selector.class "board" ]) ( "mouseleave", Encode.object [] )
-                        |> ProgramTest.expectModel (.hoveredTile >> Expect.equal Nothing)
-            ]
+        , hudFlows
+        , mouseOverBoard
         ]
 
 
-start : ProgramTest Main.Model Main.Msg (Cmd Main.Msg)
+hudFlows : Test
+hudFlows =
+    Test.describe "HUD flows"
+        [ Test.test "sending a footman to the North lane spends 10" <|
+            \_ ->
+                start
+                    |> ProgramTest.clickButton "Deploy to North lane"
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 190", Selector.text "1 ordered" ]
+        , Test.test "picking the ram first makes the deploy button send a ram (cost 30)" <|
+            \_ ->
+                start
+                    |> ProgramTest.clickButton "Ram (cost 30)"
+                    |> ProgramTest.clickButton "Deploy to South lane"
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 170" ]
+        , Test.test "the selected unit button is marked as pressed" <|
+            \_ ->
+                start
+                    |> ProgramTest.clickButton "Ram (cost 30)"
+                    |> ProgramTest.expectView
+                        (Query.find [ Selector.tag "button", Selector.attribute (Html.Attributes.attribute "aria-pressed" "true") ]
+                            >> Query.has [ Selector.text "Ram (cost 30)" ]
+                        )
+        , Test.test "deploy buttons are disabled once the selected unit is unaffordable" <|
+            \_ ->
+                start
+                    |> ProgramTest.clickButton "Ram (cost 30)"
+                    |> clickTimes 6 "Deploy to North lane"
+                    |> ProgramTest.expectView
+                        (Query.find [ Selector.tag "button", Selector.containing [ Selector.text "Deploy to North lane" ] ]
+                            >> Query.has [ Selector.disabled True ]
+                        )
+        , Test.test "starting the assault changes the status and hides the start button" <|
+            \_ ->
+                start
+                    |> ProgramTest.clickButton "Deploy to North lane"
+                    |> ProgramTest.clickButton "Start assault"
+                    |> Expect.all
+                        [ ProgramTest.expectViewHas [ Selector.text "Assault in progress." ]
+                        , ProgramTest.expectViewHasNot [ Selector.text "Start assault" ]
+                        ]
+        , Test.test "hiding the tab pauses the game and offers Resume, which unpauses it" <|
+            \_ ->
+                startWith (Main.update (TabVisibilityChanged Hidden))
+                    |> Expect.all
+                        [ ProgramTest.expectViewHas [ Selector.text "Paused (the tab was hidden)." ]
+                        , ProgramTest.clickButton "Resume"
+                            >> ProgramTest.expectViewHasNot [ Selector.text "Paused (the tab was hidden)." ]
+                        ]
+        ]
+
+
+mouseOverBoard : Test
+mouseOverBoard =
+    Test.describe "mouse over the board (event decoding: offsetX/offsetY -> tile)"
+        [ Test.test "moving the mouse to the canvas center hovers the tile the camera is aimed at" <|
+            \_ ->
+                start
+                    |> mouseOnBoard "mousemove" 480 300
+                    |> ProgramTest.expectModel (.hoveredTile >> Expect.equal (Just ( 7, 4 )))
+        , Test.test "moving the mouse over empty space hovers nothing" <|
+            \_ ->
+                start
+                    |> mouseOnBoard "mousemove" 480 300
+                    |> mouseOnBoard "mousemove" 1 1
+                    |> ProgramTest.expectModel (.hoveredTile >> Expect.equal Nothing)
+        , Test.test "leaving the canvas clears the hover" <|
+            \_ ->
+                start
+                    |> mouseOnBoard "mousemove" 480 300
+                    |> ProgramTest.simulateDomEvent (Query.find [ Selector.class "board" ]) ( "mouseleave", Encode.object [] )
+                    |> ProgramTest.expectModel (.hoveredTile >> Expect.equal Nothing)
+        , Test.test "clicking a South lane tile deploys the selected unit to the South lane" <|
+            \_ ->
+                start
+                    |> clickTile ( 7, 3 )
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 190", Selector.text "1 ordered" ]
+        ]
+
+
+
+-- HELPERS
+
+
+type alias Program =
+    ProgramTest Main.Model Msg (Cmd Msg)
+
+
+start : Program
 start =
+    startWith (\model -> ( model, Cmd.none ))
+
+
+{-| Start the app after applying some update to its initial model.
+-}
+startWith : (Main.Model -> ( Main.Model, Cmd Msg )) -> Program
+startWith prepare =
     ProgramTest.createElement
-        { init = Main.init
+        { init = \flags -> Main.init flags |> Tuple.first |> prepare
         , update = Main.update
         , view = Main.view
         }
         |> ProgramTest.start ()
 
 
+clickTimes : Int -> String -> Program -> Program
+clickTimes n label program =
+    List.foldl (\_ p -> ProgramTest.clickButton label p) program (List.range 1 n)
+
+
 {-| Fire a mouse event on the board with the given canvas-relative position.
 -}
-mouseOnBoard : String -> Float -> Float -> ProgramTest Main.Model Main.Msg (Cmd Main.Msg) -> ProgramTest Main.Model Main.Msg (Cmd Main.Msg)
+mouseOnBoard : String -> Float -> Float -> Program -> Program
 mouseOnBoard eventName x y =
     ProgramTest.simulateDomEvent (Query.find [ Selector.class "board" ])
         ( eventName, Encode.object [ ( "offsetX", Encode.float x ), ( "offsetY", Encode.float y ) ] )
+
+
+{-| Click where a tile's center appears on the canvas.
+-}
+clickTile : Tile -> Program -> Program
+clickTile tile =
+    let
+        center : { x : Float, y : Float }
+        center =
+            Point2d.toMeters (Board.tileCenter tile)
+
+        onScreen : { x : Float, y : Float }
+        onScreen =
+            Point3d.meters center.x center.y 0
+                |> Point3d.Projection.toScreenSpace Render.Camera.camera
+                    (Rectangle2d.from
+                        (Point2d.xy Quantity.zero Render.Camera.viewport.height)
+                        (Point2d.xy Render.Camera.viewport.width Quantity.zero)
+                    )
+                |> Point2d.toPixels
+    in
+    mouseOnBoard "click" onScreen.x onScreen.y

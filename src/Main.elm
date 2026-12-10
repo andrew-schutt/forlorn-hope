@@ -1,10 +1,15 @@
-module Main exposing (Model, Msg, init, main, update, view)
+module Main exposing (Model, Msg(..), init, main, update, view)
 
 import Angle
 import Browser
+import Browser.Events exposing (Visibility(..))
 import Color
 import Direction3d
+import Game exposing (Game, Phase(..))
 import Game.Board exposing (Tile)
+import Game.Clock as Clock exposing (Clock)
+import Game.Level as Level exposing (Lane)
+import Game.Unit as Unit exposing (UnitKind(..))
 import Html exposing (Html)
 import Html.Attributes
 import Html.Events
@@ -15,40 +20,181 @@ import Render.Board
 import Render.Camera
 import Render.Picking as Picking
 import Render.Structures
+import Render.Units
 import Scene3d
 
 
+
+-- MODEL
+
+
 type alias Model =
-    { hoveredTile : Maybe Tile }
+    { game : Game
+    , clock : Clock
+    , selectedUnit : UnitKind
+    , hoveredTile : Maybe Tile
+    }
 
 
 type Msg
-    = PointAtTile (Maybe Tile)
+    = SelectUnitType UnitKind
+    | DeployToLane Lane
+    | StartAssault
+    | ResumeGame
+    | PointAtTile (Maybe Tile)
+    | FrameElapsed Float
+    | TabVisibilityChanged Visibility
 
 
 init : () -> ( Model, Cmd Msg )
 init _ =
-    ( { hoveredTile = Nothing }, Cmd.none )
+    ( { game = Game.init
+      , clock = Clock.start
+      , selectedUnit = Footman
+      , hoveredTile = Nothing
+      }
+    , Cmd.none
+    )
+
+
+
+-- UPDATE
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
+        SelectUnitType kind ->
+            ( { model | selectedUnit = kind }, Cmd.none )
+
+        DeployToLane lane ->
+            ( { model | game = Game.deploy model.selectedUnit lane model.game }, Cmd.none )
+
+        StartAssault ->
+            ( { model | game = Game.startAssault model.game }, Cmd.none )
+
+        ResumeGame ->
+            ( { model | clock = Clock.resume model.clock }, Cmd.none )
+
         PointAtTile tile ->
             ( { model | hoveredTile = tile }, Cmd.none )
+
+        FrameElapsed deltaMs ->
+            let
+                ( ticks, clock ) =
+                    Clock.advance deltaMs model.clock
+            in
+            ( { model | clock = clock, game = Game.steps ticks model.game }, Cmd.none )
+
+        TabVisibilityChanged Hidden ->
+            ( { model | clock = Clock.pause model.clock }, Cmd.none )
+
+        TabVisibilityChanged Visible ->
+            ( model, Cmd.none )
+
+
+
+-- SUBSCRIPTIONS
+
+
+subscriptions : Model -> Sub Msg
+subscriptions model =
+    Sub.batch
+        [ Browser.Events.onVisibilityChange TabVisibilityChanged
+        , if Clock.isPaused model.clock then
+            Sub.none
+
+          else
+            Browser.Events.onAnimationFrameDelta FrameElapsed
+        ]
+
+
+
+-- VIEW
 
 
 view : Model -> Html Msg
 view model =
     Html.main_ [ Html.Attributes.class "layout" ]
         [ Html.h1 [] [ Html.text "Forlorn Hope" ]
+        , viewHud model
         , Html.div
             [ Html.Attributes.class "board"
             , Html.Events.on "mousemove" (Decode.map PointAtTile tileUnderMouse)
             , Html.Events.on "mouseleave" (Decode.succeed (PointAtTile Nothing))
+            , Html.Events.on "click" laneClick
             ]
             [ scene model ]
         ]
+
+
+viewHud : Model -> Html Msg
+viewHud model =
+    Html.section [ Html.Attributes.class "hud" ]
+        [ Html.p [ Html.Attributes.class "status" ] [ Html.text (statusText model) ]
+        , Html.p [] [ Html.text ("Budget: " ++ String.fromInt model.game.budget) ]
+        , if Clock.isPaused model.clock then
+            Html.button [ Html.Events.onClick ResumeGame ] [ Html.text "Resume" ]
+
+          else
+            Html.text ""
+        , Html.div [ Html.Attributes.class "group" ]
+            (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton model.selectedUnit) Unit.all)
+        , Html.div [ Html.Attributes.class "group" ]
+            (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton model) Level.level.lanes)
+        , case model.game.phase of
+            Planning orders ->
+                Html.div [ Html.Attributes.class "group" ]
+                    [ Html.button [ Html.Events.onClick StartAssault ] [ Html.text "Start assault" ]
+                    , Html.span [] [ Html.text (String.fromInt (List.length orders) ++ " ordered") ]
+                    ]
+
+            Assault battle ->
+                Html.p [] [ Html.text (String.fromInt (List.length battle.units) ++ " on the field, " ++ String.fromInt (List.length battle.waiting) ++ " waiting to enter") ]
+        ]
+
+
+statusText : Model -> String
+statusText model =
+    if Clock.isPaused model.clock then
+        "Paused (the tab was hidden)."
+
+    else
+        case model.game.phase of
+            Planning _ ->
+                "Planning: pick a unit, send it to a lane (button or click the lane), then start the assault."
+
+            Assault _ ->
+                "Assault in progress."
+
+
+unitButton : UnitKind -> UnitKind -> Html Msg
+unitButton selected kind =
+    let
+        stats : Unit.Stats
+        stats =
+            Unit.stats kind
+    in
+    Html.button
+        [ Html.Events.onClick (SelectUnitType kind)
+        , Html.Attributes.attribute "aria-pressed"
+            (if kind == selected then
+                "true"
+
+             else
+                "false"
+            )
+        ]
+        [ Html.text (stats.name ++ " (cost " ++ String.fromInt stats.cost ++ ")") ]
+
+
+deployButton : Model -> Lane -> Html Msg
+deployButton model lane =
+    Html.button
+        [ Html.Events.onClick (DeployToLane lane)
+        , Html.Attributes.disabled (not (Game.canAfford model.selectedUnit model.game))
+        ]
+        [ Html.text ("Deploy to " ++ lane.name ++ " lane") ]
 
 
 {-| Mouse position relative to the canvas, in CSS pixels, turned into a tile.
@@ -63,6 +209,23 @@ tileUnderMouse =
         (Decode.field "offsetY" Decode.float)
 
 
+{-| A click on a lane tile deploys the selected unit there. Clicks anywhere
+else produce no message at all.
+-}
+laneClick : Decoder Msg
+laneClick =
+    tileUnderMouse
+        |> Decode.andThen
+            (\tile ->
+                case Maybe.andThen Level.laneAt tile of
+                    Just lane ->
+                        Decode.succeed (DeployToLane lane)
+
+                    Nothing ->
+                        Decode.fail "not a lane tile"
+            )
+
+
 scene : Model -> Html Msg
 scene model =
     Scene3d.sunny
@@ -74,11 +237,21 @@ scene model =
         , clipDepth = Length.meters 0.1
         , background = Scene3d.backgroundColor (Color.rgb255 29 31 36)
         , entities =
-            [ Render.Board.entity
-            , Render.Structures.entity
-            , Render.Board.hoverHighlight model.hoveredTile
-            ]
+            Render.Board.entity
+                :: Render.Structures.entity
+                :: Render.Board.hoverHighlight model.hoveredTile
+                :: Render.Units.entities (unitsOnField model.game)
         }
+
+
+unitsOnField : Game -> List Game.Unit
+unitsOnField game =
+    case game.phase of
+        Planning _ ->
+            []
+
+        Assault battle ->
+            battle.units
 
 
 main : Program () Model Msg
@@ -87,5 +260,5 @@ main =
         { init = init
         , update = update
         , view = view
-        , subscriptions = \_ -> Sub.none
+        , subscriptions = subscriptions
         }
