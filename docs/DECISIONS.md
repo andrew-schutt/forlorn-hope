@@ -191,6 +191,21 @@ here. All of them tighten; none removes, narrows or skips anything.
   to count down and no HP to go negative, and "fires while destroyed"
   can't be written without matching on `Destroyed` on purpose.
 
+- **A unit is `Walking | Attacking { gate, cooldown }`,** as the roadmap
+  suggested, not a "stopped" flag. The cooldown only exists while
+  attacking. Units don't remember which gate stopped them beyond its tile,
+  so a fallen gate releases them on the next tick.
+- **Every unit kind damages gates** (footman 2 per second, ram 30). If
+  some kind did no damage, units of that kind would stand at a gate
+  forever and the game would never end; a test requires at least 1.
+- **Gates must stand at least two tiles from their lane's spawn.** Units
+  stop half a tile before a gate's center. On the tile next to the spawn
+  that is 0.5 m along the lane, inside the 0.75 m spawn spacing, so the
+  next unit could never enter. Found while designing the stop rule; it's
+  a level rule now, with its own test.
+- **A gate is drawn shorter as it loses HP.** Only the drawing changes;
+  the HUD also lists every standing gate's HP.
+
 ## Simulation numbers
 
 - **Seed 2026.** Fixed, so the same play gives the same game. Restart

@@ -1,5 +1,6 @@
 module Game.Level exposing
     ( Definition
+    , GateSite
     , Heading(..)
     , Keep
     , Lane
@@ -13,6 +14,8 @@ module Game.Level exposing
     , definition
     , describeProblem
     , fromDefinition
+    , gateStop
+    , gates
     , keep
     , keepHp
     , keepTiles
@@ -72,6 +75,7 @@ type alias Definition =
     , keepHp : Int
     , budget : Int
     , towers : List TowerSite
+    , gates : List GateSite
     }
 
 
@@ -99,6 +103,15 @@ corner tile (both included).
 type alias Keep =
     { southWest : Tile
     , northEast : Tile
+    }
+
+
+{-| A gate across a lane tile, and the HP it starts with. Units stop at a
+gate and attack it; nobody passes until it falls.
+-}
+type alias GateSite =
+    { tile : Tile
+    , hp : Int
     }
 
 
@@ -136,6 +149,10 @@ type Problem
     | TowerOnLane Tile
     | TowerOnKeep Tile
     | TowersShareTile Tile
+    | GateOffLane Tile
+    | GateTooCloseToSpawn Tile
+    | GatesShareTile Tile
+    | GateHpBelowOne Tile
 
 
 
@@ -170,6 +187,7 @@ approach =
             [ { tile = ( 3, 5 ), kind = Archer }
             , { tile = ( 7, 1 ), kind = Archer }
             ]
+        , gates = []
         }
 
 
@@ -198,6 +216,7 @@ level =
             , { tile = ( 11, 6 ), kind = Archer }
             , { tile = ( 11, 2 ), kind = Archer }
             ]
+        , gates = []
         }
 
 
@@ -231,6 +250,7 @@ longWay =
             , { tile = ( 5, 1 ), kind = Archer }
             , { tile = ( 12, 2 ), kind = Archer }
             ]
+        , gates = []
         }
 
 
@@ -260,6 +280,7 @@ killZone =
             , { tile = ( 10, 3 ), kind = Archer }
             , { tile = ( 12, 3 ), kind = Archer }
             ]
+        , gates = []
         }
 
 
@@ -281,7 +302,11 @@ valid level has:
     keep before any tower could fire);
   - a keep that covers at least one tile, all on the board;
   - keep HP of at least 1 and a budget of at least 0;
-  - towers on the board, off every lane, off the keep, one per tile.
+  - towers on the board, off every lane, off the keep, one per tile;
+  - gates on lane tiles, at least two tiles from their lane's spawn (a unit
+    stopped at a gate on the next tile would stand within the spawn
+    spacing and block the lane's spawn for good), one per tile, each with
+    at least 1 HP.
 
 @test-helper: only tests use this so far.
 
@@ -375,6 +400,18 @@ describeProblem problem =
         TowersShareTile tile ->
             "More than one tower stands at " ++ tileText tile ++ "."
 
+        GateOffLane tile ->
+            "A gate at " ++ tileText tile ++ " isn't on a lane."
+
+        GateTooCloseToSpawn tile ->
+            "A gate at " ++ tileText tile ++ " is less than two tiles from its lane's spawn."
+
+        GatesShareTile tile ->
+            "More than one gate stands at " ++ tileText tile ++ "."
+
+        GateHpBelowOne tile ->
+            "A gate at " ++ tileText tile ++ " needs at least 1 HP."
+
 
 problems : Definition -> List Problem
 problems given =
@@ -421,6 +458,25 @@ problems given =
                         ]
                 )
         , List.map TowersShareTile (duplicates (List.map .tile given.towers))
+        , given.gates
+            |> List.concatMap
+                (\gate ->
+                    let
+                        onLane : Bool
+                        onLane =
+                            List.member gate.tile laneArea
+
+                        farEnough : Bool
+                        farEnough =
+                            List.any (\lane -> List.member gate.tile (List.drop 2 (laneTiles lane))) given.lanes
+                    in
+                    List.concat
+                        [ when (not onLane) (GateOffLane gate.tile)
+                        , when (onLane && not farEnough) (GateTooCloseToSpawn gate.tile)
+                        , when (gate.hp < 1) (GateHpBelowOne gate.tile)
+                        ]
+                )
+        , List.map GatesShareTile (duplicates (List.map .tile given.gates))
         ]
 
 
@@ -579,6 +635,11 @@ towers (Level given) =
     given.towers
 
 
+gates : Level -> List GateSite
+gates (Level given) =
+    given.gates
+
+
 {-| Every tile the keep covers.
 
 @test-helper: only tests use this so far.
@@ -671,6 +732,20 @@ lanePath lane =
         |> List.reverse
         |> List.map Board.tileCenter
         |> Polyline2d.fromVertices
+
+
+{-| Where a unit on this lane stops in front of a gate at this tile: half a
+tile before the tile's center, at its near edge. `Nothing` if the tile
+isn't on the lane. (A lane's tiles are one meter apart along its path, so
+the k-th tile's center is k meters from the start.)
+-}
+gateStop : Lane -> Tile -> Maybe Length
+gateStop lane tile =
+    laneTiles lane
+        |> List.indexedMap Tuple.pair
+        |> List.filter (\( _, candidate ) -> candidate == tile)
+        |> List.head
+        |> Maybe.map (\( index, _ ) -> Length.meters (toFloat index - 0.5))
 
 
 laneLength : Lane -> Length

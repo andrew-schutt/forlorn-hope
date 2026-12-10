@@ -404,6 +404,7 @@ viewHud model session =
         , Html.div [ Html.Attributes.class "row" ]
             [ Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Budget: " ++ String.fromInt (Game.budget game)) ]
             , Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Keep HP: " ++ String.fromInt (Game.keepHp game)) ]
+            , viewGates game
             , case Game.status game of
                 Planning ->
                     Html.p [] [ Html.text (String.fromInt (List.length (Game.waiting game)) ++ " ordered") ]
@@ -482,6 +483,28 @@ statusText clock game =
 
             Over Defeat ->
                 "Defeat: the assault is spent and the keep still stands."
+
+
+{-| Each standing gate's HP, if the level has gates at all.
+-}
+viewGates : Game -> Html Msg
+viewGates game =
+    if List.isEmpty (Level.gates (Game.level game)) then
+        Html.text ""
+
+    else
+        Html.p [ Html.Attributes.class "stat" ]
+            [ Html.text
+                (case Game.gates game of
+                    [] ->
+                        "Gates: all broken"
+
+                    standing ->
+                        "Gates: "
+                            ++ String.join ", "
+                                (List.map (\gate -> String.fromInt gate.hp ++ " / " ++ String.fromInt gate.maxHp ++ " HP") standing)
+                )
+            ]
 
 
 viewBattleCounts : Game -> Html Msg
@@ -571,7 +594,7 @@ scene session =
         , background = Scene3d.backgroundColor (Color.rgb255 29 31 36)
         , entities =
             Render.Board.entity (LevelInPlay.board session.play)
-                :: Render.Structures.entity (Game.level game) (Game.towers game)
+                :: Render.Structures.entity (Game.level game) (Game.towers game) (Game.gates game)
                 :: Render.Board.hoverHighlight session.hoveredTile
                 :: battleEntities game
         }

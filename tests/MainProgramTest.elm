@@ -89,6 +89,37 @@ levelSelect =
                 onCampaign threeLevels (winLevel first)
                     |> ProgramTest.clickButton "Next level: Second"
                     |> ProgramTest.expectViewHas [ Selector.tag "h2", Selector.text "Second", Selector.text "Budget: 200", Selector.text "Start assault" ]
+        , Test.test "a level with gates shows each gate's HP; a level without gates shows none" <|
+            \_ ->
+                Expect.all
+                    [ \_ ->
+                        onCampaign [ gatedLevel ] (Main.update (ChooseLevel gatedLevel) >> Tuple.first)
+                            |> ProgramTest.expectViewHas [ Selector.text "Gates: 300 / 300 HP" ]
+                    , \_ ->
+                        start
+                            |> ProgramTest.expectViewHasNot [ Selector.text "Gates:" ]
+                    ]
+                    ()
+        , Test.test "once every gate has fallen, the HUD says so" <|
+            \_ ->
+                onCampaign [ gatedLevel ]
+                    (Main.update (ChooseLevel gatedLevel)
+                        >> Tuple.first
+                        >> withGame
+                            (\game ->
+                                Game.assaultUnderWay
+                                    { level = gatedLevel
+                                    , seed = Game.seed game
+                                    , budget = 100
+                                    , keepHp = 120
+                                    , units = List.repeat 10 { kind = Ram, lane = gatedLane, progress = Length.meters 3.5, hp = 120 }
+                                    , waiting = []
+                                    , shots = []
+                                    }
+                                    |> Game.steps 2
+                            )
+                    )
+                    |> ProgramTest.expectViewHas [ Selector.text "Gates: all broken" ]
         , Test.test "the last level's victory offers no next level" <|
             \_ ->
                 onCampaign [ first ] (winLevel first)
@@ -304,6 +335,25 @@ nearlyWon level game =
         , waiting = []
         , shots = []
         }
+
+
+{-| Today's level with a 300 HP gate on the North lane. Falls back to the
+plain level if rejected, which would fail the gate tests.
+-}
+gatedLevel : Level.Level
+gatedLevel =
+    let
+        base : Level.Definition
+        base =
+            Level.definition Level.level
+    in
+    Level.fromDefinition { base | name = "Gated", gates = [ { tile = ( 4, 7 ), hp = 300 } ] }
+        |> Result.withDefault Level.level
+
+
+gatedLane : Level.Lane
+gatedLane =
+    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
 
 
 {-| The button for a level on the list, and whether it is disabled.

@@ -206,7 +206,11 @@ type Phase                     -- internal, not exported
     "won but still running" can't be represented. The only way into it is
     a tick that decides the game is over.
 - `Order` is `{ kind : UnitKind, lane : Lane }`.
-- `Battle` (internal) is `{ units, waiting, nextUnitId, towers, shots, keepHp }`.
+- `Battle` (internal) is `{ units, waiting, nextUnitId, towers, gates, shots, keepHp }`.
+  - `gates : List Gate`: `Gate` is `{ tile, hp, maxHp }`, a gate still
+    standing. They come from the level's gates when the assault starts, at
+    full HP (`maxHp` is the level's number). A gate whose HP reaches 0 is
+    removed, so every gate in the list has 1 to `maxHp` HP.
   - `waiting` holds orders not yet on the field. Each tick, a waiting order
     enters if its lane is clear: the newest unit on that lane has walked at
     least `spawnSpacing` (0.75 m), and fewer than `maxUnitsOnField` (200)
@@ -240,10 +244,24 @@ type Phase                     -- internal, not exported
     the oldest is dropped.
   - `keepHp` starts at the level's keep HP (50 on The Approach, 120 on the
     others) and never goes below 0.
-- `Unit` is `{ id, kind, lane, progress : Length, hp : Int }`. `progress` is
-  the distance walked along the lane, in meters (an `elm-units` `Length`). It
-  only ever grows. When it reaches the lane's end, the unit hits the keep
-  and leaves the field. `Game.unitPosition` turns it into a world point.
+- `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction }`.
+  `progress` is the distance walked along the lane, in meters (an
+  `elm-units` `Length`). It never decreases. When it reaches the lane's
+  end, the unit hits the keep and leaves the field. `Game.unitPosition`
+  turns it into a world point.
+
+  ```elm
+  type UnitAction
+      = Walking
+      | Attacking { gate : Tile, cooldown : Int }
+  ```
+
+  Like `{ kind: "walking" } | { kind: "attacking", gate: Tile, cooldown: number }`.
+  A walking unit that reaches the next standing gate on its lane stops at
+  the gate tile's near edge (`Level.gateStop`: half a tile before its
+  center) and attacks it. It hits for its kind's `gateDamage` whenever its
+  `cooldown` runs out (`attackCooldownTicks`). When the gate falls, its
+  attackers walk on. No unit is ever past a standing gate (fuzz-tested).
 
 ### Reading a game
 
@@ -252,6 +270,7 @@ type Phase                     -- internal, not exported
 | `status` | `Planning`, `Assault` or `Over Victory` / `Over Defeat`. A plain union with no data inside (like `"planning" \| "assault" \| { over: "victory" \| "defeat" }`), so nothing can be built from it |
 | `level`, `budget`, `seed` | the fields of the same name |
 | `keepHp` | the level's value while planning, the battle's afterwards |
+| `gates` | the standing gates: the level's at full HP while planning, then the battle's |
 | `units`, `towers`, `shots` | what's on the field; empty lists while planning. After the end, `shots` still returns the last tick's bolts; the view chooses not to draw them |
 | `waiting` | orders paid for but not on the field yet: all orders while planning, then those still waiting for their lane |
 | `isStalled` | true during the assault when nothing can happen until the player acts: no units on the field, none waiting, no bolts in flight (and so, since it isn't a defeat, money left to send more). The HUD then says "Your units are spent and the keep still stands. Send more, or restart." and no animation frames are asked for |
@@ -276,7 +295,9 @@ bolts). Every tower in the level is on the field and ready to fire. It
 trusting them:
 
 - units are numbered 1, 2, 3, ... in the order given;
-- unit HP is kept between 1 and the unit's maximum, and progress on the lane;
+- unit HP is kept between 1 and the unit's maximum, and progress on the
+  lane and not past any gate (all of the level's gates stand, at full HP);
+  units start walking;
 - keep HP is kept between 1 and the level's keep HP;
 - the budget is kept between 0 and the level's starting budget;
 - units and orders on lanes that aren't in the level, or of kinds the level
@@ -295,18 +316,23 @@ up the situation and runs a tick, so the real rules decide the outcome.
 `steps n` runs n fixed ticks of 1/60 s. Each tick (internally, the
 unexported `step`) does this:
 
-1. Move every unit. A unit that reaches the end of its lane hits the keep
-   for its `keepDamage` (footman 10, ram 40) and leaves the field.
-2. Age the bolts and drop expired ones.
-3. Fire the towers, in level order. Destroyed towers do nothing. Each
+1. Move every walking unit (and every unit whose gate has fallen), never
+   past the next standing gate on its lane; a unit that reaches a gate
+   stops and starts attacking it.
+2. Units at a standing gate count down and hit it when ready (footman 2,
+   ram 30, once a second). A gate at 0 HP is removed.
+3. A unit that reaches the end of its lane hits the keep for its
+   `keepDamage` (footman 10, ram 40) and leaves the field.
+4. Age the bolts and drop expired ones.
+5. Fire the towers, in level order. Destroyed towers do nothing. Each
    standing tower counts down its cooldown. A
    ready tower hits the nearest living unit within its kind's range (ties
    go to the lowest id) for a random amount in its kind's damage range,
    adds a bolt, and resets its cooldown to its kind's `cooldownTicks`. For
    the archer tower that's 2.5 m, 8–12 damage and 40 ticks.
-4. Remove units at 0 HP. HP is clamped at 0, never negative.
-5. Let waiting units enter (one per clear lane, while the field has room).
-6. Decide the phase. Keep HP 0 means `Over Victory`. If no units are on the
+6. Remove units at 0 HP. HP is clamped at 0, never negative.
+7. Let waiting units enter (one per clear lane, while the field has room).
+8. Decide the phase. Keep HP 0 means `Over Victory`. If no units are on the
    field, none are waiting, and the budget can't buy the cheapest unit the
    level offers, it is `Over Defeat`. Otherwise the assault goes on.
 
@@ -329,6 +355,7 @@ type alias Definition =
     , keepHp : Int
     , budget : Int               -- what the player starts with
     , towers : List TowerSite    -- { tile : Tile, kind : TowerKind }
+    , gates : List GateSite      -- { tile : Tile, hp : Int }
     }
 ```
 
@@ -343,7 +370,10 @@ A valid level has:
   it, with at least one leg and every leg at least one tile long;
 - a keep that covers at least one tile, all on the board;
 - keep HP of at least 1 and a budget of at least 0;
-- towers on the board, off every lane, off the keep, one per tile.
+- towers on the board, off every lane, off the keep, one per tile;
+- gates on lane tiles, at least two tiles from their lane's spawn (a unit
+  stopped at a gate on the next tile would stand within the 0.75 m spawn
+  spacing and block that lane for good), one per tile, with at least 1 HP.
 
 Each broken rule is reported as a `Problem`, naming the lane or tile, for
 example `TowerOnLane ( 4, 7 )` or `LaneDoesNotReachKeep "North"`. `Level.describeProblem` turns one into a sentence, such as "A tower
@@ -356,7 +386,7 @@ use it as their default), `Level.longWay` ("The Long Way") and
 not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.
 
-Reading a level: `definition`, `name`, `briefing`, `units`, `size`, `lanes`, `keep`, `keepHp`, `budget`,
+Reading a level: `definition`, `name`, `briefing`, `units`, `size`, `lanes`, `keep`, `keepHp`, `budget`, `gates`,
 `towers`, `keepTiles`, `laneAt`. Lane geometry: `laneTiles` (the tiles a lane
 covers, in walking order), `laneLength`, and `pointOnLane` (the point a
 given distance along it). `describeProblem` turns a `Problem` into a

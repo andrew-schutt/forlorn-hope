@@ -65,10 +65,17 @@ entry says what was chosen for now and why.
 - **Budget: 200 (set per level), paid when a unit is ordered.** There is no refund, income,
   or way to cancel an order.
 - **Two unit types**, with numbers picked by feel:
-  | Unit | Cost | HP | Speed | Keep damage |
-  | --- | --- | --- | --- | --- |
-  | Footman | 10 | 30 | 1.6 m/s | 10 |
-  | Ram | 30 | 120 | 0.8 m/s | 40 |
+  | Unit | Cost | HP | Speed | Keep damage | Gate damage |
+  | --- | --- | --- | --- | --- | --- |
+  | Footman | 10 | 30 | 1.6 m/s | 10 | 2 per second |
+  | Ram | 30 | 120 | 0.8 m/s | 40 | 30 per second |
+
+  Gate damage is a Phase 3 placeholder: rams were meant to break gates
+  "much harder", and a test requires at least five times a footman's rate.
+- **Gates stop every unit, and everyone at a gate attacks it.** Units stop
+  at the near edge of the gate's tile, stand in a clump (no collision),
+  and keep getting shot. A fallen gate disappears. Gates can't be
+  repaired, and there is no way to attack a gate from range yet.
 - **Deploying is allowed both before and during the assault.** Orders queue
   up and enter their lane one by one, 0.75 m apart.
 - **Units on a lane don't collide.** Faster footmen walk through a slower ram.

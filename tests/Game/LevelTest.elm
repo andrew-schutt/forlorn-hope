@@ -155,6 +155,21 @@ checkingDefinitions =
                 Level.fromDefinition { base | units = [ Ram ] }
                     |> Result.map Level.units
                     |> Expect.equal (Ok [ Ram ])
+        , Test.test "accepts gates on lane tiles, two or more tiles from the spawn" <|
+            \_ ->
+                Level.fromDefinition { base | gates = [ { tile = ( 2, 7 ), hp = 100 }, { tile = ( 8, 6 ), hp = 1 } ] }
+                    |> Result.map Level.gates
+                    |> Expect.equal (Ok [ { tile = ( 2, 7 ), hp = 100 }, { tile = ( 8, 6 ), hp = 1 } ])
+        , rejects "a gate off every lane" (GateOffLane ( 5, 5 )) <|
+            { base | gates = [ { tile = ( 5, 5 ), hp = 100 } ] }
+        , rejects "a gate on a lane's spawn tile" (GateTooCloseToSpawn ( 0, 7 )) <|
+            { base | gates = [ { tile = ( 0, 7 ), hp = 100 } ] }
+        , rejects "a gate on the tile after the spawn (a unit stopped there would block the spawn)" (GateTooCloseToSpawn ( 1, 7 )) <|
+            { base | gates = [ { tile = ( 1, 7 ), hp = 100 } ] }
+        , rejects "two gates on one tile" (GatesShareTile ( 4, 7 )) <|
+            { base | gates = [ { tile = ( 4, 7 ), hp = 100 }, { tile = ( 4, 7 ), hp = 50 } ] }
+        , rejects "a gate with no HP" (GateHpBelowOne ( 4, 7 )) <|
+            { base | gates = [ { tile = ( 4, 7 ), hp = 0 } ] }
         , rejects "a level with no lanes" NoLanes <|
             { base | lanes = [] }
         , rejects "two lanes with the same name" (DuplicateLaneName "North") <|
@@ -197,7 +212,7 @@ checkingDefinitions =
             { base | towers = base.towers ++ [ { tile = ( 3, 6 ), kind = Archer } ] }
         , Test.test "describes problems in plain English, naming the lane or tile" <|
             \_ ->
-                [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName, BlankLevelName, NoUnits, UnitListedTwice Ram ]
+                [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName, BlankLevelName, NoUnits, UnitListedTwice Ram, GateOffLane ( 5, 5 ), GateTooCloseToSpawn ( 1, 7 ), GatesShareTile ( 4, 7 ), GateHpBelowOne ( 4, 7 ) ]
                     |> List.map Level.describeProblem
                     |> Expect.equal
                         [ "A tower at (4, 7) stands on a lane."
@@ -208,6 +223,10 @@ checkingDefinitions =
                         , "The level has a blank name."
                         , "The level offers no units to deploy."
                         , "The level lists Ram more than once."
+                        , "A gate at (5, 5) isn't on a lane."
+                        , "A gate at (1, 7) is less than two tiles from its lane's spawn."
+                        , "More than one gate stands at (4, 7)."
+                        , "A gate at (4, 7) needs at least 1 HP."
                         ]
         , Test.fuzz2 Fuzz.int (Fuzz.listOfLength 6 Fuzz.bool) "withBudget and keepTowers always give a valid level" <|
             \amount keeps ->
@@ -385,6 +404,8 @@ followsTheRules definition =
         && (definition.budget >= 0)
         && List.all (\tile -> onThisBoard tile && not (List.member tile laneArea) && not (List.member tile keepArea)) towerTiles
         && (List.length (unique towerTiles) == List.length towerTiles)
+        && List.all (\gate -> gate.hp >= 1 && List.any (\lane -> List.member gate.tile (List.drop 2 (walk lane))) definition.lanes) definition.gates
+        && (List.length (unique (List.map .tile definition.gates)) == List.length definition.gates)
 
 
 {-| The tiles a lane covers, worked out one step at a time (on purpose not
@@ -457,7 +478,7 @@ acceptedAndRejected =
 
 {-| The fixed level with one or two random changes: a tower moved or
 added, the keep moved, a lane redrawn or renamed, new keep HP or budget, a
-new level name, or a new list of units.
+new level name, a new list of units, or new gates.
 Many results are still valid and many aren't.
 -}
 definitionFuzzer : Fuzzer Definition
@@ -534,4 +555,15 @@ changeFuzzer =
         , ( 2, Fuzz.map (\amount d -> { d | budget = amount }) (Fuzz.intRange -5 500) )
         , ( 1, Fuzz.map (\name d -> { d | name = name }) (Fuzz.oneOfValues [ "Two Roads", "", " ", "x" ]) )
         , ( 2, Fuzz.map (\units d -> { d | units = units }) (Fuzz.listOfLengthBetween 0 3 (Fuzz.oneOfValues [ Footman, Ram ])) )
+        , ( 3
+          , Fuzz.map (\gates d -> { d | gates = gates })
+                (Fuzz.listOfLengthBetween 0
+                    2
+                    (Fuzz.map2 (\tile hp -> { tile = tile, hp = hp })
+                        -- Mostly lane tiles (some near a spawn), sometimes anywhere.
+                        (Fuzz.frequency [ ( 3, Fuzz.oneOfValues (List.concatMap walk base.lanes) ), ( 1, towerTile ) ])
+                        (Fuzz.intRange -1 200)
+                    )
+                )
+          )
         ]

@@ -1,7 +1,8 @@
 module Render.Structures exposing (entity, isRubble)
 
-{-| The keep and the defenders' towers of a level. A tower the game says is
-destroyed is drawn as rubble.
+{-| The keep, the defenders' towers and the gates of a level. A tower the
+game says is destroyed is drawn as rubble; a gate is drawn lower as it loses
+HP, and not at all once it has fallen.
 
 `Scene3d.block` and `Scene3d.cylinder` reuse one shared mesh per primitive
 inside elm-3d-scene and only place it with a transform, so drawing many of
@@ -25,11 +26,12 @@ import Scene3d exposing (Entity)
 import Scene3d.Material as Material
 
 
-{-| The level's keep and towers. `towers` are the game's towers on the field
-(none while planning, when every tower stands).
+{-| The level's keep and towers, and the standing gates. `towers` are the
+game's towers on the field (none while planning, when every tower stands);
+`gates` are the game's standing gates.
 -}
-entity : Level -> List Game.Tower -> Entity WorldCoordinates
-entity level towers =
+entity : Level -> List Game.Tower -> List Game.Gate -> Entity WorldCoordinates
+entity level towers gates =
     Scene3d.group
         (keep (Level.keep level)
             :: List.map
@@ -41,7 +43,35 @@ entity level towers =
                         tower site.kind site.tile
                 )
                 (Level.towers level)
+            ++ List.map gate gates
         )
+
+
+{-| Two stone posts at opposite corners of the tile and a wooden barrier
+filling it. The barrier is 0.9 m tall at full HP and shrinks with damage
+(never below 0.15 m, so a battered gate is still visible).
+-}
+gate : Game.Gate -> Entity WorldCoordinates
+gate { tile, hp, maxHp } =
+    let
+        { x, y } =
+            Point2d.toMeters (Board.tileCenter tile)
+
+        height : Float
+        height =
+            max 0.15 (0.9 * toFloat hp / toFloat (max 1 maxHp))
+
+        post : Float -> Float -> Entity WorldCoordinates
+        post dx dy =
+            Scene3d.block (Material.matte (Color.rgb255 110 106 116))
+                (Block3d.from (Point3d.meters (x + dx - 0.1) (y + dy - 0.1) 0) (Point3d.meters (x + dx + 0.1) (y + dy + 0.1) 1.1))
+    in
+    Scene3d.group
+        [ Scene3d.block (Material.matte (Color.rgb255 120 78 40))
+            (Block3d.from (Point3d.meters (x - 0.38) (y - 0.38) 0) (Point3d.meters (x + 0.38) (y + 0.38) height))
+        , post -0.4 -0.4
+        , post 0.4 0.4
+        ]
 
 
 {-| Whether the tower at this tile is destroyed, so it is drawn as rubble.

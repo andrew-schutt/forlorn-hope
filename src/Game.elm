@@ -1,5 +1,6 @@
 module Game exposing
     ( Game
+    , Gate
     , Order
     , Outcome(..)
     , Setup
@@ -8,12 +9,14 @@ module Game exposing
     , Tower
     , TowerCondition(..)
     , Unit
+    , UnitAction(..)
     , UnitSetup
     , assaultUnderWay
     , budget
     , canAfford
     , canDeploy
     , deploy
+    , gates
     , init
     , isStalled
     , keepHp
@@ -113,8 +116,19 @@ type alias Battle =
     , waiting : List Order
     , nextUnitId : Int
     , towers : List Tower
+    , gates : List Gate
     , shots : List Shot
     , keepHp : Int
+    }
+
+
+{-| A gate still standing, with its HP (1 up to `maxHp`, the HP the level
+gave it). A gate whose HP reaches 0 is removed from the battle.
+-}
+type alias Gate =
+    { tile : Tile
+    , hp : Int
+    , maxHp : Int
     }
 
 
@@ -152,7 +166,20 @@ type alias Unit =
     , lane : Lane
     , progress : Length
     , hp : Int
+    , action : UnitAction
     }
+
+
+{-| What a unit on the field is doing.
+
+  - `Walking`: moving along its lane.
+  - `Attacking { gate, cooldown }`: stopped in front of the gate at that
+    tile, hitting it whenever `cooldown` (ticks) runs out.
+
+-}
+type UnitAction
+    = Walking
+    | Attacking { gate : Tile, cooldown : Int }
 
 
 {-| How far the last unit on a lane must have walked before the next one
@@ -287,6 +314,22 @@ towers =
     battleField .towers
 
 
+{-| The gates still standing: the level's gates at full HP while planning,
+then the battle's.
+-}
+gates : Game -> List Gate
+gates (Game game) =
+    case game.phase of
+        PlanningPhase _ ->
+            levelGates game.level
+
+        AssaultPhase battle ->
+            battle.gates
+
+        OverPhase _ battle ->
+            battle.gates
+
+
 {-| Live bolts. None while planning. After the end, the bolts of the last
 tick are kept (the HUD chooses not to draw them).
 -}
@@ -391,6 +434,7 @@ startAssault (Game game) =
                             , waiting = orders
                             , nextUnitId = 0
                             , towers = readyTowers game.level
+                            , gates = levelGates game.level
                             , shots = []
                             , keepHp = Level.keepHp game.level
                             }
@@ -401,6 +445,11 @@ startAssault (Game game) =
 
         OverPhase _ _ ->
             Game game
+
+
+levelGates : Level -> List Gate
+levelGates givenLevel =
+    List.map (\site -> { tile = site.tile, hp = site.hp, maxHp = site.hp }) (Level.gates givenLevel)
 
 
 readyTowers : Level -> List Tower
@@ -423,6 +472,7 @@ step (Game game) =
                 ( afterFiring, nextSeed ) =
                     battle
                         |> moveUnits
+                        |> attackGates
                         |> unitsReachKeep
                         |> ageShots
                         |> fireTowers game.seed
@@ -490,7 +540,10 @@ and ready. Values out of the ranges the real game keeps to are corrected
 rather than trusted:
 
   - units are numbered 1, 2, 3, ... in the order given;
-  - unit HP is kept between 1 and the unit's maximum, and progress on the lane;
+  - unit HP is kept between 1 and the unit's maximum, and progress on the
+    lane and not past any gate (every gate of the level stands, at full HP);
+    units start walking, and one placed exactly at a gate starts attacking
+    it on the next tick;
   - keep HP is kept between 1 and the level's keep HP (0 would be a victory
     nobody has declared yet);
   - the budget is kept between 0 and the level's starting budget;
@@ -515,6 +568,14 @@ assaultUnderWay given =
         onLevel { kind, lane } =
             List.member lane (Level.lanes given.level) && List.member kind (Level.units given.level)
 
+        -- The end of the lane, or the first gate on it if that comes sooner:
+        -- every gate stands at the start, and no unit may be past one.
+        furthestAllowed : Lane -> Length
+        furthestAllowed lane =
+            Level.gates given.level
+                |> List.filterMap (\gate -> Level.gateStop lane gate.tile)
+                |> List.foldl Quantity.min (Level.laneLength lane)
+
         fieldUnits : List Unit
         fieldUnits =
             given.units
@@ -525,8 +586,9 @@ assaultUnderWay given =
                         { id = index + 1
                         , kind = unit.kind
                         , lane = unit.lane
-                        , progress = unit.progress |> Quantity.clamp Quantity.zero (Level.laneLength unit.lane)
+                        , progress = unit.progress |> Quantity.clamp Quantity.zero (furthestAllowed unit.lane)
                         , hp = clamp 1 (Unit.stats unit.kind).maxHp unit.hp
+                        , action = Walking
                         }
                     )
     in
@@ -540,6 +602,7 @@ assaultUnderWay given =
                 , waiting = List.filter onLevel given.waiting
                 , nextUnitId = List.length fieldUnits + 1
                 , towers = readyTowers given.level
+                , gates = levelGates given.level
                 , shots =
                     List.drop (List.length given.shots - maxShots) given.shots
                         |> List.map (\shot -> { shot | ticksLeft = clamp 1 shotLifetimeTicks shot.ticksLeft })
@@ -605,17 +668,113 @@ tickDuration =
 
 moveUnits : Battle -> Battle
 moveUnits battle =
-    { battle | units = List.map moveUnit battle.units }
+    { battle | units = List.map (moveUnit battle.gates) battle.units }
 
 
-moveUnit : Unit -> Unit
-moveUnit unit =
+{-| A walking unit moves on, but never past the next standing gate on its
+lane: on reaching it, the unit stops and starts attacking it. A unit whose
+gate has fallen walks on.
+-}
+moveUnit : List Gate -> Unit -> Unit
+moveUnit standing unit =
+    let
+        gateStands : Tile -> Bool
+        gateStands tile =
+            List.any (\gate -> gate.tile == tile) standing
+    in
+    case unit.action of
+        Attacking attack ->
+            if gateStands attack.gate then
+                unit
+
+            else
+                walk standing { unit | action = Walking }
+
+        Walking ->
+            walk standing unit
+
+
+walk : List Gate -> Unit -> Unit
+walk standing unit =
     let
         walked : Length
         walked =
             (Unit.stats unit.kind).speed |> Quantity.for tickDuration
+
+        moved : Length
+        moved =
+            unit.progress |> Quantity.plus walked |> Quantity.min (Level.laneLength unit.lane)
     in
-    { unit | progress = unit.progress |> Quantity.plus walked |> Quantity.min (Level.laneLength unit.lane) }
+    case nextGate standing unit of
+        Just ( tile, stop ) ->
+            if moved |> Quantity.greaterThanOrEqualTo stop then
+                { unit | progress = stop, action = Attacking { gate = tile, cooldown = 0 } }
+
+            else
+                { unit | progress = moved }
+
+        Nothing ->
+            { unit | progress = moved }
+
+
+{-| The nearest standing gate ahead of (or exactly at) a unit on its lane,
+and where the unit stops for it.
+-}
+nextGate : List Gate -> Unit -> Maybe ( Tile, Length )
+nextGate standing unit =
+    standing
+        |> List.filterMap (\gate -> Level.gateStop unit.lane gate.tile |> Maybe.map (\stop -> ( gate.tile, stop )))
+        |> List.filter (\( _, stop ) -> stop |> Quantity.greaterThanOrEqualTo unit.progress)
+        |> List.sortBy (\( _, stop ) -> Length.inMeters stop)
+        |> List.head
+
+
+{-| Every unit at a standing gate counts down its cooldown and, when ready,
+hits the gate for its kind's `gateDamage`. A gate whose HP reaches 0 is
+removed; its attackers walk on next tick.
+-}
+attackGates : Battle -> Battle
+attackGates battle =
+    let
+        ( attackers, hits ) =
+            List.foldl
+                (\unit ( done, dealt ) ->
+                    case unit.action of
+                        Attacking attack ->
+                            if List.any (\gate -> gate.tile == attack.gate) battle.gates then
+                                let
+                                    cooldown : Int
+                                    cooldown =
+                                        max 0 (attack.cooldown - 1)
+                                in
+                                if cooldown == 0 then
+                                    ( done ++ [ { unit | action = Attacking { attack | cooldown = (Unit.stats unit.kind).attackCooldownTicks } } ]
+                                    , ( attack.gate, (Unit.stats unit.kind).gateDamage ) :: dealt
+                                    )
+
+                                else
+                                    ( done ++ [ { unit | action = Attacking { attack | cooldown = cooldown } } ], dealt )
+
+                            else
+                                ( done ++ [ unit ], dealt )
+
+                        Walking ->
+                            ( done ++ [ unit ], dealt )
+                )
+                ( [], [] )
+                battle.units
+
+        damageTo : Tile -> Int
+        damageTo tile =
+            hits |> List.filter (\( hitTile, _ ) -> hitTile == tile) |> List.map Tuple.second |> List.sum
+    in
+    { battle
+        | units = attackers
+        , gates =
+            battle.gates
+                |> List.map (\gate -> { gate | hp = max 0 (gate.hp - damageTo gate.tile) })
+                |> List.filter (\gate -> gate.hp > 0)
+    }
 
 
 {-| Let waiting orders onto the field, in order, at most one per lane per
@@ -656,6 +815,7 @@ newUnit id order =
     , lane = order.lane
     , progress = Quantity.zero
     , hp = (Unit.stats order.kind).maxHp
+    , action = Walking
     }
 
 
