@@ -10,15 +10,18 @@ import Game.Board exposing (Tile)
 import Game.Clock as Clock exposing (Clock)
 import Game.Level as Level exposing (Lane)
 import Game.Unit as Unit exposing (UnitKind(..))
+import Game.World exposing (WorldCoordinates)
 import Html exposing (Html)
 import Html.Attributes
 import Html.Events
 import Json.Decode as Decode exposing (Decoder)
 import Length
 import Point2d
+import Random
 import Render.Board
 import Render.Camera
 import Render.Picking as Picking
+import Render.Shots
 import Render.Structures
 import Render.Units
 import Scene3d
@@ -48,7 +51,7 @@ type Msg
 
 init : () -> ( Model, Cmd Msg )
 init _ =
-    ( { game = Game.init
+    ( { game = Game.init Level.level (Random.initialSeed 2026)
       , clock = Clock.start
       , selectedUnit = Footman
       , hoveredTile = Nothing
@@ -240,18 +243,18 @@ scene model =
             Render.Board.entity
                 :: Render.Structures.entity
                 :: Render.Board.hoverHighlight model.hoveredTile
-                :: Render.Units.entities (unitsOnField model.game)
+                :: battleEntities model.game
         }
 
 
-unitsOnField : Game -> List Game.Unit
-unitsOnField game =
+battleEntities : Game -> List (Scene3d.Entity WorldCoordinates)
+battleEntities game =
     case game.phase of
         Planning _ ->
             []
 
         Assault battle ->
-            battle.units
+            Render.Units.entities battle.units ++ Render.Shots.entities battle.shots
 
 
 main : Program () Model Msg

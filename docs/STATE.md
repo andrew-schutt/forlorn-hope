@@ -58,7 +58,9 @@ No commands (side effects) are ever produced.
 
 ```elm
 type alias Game =
-    { budget : Int
+    { level : Level        -- the fixed level this game is played on
+    , budget : Int
+    , seed : Random.Seed   -- the simulation's own random state
     , phase : Phase
     }
 
@@ -67,6 +69,12 @@ type Phase
     | Assault Battle
 ```
 
+- `level` is fixed for the whole game. It is stored so tests can run the
+  same rules on a modified level, for example one without towers.
+- `seed` is the simulation's random state, used for tower damage rolls. It
+  is advanced explicitly every time a number is drawn and stored back, so the
+  same seed and the same inputs always give the same game. `Main` starts
+  with a fixed seed (2026).
 - `budget` is how much the player can still spend. Each deploy pays the
   unit's cost up front. Starting budget: 200.
 - `Phase` is a two-case union:
@@ -75,20 +83,35 @@ type Phase
   - `Assault battle`: the attack is running. Units exist **only** here, so
     "units walking during planning" can't be represented.
 - `Order` is `{ kind : UnitKind, lane : Lane }`.
-- `Battle` is `{ units : List Unit, waiting : List Order, nextUnitId : Int }`.
+- `Battle` is `{ units, waiting, nextUnitId, towers, shots }`.
   `waiting` holds orders not yet on the field. Each tick, a waiting order
   enters if its lane is clear: the newest unit on that lane has walked at
   least `spawnSpacing` (0.75 m). That gives at most one new unit per lane per
   tick, and the queue keeps its order. `nextUnitId` numbers units so tests
   can follow one unit over time.
+- `towers : List Tower`: `Tower` is `{ tile, cooldown : Int }`. They are
+  created from `level.towers` when the assault starts. `cooldown` counts
+  down the ticks until the tower can fire again (0 means ready).
+- `shots : List Shot`: `Shot` is `{ from, to, ticksLeft }`, a purely visual
+  bolt from a tower to the unit it hit. The hit itself is instant. There are
+  never more than `maxShots` (32) bolts; when a new one would exceed that,
+  the oldest is dropped.
 - `Unit` is `{ id, kind, lane, progress : Length, hp : Int }`. `progress` is
   the distance walked along the lane, in meters (an `elm-units` `Length`). It
   only ever grows, and stops at the lane's end next to the keep.
   `Game.unitPosition` turns it into a world point.
 
 Operations, all pure: `deploy`, `startAssault`, `canAfford`, and `steps n`.
-`steps n` runs n fixed ticks of 1/60 s. Each tick moves every unit, then lets
-waiting units enter.
+`steps n` runs n fixed ticks of 1/60 s. Each tick does this:
+
+1. Move every unit.
+2. Age the bolts and drop expired ones.
+3. Fire the towers, in level order. Each tower counts down its cooldown. A
+   ready tower hits the nearest living unit within 2.5 m (ties go to the
+   lowest id) for a random 6–10 damage, adds a bolt, and resets its
+   cooldown to 45 ticks.
+4. Remove units at 0 HP. HP is clamped at 0, never negative.
+5. Let waiting units enter.
 
 ## `Game.Clock`: the fixed timestep
 

@@ -44,3 +44,14 @@ entry says what was chosen for now and why.
   ticks per frame.
 - **Pause:** hiding the tab pauses the game, and the player must click
   "Resume". There is no manual pause button yet.
+
+## Towers
+
+- **One tower type.** Range 2.5 m, 0.75 s between shots, 6–10 damage per
+  hit (random, from the game's seed), instant hits. Bolts are visual only.
+- **Targeting: nearest unit in range.** Ties go to the lowest unit id.
+  "First along the path", "lowest HP" and similar rules are open.
+- **The seed is fixed at 2026**, so every game rolls the same way when
+  played the same way. A random seed per game would need a seed from JS
+  (flags) or a `Random.generate` command in `Main`.
+- **Towers can't be destroyed** and have no HP.

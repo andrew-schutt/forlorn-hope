@@ -4,10 +4,11 @@ import Expect
 import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Phase(..), Unit)
 import Game.Clock as Clock
-import Game.Level as Level exposing (Lane)
+import Game.Level as Level exposing (Lane, Level)
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Quantity
+import Random
 import Speed
 import Test exposing (Test)
 
@@ -27,17 +28,20 @@ deploying =
     Test.describe "deploying"
         [ Test.test "a new game starts in planning with the starting budget and nothing ordered" <|
             \_ ->
-                Game.init
-                    |> Expect.equal { budget = Game.startingBudget, phase = Planning [] }
+                newGame
+                    |> Expect.all
+                        [ .budget >> Expect.equal Game.startingBudget
+                        , .phase >> Expect.equal (Planning [])
+                        ]
         , Test.test "deploying spends the unit's cost" <|
             \_ ->
-                Game.init
+                newGame
                     |> Game.deploy Ram north
                     |> .budget
                     |> Expect.equal (Game.startingBudget - (Unit.stats Ram).cost)
         , Test.test "deploying while planning queues the order; nothing walks yet" <|
             \_ ->
-                Game.init
+                newGame
                     |> Game.deploy Footman north
                     |> Game.deploy Ram south
                     |> Game.steps 30
@@ -53,24 +57,24 @@ deploying =
                 let
                     broke : Game
                     broke =
-                        { budget = (Unit.stats Ram).cost - 1, phase = Planning [] }
+                        { newGame | budget = (Unit.stats Ram).cost - 1 }
                 in
                 Game.deploy Ram north broke
                     |> Expect.equal broke
         , Test.test "deploying to a lane that isn't in the level does nothing" <|
             \_ ->
-                Game.init
+                newGame
                     |> Game.deploy Footman { name = "Nowhere", start = ( 0, 0 ), legs = [ ( Level.East, 3 ) ] }
-                    |> Expect.equal Game.init
+                    |> Expect.equal newGame
         , Test.test "canAfford compares the unit's cost with the budget" <|
             \_ ->
-                ( Game.canAfford Ram { budget = 30, phase = Planning [] }
-                , Game.canAfford Ram { budget = 29, phase = Planning [] }
+                ( Game.canAfford Ram { newGame | budget = 30 }
+                , Game.canAfford Ram { newGame | budget = 29 }
                 )
                     |> Expect.equal ( True, False )
         , Test.test "deploying during the assault also works" <|
             \_ ->
-                Game.init
+                newGame
                     |> Game.startAssault
                     |> Game.deploy Footman south
                     |> Game.steps 1
@@ -85,7 +89,7 @@ startingTheAssault =
     Test.describe "starting the assault"
         [ Test.test "queued orders enter the field on the first tick, one per lane" <|
             \_ ->
-                Game.init
+                quietGame
                     |> Game.deploy Footman north
                     |> Game.deploy Footman north
                     |> Game.deploy Ram south
@@ -101,7 +105,7 @@ startingTheAssault =
                     ticksToClear =
                         ceiling (Length.inMeters Game.spawnSpacing / metersPerTick Footman)
                 in
-                Game.init
+                quietGame
                     |> Game.deploy Footman north
                     |> Game.deploy Footman north
                     |> Game.startAssault
@@ -111,7 +115,7 @@ startingTheAssault =
                         ]
         , Test.test "new units start at the beginning of their lane with full health" <|
             \_ ->
-                Game.init
+                quietGame
                     |> Game.deploy Ram north
                     |> Game.startAssault
                     |> Game.steps 1
@@ -123,7 +127,7 @@ startingTheAssault =
                 let
                     started : Game
                     started =
-                        Game.init |> Game.deploy Ram north |> Game.startAssault |> Game.steps 10
+                        quietGame |> Game.deploy Ram north |> Game.startAssault |> Game.steps 10
                 in
                 Game.startAssault started
                     |> Expect.equal started
@@ -135,7 +139,7 @@ walking =
     Test.describe "walking"
         [ Test.test "each tick a unit walks speed × tick duration along its lane" <|
             \_ ->
-                Game.init
+                quietGame
                     |> Game.deploy Footman north
                     |> Game.startAssault
                     |> Game.steps 11
@@ -146,7 +150,7 @@ walking =
                     |> Expect.within (Expect.Absolute 1.0e-9) (10 * metersPerTick Footman)
         , Test.test "a unit stops at the end of its lane, next to the keep" <|
             \_ ->
-                Game.init
+                quietGame
                     |> Game.deploy Footman north
                     |> Game.startAssault
                     |> Game.steps 5000
@@ -180,10 +184,15 @@ invariants =
                 List.map2 progressNeverDecreases states (List.drop 1 states)
                     |> List.all identity
                     |> Expect.equal True
-        , Test.fuzz actionsFuzzer "the simulation is deterministic: same actions, same state" <|
+        , Test.fuzz actionsFuzzer "live tower bolts never exceed the cap" <|
             \actions ->
-                run actions
-                    |> Expect.equal (run actions)
+                history actions
+                    |> List.all (\game -> liveShots game <= Game.maxShots)
+                    |> Expect.equal True
+        , Test.fuzz2 Fuzz.int actionsFuzzer "the simulation is deterministic: same seed and same actions, same state" <|
+            \seed actions ->
+                run (Random.initialSeed seed) actions
+                    |> Expect.equal (run (Random.initialSeed seed) actions)
         ]
 
 
@@ -236,13 +245,13 @@ history actions =
                     _ ->
                         [ action ]
             )
-        |> List.foldl (\action states -> apply action (List.head states |> Maybe.withDefault Game.init) :: states) [ Game.init ]
+        |> List.foldl (\action states -> apply action (List.head states |> Maybe.withDefault newGame) :: states) [ newGame ]
         |> List.reverse
 
 
-run : List Action -> Game
-run actions =
-    List.foldl apply Game.init actions
+run : Random.Seed -> List Action -> Game
+run seed actions =
+    List.foldl apply (Game.init Level.level seed) actions
 
 
 progressNeverDecreases : Game -> Game -> Bool
@@ -257,6 +266,35 @@ progressNeverDecreases before after =
                     [] ->
                         True
             )
+
+
+liveShots : Game -> Int
+liveShots game =
+    case game.phase of
+        Planning _ ->
+            0
+
+        Assault battle ->
+            List.length battle.shots
+
+
+{-| The real level, with its towers.
+-}
+newGame : Game
+newGame =
+    Game.init Level.level (Random.initialSeed 7)
+
+
+{-| The real level without towers, for tests about walking and spawning.
+-}
+quietGame : Game
+quietGame =
+    let
+        level : Level
+        level =
+            Level.level
+    in
+    Game.init { level | towers = [] } (Random.initialSeed 7)
 
 
 units : Game -> List Unit

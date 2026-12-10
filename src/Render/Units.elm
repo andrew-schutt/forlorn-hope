@@ -26,15 +26,24 @@ unitEntity unit =
         { x, y } =
             Point2d.toMeters (Game.unitPosition unit)
 
-        ( halfWidth, height, color ) =
+        ( halfWidth, height, ( r, g, b ) ) =
             case unit.kind of
                 Footman ->
-                    ( 0.14, 0.45, Color.rgb255 196 62 52 )
+                    ( 0.14, 0.45, ( 196, 62, 52 ) )
 
                 Ram ->
-                    ( 0.3, 0.4, Color.rgb255 120 78 44 )
+                    ( 0.3, 0.4, ( 120, 78, 44 ) )
+
+        -- Wounded units fade towards dark grey.
+        health : Float
+        health =
+            toFloat unit.hp / toFloat (Game.Unit.stats unit.kind).maxHp
+
+        shade : Int -> Float
+        shade channel =
+            (40 + (toFloat channel - 40) * (0.35 + 0.65 * health)) / 255
     in
-    Scene3d.block (Material.matte color)
+    Scene3d.block (Material.matte (Color.rgb (shade r) (shade g) (shade b)))
         (Block3d.from
             (Point3d.meters (x - halfWidth) (y - halfWidth) 0)
             (Point3d.meters (x + halfWidth) (y + halfWidth) height)
