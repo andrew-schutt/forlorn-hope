@@ -382,7 +382,8 @@ at (4, 7) stands on a lane."
 `Level.all` lists the built-in levels in campaign order: `Level.approach`
 ("The Approach"), `Level.level` ("Two Roads", the original level; tests
 use it as their default), `Level.longWay` ("The Long Way") and
-`Level.killZone` ("Kill Zone"). Built-in levels are written with the private constructor directly,
+`Level.killZone` ("Kill Zone") and `Level.gatehouse` ("The Gatehouse",
+the first level with a gate). Built-in levels are written with the private constructor directly,
 not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.
 

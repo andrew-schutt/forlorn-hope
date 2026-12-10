@@ -75,6 +75,19 @@ levels =
             , ( "4 rams + 12 footmen, split", List.concat (List.repeat 2 [ ( Ram, "North" ), ( Ram, "South" ) ]) ++ List.concat (List.repeat 6 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
             ]
       }
+    , { name = "The Gatehouse"
+      , level = Level.gatehouse
+      , armies =
+            [ ( "20 footmen, Gated", List.repeat 20 ( Footman, "Gated" ) )
+            , ( "20 footmen, Open", List.repeat 20 ( Footman, "Open" ) )
+            , ( "20 footmen, split", List.concat (List.repeat 10 [ ( Footman, "Gated" ), ( Footman, "Open" ) ]) )
+            , ( "6 rams + 2 footmen, Open", List.repeat 6 ( Ram, "Open" ) ++ List.repeat 2 ( Footman, "Open" ) )
+            , ( "6 rams + 2 footmen, Gated", List.repeat 6 ( Ram, "Gated" ) ++ List.repeat 2 ( Footman, "Gated" ) )
+            , ( "2 rams + 14 footmen, Gated", List.repeat 2 ( Ram, "Gated" ) ++ List.repeat 14 ( Footman, "Gated" ) )
+            , ( "14 footmen + 2 rams, Gated", List.repeat 14 ( Footman, "Gated" ) ++ List.repeat 2 ( Ram, "Gated" ) )
+            , ( "1 ram + 17 footmen, Gated", List.repeat 1 ( Ram, "Gated" ) ++ List.repeat 17 ( Footman, "Gated" ) )
+            ]
+      }
     ]
 
 

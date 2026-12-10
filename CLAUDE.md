@@ -77,7 +77,7 @@ what was verified and how.
   `npm run dev`). `GL=--use-angle=metal` uses the real GPU; the default
   software renderer is slower. `tools/browser/stress.sh` runs the 200-unit
   performance check.
-- Balance: `tools/balance/run.sh` (about 45 s, 50 seeds, every level).
+- Balance: `tools/balance/run.sh` (about 65 s, 50 seeds, every level).
 - Rastro, the owner's analytics tool, comes later. Don't build it until
   asked. Keep HUD controls as real `<button>`s and `Msg` names
   intent-shaped.

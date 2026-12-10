@@ -15,6 +15,7 @@ module Game.Level exposing
     , describeProblem
     , fromDefinition
     , gateStop
+    , gatehouse
     , gates
     , keep
     , keepHp
@@ -166,7 +167,7 @@ levels here.
 -}
 all : List Level
 all =
-    [ approach, level, longWay, killZone ]
+    [ approach, level, longWay, killZone, gatehouse ]
 
 
 {-| Level 1. One straight road and two towers, footmen only: the player
@@ -281,6 +282,36 @@ killZone =
             , { tile = ( 12, 3 ), kind = Archer }
             ]
         , gates = []
+        }
+
+
+{-| Level 5. The Open lane runs past five towers; the Gated lane past only
+one, but a 500 HP gate bars it. Footmen alone die at the gate (2 damage a
+second each); a single ram (30 a second) opens it for everyone behind.
+-}
+gatehouse : Level
+gatehouse =
+    Level
+        { name = "The Gatehouse"
+        , briefing = "The south road is lightly guarded, but a gate bars it. Footmen alone won't break it."
+        , units = [ Footman, Ram ]
+        , size = { columns = 15, rows = 9 }
+        , lanes =
+            [ { name = "Open", start = ( 0, 7 ), legs = [ ( East, 8 ), ( South, 2 ), ( East, 5 ) ] }
+            , { name = "Gated", start = ( 0, 1 ), legs = [ ( East, 5 ), ( North, 2 ), ( East, 8 ) ] }
+            ]
+        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , keepHp = 120
+        , budget = 200
+        , towers =
+            [ { tile = ( 3, 6 ), kind = Archer }
+            , { tile = ( 6, 6 ), kind = Archer }
+            , { tile = ( 9, 6 ), kind = Archer }
+            , { tile = ( 10, 4 ), kind = Archer }
+            , { tile = ( 12, 6 ), kind = Archer }
+            , { tile = ( 8, 2 ), kind = Archer }
+            ]
+        , gates = [ { tile = ( 7, 3 ), hp = 500 } ]
         }
 
 

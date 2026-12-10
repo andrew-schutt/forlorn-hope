@@ -110,7 +110,8 @@ The step that makes it a *siege* rather than a march past towers.
 3. **Units that stop.** Today units only walk. Units that halt (at a gate,
    later to attack a tower) need a state (`Walking | Attacking target`)
    rather than a flag. `progress` still never decreases.
-4. **A level that needs a ram:** a gated lane under light fire.
+4. **A level that needs a ram:** a gated lane under light fire. *Built as
+   "The Gatehouse", level 5.*
 
 New invariants to fuzz: tower and gate HP never go negative; a destroyed
 tower never fires; no unit's progress passes an intact gate.

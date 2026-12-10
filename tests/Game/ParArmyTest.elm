@@ -84,6 +84,11 @@ parArmies =
       , wins = ( "8 rams split across both lanes", List.concat (List.repeat 4 [ ( Ram, "North" ), ( Ram, "South" ) ]) )
       , loses = ( "24 footmen split across both lanes", List.concat (List.repeat 12 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
       }
+    , { description = "The Gatehouse (teaches that a gate needs a ram)"
+      , level = Level.gatehouse
+      , wins = ( "2 rams then 14 footmen on the Gated lane", List.repeat 2 ( Ram, "Gated" ) ++ List.repeat 14 ( Footman, "Gated" ) )
+      , loses = ( "20 footmen on the Gated lane", List.repeat 20 ( Footman, "Gated" ) )
+      }
     ]
 
 

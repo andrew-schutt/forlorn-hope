@@ -203,6 +203,10 @@ here. All of them tighten; none removes, narrows or skips anything.
   that is 0.5 m along the lane, inside the 0.75 m spawn spacing, so the
   next unit could never enter. Found while designing the stop rule; it's
   a level rule now, with its own test.
+- **The Gatehouse is level 5,** the level that needs a ram: a lightly
+  guarded lane barred by a 500 HP gate, beside an open lane past five
+  towers. The gate's HP was chosen with the balance tool so that one ram
+  is enough and no number of footmen is.
 - **A gate is drawn shorter as it loses HP.** Only the drawing changes;
   the HUD also lists every standing gate's HP.
 

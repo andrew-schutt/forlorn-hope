@@ -17,11 +17,11 @@ Run everything from the repo root.
 tools/balance/run.sh
 ```
 
-Plays fixed armies on each level listed in `BalanceReport.elm` (all four
-levels, 25 armies) with the numbers currently in `src/`. For each army it
+Plays fixed armies on each level listed in `BalanceReport.elm` (all five
+levels, 33 armies) with the numbers currently in `src/`. For each army it
 prints the result with seed 2026 (the game's seed) and how many of seeds
 1–50 it wins. "waiting" means every unit bought is gone but budget is left,
-so the real game would wait for more orders. Takes about 45 seconds. To check a new level, add it to the
+so the real game would wait for more orders. Takes about 65 seconds. To check a new level, add it to the
 `levels` list with the armies worth trying.
 
 It plays games with `tests/Support/Siege.elm`, the same helper the

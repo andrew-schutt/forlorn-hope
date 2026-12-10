@@ -11,8 +11,8 @@ entry says what was chosen for now and why.
   makes picking easy to test. No other reason. There is no upper limit on
   board size yet; a very large board would be slow to build and too small
   on screen to play.
-- **Four built-in levels** (`Game.Level.all`), in campaign order: The
-  Approach, Two Roads, The Long Way and Kill Zone. Each has its lanes
+- **Five built-in levels** (`Game.Level.all`), in campaign order: The
+  Approach, Two Roads, The Long Way, Kill Zone and The Gatehouse. Each has its lanes
   starting on the west edge (red spawn tiles) and a keep covering a 1 × 3
   rectangle on the east edge. Layouts were sketched by hand and then tuned
   with the balance tool (see "Balance" below). Open: level loading, more
@@ -130,7 +130,13 @@ entry says what was chosen for now and why.
     three towers): 8 rams split across both lanes win 50, 7 rams plus 3
     footmen 49. 8 rams on one lane, 6 rams plus 6 footmen, and any
     footman swarm almost never win (0–3).
-
+  - *The Gatehouse* (budget 200, keep 120; five towers on the Open lane,
+    one on the Gated lane, which has a 500 HP gate): every army with at
+    least one ram on the Gated lane wins 49–50, and every footman-only
+    army wins none, whichever lane. 6 rams plus 2 footmen on the Open lane
+    win none. In prototyping, a 300 HP gate let 20 footmen through two
+    times in three, and an 800 HP gate made the order of rams and footmen
+    matter in odd ways.
   With towers at 8–12 damage every 0.67 s. On Two Roads, weaker towers
   let every army win and stronger towers made every army lose. Real
   balance is open.
