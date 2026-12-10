@@ -215,6 +215,17 @@ here. All of them tighten; none removes, narrows or skips anything.
 - **A gate is drawn shorter as it loses HP.** Only the drawing changes;
   the HUD also lists every standing gate's HP.
 
+## Phase 4: new attackers
+
+- **The owner's answers to the Phase 4 design questions (2026-12-10).**
+  Four units, in the roadmap's order: scout, shieldbearer, sapper,
+  catapult. The war priest waits for a later phase. The sapper damages
+  towers only; at a gate it attacks like every other unit. The catapult
+  can fire at both towers and gates. New units appear only on new
+  levels, so the first five levels and their par armies stay as they
+  are. Each new unit gets its own teaching level appended to the
+  campaign, taking it to nine levels.
+
 ## Simulation numbers
 
 - **Seed 2026.** Fixed, so the same play gives the same game. Restart
