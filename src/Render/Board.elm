@@ -42,11 +42,11 @@ meshes level =
     let
         laneTiles : List Tile
         laneTiles =
-            List.concatMap Level.laneTiles level.lanes
+            List.concatMap Level.laneTiles (Level.lanes level)
 
         spawnTiles : List Tile
         spawnTiles =
-            List.map .start level.lanes
+            List.map .start (Level.lanes level)
     in
     Meshes
         { level = level

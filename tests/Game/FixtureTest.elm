@@ -48,7 +48,7 @@ suite =
             \_ ->
                 Game.assaultUnderWay setup
                     |> Game.towers
-                    |> Expect.equal (List.map (\site -> { tile = site.tile, cooldown = 0 }) Level.level.towers)
+                    |> Expect.equal (List.map (\site -> { tile = site.tile, cooldown = 0 }) (Level.towers Level.level))
         , Test.test "unit HP is kept between 1 and the unit's maximum" <|
             \_ ->
                 Game.assaultUnderWay
@@ -78,7 +78,7 @@ suite =
                 ( Game.assaultUnderWay { setup | keepHp = 0 } |> Game.keepHp
                 , Game.assaultUnderWay { setup | keepHp = 9999 } |> Game.keepHp
                 )
-                    |> Expect.equal ( 1, Level.level.keepHp )
+                    |> Expect.equal ( 1, Level.keepHp Level.level )
         , Test.test "a negative budget becomes zero" <|
             \_ ->
                 Game.assaultUnderWay { setup | budget = -5 }
@@ -111,7 +111,7 @@ suite =
                 Game.assaultUnderWay given
                     |> Expect.all
                         [ Game.budget >> Expect.atLeast 0
-                        , Game.keepHp >> Expect.all [ Expect.atLeast 1, Expect.atMost given.level.keepHp ]
+                        , Game.keepHp >> Expect.all [ Expect.atLeast 1, Expect.atMost (Level.keepHp given.level) ]
                         , Game.shots >> List.length >> Expect.atMost Game.maxShots
                         , Game.units
                             >> List.all (\unit -> unit.hp >= 1 && unit.hp <= (Unit.stats unit.kind).maxHp)
@@ -137,7 +137,7 @@ setup =
     { level = Level.level
     , seed = Random.initialSeed 5
     , budget = 100
-    , keepHp = Level.level.keepHp
+    , keepHp = Level.keepHp Level.level
     , units = []
     , waiting = []
     , shots = []
@@ -176,7 +176,7 @@ unitSetupFuzzer =
 
 laneFuzzer : Fuzzer Lane
 laneFuzzer =
-    Fuzz.oneOfValues (nowhere :: Level.level.lanes)
+    Fuzz.oneOfValues (nowhere :: Level.lanes Level.level)
 
 
 north : Lane
@@ -196,7 +196,7 @@ nowhere =
 
 laneNamed : String -> Lane
 laneNamed name =
-    Level.level.lanes
+    Level.lanes Level.level
         |> List.filter (\lane -> lane.name == name)
         |> List.head
         |> Maybe.withDefault nowhere

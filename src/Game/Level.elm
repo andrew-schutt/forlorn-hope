@@ -1,19 +1,36 @@
 module Game.Level exposing
-    ( Heading(..)
+    ( Definition
+    , Heading(..)
     , Keep
     , Lane
     , Level
+    , Problem(..)
     , TowerSite
+    , budget
+    , definition
+    , describeProblem
+    , fromDefinition
+    , keep
+    , keepHp
     , keepTiles
+    , keepTowers
     , laneAt
     , laneLength
     , laneTiles
+    , lanes
     , level
     , pointOnLane
+    , towers
+    , withBudget
     )
 
-{-| The fixed level: where the lanes run, where the keep stands, and where the
+{-| Levels: where the lanes run, where the keep stands, and where the
 defenders' towers are. This is data, not rules.
+
+A `Level` can only be made by `fromDefinition`, which checks the layout, so
+the rest of the game can trust any `Level` it is given. A `Definition` is the
+plain data a level is written as.
+
 -}
 
 import Game.Board as Board exposing (Tile)
@@ -25,7 +42,15 @@ import Polyline2d exposing (Polyline2d)
 import Quantity
 
 
-type alias Level =
+{-| A level that passed `fromDefinition`'s checks.
+-}
+type Level
+    = Level Definition
+
+
+{-| A level written out as plain data.
+-}
+type alias Definition =
     { lanes : List Lane
     , keep : Keep
     , keepHp : Int
@@ -65,24 +90,345 @@ type alias TowerSite =
     { tile : Tile }
 
 
+{-| Something wrong with a `Definition`. Lanes are named by their `name`,
+towers by their tile.
+-}
+type Problem
+    = NoLanes
+    | DuplicateLaneName String
+    | LegShorterThanOneTile String
+    | LaneDoesNotStartOnSpawnEdge String
+    | LaneLeavesBoard String
+    | LaneCrossesItself String
+    | LaneEntersKeep String
+    | LaneDoesNotReachKeep String
+    | LanesShareTiles String String
+    | KeepIsEmpty
+    | KeepLeavesBoard
+    | KeepHpBelowOne
+    | NegativeBudget
+    | TowerOffBoard Tile
+    | TowerOnLane Tile
+    | TowerOnKeep Tile
+    | TowersShareTile Tile
+
+
+
+-- THE LEVEL
+
+
+{-| Today's only level: two lanes, North and South, six towers. A test
+checks that it passes `fromDefinition`.
+-}
 level : Level
 level =
-    { lanes =
-        [ { name = "North", start = ( 0, 7 ), legs = [ ( East, 8 ), ( South, 2 ), ( East, 5 ) ] }
-        , { name = "South", start = ( 0, 1 ), legs = [ ( East, 5 ), ( North, 2 ), ( East, 8 ) ] }
+    Level
+        { lanes =
+            [ { name = "North", start = ( 0, 7 ), legs = [ ( East, 8 ), ( South, 2 ), ( East, 5 ) ] }
+            , { name = "South", start = ( 0, 1 ), legs = [ ( East, 5 ), ( North, 2 ), ( East, 8 ) ] }
+            ]
+        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , keepHp = 120
+        , budget = 200
+        , towers =
+            [ { tile = ( 3, 6 ) }
+            , { tile = ( 3, 2 ) }
+            , { tile = ( 7, 4 ) }
+            , { tile = ( 10, 4 ) }
+            , { tile = ( 11, 6 ) }
+            , { tile = ( 11, 2 ) }
+            ]
+        }
+
+
+
+-- CHECKING A DEFINITION
+
+
+{-| Make a level from a definition, or list everything wrong with it. A
+valid level has:
+
+  - at least one lane, and no two lanes with the same name;
+  - lanes that start on the spawn edge (column 0), stay on the board, never
+    cross themselves or each other, never enter the keep, and end next to
+    it, with every leg at least one tile long;
+  - a keep that covers at least one tile, all on the board;
+  - keep HP of at least 1 and a budget of at least 0;
+  - towers on the board, off every lane, off the keep, one per tile.
+
+-}
+fromDefinition : Definition -> Result (List Problem) Level
+fromDefinition given =
+    case problems given of
+        [] ->
+            Ok (Level given)
+
+        found ->
+            Err found
+
+
+{-| A problem as a sentence, for a person fixing the level.
+-}
+describeProblem : Problem -> String
+describeProblem problem =
+    let
+        tileText : Tile -> String
+        tileText ( column, row ) =
+            "(" ++ String.fromInt column ++ ", " ++ String.fromInt row ++ ")"
+    in
+    case problem of
+        NoLanes ->
+            "The level has no lanes."
+
+        DuplicateLaneName name ->
+            "More than one lane is called " ++ name ++ "."
+
+        LegShorterThanOneTile name ->
+            "Lane " ++ name ++ " has a leg shorter than one tile."
+
+        LaneDoesNotStartOnSpawnEdge name ->
+            "Lane " ++ name ++ " doesn't start on the spawn edge (column 0)."
+
+        LaneLeavesBoard name ->
+            "Lane " ++ name ++ " leaves the board."
+
+        LaneCrossesItself name ->
+            "Lane " ++ name ++ " crosses itself."
+
+        LaneEntersKeep name ->
+            "Lane " ++ name ++ " runs into the keep."
+
+        LaneDoesNotReachKeep name ->
+            "Lane " ++ name ++ " doesn't end next to the keep."
+
+        LanesShareTiles first second ->
+            "Lanes " ++ first ++ " and " ++ second ++ " share a tile."
+
+        KeepIsEmpty ->
+            "The keep covers no tiles (are its corners the wrong way round?)."
+
+        KeepLeavesBoard ->
+            "The keep leaves the board."
+
+        KeepHpBelowOne ->
+            "The keep needs at least 1 HP."
+
+        NegativeBudget ->
+            "The budget can't be negative."
+
+        TowerOffBoard tile ->
+            "A tower at " ++ tileText tile ++ " is off the board."
+
+        TowerOnLane tile ->
+            "A tower at " ++ tileText tile ++ " stands on a lane."
+
+        TowerOnKeep tile ->
+            "A tower at " ++ tileText tile ++ " stands on the keep."
+
+        TowersShareTile tile ->
+            "More than one tower stands at " ++ tileText tile ++ "."
+
+
+problems : Definition -> List Problem
+problems given =
+    let
+        keepArea : List Tile
+        keepArea =
+            rectangle given.keep
+
+        laneArea : List Tile
+        laneArea =
+            List.concatMap laneTiles given.lanes
+
+        when : Bool -> Problem -> List Problem
+        when condition problem =
+            if condition then
+                [ problem ]
+
+            else
+                []
+    in
+    List.concat
+        [ when (List.isEmpty given.lanes) NoLanes
+        , List.map DuplicateLaneName (duplicates (List.map .name given.lanes))
+        , List.concatMap (laneProblems keepArea) given.lanes
+        , sharedTiles given.lanes
+        , when (List.isEmpty keepArea) KeepIsEmpty
+        , when (not (List.all isOnBoard keepArea)) KeepLeavesBoard
+        , when (given.keepHp < 1) KeepHpBelowOne
+        , when (given.budget < 0) NegativeBudget
+        , given.towers
+            |> List.concatMap
+                (\site ->
+                    List.concat
+                        [ when (not (isOnBoard site.tile)) (TowerOffBoard site.tile)
+                        , when (List.member site.tile laneArea) (TowerOnLane site.tile)
+                        , when (List.member site.tile keepArea) (TowerOnKeep site.tile)
+                        ]
+                )
+        , List.map TowersShareTile (duplicates (List.map .tile given.towers))
         ]
-    , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
-    , keepHp = 120
-    , budget = 200
-    , towers =
-        [ { tile = ( 3, 6 ) }
-        , { tile = ( 3, 2 ) }
-        , { tile = ( 7, 4 ) }
-        , { tile = ( 10, 4 ) }
-        , { tile = ( 11, 6 ) }
-        , { tile = ( 11, 2 ) }
+
+
+laneProblems : List Tile -> Lane -> List Problem
+laneProblems keepArea lane =
+    let
+        tiles : List Tile
+        tiles =
+            laneTiles lane
+
+        endsNextToKeep : Bool
+        endsNextToKeep =
+            case List.reverse tiles of
+                last :: _ ->
+                    List.any (isNeighbor last) keepArea
+
+                [] ->
+                    False
+
+        when : Bool -> Problem -> List Problem
+        when condition problem =
+            if condition then
+                [ problem ]
+
+            else
+                []
+    in
+    List.concat
+        [ when (List.any (\( _, count ) -> count < 1) lane.legs) (LegShorterThanOneTile lane.name)
+        , when (Tuple.first lane.start /= 0) (LaneDoesNotStartOnSpawnEdge lane.name)
+        , when (not (List.all isOnBoard tiles)) (LaneLeavesBoard lane.name)
+        , when (not (List.isEmpty (duplicates tiles))) (LaneCrossesItself lane.name)
+        , when (List.any (\tile -> List.member tile keepArea) tiles) (LaneEntersKeep lane.name)
+        , when (not endsNextToKeep) (LaneDoesNotReachKeep lane.name)
         ]
-    }
+
+
+{-| One problem for each pair of lanes that share a tile.
+-}
+sharedTiles : List Lane -> List Problem
+sharedTiles given =
+    case given of
+        first :: rest ->
+            List.filterMap
+                (\other ->
+                    if List.any (\tile -> List.member tile (laneTiles other)) (laneTiles first) then
+                        Just (LanesShareTiles first.name other.name)
+
+                    else
+                        Nothing
+                )
+                rest
+                ++ sharedTiles rest
+
+        [] ->
+            []
+
+
+{-| Each value that appears more than once, listed once, in order.
+-}
+duplicates : List a -> List a
+duplicates items =
+    List.foldl
+        (\item ( seen, repeated ) ->
+            if List.member item seen && not (List.member item repeated) then
+                ( seen, repeated ++ [ item ] )
+
+            else
+                ( item :: seen, repeated )
+        )
+        ( [], [] )
+        items
+        |> Tuple.second
+
+
+isOnBoard : Tile -> Bool
+isOnBoard ( column, row ) =
+    column >= 0 && column < Board.columns && row >= 0 && row < Board.rows
+
+
+isNeighbor : Tile -> Tile -> Bool
+isNeighbor ( c1, r1 ) ( c2, r2 ) =
+    abs (c1 - c2) + abs (r1 - r2) == 1
+
+
+rectangle : Keep -> List Tile
+rectangle corners =
+    let
+        ( c1, r1 ) =
+            corners.southWest
+
+        ( c2, r2 ) =
+            corners.northEast
+    in
+    List.range r1 r2
+        |> List.concatMap (\row -> List.range c1 c2 |> List.map (\column -> ( column, row )))
+
+
+
+-- READING A LEVEL
+
+
+definition : Level -> Definition
+definition (Level given) =
+    given
+
+
+lanes : Level -> List Lane
+lanes (Level given) =
+    given.lanes
+
+
+keep : Level -> Keep
+keep (Level given) =
+    given.keep
+
+
+keepHp : Level -> Int
+keepHp (Level given) =
+    given.keepHp
+
+
+{-| How much the player starts with.
+-}
+budget : Level -> Int
+budget (Level given) =
+    given.budget
+
+
+towers : Level -> List TowerSite
+towers (Level given) =
+    given.towers
+
+
+{-| Every tile the keep covers.
+-}
+keepTiles : Level -> List Tile
+keepTiles (Level given) =
+    rectangle given.keep
+
+
+
+-- CHANGES THAT KEEP A LEVEL VALID
+
+
+{-| The same level with a different starting budget (negative becomes 0).
+-}
+withBudget : Int -> Level -> Level
+withBudget amount (Level given) =
+    Level { given | budget = max 0 amount }
+
+
+{-| The same level with only the towers that pass the test. Removing towers
+can't make a level invalid.
+-}
+keepTowers : (TowerSite -> Bool) -> Level -> Level
+keepTowers keepIt (Level given) =
+    Level { given | towers = List.filter keepIt given.towers }
+
+
+
+-- LANES
 
 
 {-| Every tile a lane covers, in walking order from spawn to keep.
@@ -122,23 +468,10 @@ move heading distance ( column, row ) =
 {-| The lane of the given level covering a tile, if any.
 -}
 laneAt : Level -> Tile -> Maybe Lane
-laneAt givenLevel tile =
-    givenLevel.lanes
+laneAt (Level given) tile =
+    given.lanes
         |> List.filter (\lane -> List.member tile (laneTiles lane))
         |> List.head
-
-
-keepTiles : List Tile
-keepTiles =
-    let
-        ( c1, r1 ) =
-            level.keep.southWest
-
-        ( c2, r2 ) =
-            level.keep.northEast
-    in
-    List.range r1 r2
-        |> List.concatMap (\row -> List.range c1 c2 |> List.map (\column -> ( column, row )))
 
 
 {-| The path units walk along a lane: from tile center to tile center, through

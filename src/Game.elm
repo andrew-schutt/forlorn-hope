@@ -191,7 +191,7 @@ init : Level -> Random.Seed -> Game
 init givenLevel givenSeed =
     Game
         { level = givenLevel
-        , budget = givenLevel.budget
+        , budget = Level.budget givenLevel
         , seed = givenSeed
         , phase = PlanningPhase []
         }
@@ -248,7 +248,7 @@ keepHp : Game -> Int
 keepHp (Game game) =
     case game.phase of
         PlanningPhase _ ->
-            game.level.keepHp
+            Level.keepHp game.level
 
         AssaultPhase battle ->
             battle.keepHp
@@ -335,7 +335,7 @@ afford it or the lane is not part of the level.
 -}
 deploy : UnitKind -> Lane -> Game -> Game
 deploy kind lane (Game game) =
-    if canDeploy kind (Game game) && List.member lane game.level.lanes then
+    if canDeploy kind (Game game) && List.member lane (Level.lanes game.level) then
         let
             order : Order
             order =
@@ -372,7 +372,7 @@ startAssault (Game game) =
                             , nextUnitId = 0
                             , towers = readyTowers game.level
                             , shots = []
-                            , keepHp = game.level.keepHp
+                            , keepHp = Level.keepHp game.level
                             }
                 }
 
@@ -385,7 +385,7 @@ startAssault (Game game) =
 
 readyTowers : Level -> List Tower
 readyTowers givenLevel =
-    List.map (\site -> { tile = site.tile, cooldown = 0 }) givenLevel.towers
+    List.map (\site -> { tile = site.tile, cooldown = 0 }) (Level.towers givenLevel)
 
 
 {-| Advance the simulation by one fixed tick (`Game.Clock.tickMs`).
@@ -483,7 +483,7 @@ assaultUnderWay given =
     let
         onLevel : Lane -> Bool
         onLevel lane =
-            List.member lane given.level.lanes
+            List.member lane (Level.lanes given.level)
 
         fieldUnits : List Unit
         fieldUnits =
@@ -510,7 +510,7 @@ assaultUnderWay given =
                 , nextUnitId = List.length fieldUnits + 1
                 , towers = readyTowers given.level
                 , shots = List.drop (List.length given.shots - maxShots) given.shots
-                , keepHp = clamp 1 given.level.keepHp given.keepHp
+                , keepHp = clamp 1 (Level.keepHp given.level) given.keepHp
                 }
         }
 

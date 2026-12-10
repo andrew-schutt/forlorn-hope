@@ -17,7 +17,7 @@ suite =
                 battle { emptyBattle | units = [ footmanNearKeep ] }
                     |> Game.steps 2
                     |> Expect.all
-                        [ Game.keepHp >> Expect.equal (Level.level.keepHp - (Unit.stats Footman).keepDamage)
+                        [ Game.keepHp >> Expect.equal (Level.keepHp Level.level - (Unit.stats Footman).keepDamage)
                         , Game.units >> Expect.equal []
                         ]
         , Test.test "a ram hits the keep harder than a footman" <|
@@ -78,7 +78,7 @@ suite =
                     |> Game.startAssault
                     |> Expect.all
                         [ Game.status >> Expect.equal Assault
-                        , Game.keepHp >> Expect.equal Level.level.keepHp
+                        , Game.keepHp >> Expect.equal (Level.keepHp Level.level)
                         ]
         ]
 
@@ -91,12 +91,7 @@ suite =
 -}
 quiet : Level
 quiet =
-    let
-        base : Level
-        base =
-            Level.level
-    in
-    { base | towers = [] }
+    Level.keepTowers (always False) Level.level
 
 
 {-| An assault on the quiet level with nothing on the field yet.
@@ -105,8 +100,8 @@ emptyBattle : Game.Setup
 emptyBattle =
     { level = quiet
     , seed = Random.initialSeed 3
-    , budget = quiet.budget
-    , keepHp = quiet.keepHp
+    , budget = Level.budget quiet
+    , keepHp = Level.keepHp quiet
     , units = []
     , waiting = []
     , shots = []
@@ -137,7 +132,7 @@ footmanNearKeep =
 
 north : Lane
 north =
-    Level.level.lanes
+    Level.lanes Level.level
         |> List.filter (\lane -> lane.name == "North")
         |> List.head
         |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }

@@ -120,12 +120,13 @@ type Phase                     -- internal, not exported
 
 - `level` is fixed for the whole game. Tests can run the same rules on a
   modified level, for example one without towers, by passing it to `init`.
+  See "`Game.Level`" below for how levels are made.
 - `seed` is the simulation's random state, used for tower damage rolls. It
   is advanced explicitly every time a number is drawn and stored back, so the
   same seed and the same inputs always give the same game.
 - `budget` is how much the player can still spend. Each deploy pays the
   unit's cost up front. The starting budget comes from the level
-  (`level.budget`, 200 on today's level).
+  (`Level.budget`, 200 on today's level).
 - `Phase` is a three-case union (a TS discriminated union with three
   variants):
   - `PlanningPhase orders`: before the attack. `orders` are units paid for
@@ -147,13 +148,13 @@ type Phase                     -- internal, not exported
     per tick, and the queue keeps its order.
   - `nextUnitId` numbers units so tests can follow one unit over time.
   - `towers : List Tower`: `Tower` is `{ tile, cooldown : Int }`. They are
-    created from `level.towers` when the assault starts. `cooldown` counts
+    created from the level's towers when the assault starts. `cooldown` counts
     down the ticks until the tower can fire again (0 means ready).
   - `shots : List Shot`: `Shot` is `{ from, to, ticksLeft }`, a purely visual
     bolt from a tower to the unit it hit. The hit itself is instant. There
     are never more than `maxShots` (32); when a new one would exceed that,
     the oldest is dropped.
-  - `keepHp` starts at `level.keepHp` (120) and never goes below 0.
+  - `keepHp` starts at the level's keep HP (120) and never goes below 0.
 - `Unit` is `{ id, kind, lane, progress : Length, hp : Int }`. `progress` is
   the distance walked along the lane, in meters (an `elm-units` `Length`). It
   only ever grows. When it reaches the lane's end, the unit hits the keep
@@ -210,6 +211,46 @@ unexported `step`) does this:
 6. Decide the phase. Keep HP 0 means `Over Victory`. If no units are on the
    field, none are waiting, and the budget can't buy the cheapest unit, it is
    `Over Defeat`. Otherwise the assault goes on.
+
+## `Game.Level`: levels
+
+A `Level` is **opaque**, like `Game`. The only way to make one is
+`Level.fromDefinition`, which takes a `Definition` (plain data) and returns
+either `Ok level` or `Err problems`. In TS terms:
+`(d: Definition) => { ok: true, level: Level } | { ok: false, problems: Problem[] }`.
+So the game can trust any `Level` it's given.
+
+```elm
+type alias Definition =
+    { lanes : List Lane          -- { name, start : Tile, legs : List ( Heading, Int ) }
+    , keep : Keep                -- { southWest : Tile, northEast : Tile }
+    , keepHp : Int
+    , budget : Int               -- what the player starts with
+    , towers : List TowerSite    -- { tile : Tile }
+    }
+```
+
+A valid level has:
+
+- at least one lane, and no two lanes with the same name;
+- lanes that start on the spawn edge (column 0), stay on the board, never
+  cross themselves or each other, never enter the keep, and end next to
+  it, with every leg at least one tile long;
+- a keep that covers at least one tile, all on the board;
+- keep HP of at least 1 and a budget of at least 0;
+- towers on the board, off every lane, off the keep, one per tile.
+
+Each broken rule is reported as a `Problem`, naming the lane or tile, for
+example `TowerOnLane ( 4, 7 )` or `LaneDoesNotReachKeep "North"`. `Level.describeProblem` turns one into a sentence, such as "A tower
+at (4, 7) stands on a lane."
+
+`Level.level` is today's only level. It is written as a `Definition` inside
+`Game.Level`, and a test checks that `fromDefinition` accepts it.
+
+Reading a level: `definition`, `lanes`, `keep`, `keepHp`, `budget`, `towers`,
+`keepTiles`, `laneAt`. Two changes can't make a level invalid, so they're
+offered for tests and later for level variants: `withBudget` (a negative
+amount becomes 0) and `keepTowers` (keep only the towers that pass a test).
 
 ## `Game.Clock`: the fixed timestep
 

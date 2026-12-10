@@ -13,7 +13,7 @@ import Color
 import Cylinder3d
 import Direction3d
 import Game.Board as Board exposing (Tile)
-import Game.Level exposing (Keep, Level)
+import Game.Level as Level exposing (Keep, Level)
 import Game.World exposing (WorldCoordinates)
 import Length
 import Point2d
@@ -24,7 +24,7 @@ import Scene3d.Material as Material
 
 entity : Level -> Entity WorldCoordinates
 entity level =
-    Scene3d.group (keep level.keep :: List.map (\site -> tower site.tile) level.towers)
+    Scene3d.group (keep (Level.keep level) :: List.map (\site -> tower site.tile) (Level.towers level))
 
 
 keep : Keep -> Entity WorldCoordinates

@@ -109,7 +109,7 @@ suite =
                                 { level = Level.level
                                 , seed = Random.initialSeed 1
                                 , budget = 0
-                                , keepHp = Level.level.keepHp
+                                , keepHp = Level.keepHp Level.level
                                 , units = []
                                 , waiting = []
                                 , shots = []
@@ -139,16 +139,11 @@ suite =
         ]
 
 
-{-| The default level with only its first lane and no towers.
+{-| The default level with no towers and a different budget.
 -}
 otherLevel : Level.Level
 otherLevel =
-    let
-        base : Level.Level
-        base =
-            Level.level
-    in
-    { base | lanes = List.take 1 base.lanes, towers = [] }
+    Level.level |> Level.keepTowers (always False) |> Level.withBudget 77
 
 
 initial : Main.Model
@@ -160,7 +155,7 @@ assaultUnderWay : Main.Model
 assaultUnderWay =
     List.foldl (\msg model -> Main.update msg model |> Tuple.first)
         initial
-        (List.map DeployToLane Level.level.lanes ++ [ StartAssault, FrameElapsed 50 ])
+        (List.map DeployToLane (Level.lanes Level.level) ++ [ StartAssault, FrameElapsed 50 ])
 
 
 stepsDirectly : Int -> Main.Model -> ( Main.Model, Cmd Msg )

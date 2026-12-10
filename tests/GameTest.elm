@@ -31,18 +31,13 @@ deploying =
             \_ ->
                 newGame
                     |> Expect.all
-                        [ Game.budget >> Expect.equal Level.level.budget
+                        [ Game.budget >> Expect.equal (Level.budget Level.level)
                         , Game.status >> Expect.equal Planning
                         , Game.waiting >> Expect.equal []
                         ]
         , Test.test "the starting budget comes from the level" <|
             \_ ->
-                let
-                    level : Level
-                    level =
-                        Level.level
-                in
-                Game.init { level | budget = 55 } (Random.initialSeed 1)
+                Game.init (Level.withBudget 55 Level.level) (Random.initialSeed 1)
                     |> Game.budget
                     |> Expect.equal 55
         , Test.test "deploying spends the unit's cost" <|
@@ -50,7 +45,7 @@ deploying =
                 newGame
                     |> Game.deploy Ram north
                     |> Game.budget
-                    |> Expect.equal (Level.level.budget - (Unit.stats Ram).cost)
+                    |> Expect.equal (Level.budget Level.level - (Unit.stats Ram).cost)
         , Test.test "deploying while planning queues the order; nothing walks yet" <|
             \_ ->
                 newGame
@@ -95,7 +90,7 @@ deploying =
                         Game.assaultUnderWay
                             { level = Level.level
                             , seed = Random.initialSeed 7
-                            , budget = Level.level.budget
+                            , budget = Level.budget Level.level
                             , keepHp = 1
                             , units = [ { kind = Footman, lane = north, progress = Level.laneLength north, hp = 1 } ]
                             , waiting = []
@@ -245,7 +240,7 @@ invariants =
         , Test.fuzz actionsFuzzer "the budget bounds the army: never more units on the field than the starting budget buys" <|
             \actions ->
                 history actions
-                    |> List.all (\game -> List.length (units game) <= Level.level.budget // cheapestCost)
+                    |> List.all (\game -> List.length (units game) <= Level.budget Level.level // cheapestCost)
                     |> Expect.equal True
         , Test.fuzz2 Fuzz.int actionsFuzzer "the simulation is deterministic: same seed and same actions, same state" <|
             \seed actions ->
@@ -280,8 +275,13 @@ campaignFuzzer =
             List.indexedMap Tuple.pair items |> List.filter (\( i, _ ) -> modBy 2 i == 0) |> List.map Tuple.second
     in
     Fuzz.map3 Campaign
-        (Fuzz.oneOfValues [ level, { level | towers = [] }, { level | towers = everyOther level.towers } ])
-        (Fuzz.listOfLength 25 (Fuzz.pair (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues Level.level.lanes)))
+        (Fuzz.oneOfValues
+            [ level
+            , Level.keepTowers (always False) level
+            , Level.keepTowers (\site -> List.member site.tile (everyOther (List.map .tile (Level.towers level)))) level
+            ]
+        )
+        (Fuzz.listOfLength 25 (Fuzz.pair (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.level))))
         (Fuzz.listOfLengthBetween 0 6 actionFuzzer)
 
 
@@ -339,7 +339,7 @@ actionsFuzzer =
 actionFuzzer : Fuzzer Action
 actionFuzzer =
     Fuzz.oneOf
-        [ Fuzz.map2 Deploy (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues Level.level.lanes)
+        [ Fuzz.map2 Deploy (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.level))
         , Fuzz.constant Start
         , Fuzz.map Tick (Fuzz.intRange 0 300)
         ]
@@ -426,12 +426,7 @@ newGame =
 -}
 quietGame : Game
 quietGame =
-    let
-        level : Level
-        level =
-            Level.level
-    in
-    Game.init { level | towers = [] } (Random.initialSeed 7)
+    Game.init (Level.keepTowers (always False) Level.level) (Random.initialSeed 7)
 
 
 units : Game -> List Unit
@@ -443,12 +438,7 @@ units =
 -}
 gameWithBudget : Int -> Game
 gameWithBudget amount =
-    let
-        level : Level
-        level =
-            Level.level
-    in
-    Game.init { level | budget = amount } (Random.initialSeed 7)
+    Game.init (Level.withBudget amount Level.level) (Random.initialSeed 7)
 
 
 metersPerTick : UnitKind -> Float
@@ -468,7 +458,7 @@ south =
 
 laneNamed : String -> Lane
 laneNamed name =
-    Level.level.lanes
+    Level.lanes Level.level
         |> List.filter (\lane -> lane.name == name)
         |> List.head
         |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }

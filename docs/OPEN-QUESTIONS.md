@@ -17,11 +17,10 @@ entry says what was chosen for now and why.
   unambiguous. Merging lanes would need another way to choose a lane.
 - **Fixed canvas size, 960 × 600 CSS pixels**, and a fixed camera. Resizing
   with the window and moving the camera are open.
-- **Level validity is checked by tests, not by types.** Lanes are made of
-  straight legs, so diagonals can't be written, and the keep is a
-  rectangle. Tests on the one fixed level check the rest: it stays on the
-  board, lanes are contiguous and don't overlap, and towers are off the
-  lanes. If levels ever become loadable, they need a validating constructor.
+- **Level rules are a placeholder set.** `Level.fromDefinition` enforces
+  them (see STATE.md). Lanes must start on the west edge and end next to
+  the keep, and may not share tiles. Open: spawns on other edges, lanes
+  that merge, towers that share a tile with something.
 - **High-DPI screens render at 1× resolution** (slightly blurry). Getting
   `devicePixelRatio` would need a flag passed from JS, and supersampling
   costs fill rate. Deferred until the slice works.

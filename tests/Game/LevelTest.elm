@@ -1,17 +1,27 @@
 module Game.LevelTest exposing (suite)
 
 import Expect
+import Fuzz exposing (Fuzzer)
 import Game.Board as Board exposing (Tile)
-import Game.Level as Level exposing (Lane)
+import Game.Level as Level exposing (Definition, Heading(..), Lane, Problem(..))
 import Test exposing (Test)
+import Test.Distribution
 
 
 suite : Test
 suite =
-    Test.describe "Game.Level (the fixed level definition)"
+    Test.describe "Game.Level"
+        [ theFixedLevel
+        , checkingDefinitions
+        ]
+
+
+theFixedLevel : Test
+theFixedLevel =
+    Test.describe "the fixed level definition"
         [ Test.test "there is at least one lane" <|
             \_ ->
-                List.isEmpty Level.level.lanes
+                List.isEmpty (Level.lanes Level.level)
                     |> Expect.equal False
         , forEachLane "starts on the spawn edge (column 0)" <|
             \lane ->
@@ -22,7 +32,7 @@ suite =
             \lane ->
                 case List.reverse (Level.laneTiles lane) of
                     last :: _ ->
-                        List.any (isNeighbor last) Level.keepTiles
+                        List.any (isNeighbor last) (Level.keepTiles Level.level)
                             |> Expect.equal True
 
                     [] ->
@@ -55,7 +65,7 @@ suite =
                 let
                     all : List Tile
                     all =
-                        List.concatMap Level.laneTiles Level.level.lanes
+                        List.concatMap Level.laneTiles (Level.lanes Level.level)
                 in
                 List.length (unique all)
                     |> Expect.equal (List.length all)
@@ -64,24 +74,24 @@ suite =
                 let
                     blocked : List Tile
                     blocked =
-                        Level.keepTiles ++ List.concatMap Level.laneTiles Level.level.lanes
+                        Level.keepTiles Level.level ++ List.concatMap Level.laneTiles (Level.lanes Level.level)
                 in
-                Level.level.towers
+                Level.towers Level.level
                     |> List.filter (\tower -> not (isOnBoard tower.tile) || List.member tower.tile blocked)
                     |> Expect.equal []
         , Test.test "every lane leg is at least one tile long" <|
             \_ ->
-                Level.level.lanes
+                Level.lanes Level.level
                     |> List.concatMap .legs
                     |> List.filter (\( _, count ) -> count < 1)
                     |> Expect.equal []
         , Test.test "the keep is a non-empty rectangle on the board" <|
             \_ ->
-                ( List.isEmpty Level.keepTiles, List.all isOnBoard Level.keepTiles )
+                ( List.isEmpty (Level.keepTiles Level.level), List.all isOnBoard (Level.keepTiles Level.level) )
                     |> Expect.equal ( False, True )
         , Test.test "keepTiles covers the rectangle between its corners" <|
             \_ ->
-                Level.keepTiles
+                Level.keepTiles Level.level
                     |> Expect.equal [ ( 14, 3 ), ( 14, 4 ), ( 14, 5 ) ]
         , Test.test "laneTiles walks the legs in order" <|
             \_ ->
@@ -89,7 +99,7 @@ suite =
                     |> Expect.equal [ ( 2, 2 ), ( 3, 2 ), ( 4, 2 ), ( 4, 3 ), ( 3, 3 ) ]
         , Test.test "laneAt finds the lane a tile belongs to" <|
             \_ ->
-                Level.level.lanes
+                Level.lanes Level.level
                     |> List.all
                         (\lane ->
                             List.all (\tile -> Level.laneAt Level.level tile == Just lane) (Level.laneTiles lane)
@@ -97,16 +107,110 @@ suite =
                     |> Expect.equal True
         , Test.test "laneAt returns Nothing for a tower tile" <|
             \_ ->
-                Level.level.towers
+                Level.towers Level.level
                     |> List.filterMap (\tower -> Level.laneAt Level.level tower.tile)
                     |> Expect.equal []
         ]
 
 
+checkingDefinitions : Test
+checkingDefinitions =
+    Test.describe "Level.fromDefinition"
+        [ Test.test "accepts the fixed level's own definition" <|
+            \_ ->
+                Level.fromDefinition base
+                    |> Expect.equal (Ok Level.level)
+        , Test.test "accepts a budget of 0 and keep HP of 1 (the smallest allowed)" <|
+            \_ ->
+                Level.fromDefinition { base | budget = 0, keepHp = 1 }
+                    |> Result.map Level.definition
+                    |> Expect.equal (Ok { base | budget = 0, keepHp = 1 })
+        , rejects "a level with no lanes" NoLanes <|
+            { base | lanes = [] }
+        , rejects "two lanes with the same name" (DuplicateLaneName "North") <|
+            { base | lanes = [ north, { south | name = "North" } ] }
+        , rejects "a leg shorter than one tile" (LegShorterThanOneTile "North") <|
+            { base | lanes = [ { north | legs = north.legs ++ [ ( East, 0 ) ] }, south ] }
+        , rejects "a lane that starts off the spawn edge" (LaneDoesNotStartOnSpawnEdge "North") <|
+            { base | lanes = [ { north | start = ( 1, 7 ), legs = [ ( East, 7 ), ( South, 2 ), ( East, 5 ) ] }, south ] }
+        , rejects "a lane that leaves the board" (LaneLeavesBoard "North") <|
+            { base | lanes = [ { north | legs = [ ( North, 2 ), ( East, 8 ), ( South, 4 ), ( East, 5 ) ] }, south ] }
+        , rejects "a lane that crosses itself" (LaneCrossesItself "North") <|
+            { base | lanes = [ { north | legs = [ ( East, 3 ), ( West, 1 ), ( East, 6 ), ( South, 2 ), ( East, 5 ) ] }, south ] }
+        , rejects "a lane that walks into the keep" (LaneEntersKeep "North") <|
+            { base | lanes = [ { north | legs = [ ( East, 8 ), ( South, 2 ), ( East, 6 ) ] }, south ] }
+        , rejects "a lane that stops short of the keep" (LaneDoesNotReachKeep "North") <|
+            { base | lanes = [ { north | legs = [ ( East, 8 ), ( South, 2 ), ( East, 4 ) ] }, south ] }
+        , rejects "two lanes that share a tile" (LanesShareTiles "North" "Copy") <|
+            { base | lanes = [ north, { north | name = "Copy" }, south ] }
+        , rejects "a keep whose corners are the wrong way round" KeepIsEmpty <|
+            { base | keep = { southWest = ( 14, 5 ), northEast = ( 14, 3 ) } }
+        , rejects "a keep that leaves the board" KeepLeavesBoard <|
+            { base | keep = { southWest = ( 14, 3 ), northEast = ( 15, 5 ) } }
+        , rejects "keep HP of 0" KeepHpBelowOne <|
+            { base | keepHp = 0 }
+        , rejects "a negative budget" NegativeBudget <|
+            { base | budget = -1 }
+        , rejects "a tower off the board" (TowerOffBoard ( -1, 0 )) <|
+            { base | towers = base.towers ++ [ { tile = ( -1, 0 ) } ] }
+        , rejects "a tower on a lane" (TowerOnLane ( 4, 7 )) <|
+            { base | towers = base.towers ++ [ { tile = ( 4, 7 ) } ] }
+        , rejects "a tower on the keep" (TowerOnKeep ( 14, 4 )) <|
+            { base | towers = base.towers ++ [ { tile = ( 14, 4 ) } ] }
+        , rejects "two towers on one tile" (TowersShareTile ( 3, 6 )) <|
+            { base | towers = base.towers ++ [ { tile = ( 3, 6 ) } ] }
+        , Test.test "describes problems in plain English, naming the lane or tile" <|
+            \_ ->
+                [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne ]
+                    |> List.map Level.describeProblem
+                    |> Expect.equal
+                        [ "A tower at (4, 7) stands on a lane."
+                        , "Lanes North and Copy share a tile."
+                        , "The keep needs at least 1 HP."
+                        ]
+        , Test.fuzz2 Fuzz.int (Fuzz.listOfLength 6 Fuzz.bool) "withBudget and keepTowers always give a valid level" <|
+            \amount keeps ->
+                let
+                    keptTiles : List Tile
+                    keptTiles =
+                        List.map2 Tuple.pair keeps base.towers
+                            |> List.filter Tuple.first
+                            |> List.map (Tuple.second >> .tile)
+
+                    changed : Level.Level
+                    changed =
+                        Level.level
+                            |> Level.withBudget amount
+                            |> Level.keepTowers (\site -> List.member site.tile keptTiles)
+                in
+                Level.fromDefinition (Level.definition changed)
+                    |> Expect.equal (Ok changed)
+        , Test.fuzzWith { runs = 300, distribution = acceptedAndRejected } definitionFuzzer "accepts exactly the definitions that follow the rules" <|
+            \definition ->
+                isOk (Level.fromDefinition definition)
+                    |> Expect.equal (followsTheRules definition)
+        ]
+
+
+rejects : String -> Problem -> Definition -> Test
+rejects description problem definition =
+    Test.test ("rejects " ++ description) <|
+        \_ ->
+            case Level.fromDefinition definition of
+                Ok _ ->
+                    Expect.fail "accepted it"
+
+                Err found ->
+                    List.member problem found
+                        |> Expect.equal True
+                        |> Expect.onFail
+                            ("rejected it, but without \"" ++ Level.describeProblem problem ++ "\" (found: " ++ String.join " " (List.map Level.describeProblem found) ++ ")")
+
+
 forEachLane : String -> (Lane -> Expect.Expectation) -> Test
 forEachLane description check =
     Test.describe ("every lane " ++ description)
-        (List.map (\lane -> Test.test lane.name (\_ -> check lane)) Level.level.lanes)
+        (List.map (\lane -> Test.test lane.name (\_ -> check lane)) (Level.lanes Level.level))
 
 
 isNeighbor : Tile -> Tile -> Bool
@@ -131,3 +235,197 @@ unique tiles =
         )
         []
         tiles
+
+
+
+-- CHECKING DEFINITIONS
+
+
+base : Definition
+base =
+    Level.definition Level.level
+
+
+north : Lane
+north =
+    laneNamed "North"
+
+
+south : Lane
+south =
+    laneNamed "South"
+
+
+laneNamed : String -> Lane
+laneNamed name =
+    base.lanes
+        |> List.filter (\lane -> lane.name == name)
+        |> List.head
+        |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
+
+
+isOk : Result error value -> Bool
+isOk result =
+    case result of
+        Ok _ ->
+            True
+
+        Err _ ->
+            False
+
+
+{-| The rules a level must follow, written out again here without looking at
+how `fromDefinition` does it.
+-}
+followsTheRules : Definition -> Bool
+followsTheRules definition =
+    let
+        keepArea : List Tile
+        keepArea =
+            List.concatMap
+                (\row ->
+                    List.range (Tuple.first definition.keep.southWest) (Tuple.first definition.keep.northEast)
+                        |> List.map (\column -> ( column, row ))
+                )
+                (List.range (Tuple.second definition.keep.southWest) (Tuple.second definition.keep.northEast))
+
+        laneArea : List Tile
+        laneArea =
+            List.concatMap Level.laneTiles definition.lanes
+
+        towerTiles : List Tile
+        towerTiles =
+            List.map .tile definition.towers
+
+        laneIsGood : Lane -> Bool
+        laneIsGood lane =
+            let
+                tiles : List Tile
+                tiles =
+                    Level.laneTiles lane
+            in
+            List.all (\( _, count ) -> count >= 1) lane.legs
+                && (Tuple.first lane.start == 0)
+                && List.all isOnBoard tiles
+                && (List.length (unique tiles) == List.length tiles)
+                && List.all identity (List.map2 isNeighbor tiles (List.drop 1 tiles))
+                && not (List.any (\tile -> List.member tile keepArea) tiles)
+                && (case List.reverse tiles of
+                        last :: _ ->
+                            List.any (isNeighbor last) keepArea
+
+                        [] ->
+                            False
+                   )
+    in
+    not (List.isEmpty definition.lanes)
+        && (List.length (uniqueStrings (List.map .name definition.lanes)) == List.length definition.lanes)
+        && List.all laneIsGood definition.lanes
+        && (List.length (unique laneArea) == List.length laneArea)
+        && not (List.isEmpty keepArea)
+        && List.all isOnBoard keepArea
+        && (definition.keepHp >= 1)
+        && (definition.budget >= 0)
+        && List.all (\tile -> isOnBoard tile && not (List.member tile laneArea) && not (List.member tile keepArea)) towerTiles
+        && (List.length (unique towerTiles) == List.length towerTiles)
+
+
+uniqueStrings : List String -> List String
+uniqueStrings items =
+    List.foldl
+        (\item acc ->
+            if List.member item acc then
+                acc
+
+            else
+                item :: acc
+        )
+        []
+        items
+
+
+acceptedAndRejected : Test.Distribution Definition
+acceptedAndRejected =
+    Test.expectDistribution
+        [ ( Test.Distribution.atLeast 15, "accepted", Level.fromDefinition >> isOk )
+        , ( Test.Distribution.atLeast 15, "rejected", Level.fromDefinition >> isOk >> not )
+        ]
+
+
+{-| The fixed level with one or two random changes: a tower moved or
+added, the keep moved, a lane redrawn or renamed, or new keep HP or budget.
+Many results are still valid and many aren't.
+-}
+definitionFuzzer : Fuzzer Definition
+definitionFuzzer =
+    Fuzz.listOfLengthBetween 1 2 changeFuzzer
+        |> Fuzz.map (List.foldl (<|) base)
+
+
+changeFuzzer : Fuzzer (Definition -> Definition)
+changeFuzzer =
+    let
+        nearBoard : Fuzzer Tile
+        nearBoard =
+            Fuzz.pair (Fuzz.intRange -1 (Board.columns + 1)) (Fuzz.intRange -1 (Board.rows + 1))
+
+        -- Mostly on the board, sometimes just off it.
+        towerTile : Fuzzer Tile
+        towerTile =
+            Fuzz.frequency
+                [ ( 3, Fuzz.pair (Fuzz.intRange 0 (Board.columns - 1)) (Fuzz.intRange 0 (Board.rows - 1)) )
+                , ( 1, nearBoard )
+                ]
+
+        legFuzzer : Fuzzer ( Heading, Int )
+        legFuzzer =
+            Fuzz.pair (Fuzz.oneOfValues [ North, East, South, West ]) (Fuzz.intRange 0 9)
+
+        mapLane : Int -> (Lane -> Lane) -> Definition -> Definition
+        mapLane index f definition =
+            { definition
+                | lanes =
+                    List.indexedMap
+                        (\i lane ->
+                            if i == index then
+                                f lane
+
+                            else
+                                lane
+                        )
+                        definition.lanes
+            }
+    in
+    Fuzz.frequency
+        [ ( 4
+          , Fuzz.map2
+                (\index tile d ->
+                    { d
+                        | towers =
+                            List.indexedMap
+                                (\i site ->
+                                    if i == index then
+                                        { tile = tile }
+
+                                    else
+                                        site
+                                )
+                                d.towers
+                    }
+                )
+                (Fuzz.intRange 0 5)
+                towerTile
+          )
+        , ( 3, Fuzz.map (\tile d -> { d | towers = d.towers ++ [ { tile = tile } ] }) towerTile )
+        , ( 2, Fuzz.map2 (\sw ne d -> { d | keep = { southWest = sw, northEast = ne } }) nearBoard nearBoard )
+        , ( 1, Fuzz.map (\tile d -> { d | keep = { southWest = tile, northEast = Tuple.mapSecond ((+) 2) tile } }) nearBoard )
+        , ( 2
+          , Fuzz.map3 (\index start legs -> mapLane index (\lane -> { lane | start = start, legs = legs }))
+                (Fuzz.intRange 0 1)
+                nearBoard
+                (Fuzz.listOfLengthBetween 0 4 legFuzzer)
+          )
+        , ( 1, Fuzz.map2 (\index name -> mapLane index (\lane -> { lane | name = name })) (Fuzz.intRange 0 1) (Fuzz.oneOfValues [ "North", "South", "East" ]) )
+        , ( 2, Fuzz.map (\hp d -> { d | keepHp = hp }) (Fuzz.intRange -2 300) )
+        , ( 2, Fuzz.map (\amount d -> { d | budget = amount }) (Fuzz.intRange -5 500) )
+        ]

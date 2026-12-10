@@ -205,7 +205,7 @@ endedIn outcome game =
             Game.assaultUnderWay
                 { fresh
                     | units =
-                        List.take 1 level.lanes
+                        List.take 1 (Level.lanes level)
                             |> List.map (\lane -> { kind = Footman, lane = lane, progress = Level.laneLength lane, hp = 1 })
                 }
                 |> Game.steps 1

@@ -234,7 +234,7 @@ viewHud model =
             [ Html.div [ Html.Attributes.class "group" ]
                 (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton model.selectedUnit) Unit.all)
             , Html.div [ Html.Attributes.class "group" ]
-                (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton model) (Game.level model.game).lanes)
+                (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton model) (Level.lanes (Game.level model.game)))
             ]
         , Html.div [ Html.Attributes.class "row" ]
             [ case Game.status model.game of

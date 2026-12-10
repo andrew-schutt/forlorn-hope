@@ -71,6 +71,14 @@ here. All of them tighten; none removes, narrows or skips anything.
 - **`Game` stores its `Level`,** so tests can run the real rules on a
   modified level, such as one with no towers. `Main` reads lanes from
   `Game.level model.game`, and the renderer draws it.
+- **Levels are opaque and checked when made.** `Level.fromDefinition`
+  returns the level or a list of named problems. The checks that used to be
+  tests on the one fixed level are now rules every level must pass. A fuzz
+  test mutates the fixed level at random and requires `fromDefinition` to
+  agree exactly with an independent statement of the rules, with at least
+  15% of cases accepted and 15% rejected so it can't pass trivially. The old
+  tests on the fixed level were kept. Tests change levels only through
+  `withBudget` and `keepTowers`, which can't make a level invalid.
 - **Board meshes live in the model,** built by `Main.newGameOn` when a
   level starts, instead of being top-level constants. Top-level constants
   could only ever draw one fixed level. They're still built once per level,

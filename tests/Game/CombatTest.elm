@@ -103,7 +103,7 @@ suite =
                     |> Game.startAssault
                     |> Game.towers
                     |> List.map (\tower -> ( tower.tile, tower.cooldown ))
-                    |> Expect.equal (List.map (\site -> ( site.tile, 0 )) Level.level.towers)
+                    |> Expect.equal (List.map (\site -> ( site.tile, 0 )) (Level.towers Level.level))
         ]
 
 
@@ -115,12 +115,7 @@ suite =
 -}
 oneTower : Level
 oneTower =
-    let
-        base : Level
-        base =
-            Level.level
-    in
-    { base | towers = [ { tile = ( 3, 6 ) } ] }
+    Level.keepTowers (\site -> site.tile == ( 3, 6 )) Level.level
 
 
 {-| The given units on the North lane, facing the one tower (ready to fire),
@@ -140,7 +135,7 @@ duelSetup : Game.Setup
 duelSetup =
     { level = oneTower
     , seed = Random.initialSeed 42
-    , budget = oneTower.budget
+    , budget = Level.budget oneTower
     , keepHp = 100
     , units = []
     , waiting = []
@@ -170,7 +165,7 @@ oldShot =
 
 north : Lane
 north =
-    Level.level.lanes
+    Level.lanes Level.level
         |> List.filter (\lane -> lane.name == "North")
         |> List.head
         |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
