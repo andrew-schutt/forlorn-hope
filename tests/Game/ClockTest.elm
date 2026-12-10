@@ -59,7 +59,7 @@ suite =
                             ]
             ]
         , Test.describe "Clock (running or paused)"
-            [ Test.fuzz Fuzz.niceFloat "a paused clock runs no ticks, whatever the frame delta" <|
+            [ Test.fuzz Fuzz.float "a paused clock runs no ticks, whatever the frame delta (including NaN and infinities)" <|
                 \delta ->
                     Clock.start
                         |> Clock.pause

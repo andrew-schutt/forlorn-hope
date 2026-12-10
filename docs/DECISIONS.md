@@ -19,7 +19,7 @@ here. All of them tighten; none removes, narrows or skips anything.
 | 2026-12-09 | `npm run check` also runs the review rule's tests and `vite build` | The rule needs its own tests to be trusted, and the dev-server build can break without `elm make` noticing. Step 0 review | `6e774a3` |
 | 2026-12-09 | Deleted `tests/SmokeTest.elm` (2 + 2 == 4) | A toolchain placeholder from Step 0. You chose to delete it once real game tests existed | `d748cf3` |
 | 2026-12-10 | Widened `NoRenderingInGame` to `Svg`, `VirtualDom` and `Math` (linear-algebra) | Other ways to reach rendering from `Game.*`. Step 2 review | `65aec3a` |
-| 2026-12-10 | `npm run check` also runs `tools/check.sh` | Keeps `tools/` from rotting: the balance report must compile and run, and the browser scripts must parse. The browser scripts aren't run, because they need Chrome and a dev server | the commit adding `tools/check.sh` |
+| 2026-12-10 | `npm run check` also runs `tools/check.sh` | Keeps `tools/` from rotting: the balance report must compile and run, and the browser scripts must parse. The browser scripts aren't run, because they need Chrome and a dev server | `c6419f8` |
 
 ## Where the project departs from the seed
 
@@ -77,8 +77,10 @@ here. All of them tighten; none removes, narrows or skips anything.
   test mutates the fixed level at random and requires `fromDefinition` to
   agree exactly with an independent statement of the rules, with at least
   15% of cases accepted and 15% rejected so it can't pass trivially. The old
-  tests on the fixed level were kept. Tests change levels only through
-  `withBudget` and `keepTowers`, which can't make a level invalid.
+  tests on the fixed level were kept. Tests change built-in levels only
+  through `withBudget` and `keepTowers`, which can't make a level invalid;
+  tests that need other shapes build a `Definition` and pass it to
+  `fromDefinition`.
 - **Each level sets its board size,** and the camera frames it. The camera
   keeps the hand-tuned 15 × 9 view, pulled back 10%, and scales its
   distance by whichever side of the board needs more room. Picking tests

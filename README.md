@@ -75,9 +75,12 @@ the JavaScript side stays a one-line `Elm.Main.init` (see `main.js`).
 - `src/FrameReadout.elm` — the HUD's frame-time readout.
 - `src/Main.elm` — wires it together: model, messages, HUD, subscriptions.
 - `tests/` — `elm-test` unit and fuzz tests, plus `elm-program-test` tests
-  that drive `Main` through its HUD and mouse events.
+  that drive `Main` through its HUD and mouse events. `tests/Support/` holds
+  helpers shared by tests and the balance report (`Siege` plays whole
+  games).
 - `review/` — the pinned `elm-review` configuration, plus the project rule
   and its tests.
+- `docs/ROADMAP.md` — the phased plan for what to build next.
 - `docs/STATE.md` — plain-English guide to the state and messages.
 - `docs/OPEN-QUESTIONS.md` — design decisions deferred or filled with a
   placeholder.

@@ -177,7 +177,7 @@ type Phase                     -- internal, not exported
 | `status` | `Planning`, `Assault` or `Over Victory` / `Over Defeat`. A plain union with no data inside (like `"planning" \| "assault" \| { over: "victory" \| "defeat" }`), so nothing can be built from it |
 | `level`, `budget`, `seed` | the fields of the same name |
 | `keepHp` | the level's value while planning, the battle's afterwards |
-| `units`, `towers`, `shots` | what's on the field; empty lists while planning |
+| `units`, `towers`, `shots` | what's on the field; empty lists while planning. After the end, `shots` still returns the last tick's bolts; the view chooses not to draw them |
 | `waiting` | orders paid for but not on the field yet: all orders while planning, then those still waiting for their lane |
 
 ### Changing a game
@@ -263,11 +263,16 @@ Each broken rule is reported as a `Problem`, naming the lane or tile, for
 example `TowerOnLane ( 4, 7 )` or `LaneDoesNotReachKeep "North"`. `Level.describeProblem` turns one into a sentence, such as "A tower
 at (4, 7) stands on a lane."
 
-`Level.level` is today's only level. It is written as a `Definition` inside
-`Game.Level`, and a test checks that `fromDefinition` accepts it.
+`Level.level` is today's only level, and `Level.all` lists every built-in
+level. Built-in levels are written with the private constructor directly,
+not through `fromDefinition`; a test checks that every level in `Level.all`
+would pass it.
 
-Reading a level: `definition`, `size`, `lanes`, `keep`, `keepHp`, `budget`, `towers`,
-`keepTiles`, `laneAt`. Two changes can't make a level invalid, so they're
+Reading a level: `definition`, `size`, `lanes`, `keep`, `keepHp`, `budget`,
+`towers`, `keepTiles`, `laneAt`. Lane geometry: `laneTiles` (the tiles a lane
+covers, in walking order), `laneLength`, and `pointOnLane` (the point a
+given distance along it). `describeProblem` turns a `Problem` into a
+sentence. Two changes can't make a level invalid, so they're
 offered for tests and later for level variants: `withBudget` (a negative
 amount becomes 0) and `keepTowers` (keep only the towers that pass a test).
 

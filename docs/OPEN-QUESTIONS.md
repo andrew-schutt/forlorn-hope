@@ -122,6 +122,14 @@ entry says what was chosen for now and why.
   become a computed type that units and orders carry, a sizable refactor,
   so it waits until a measurement says it's needed. Re-measure when Phases
   4–5 add per-tick work.
+- **Lanes are identified by their whole record** (`{ name, start, legs }`).
+  `DeployToLane`, orders and units each carry a copy, and `Game.deploy`
+  checks it with `List.member`. Lane names are now unique (the level
+  rules), so a name would be a safe key. Revisit together with
+  precomputing lane paths, which needs the same change.
+- **Some list building is quadratic** (appending one item at a time in
+  `deploy`, `spawnWaiting`, `fireTowers`, and the duplicate check in level
+  validation). Harmless at today's sizes; the field is capped at 200 units.
 - **The subscription wiring itself is not tested.** elm-program-test can
   only simulate port subscriptions, not `Browser.Events`. The *decision*
   (`Main.wantsAnimationFrames`) and every message handler are tested. The

@@ -121,6 +121,12 @@ checkingDefinitions =
             \_ ->
                 Level.fromDefinition base
                     |> Expect.equal (Ok Level.level)
+        , Test.test "every built-in level passes fromDefinition, and today's level is one of them" <|
+            \_ ->
+                ( Level.all |> List.filter (\builtIn -> Level.fromDefinition (Level.definition builtIn) /= Ok builtIn) |> List.length
+                , List.member Level.level Level.all
+                )
+                    |> Expect.equal ( 0, True )
         , Test.test "accepts a budget of 0 and keep HP of 1 (the smallest allowed)" <|
             \_ ->
                 Level.fromDefinition { base | budget = 0, keepHp = 1 }

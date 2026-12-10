@@ -6,6 +6,7 @@ module Game.Level exposing
     , Level
     , Problem(..)
     , TowerSite
+    , all
     , budget
     , definition
     , describeProblem
@@ -126,8 +127,17 @@ type Problem
 -- THE LEVEL
 
 
-{-| Today's only level: two lanes, North and South, six towers. A test
-checks that it passes `fromDefinition`.
+{-| Every level built into the game. Built-in levels are written with the
+`Level` constructor directly, not through `fromDefinition`, so a test checks
+that each one in this list would pass it. Add new built-in levels here.
+-}
+all : List Level
+all =
+    [ level ]
+
+
+{-| Today's only level: two lanes, North and South, six towers. It is in
+`all`, so a test checks that it passes `fromDefinition`.
 -}
 level : Level
 level =
