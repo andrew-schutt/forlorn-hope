@@ -1,0 +1,78 @@
+# Forlorn Hope
+
+A browser-based 3D low-poly reverse tower defense game in Elm 0.19.3 with
+elm-3d-scene. The player commands the siege; the computer holds the towers.
+The first vertical slice (Steps 0–6 of the seed) is done.
+
+## Read first
+
+- `docs/SEED.md`: the owner's original brief. Its hard rules and
+  architecture still apply. Don't edit it.
+- `docs/DECISIONS.md`: what was decided since, and why, including every
+  check change the owner approved. Add an entry for any choice that would
+  surprise a reader of the seed.
+- `docs/STATE.md`: the `Model`, `Msg` and game state in plain English, for
+  a TypeScript reader. Update it in the same commit whenever those types
+  change.
+- `docs/OPEN-QUESTIONS.md`: design placeholders and deferred engineering
+  items.
+- `README.md`: commands and layout. `tools/README.md`: verification scripts.
+
+## About the owner
+
+The owner is an experienced TypeScript/XP/TDD engineer who doesn't read Elm.
+They judge progress by playing the game and by reading the docs and the
+independent reviews. Write reports and docs in plain English, and say plainly
+what was verified and how.
+
+## Hard rules (from the seed)
+
+1. Never hand-edit `elm.json` or `review/elm.json`. Use `elm install`, or
+   `npx elm-test install` for test dependencies.
+2. Don't guess package APIs. Read the docs and source in
+   `~/.elm/0.19.3/packages/<author>/<package>/<version>/`.
+3. Elm 0.19 syntax only. Custom types can't be `Dict` keys.
+4. Done means `npm run check` passes. It runs compile `--optimize`,
+   elm-test, elm-review, elm-format, the review-rule tests, `vite build`
+   and `tools/check.sh`.
+5. No ports without stopping to explain why first. No `Debug.*` in commits.
+6. **Never weaken a check without the owner's approval.** That covers
+   removing or narrowing review rules, ignore/suppression entries, deleting,
+   skipping or loosening tests or fuzzers, and changing the check commands.
+   If a test's expected behavior changes because the design changed, say so
+   in the commit message and the report. Record approved check changes in
+   `docs/DECISIONS.md`.
+7. TDD: write the test, watch it fail, then implement. Use fuzz tests for
+   invariants. elm-program-test is for HUD flows only.
+8. Keep the split: `Game.*` is pure (enforced by the `NoRenderingInGame`
+   review rule), `Render.*` has no game rules, and `Main` wires them
+   together.
+9. Commit after each green step. Commit messages end with the
+   Co-Authored-By line.
+10. Independent reviews: at the milestones the owner names, start a fresh
+    sub-agent with the verbatim review prompt in `docs/SEED.md`. It writes
+    `docs/reviews/<date>-<step>.md`. Address every finding, and don't edit
+    the review file.
+
+## Working notes
+
+- Break the code on purpose to confirm important tests fail. This has
+  already caught tests that passed for the wrong reason.
+- `Fuzz.float` produces NaN and ±Infinity; `Fuzz.niceFloat` doesn't.
+- elm-program-test can't simulate `Browser.Events` subscriptions (only
+  ports), and `Test.Html` can't see the WebGL canvas. Test the pure decision
+  (`Main.wantsAnimationFrames`) and check the wiring by playing.
+- A failing event decoder is an error in elm-program-test, so off-lane
+  clicks are tested in `LevelTest` and `PickingTest` instead.
+- Write phantom types as `type X = X Never`; `NoUnused` flags `type X = X`.
+- elm-format reformats code, so scripted string replacements can silently
+  miss afterwards. Prefer direct edits, and assert that each replacement
+  matched.
+- Headless Chrome for checking the real game: `tools/browser/` (needs
+  `npm run dev`). `GL=--use-angle=metal` uses the real GPU; the default
+  software renderer is slower. `tools/browser/stress.sh` runs the 200-unit
+  performance check.
+- Balance: `tools/balance/run.sh` (about 15 s, 50 seeds).
+- Rastro, the owner's analytics tool, comes later. Don't build it until
+  asked. Keep HUD controls as real `<button>`s and `Msg` names
+  intent-shaped.
