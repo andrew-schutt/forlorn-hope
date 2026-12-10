@@ -2,7 +2,10 @@
 
 A browser-based 3D low-poly reverse tower defense game in Elm 0.19.3 with
 elm-3d-scene. The player commands the siege; the computer holds the towers.
-The first vertical slice (Steps 0–6 of the seed) is done.
+The first vertical slice (Steps 0–6 of the seed) and roadmap Phases 1–3
+(foundations, a five-level campaign, siege mechanics) are done, reviewed,
+merged and pushed. Phase 4 (new attackers) is next: start with "Before
+starting Phase 4" in `docs/ROADMAP.md`.
 
 ## Read first
 
@@ -78,6 +81,17 @@ what was verified and how.
   software renderer is slower. `tools/browser/stress.sh` runs the 200-unit
   performance check.
 - Balance: `tools/balance/run.sh` (about 65 s, 50 seeds, every level).
+- A par-army test that only checks win or lose can hide a level that
+  doesn't teach its lesson (Phase 3: footmen broke a gate "they couldn't
+  break" and lost only at the keep). When a level exists to show a
+  mechanic, test the mechanic too.
+- Commit messages must name every test that changed, including ones made
+  stronger, and must not say a test "checks the same thing" unless it
+  does. This slipped twice in Phase 3 and the review caught it.
+- Phases start by putting the roadmap's design questions to the owner,
+  and end with the independent review: the seed's prompt verbatim, plus
+  only where to find things (folder, branch, date, step name, the commit
+  the last review ended at).
 - Rastro, the owner's analytics tool, comes later. Don't build it until
   asked. Keep HUD controls as real `<button>`s and `Msg` names
   intent-shaped.

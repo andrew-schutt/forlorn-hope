@@ -12,14 +12,17 @@ This is a plan, not a contract. When a phase starts, its design questions
 
 ## The order, and why
 
-| Phase | What you can play at the end | Review |
-| --- | --- | --- |
-| 1. Foundations | The same game, but levels, towers and units are data the code reads, not values it hard-codes | yes |
-| 2. Levels | A short campaign of 3–4 levels with a level-select screen, using today's units and tower | yes |
-| 3. Siege mechanics | Towers that can be damaged and destroyed, and gates that block a lane | yes |
-| 4. New attackers | 3–4 new units, each with a level that teaches it | yes |
-| 5. New defenders | 3–4 new tower and trap types, each with a level that teaches it | yes |
-| 6. Ideas menu | Pick from the list; each item is small and stands alone | per item |
+| Phase | What you can play at the end | Review | Status |
+| --- | --- | --- | --- |
+| 1. Foundations | The same game, but levels, towers and units are data the code reads, not values it hard-codes | yes | **Done** (merged `40bef39`; review `reviews/2026-12-10-phase1-foundations.md`) |
+| 2. Levels | A short campaign of 3–4 levels with a level-select screen, using today's units and tower | yes | **Done** (merged `6278998`; review `reviews/2026-12-10-phase2-levels.md`) |
+| 3. Siege mechanics | Towers that can be damaged and destroyed, and gates that block a lane | yes | **Done** (merged `70d628e`, pushed; review `reviews/2026-12-10-phase3-siege.md`) |
+| 4. New attackers | 3–4 new units, each with a level that teaches it | yes | **Next** |
+| 5. New defenders | 3–4 new tower and trap types, each with a level that teaches it | yes | |
+| 6. Ideas menu | Pick from the list; each item is small and stands alone | per item | |
+
+Every review's findings were addressed in the commit that added the review
+file; what was deliberately left for later is in `OPEN-QUESTIONS.md`.
 
 Levels come before new units because new pieces need places to matter. A
 ram is only interesting on a level where a footman rush fails. Phase 3 sits
@@ -33,6 +36,8 @@ step (stats, behavior, mesh, HUD button, teaching level, tests).
 ---
 
 ## Phase 1: Foundations
+
+*Done 2026-12-10. Item 6 was deferred after measuring (see below).*
 
 Pay off the deferred items in `OPEN-QUESTIONS.md` that would otherwise make
 every later phase harder. No new gameplay.
@@ -69,6 +74,10 @@ board size.
 
 ## Phase 2: Levels
 
+*Done 2026-12-10: five items built, plus "Back to levels", "Next level"
+and a stalled-assault message from the review. The campaign is now five
+levels (Phase 3 added The Gatehouse).*
+
 1. **A list of levels and a level-select screen.** Plain HTML buttons, one
    per level, with locked levels shown but disabled. `Msg` names like
    `ChooseLevel` and `ReturnToLevelSelect`.
@@ -99,25 +108,36 @@ saving (no port), no score, and strict order. See DECISIONS.*
 
 ## Phase 3: Siege mechanics
 
+*Done 2026-12-10, merged and pushed.*
+
 The step that makes it a *siege* rather than a march past towers.
 
 1. **Towers have HP and can be destroyed.** A destroyed tower stops
    firing and is drawn as rubble. Nothing in today's game damages towers
-   yet, so this ships together with:
+   yet, so this ships together with: *Done: `TowerCondition = Standing
+   { hp, cooldown } | Destroyed`, archer tower 100 HP. As the owner chose,
+   nothing damages towers yet; tests use the fixture `Game.setTowerHp`.*
 2. **Gates.** A level can put a gate on a lane tile. Units stop at a gate
    and attack it; nobody passes until it falls. Rams deal heavy damage to
-   gates. This finally gives the ram a job that footmen can't do.
+   gates. This finally gives the ram a job that footmen can't do. *Done:
+   footman 2 and ram 30 gate damage a second; gates must stand two or more
+   tiles from their lane's spawn.*
 3. **Units that stop.** Today units only walk. Units that halt (at a gate,
    later to attack a tower) need a state (`Walking | Attacking target`)
-   rather than a flag. `progress` still never decreases.
+   rather than a flag. `progress` still never decreases. *Done:
+   `UnitAction = Walking | Attacking { gate, cooldown }`.*
 4. **A level that needs a ram:** a gated lane under light fire. *Built as
-   "The Gatehouse", level 5.*
+   "The Gatehouse", level 5 (retuned after the review so footmen really
+   can't break the gate).*
 
 New invariants to fuzz: tower and gate HP never go negative; a destroyed
-tower never fires; no unit's progress passes an intact gate.
+tower never fires; no unit's progress passes an intact gate. *All fuzzed,
+in `tests/Game/TowerHpTest.elm` and `tests/Game/GateTest.elm`, plus
+"progress never decreases" on a gated level.*
 
 Design question: does a unit that reaches the keep still vanish, or stay
-and keep attacking? (Today it hits once and disappears.)
+and keep attacking? (Today it hits once and disappears.) *Answered on
+2026-12-10: it still hits once and vanishes. See DECISIONS.*
 
 ## Phase 4: New attackers
 
@@ -139,6 +159,61 @@ never exceeds max).
 
 The HUD unit picker will need to grow: probably a row of buttons showing
 cost and a one-line description, filtered to the units the level allows.
+*(The filtering already exists: each level lists its units, and the HUD
+shows only those. The cost is on each button; a description isn't.)*
+
+### Before starting Phase 4
+
+What exists now that each new unit plugs into (read the code to confirm;
+`docs/STATE.md` describes it):
+
+- **A unit kind** is a case of `UnitKind` in `src/Game/Unit.elm`, with a
+  `stats` record: name, cost, max HP, speed, keep damage, **gate damage**
+  and **ticks between gate hits**. A test requires every kind to do at
+  least 1 gate damage, or it would stand at a gate forever.
+- **Units already stop and attack**: `UnitAction = Walking | Attacking
+  { gate, cooldown }`. The sapper ("stops beside a tower") needs a second
+  kind of target, so this type grows; the gate rules
+  (`Game.moveUnits`, `Game.attackGates`) are the pattern to follow.
+- **Towers have HP but nothing damages them yet.** Real tower damage (sapper,
+  catapult) must be its own function in `Game`. **Don't reuse the test
+  fixture `Game.setTowerHp`**: it can bring a destroyed tower back, which
+  the real rules must never do. Then add the roadmap's invariant: a
+  destroyed tower stays destroyed. The archer tower's 100 HP is a
+  placeholder waiting for its first attacker.
+- **Targeting** is `Game.nearestTarget` (nearest unit in range, ties to
+  the lowest id). The shieldbearer's taunt changes it; Phase 5 plans to
+  make targeting a per-tower-kind rule, so keep the change small and
+  tested in isolation.
+- **Levels** list the units they offer (`Level.units`), and the campaign is
+  `Level.all` (five levels today). A new level needs: an entry in
+  `Level.all`, an entry in the par-army list in
+  `tests/Game/ParArmyTest.elm` (a test fails if a level is missing), an
+  entry in `tools/balance/BalanceReport.elm`, and, if the level's point
+  is a mechanic, a test that the mechanic happens (see The Gatehouse's
+  "the gate still stands" test). Prototype layouts against the balance
+  tool before writing them in.
+- **Kill Zone** was meant to teach "rams soak fire"; with only footmen and
+  rams that couldn't be built (see DECISIONS). The scout or the
+  shieldbearer may make a true "soak" level possible.
+- **Each new mesh**: rerun `tools/browser/stress.sh` and record the result.
+  Re-measure whether lane paths need precomputing once new units add
+  per-tick work (OPEN-QUESTIONS, engineering items).
+- **Phase 3 review notes left for later** are in `OPEN-QUESTIONS.md`
+  ("Notes for later, from the Phase 3 review"): gate labels in the HUD,
+  units bunched on one spot at a gate, and `Game.towers` being empty
+  while planning.
+
+Design questions to put to the owner at the start of Phase 4:
+
+- Which 3–4 of the five units, and in what order? (The suggested order is
+  above.)
+- Does a sapper also attack gates, or only towers? Can a catapult hit
+  gates?
+- Do new units appear on the existing five levels, or only on new levels
+  from here on? (Each level lists its units, so either works.)
+- Does each new unit get a new teaching level appended to the campaign,
+  making it about nine levels long?
 
 ## Phase 5: New defenders
 

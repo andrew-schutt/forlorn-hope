@@ -268,3 +268,9 @@ These come from running the real game, with the scripts in `tools/`.
   rubble meshes: 16.7 ms average, 19 ms worst. (The stress level has no
   gates; each gate is three more blocks, so even a few would not matter.)
 - **A full game can be won through the UI** (`tools/browser/scenarios/victory.js`).
+  Since Phase 2 the scenario plays the campaign from the start: it wins
+  The Approach, follows "Next level", and wins Two Roads.
+- **Phase 2 and 3 screens were checked by eye** in headless Chrome: the
+  list of levels, each new level's board, the "units are spent" message,
+  rubble (with towers destroyed by a temporary edit), and The Gatehouse
+  won by its par army with its gate drawn shorter as it took damage.
