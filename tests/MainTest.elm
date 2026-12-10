@@ -6,6 +6,7 @@ import FrameReadout
 import Game
 import Game.Clock as Clock
 import Game.Level as Level
+import Game.Unit exposing (UnitKind(..))
 import Json.Decode as Decode
 import Main exposing (Msg(..))
 import Test exposing (Test)
@@ -30,6 +31,16 @@ suite =
                 [ "f", "F", "x", "Enter" ]
                     |> List.map (\key -> Decode.decodeString Main.keyDecoder ("{\"key\":\"" ++ key ++ "\"}") |> Result.toMaybe)
                     |> Expect.equal [ Just ToggleFrameTimeReadout, Just ToggleFrameTimeReadout, Nothing, Nothing ]
+        , Test.test "F with Ctrl, Cmd or Alt (e.g. the browser's Find), or auto-repeat from a held key, means nothing" <|
+            \_ ->
+                [ "ctrlKey", "metaKey", "altKey", "repeat" ]
+                    |> List.map (\modifier -> Decode.decodeString Main.keyDecoder ("{\"key\":\"f\",\"" ++ modifier ++ "\":true}") |> Result.toMaybe)
+                    |> Expect.equal [ Nothing, Nothing, Nothing, Nothing ]
+        , Test.test "a real key event with all modifier flags false still toggles" <|
+            \_ ->
+                Decode.decodeString Main.keyDecoder "{\"key\":\"f\",\"ctrlKey\":false,\"metaKey\":false,\"altKey\":false,\"repeat\":false}"
+                    |> Result.toMaybe
+                    |> Expect.equal (Just ToggleFrameTimeReadout)
         , Test.test "ToggleFrameTimeReadout shows the readout" <|
             \_ ->
                 let
@@ -49,6 +60,55 @@ suite =
                 in
                 FrameReadout.sampleCount afterFrame.frameReadout
                     |> Expect.equal 1
+        , Test.describe "when animation frames are subscribed to (Main.wantsAnimationFrames)"
+            [ Test.test "not while planning (nothing moves)" <|
+                \_ ->
+                    Main.wantsAnimationFrames initial |> Expect.equal False
+            , Test.test "during the assault" <|
+                \_ ->
+                    Main.wantsAnimationFrames assaultUnderWay |> Expect.equal True
+            , Test.test "not while the assault is paused because the tab was hidden" <|
+                \_ ->
+                    Main.update (TabVisibilityChanged Hidden) assaultUnderWay
+                        |> Tuple.first
+                        |> Main.wantsAnimationFrames
+                        |> Expect.equal False
+            , Test.test "again after Resume" <|
+                \_ ->
+                    assaultUnderWay
+                        |> Main.update (TabVisibilityChanged Hidden)
+                        |> Tuple.first
+                        |> Main.update ResumeGame
+                        |> Tuple.first
+                        |> Main.wantsAnimationFrames
+                        |> Expect.equal True
+            , Test.test "while planning, if the frame-time readout is shown" <|
+                \_ ->
+                    Main.update ToggleFrameTimeReadout initial
+                        |> Tuple.first
+                        |> Main.wantsAnimationFrames
+                        |> Expect.equal True
+            , Test.test "not after the game is over" <|
+                \_ ->
+                    let
+                        game : Game.Game
+                        game =
+                            assaultUnderWay.game
+
+                        -- No money left: once the two footmen are gone, it's a defeat.
+                        ended : Game.Game
+                        ended =
+                            Game.steps 20000 { game | budget = 0 }
+                    in
+                    ( Game.keepHp ended > 0 && not (Game.canDeploy Footman ended), Main.wantsAnimationFrames { assaultUnderWay | game = ended } )
+                        |> Expect.equal ( True, False )
+            ]
+        , Test.test "hiding the tab while planning does not pause (nothing is moving)" <|
+            \_ ->
+                Main.update (TabVisibilityChanged Hidden) initial
+                    |> Tuple.first
+                    |> Main.wantsAnimationFrames
+                    |> Expect.equal (Main.wantsAnimationFrames initial)
         , Test.test "while the tab is hidden, frames don't advance the game" <|
             \_ ->
                 let
@@ -63,12 +123,13 @@ suite =
         ]
 
 
+initial : Main.Model
+initial =
+    Main.init () |> Tuple.first
+
+
 assaultUnderWay : Main.Model
 assaultUnderWay =
-    let
-        ( initial, _ ) =
-            Main.init ()
-    in
     List.foldl (\msg model -> Main.update msg model |> Tuple.first)
         initial
         (List.map DeployToLane Level.level.lanes ++ [ StartAssault, FrameElapsed 50 ])

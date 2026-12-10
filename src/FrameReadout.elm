@@ -1,4 +1,4 @@
-module FrameReadout exposing (FrameReadout, hidden, record, sampleCount, summary, toggle)
+module FrameReadout exposing (FrameReadout, hidden, isShown, record, sampleCount, summary, toggle)
 
 {-| The HUD's frame-time readout, toggled with the F key.
 
@@ -33,7 +33,9 @@ toggle readout =
             ReadoutHidden
 
 
-{-| Record one frame's delta in milliseconds (newest first).
+{-| Record one frame's delta in milliseconds (newest first). Values that
+aren't a real frame time (zero, negative, NaN, infinite) are ignored, so the
+summary can never show "Infinity" or "NaN".
 -}
 record : Float -> FrameReadout -> FrameReadout
 record deltaMs readout =
@@ -42,7 +44,16 @@ record deltaMs readout =
             ReadoutHidden
 
         ReadoutShown samples ->
-            ReadoutShown (List.take maxSamples (deltaMs :: samples))
+            if deltaMs > 0 && not (isInfinite deltaMs) then
+                ReadoutShown (List.take maxSamples (deltaMs :: samples))
+
+            else
+                readout
+
+
+isShown : FrameReadout -> Bool
+isShown readout =
+    readout /= ReadoutHidden
 
 
 sampleCount : FrameReadout -> Int

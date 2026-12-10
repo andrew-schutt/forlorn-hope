@@ -20,12 +20,12 @@ suite =
                     Clock.accumulate 0 10000
                         |> .accumulator
                         |> Expect.lessThan Clock.tickMs
-            , Test.fuzz2 accumulatorFuzzer Fuzz.float "for any frame delta (even NaN or infinite), ticks stay within 0..cap" <|
+            , Test.fuzz2 Fuzz.float Fuzz.float "for any carried time and frame delta (even NaN or infinite), ticks stay within 0..cap" <|
                 \accumulator delta ->
                     Clock.accumulate accumulator delta
                         |> .ticks
                         |> Expect.all [ Expect.atLeast 0, Expect.atMost Clock.maxTicksPerFrame ]
-            , Test.fuzz2 accumulatorFuzzer Fuzz.float "for any frame delta (even NaN or infinite), the leftover stays in [0, one tick)" <|
+            , Test.fuzz2 Fuzz.float Fuzz.float "for any carried time and frame delta (even NaN or infinite), the leftover stays in [0, one tick)" <|
                 \accumulator delta ->
                     Clock.accumulate accumulator delta
                         |> .accumulator
@@ -86,11 +86,6 @@ suite =
                         |> Expect.equal ( False, True )
             ]
         ]
-
-
-accumulatorFuzzer : Fuzz.Fuzzer Float
-accumulatorFuzzer =
-    Fuzz.floatRange 0 (Clock.tickMs * 0.999)
 
 
 totalTicks : List Float -> Int

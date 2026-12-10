@@ -42,8 +42,9 @@ entry says what was chosen for now and why.
   stay to keep attacking.
 - **Simulation runs at 60 ticks per second** (fixed timestep), capped at 5
   ticks per frame.
-- **Pause:** hiding the tab pauses the game, and the player must click
-  "Resume". There is no manual pause button yet.
+- **Pause:** hiding the tab during the assault pauses it, and the player
+  must click "Resume". While planning or after the end, hiding the tab
+  does nothing. There is no manual pause button yet.
 
 ## Towers
 
@@ -84,3 +85,29 @@ entry says what was chosen for now and why.
   reach 200 units (the budget buys at most 20). The stress settings were not
   committed. Making this a dev-only mode is open.
 - **No manual pause button**, no menus, no settings, no sound.
+
+## Engineering items deferred from the final review
+
+- **`Phase` and `Battle` are fully exported.** The constructors let tests
+  build exact situations, such as one tower next to one unit. They also let
+  any module build inconsistent states, such as `Over Victory` with keep HP
+  left. Only tests do this today; `Main` only reads. Making `Phase` opaque
+  needs a test-fixture API in `Game`. That is worth doing before the state
+  grows.
+- **The renderer draws the fixed `Level.level`**, while `Main` and the
+  simulation use `game.level`. They are always the same level today. If
+  levels become data, build the board meshes at init and keep them in the
+  model.
+- **The keep and the towers are about 20 separate draw calls.** elm-3d-scene
+  reuses one shared mesh per primitive, so it's cheap. The worst case is
+  about 80 draw calls, and the 200-unit stress test held 60 fps. Merging
+  them into one mesh per material is easy if it's ever needed.
+- **No render interpolation.** The simulation runs at a fixed 60 Hz and the
+  view shows the latest tick, so motion can judder on 120 Hz displays.
+- **Lane paths are recomputed on demand** (a few hundred times per tick
+  with many units). This is not measurable at current sizes; precompute
+  them if profiling ever says so.
+- **The subscription wiring itself is not tested.** elm-program-test can
+  only simulate port subscriptions, not `Browser.Events`. The *decision*
+  (`Main.wantsAnimationFrames`) and every message handler are tested. The
+  single line that connects them to `Browser.Events` is checked by playing.

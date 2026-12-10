@@ -1,4 +1,4 @@
-module Main exposing (Model, Msg(..), init, keyDecoder, main, update, view)
+module Main exposing (Model, Msg(..), init, keyDecoder, main, update, view, wantsAnimationFrames)
 
 import Angle
 import Browser
@@ -9,7 +9,7 @@ import FrameReadout exposing (FrameReadout)
 import Game exposing (Game, Outcome(..), Phase(..))
 import Game.Board exposing (Tile)
 import Game.Clock as Clock exposing (Clock)
-import Game.Level as Level exposing (Lane)
+import Game.Level as Level exposing (Lane, Level)
 import Game.Unit as Unit exposing (UnitKind(..))
 import Game.World exposing (WorldCoordinates)
 import Html exposing (Html)
@@ -107,7 +107,14 @@ update msg model =
             )
 
         TabVisibilityChanged Hidden ->
-            ( { model | clock = Clock.pause model.clock }, Cmd.none )
+            case model.game.phase of
+                Assault _ ->
+                    ( { model | clock = Clock.pause model.clock }, Cmd.none )
+
+                _ ->
+                    -- Nothing is moving while planning or after the end, so
+                    -- there is nothing to protect by pausing.
+                    ( model, Cmd.none )
 
         TabVisibilityChanged Visible ->
             ( model, Cmd.none )
@@ -122,28 +129,63 @@ subscriptions model =
     Sub.batch
         [ Browser.Events.onVisibilityChange TabVisibilityChanged
         , Browser.Events.onKeyDown keyDecoder
-        , if Clock.isPaused model.clock then
-            Sub.none
+        , if wantsAnimationFrames model then
+            Browser.Events.onAnimationFrameDelta FrameElapsed
 
           else
-            Browser.Events.onAnimationFrameDelta FrameElapsed
+            Sub.none
         ]
 
 
-{-| Keyboard shortcuts: F toggles the frame-time readout. Other keys produce
-no message.
+{-| Animation frames drive the simulation and the frame-time readout. They are
+only needed while the assault runs or the readout is shown, and never while
+paused; otherwise the app doesn't redraw every frame.
+-}
+wantsAnimationFrames : Model -> Bool
+wantsAnimationFrames model =
+    let
+        assaultRunning : Bool
+        assaultRunning =
+            case model.game.phase of
+                Assault _ ->
+                    True
+
+                _ ->
+                    False
+    in
+    not (Clock.isPaused model.clock) && (assaultRunning || FrameReadout.isShown model.frameReadout)
+
+
+{-| Keyboard shortcuts: F toggles the frame-time readout. Other keys, F with
+Ctrl/Cmd/Alt (so the browser's Find still works), and auto-repeat from a held
+key produce no message.
 -}
 keyDecoder : Decoder Msg
 keyDecoder =
-    Decode.field "key" Decode.string
+    Decode.map5
+        (\key ctrl meta alt repeat ->
+            String.toLower key == "f" && not (ctrl || meta || alt || repeat)
+        )
+        (Decode.field "key" Decode.string)
+        (flag "ctrlKey")
+        (flag "metaKey")
+        (flag "altKey")
+        (flag "repeat")
         |> Decode.andThen
-            (\key ->
-                if String.toLower key == "f" then
+            (\isShortcut ->
+                if isShortcut then
                     Decode.succeed ToggleFrameTimeReadout
 
                 else
                     Decode.fail "not a shortcut"
             )
+
+
+{-| A boolean field of a keyboard event, treated as false when absent.
+-}
+flag : String -> Decoder Bool
+flag name =
+    Decode.oneOf [ Decode.field name Decode.bool, Decode.succeed False ]
 
 
 
@@ -159,7 +201,7 @@ view model =
             [ Html.Attributes.class "board"
             , Html.Events.on "mousemove" (Decode.map PointAtTile tileUnderMouse)
             , Html.Events.on "mouseleave" (Decode.succeed (PointAtTile Nothing))
-            , Html.Events.on "click" laneClick
+            , Html.Events.on "click" (laneClick model.game.level)
             ]
             [ scene model ]
         ]
@@ -171,7 +213,7 @@ viewHud model =
         [ Html.p [ Html.Attributes.class "status" ] [ Html.text (statusText model) ]
         , Html.div [ Html.Attributes.class "row" ]
             [ Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Budget: " ++ String.fromInt model.game.budget) ]
-            , Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Keep HP: " ++ String.fromInt (keepHp model.game)) ]
+            , Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Keep HP: " ++ String.fromInt (Game.keepHp model.game)) ]
             , case model.game.phase of
                 Planning orders ->
                     Html.p [] [ Html.text (String.fromInt (List.length orders) ++ " ordered") ]
@@ -186,7 +228,7 @@ viewHud model =
             [ Html.div [ Html.Attributes.class "group" ]
                 (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton model.selectedUnit) Unit.all)
             , Html.div [ Html.Attributes.class "group" ]
-                (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton model) Level.level.lanes)
+                (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton model) model.game.level.lanes)
             ]
         , Html.div [ Html.Attributes.class "row" ]
             [ case model.game.phase of
@@ -253,19 +295,6 @@ viewBattleCounts battle =
         ]
 
 
-keepHp : Game -> Int
-keepHp game =
-    case game.phase of
-        Planning _ ->
-            game.level.keepHp
-
-        Assault battle ->
-            battle.keepHp
-
-        Over _ battle ->
-            battle.keepHp
-
-
 unitButton : UnitKind -> UnitKind -> Html Msg
 unitButton selected kind =
     let
@@ -310,12 +339,12 @@ tileUnderMouse =
 {-| A click on a lane tile deploys the selected unit there. Clicks anywhere
 else produce no message at all.
 -}
-laneClick : Decoder Msg
-laneClick =
+laneClick : Level -> Decoder Msg
+laneClick level =
     tileUnderMouse
         |> Decode.andThen
             (\tile ->
-                case Maybe.andThen Level.laneAt tile of
+                case Maybe.andThen (Level.laneAt level) tile of
                     Just lane ->
                         Decode.succeed (DeployToLane lane)
 

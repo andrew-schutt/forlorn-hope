@@ -92,13 +92,13 @@ suite =
                 Level.level.lanes
                     |> List.all
                         (\lane ->
-                            List.all (\tile -> Level.laneAt tile == Just lane) (Level.laneTiles lane)
+                            List.all (\tile -> Level.laneAt Level.level tile == Just lane) (Level.laneTiles lane)
                         )
                     |> Expect.equal True
         , Test.test "laneAt returns Nothing for a tower tile" <|
             \_ ->
                 Level.level.towers
-                    |> List.filterMap (\tower -> Level.laneAt tower.tile)
+                    |> List.filterMap (\tower -> Level.laneAt Level.level tower.tile)
                     |> Expect.equal []
         ]
 

@@ -30,6 +30,13 @@ suite =
                     |> FrameReadout.record 30
                     |> FrameReadout.summary
                     |> Expect.equal (Just "Frame time: 20.0 ms average (50 fps), worst 30.0 ms, last 3 frames")
+        , Test.fuzz (Fuzz.list Fuzz.float) "whatever deltas arrive (even 0, negative, NaN or infinite), the text never shows Infinity or NaN" <|
+            \deltas ->
+                List.foldl FrameReadout.record (FrameReadout.toggle FrameReadout.hidden) deltas
+                    |> FrameReadout.summary
+                    |> Maybe.withDefault ""
+                    |> (\text -> String.contains "Infinity" text || String.contains "NaN" text)
+                    |> Expect.equal False
         , Test.fuzz (Fuzz.list (Fuzz.floatRange 1 100)) "keeps at most the last 60 frames" <|
             \deltas ->
                 List.foldl FrameReadout.record (FrameReadout.toggle FrameReadout.hidden) deltas

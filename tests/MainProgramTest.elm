@@ -112,9 +112,9 @@ hudFlows =
                             >> ProgramTest.clickButton "Hide frame time (F)"
                             >> ProgramTest.expectViewHasNot [ Selector.text "Frame time:" ]
                         ]
-        , Test.test "hiding the tab pauses the game and offers Resume, which unpauses it" <|
+        , Test.test "hiding the tab during the assault pauses it and offers Resume, which unpauses it" <|
             \_ ->
-                startWith (Main.update (TabVisibilityChanged Hidden))
+                startWith (Main.update StartAssault >> Tuple.first >> Main.update (TabVisibilityChanged Hidden))
                     |> Expect.all
                         [ ProgramTest.expectViewHas [ Selector.text "Paused (the tab was hidden)." ]
                         , ProgramTest.clickButton "Resume"

@@ -59,15 +59,33 @@ the JavaScript side stays a one-line `Elm.Main.init` (see `main.js`).
 
 ## Layout
 
-- `src/` — Elm source. `Game.*` is the pure simulation (board, level, and
-  later units and towers), `Render.*` turns game state into 3D entities and
-  maps the mouse to tiles (`Render.Picking`), and `Main` wires them together.
+- `src/Game.elm`, `src/Game/*` — the pure, deterministic simulation:
+  `Game` (phases, units, towers, the keep, the tick), `Game.Clock` (fixed
+  timestep), `Game.Level` (the level data and lane paths), `Game.Board`
+  (tiles), `Game.Unit` (unit stats), `Game.World` (the world coordinate
+  type). The `NoRenderingInGame` review rule keeps these modules free of
+  rendering, browser and HTML imports.
+- `src/Render/*` — turns game state into 3D entities (`Board`, `Structures`,
+  `Units`, `Shots`), sets up the camera (`Camera`), and maps the mouse to
+  tiles (`Picking`).
+- `src/FrameReadout.elm` — the HUD's frame-time readout.
+- `src/Main.elm` — wires it together: model, messages, HUD, subscriptions.
 - `tests/` — `elm-test` unit and fuzz tests, plus `elm-program-test` tests
   that drive `Main` through its HUD and mouse events.
-- `review/` — the pinned `elm-review` configuration (frozen; see below).
-- `docs/STATE.md` — plain-English guide to the `Model` and `Msg` types.
-- `docs/OPEN-QUESTIONS.md` — game-design decisions deferred or stubbed.
-- `docs/reviews/` — independent reviews.
+- `review/` — the pinned `elm-review` configuration, plus the project rule
+  and its tests.
+- `docs/STATE.md` — plain-English guide to the state and messages.
+- `docs/OPEN-QUESTIONS.md` — design decisions deferred or filled with a
+  placeholder.
+- `docs/reviews/` — the independent reviews.
+
+## How to play
+
+Pick a unit (Footman or Ram), then send it to a lane with the "Deploy to …"
+buttons or by clicking a lane tile. When ready, press "Start assault". You
+can keep deploying during the assault. You win when the keep's HP reaches 0,
+and lose when you have nothing left on the field and can't afford another
+unit. Press F (or the button) for the frame-time readout.
 
 ## Rules of the road
 

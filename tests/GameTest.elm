@@ -11,6 +11,7 @@ import Quantity
 import Random
 import Speed
 import Test exposing (Test)
+import Test.Distribution
 
 
 suite : Test
@@ -206,18 +207,22 @@ invariants =
                 history actions
                     |> List.all (\game -> liveShots game <= Game.maxShots)
                     |> Expect.equal True
-        , Test.fuzz actionsFuzzer "keep HP never goes negative" <|
+        , Test.fuzzWith { runs = 100, distribution = endingDistribution } campaignFuzzer "in games played to the end: keep HP, unit HP and budget never go negative, and once over the game stays over" <|
+            \campaign ->
+                campaignHistory campaign
+                    |> Expect.all
+                        [ List.filterMap keepHpOf >> List.all (\hp -> hp >= 0) >> Expect.equal True >> Expect.onFail "keep HP went negative"
+                        , List.all (\game -> game.budget >= 0 && List.all (\unit -> unit.hp >= 0) (units game)) >> Expect.equal True >> Expect.onFail "budget or unit HP went negative"
+                        , List.map isOver
+                            >> List.foldl (\over ( seenOver, ok ) -> ( seenOver || over, ok && (over || not seenOver) )) ( False, True )
+                            >> Tuple.second
+                            >> Expect.equal True
+                            >> Expect.onFail "the game left the Over phase"
+                        ]
+        , Test.fuzz actionsFuzzer "the budget bounds the army: never more units on the field than the starting budget buys" <|
             \actions ->
                 history actions
-                    |> List.filterMap keepHpOf
-                    |> List.all (\hp -> hp >= 0)
-                    |> Expect.equal True
-        , Test.fuzz actionsFuzzer "once the game is over it stays over" <|
-            \actions ->
-                history actions
-                    |> List.map isOver
-                    |> List.foldl (\over ( seenOver, ok ) -> ( seenOver || over, ok && (over || not seenOver) )) ( False, True )
-                    |> Tuple.second
+                    |> List.all (\game -> List.length (units game) <= Game.startingBudget // cheapestCost)
                     |> Expect.equal True
         , Test.fuzz2 Fuzz.int actionsFuzzer "the simulation is deterministic: same seed and same actions, same state" <|
             \seed actions ->
@@ -230,6 +235,73 @@ invariants =
 -- HELPERS
 
 
+{-| A whole game: a tower setup, orders that spend the budget, then the
+assault run long enough to finish, then some more random actions.
+-}
+type alias Campaign =
+    { level : Level
+    , orders : List ( UnitKind, Lane )
+    , afterwards : List Action
+    }
+
+
+campaignFuzzer : Fuzzer Campaign
+campaignFuzzer =
+    let
+        level : Level
+        level =
+            Level.level
+
+        everyOther : List a -> List a
+        everyOther items =
+            List.indexedMap Tuple.pair items |> List.filter (\( i, _ ) -> modBy 2 i == 0) |> List.map Tuple.second
+    in
+    Fuzz.map3 Campaign
+        (Fuzz.oneOfValues [ level, { level | towers = [] }, { level | towers = everyOther level.towers } ])
+        (Fuzz.listOfLength 25 (Fuzz.pair (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues Level.level.lanes)))
+        (Fuzz.listOfLengthBetween 0 6 actionFuzzer)
+
+
+campaignActions : Campaign -> List Action
+campaignActions campaign =
+    List.map (\( kind, lane ) -> Deploy kind lane) campaign.orders
+        ++ [ Start, Tick 3000 ]
+        ++ campaign.afterwards
+
+
+campaignStart : Campaign -> Game
+campaignStart campaign =
+    Game.init campaign.level (Random.initialSeed 11)
+
+
+campaignHistory : Campaign -> List Game
+campaignHistory campaign =
+    historyFrom (campaignStart campaign) (campaignActions campaign)
+
+
+endingDistribution : Test.Distribution Campaign
+endingDistribution =
+    Test.expectDistribution
+        [ ( Test.Distribution.atLeast 20, "ends in victory", endsIn Game.Victory )
+        , ( Test.Distribution.atLeast 20, "ends in defeat", endsIn Game.Defeat )
+        ]
+
+
+endsIn : Game.Outcome -> Campaign -> Bool
+endsIn expected campaign =
+    case (List.foldl apply (campaignStart campaign) (campaignActions campaign)).phase of
+        Over outcome _ ->
+            outcome == expected
+
+        _ ->
+            False
+
+
+cheapestCost : Int
+cheapestCost =
+    Unit.all |> List.map (Unit.stats >> .cost) |> List.minimum |> Maybe.withDefault 1
+
+
 type Action
     = Deploy UnitKind Lane
     | Start
@@ -238,14 +310,16 @@ type Action
 
 actionsFuzzer : Fuzzer (List Action)
 actionsFuzzer =
-    Fuzz.listOfLengthBetween 0
-        40
-        (Fuzz.oneOf
-            [ Fuzz.map2 Deploy (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues Level.level.lanes)
-            , Fuzz.constant Start
-            , Fuzz.map Tick (Fuzz.intRange 0 300)
-            ]
-        )
+    Fuzz.listOfLengthBetween 0 40 actionFuzzer
+
+
+actionFuzzer : Fuzzer Action
+actionFuzzer =
+    Fuzz.oneOf
+        [ Fuzz.map2 Deploy (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues Level.level.lanes)
+        , Fuzz.constant Start
+        , Fuzz.map Tick (Fuzz.intRange 0 300)
+        ]
 
 
 apply : Action -> Game -> Game
@@ -264,7 +338,12 @@ apply action game =
 {-| Every state the game passes through, one entry per tick or action.
 -}
 history : List Action -> List Game
-history actions =
+history =
+    historyFrom newGame
+
+
+historyFrom : Game -> List Action -> List Game
+historyFrom start actions =
     actions
         |> List.concatMap
             (\action ->
@@ -275,7 +354,7 @@ history actions =
                     _ ->
                         [ action ]
             )
-        |> List.foldl (\action states -> apply action (List.head states |> Maybe.withDefault newGame) :: states) [ newGame ]
+        |> List.foldl (\action states -> apply action (List.head states |> Maybe.withDefault start) :: states) [ start ]
         |> List.reverse
 
 

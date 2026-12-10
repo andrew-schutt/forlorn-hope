@@ -117,11 +117,11 @@ move heading distance ( column, row ) =
             ( column - distance, row )
 
 
-{-| The lane covering a tile, if any.
+{-| The lane of the given level covering a tile, if any.
 -}
-laneAt : Tile -> Maybe Lane
-laneAt tile =
-    level.lanes
+laneAt : Level -> Tile -> Maybe Lane
+laneAt givenLevel tile =
+    givenLevel.lanes
         |> List.filter (\lane -> List.member tile (laneTiles lane))
         |> List.head
 

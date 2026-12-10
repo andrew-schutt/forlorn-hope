@@ -11,6 +11,7 @@ module Game exposing
     , canDeploy
     , deploy
     , init
+    , keepHp
     , maxShots
     , restart
     , shotLifetimeTicks
@@ -173,6 +174,22 @@ init level seed =
     , seed = seed
     , phase = Planning []
     }
+
+
+{-| The keep's current HP: the level's starting value until the assault
+begins, then the battle's.
+-}
+keepHp : Game -> Int
+keepHp game =
+    case game.phase of
+        Planning _ ->
+            game.level.keepHp
+
+        Assault battle ->
+            battle.keepHp
+
+        Over _ battle ->
+            battle.keepHp
 
 
 {-| A fresh game on the same level. Its seed is the old game's current seed,
