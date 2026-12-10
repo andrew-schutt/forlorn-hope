@@ -103,9 +103,14 @@ entry says what was chosen for now and why.
   them into one mesh per material is easy if it's ever needed.
 - **No render interpolation.** The simulation runs at a fixed 60 Hz and the
   view shows the latest tick, so motion can judder on 120 Hz displays.
-- **Lane paths are recomputed on demand** (a few hundred times per tick
-  with many units). This is not measurable at current sizes; precompute
-  them if profiling ever says so.
+- **Lane paths are recomputed on demand** (well over a thousand times per
+  tick with 200 units and six towers, because every tower measures its
+  distance to every unit). Measured on 2026-12-10: 200 units on the field
+  with all six towers checking targets every tick held 60 fps (16.7 ms
+  average, 18 ms worst) on an Apple M4 GPU. Precomputing them means lanes
+  become a computed type that units and orders carry, a sizable refactor,
+  so it waits until a measurement says it's needed. Re-measure when Phases
+  4–5 add per-tick work.
 - **The subscription wiring itself is not tested.** elm-program-test can
   only simulate port subscriptions, not `Browser.Events`. The *decision*
   (`Main.wantsAnimationFrames`) and every message handler are tested. The

@@ -113,6 +113,14 @@ here. All of them tighten; none removes, narrows or skips anything.
 
 ## Testing
 
+- **Par-army tests guard balance.** `tests/Game/ParArmyTest.elm` plays
+  whole games: on today's level, 6 rams and 2 footmen on the North lane
+  must win at least 18 of 20 seeds, and 20 footmen split across both lanes
+  must win none. Stronger towers (16–20 damage) make the first fail. The
+  balance report and these tests play games with the same helper,
+  `tests/Support/Siege.elm`. When balance changes on purpose, update the
+  expectations and say why in the commit.
+
 - **End-game coverage is enforced, not hoped for.** The campaign fuzzer
   plays whole games and uses `Test.expectDistribution` to require at least
   20% victories and 20% defeats. Random action sequences almost never ended

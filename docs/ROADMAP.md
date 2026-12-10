@@ -55,10 +55,13 @@ every later phase harder. No new gameplay.
 5. **Towers become kinds, like units.** `TowerKind` with a `stats`
    function (range, cooldown, damage range), even though there is still
    only one kind (`Archer`). Each level's tower site names its kind.
-6. **Precompute lane paths** when a level is built. Phases 4–5 add
-   per-tick work, so it's worth doing now.
+6. **Precompute lane paths** when a level is built. *Deferred on
+   2026-12-10:* measured first, and 200 units with all six towers
+   targeting still held 60 fps, so the refactor waits for a measurement
+   that needs it (see OPEN-QUESTIONS). Re-measure in Phases 4–5.
 7. **Balance tool takes a level and an army as input,** so each new level
-   can be checked the same way.
+   can be checked the same way. *Done, and today's level got its par-army
+   test early (Phase 2, item 5).*
 
 Tests that guard it: the existing suite stays green with expected behavior
 unchanged; new fuzz test for the level constructor; picking on a second

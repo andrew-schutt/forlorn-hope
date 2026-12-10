@@ -17,9 +17,14 @@ Run everything from the repo root.
 tools/balance/run.sh
 ```
 
-Plays eight fixed armies against the real level with the numbers currently
-in `src/`. For each army it prints the result with seed 2026 (the game's
-seed) and how many of seeds 1–50 it wins. Takes about 15 seconds.
+Plays fixed armies on each level listed in `BalanceReport.elm` (today, one
+level with eight armies) with the numbers currently in `src/`. For each army
+it prints the result with seed 2026 (the game's seed) and how many of seeds
+1–50 it wins. Takes about 15 seconds. To check a new level, add it to the
+`levels` list with the armies worth trying.
+
+It plays games with `tests/Support/Siege.elm`, the same helper the
+par-army tests (`tests/Game/ParArmyTest.elm`) use.
 
 To try other numbers, edit the constants in `src/Game.elm`,
 `src/Game/Unit.elm` or `src/Game/Level.elm`, run the report, then put them
