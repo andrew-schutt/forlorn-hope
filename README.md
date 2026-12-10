@@ -65,7 +65,8 @@ the JavaScript side stays a one-line `Elm.Main.init` (see `main.js`).
 - `src/Game.elm`, `src/Game/*` — the pure, deterministic simulation:
   `Game` (phases, units, towers, the keep, the tick), `Game.Clock` (fixed
   timestep), `Game.Level` (the level data and lane paths), `Game.Board`
-  (tiles), `Game.Unit` (unit stats), `Game.World` (the world coordinate
+  (tiles), `Game.Unit` and `Game.Tower` (unit and tower stats),
+  `Game.World` (the world coordinate
   type). The `NoRenderingInGame` review rule keeps these modules free of
   rendering, browser and HTML imports.
 - `src/Render/*` — turns game state into 3D entities (`Board`, `Structures`,

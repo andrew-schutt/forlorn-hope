@@ -14,6 +14,7 @@ import Cylinder3d
 import Direction3d
 import Game.Board as Board exposing (Tile)
 import Game.Level as Level exposing (Keep, Level)
+import Game.Tower exposing (TowerKind(..))
 import Game.World exposing (WorldCoordinates)
 import Length
 import Point2d
@@ -24,7 +25,7 @@ import Scene3d.Material as Material
 
 entity : Level -> Entity WorldCoordinates
 entity level =
-    Scene3d.group (keep (Level.keep level) :: List.map (\site -> tower site.tile) (Level.towers level))
+    Scene3d.group (keep (Level.keep level) :: List.map (\site -> tower site.kind site.tile) (Level.towers level))
 
 
 keep : Keep -> Entity WorldCoordinates
@@ -64,8 +65,17 @@ keep corners =
         ]
 
 
-tower : Tile -> Entity WorldCoordinates
-tower tile =
+tower : TowerKind -> Tile -> Entity WorldCoordinates
+tower kind tile =
+    case kind of
+        Archer ->
+            archerTower tile
+
+
+{-| A stone base, a round shaft and a blue cap.
+-}
+archerTower : Tile -> Entity WorldCoordinates
+archerTower tile =
     let
         { x, y } =
             Point2d.toMeters (Board.tileCenter tile)

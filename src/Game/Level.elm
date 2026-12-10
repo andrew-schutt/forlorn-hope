@@ -35,6 +35,7 @@ plain data a level is written as.
 -}
 
 import Game.Board as Board exposing (Tile)
+import Game.Tower exposing (TowerKind(..))
 import Game.World exposing (WorldCoordinates)
 import Length exposing (Length, Meters)
 import LineSegment2d exposing (LineSegment2d)
@@ -88,8 +89,12 @@ type alias Keep =
     }
 
 
+{-| Where a tower stands, and what kind it is.
+-}
 type alias TowerSite =
-    { tile : Tile }
+    { tile : Tile
+    , kind : TowerKind
+    }
 
 
 {-| Something wrong with a `Definition`. Lanes are named by their `name`,
@@ -134,12 +139,12 @@ level =
         , keepHp = 120
         , budget = 200
         , towers =
-            [ { tile = ( 3, 6 ) }
-            , { tile = ( 3, 2 ) }
-            , { tile = ( 7, 4 ) }
-            , { tile = ( 10, 4 ) }
-            , { tile = ( 11, 6 ) }
-            , { tile = ( 11, 2 ) }
+            [ { tile = ( 3, 6 ), kind = Archer }
+            , { tile = ( 3, 2 ), kind = Archer }
+            , { tile = ( 7, 4 ), kind = Archer }
+            , { tile = ( 10, 4 ), kind = Archer }
+            , { tile = ( 11, 6 ), kind = Archer }
+            , { tile = ( 11, 2 ), kind = Archer }
             ]
         }
 

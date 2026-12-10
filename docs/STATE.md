@@ -29,6 +29,9 @@ frame-time readout hidden.
   `Paused` carries nothing, so a pause can't keep stale time around. In TS
   terms: `{ kind: "running", carriedMs: number } | { kind: "paused" }`.
 - `UnitKind` (in `Game.Unit`) is `Footman | Ram`, like `"footman" | "ram"`.
+  Its numbers come from `Unit.stats`. Towers work the same way:
+  `TowerKind` (in `Game.Tower`) is `Archer` for now, and `Tower.stats`
+  gives its range, cooldown and damage range.
 - `Tile` is `( column, row )`, like `[number, number]`.
 - `FrameReadout` (in `src/FrameReadout.elm`) is
   `ReadoutHidden | ReadoutShown (List Float)`. While shown, it keeps the last
@@ -149,7 +152,7 @@ type Phase                     -- internal, not exported
     least `spawnSpacing` (0.75 m). That gives at most one new unit per lane
     per tick, and the queue keeps its order.
   - `nextUnitId` numbers units so tests can follow one unit over time.
-  - `towers : List Tower`: `Tower` is `{ tile, cooldown : Int }`. They are
+  - `towers : List Tower`: `Tower` is `{ tile, kind : TowerKind, cooldown : Int }`. They are
     created from the level's towers when the assault starts. `cooldown` counts
     down the ticks until the tower can fire again (0 means ready).
   - `shots : List Shot`: `Shot` is `{ from, to, ticksLeft }`, a purely visual
@@ -205,9 +208,10 @@ unexported `step`) does this:
    for its `keepDamage` (footman 10, ram 40) and leaves the field.
 2. Age the bolts and drop expired ones.
 3. Fire the towers, in level order. Each tower counts down its cooldown. A
-   ready tower hits the nearest living unit within 2.5 m (ties go to the
-   lowest id) for a random 8–12 damage, adds a bolt, and resets its
-   cooldown to 40 ticks.
+   ready tower hits the nearest living unit within its kind's range (ties
+   go to the lowest id) for a random amount in its kind's damage range,
+   adds a bolt, and resets its cooldown to its kind's `cooldownTicks`. For
+   the archer tower that's 2.5 m, 8–12 damage and 40 ticks.
 4. Remove units at 0 HP. HP is clamped at 0, never negative.
 5. Let waiting units enter.
 6. Decide the phase. Keep HP 0 means `Over Victory`. If no units are on the
@@ -229,7 +233,7 @@ type alias Definition =
     , keep : Keep                -- { southWest : Tile, northEast : Tile }
     , keepHp : Int
     , budget : Int               -- what the player starts with
-    , towers : List TowerSite    -- { tile : Tile }
+    , towers : List TowerSite    -- { tile : Tile, kind : TowerKind }
     }
 ```
 

@@ -52,8 +52,10 @@ entry says what was chosen for now and why.
 
 ## Towers
 
-- **One tower type.** Range 2.5 m, 0.67 s between shots, 8–12 damage per
-  hit (random, from the game's seed), instant hits. Bolts are visual only.
+- **One tower kind, the archer tower** (`Game.Tower`). Range 2.5 m, 0.67 s
+  between shots, 8–12 damage per hit (random, from the game's seed),
+  instant hits. Bolts are visual only. Each tower site in a level names
+  its kind, so new kinds slot in (roadmap Phase 5).
 - **Targeting: nearest unit in range.** Ties go to the lowest unit id.
   "First along the path", "lowest HP" and similar rules are open.
 - **The seed is fixed at 2026**, so every game rolls the same way when

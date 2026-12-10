@@ -4,6 +4,7 @@ import Expect
 import Fuzz exposing (Fuzzer)
 import Game.Board as Board exposing (Tile)
 import Game.Level as Level exposing (Definition, Heading(..), Lane, Problem(..))
+import Game.Tower exposing (TowerKind(..))
 import Test exposing (Test)
 import Test.Distribution
 
@@ -130,7 +131,7 @@ checkingDefinitions =
                 let
                     withTower : Definition
                     withTower =
-                        { base | towers = base.towers ++ [ { tile = ( 5, 9 ) } ] }
+                        { base | towers = base.towers ++ [ { tile = ( 5, 9 ), kind = Archer } ] }
                 in
                 ( Level.fromDefinition withTower |> Result.mapError (List.member (TowerOffBoard ( 5, 9 ))) |> Result.map (always ())
                 , Level.fromDefinition { withTower | size = { columns = 15, rows = 10 } } |> Result.map Level.size
@@ -163,13 +164,13 @@ checkingDefinitions =
         , rejects "a negative budget" NegativeBudget <|
             { base | budget = -1 }
         , rejects "a tower off the board" (TowerOffBoard ( -1, 0 )) <|
-            { base | towers = base.towers ++ [ { tile = ( -1, 0 ) } ] }
+            { base | towers = base.towers ++ [ { tile = ( -1, 0 ), kind = Archer } ] }
         , rejects "a tower on a lane" (TowerOnLane ( 4, 7 )) <|
-            { base | towers = base.towers ++ [ { tile = ( 4, 7 ) } ] }
+            { base | towers = base.towers ++ [ { tile = ( 4, 7 ), kind = Archer } ] }
         , rejects "a tower on the keep" (TowerOnKeep ( 14, 4 )) <|
-            { base | towers = base.towers ++ [ { tile = ( 14, 4 ) } ] }
+            { base | towers = base.towers ++ [ { tile = ( 14, 4 ), kind = Archer } ] }
         , rejects "two towers on one tile" (TowersShareTile ( 3, 6 )) <|
-            { base | towers = base.towers ++ [ { tile = ( 3, 6 ) } ] }
+            { base | towers = base.towers ++ [ { tile = ( 3, 6 ), kind = Archer } ] }
         , Test.test "describes problems in plain English, naming the lane or tile" <|
             \_ ->
                 [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne ]
@@ -427,7 +428,7 @@ changeFuzzer =
                             List.indexedMap
                                 (\i site ->
                                     if i == index then
-                                        { tile = tile }
+                                        { tile = tile, kind = Archer }
 
                                     else
                                         site
@@ -438,7 +439,7 @@ changeFuzzer =
                 (Fuzz.intRange 0 5)
                 towerTile
           )
-        , ( 3, Fuzz.map (\tile d -> { d | towers = d.towers ++ [ { tile = tile } ] }) towerTile )
+        , ( 3, Fuzz.map (\tile d -> { d | towers = d.towers ++ [ { tile = tile, kind = Archer } ] }) towerTile )
         , ( 2, Fuzz.map2 (\sw ne d -> { d | keep = { southWest = sw, northEast = ne } }) nearBoard nearBoard )
         , ( 1, Fuzz.map (\tile d -> { d | keep = { southWest = tile, northEast = Tuple.mapSecond ((+) 2) tile } }) nearBoard )
         , ( 2

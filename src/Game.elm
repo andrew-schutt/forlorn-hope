@@ -25,9 +25,6 @@ module Game exposing
     , startAssault
     , status
     , steps
-    , towerCooldownTicks
-    , towerDamageMax
-    , towerDamageMin
     , towers
     , unitPosition
     , units
@@ -42,6 +39,7 @@ import Duration exposing (Duration)
 import Game.Board as Board exposing (Tile)
 import Game.Clock as Clock
 import Game.Level as Level exposing (Lane, Level)
+import Game.Tower as Tower exposing (TowerKind)
 import Game.Unit as Unit exposing (UnitKind)
 import Game.World exposing (WorldCoordinates)
 import Length exposing (Length, Meters)
@@ -121,6 +119,7 @@ until it may fire again (0 = ready).
 -}
 type alias Tower =
     { tile : Tile
+    , kind : TowerKind
     , cooldown : Int
     }
 
@@ -150,28 +149,6 @@ waiting for that lane may enter.
 spawnSpacing : Length
 spawnSpacing =
     Length.meters 0.75
-
-
-towerRange : Length
-towerRange =
-    Length.meters 2.5
-
-
-{-| Two thirds of a second between shots.
--}
-towerCooldownTicks : Int
-towerCooldownTicks =
-    40
-
-
-towerDamageMin : Int
-towerDamageMin =
-    8
-
-
-towerDamageMax : Int
-towerDamageMax =
-    12
 
 
 shotLifetimeTicks : Int
@@ -385,7 +362,7 @@ startAssault (Game game) =
 
 readyTowers : Level -> List Tower
 readyTowers givenLevel =
-    List.map (\site -> { tile = site.tile, cooldown = 0 }) (Level.towers givenLevel)
+    List.map (\site -> { tile = site.tile, kind = site.kind, cooldown = 0 }) (Level.towers givenLevel)
 
 
 {-| Advance the simulation by one fixed tick (`Game.Clock.tickMs`).
@@ -646,14 +623,14 @@ fireTowers startSeed battle =
                 ( 0, Just target ) ->
                     let
                         ( damage, nextSeed ) =
-                            Random.step (Random.int towerDamageMin towerDamageMax) currentSeed
+                            Random.step (Random.int (Tower.stats tower.kind).damageMin (Tower.stats tower.kind).damageMax) currentSeed
                     in
                     ( { current
                         | units = List.map (damageIf target.id damage) current.units
                         , shots = addShot { from = Board.tileCenter tower.tile, to = unitPosition target, ticksLeft = shotLifetimeTicks } current.shots
                       }
                     , nextSeed
-                    , handled ++ [ { tower | cooldown = towerCooldownTicks } ]
+                    , handled ++ [ { tower | cooldown = (Tower.stats tower.kind).cooldownTicks } ]
                     )
 
                 _ ->
@@ -676,7 +653,7 @@ nearestTarget tower candidates =
             Point2d.distanceFrom towerPoint (unitPosition unit)
     in
     candidates
-        |> List.filter (\unit -> unit.hp > 0 && (distanceTo unit |> Quantity.lessThanOrEqualTo towerRange))
+        |> List.filter (\unit -> unit.hp > 0 && (distanceTo unit |> Quantity.lessThanOrEqualTo (Tower.stats tower.kind).range))
         |> List.sortBy (\unit -> ( Length.inMeters (distanceTo unit), unit.id ))
         |> List.head
 

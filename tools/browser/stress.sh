@@ -34,7 +34,7 @@ open(p, "w").write(s)
 p = "src/Game/Level.elm"
 s = open(p).read()
 s, n1 = re.subn(r"budget = \d+", "budget = 5000", s)
-s, n3 = re.subn(r"towers =\n        \[.*?\]", "towers =\n        []", s, flags=re.S)
+s, n3 = re.subn(r"towers =\n( +)\[.*?\]", r"towers =\n\1[]", s, flags=re.S)
 open(p, "w").write(s)
 if (n1, n2, n3) != (1, 1, 1):
     raise SystemExit(f"stress edits did not apply cleanly: {(n1, n2, n3)}")

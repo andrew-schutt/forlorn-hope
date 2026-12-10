@@ -4,6 +4,7 @@ import Expect
 import Fuzz
 import Game exposing (Game, Unit, UnitSetup)
 import Game.Level as Level exposing (Lane, Level)
+import Game.Tower as Tower exposing (TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Game.World exposing (WorldCoordinates)
 import Length exposing (Meters)
@@ -23,7 +24,7 @@ suite =
                     |> List.map (\hp -> (Unit.stats Footman).maxHp - hp)
                     |> Expect.all
                         [ List.length >> Expect.equal 1
-                        , List.all (\damage -> damage >= Game.towerDamageMin && damage <= Game.towerDamageMax) >> Expect.equal True
+                        , List.all (\damage -> damage >= archer.damageMin && damage <= archer.damageMax) >> Expect.equal True
                         ]
         , Test.test "a unit out of range takes no damage" <|
             \_ ->
@@ -45,8 +46,8 @@ suite =
             \_ ->
                 duel [ ramAt 3 ]
                     |> Expect.all
-                        [ hitsOver Game.towerCooldownTicks >> Expect.equal 1
-                        , hitsOver (Game.towerCooldownTicks + 1) >> Expect.equal 2
+                        [ hitsOver archer.cooldownTicks >> Expect.equal 1
+                        , hitsOver (archer.cooldownTicks + 1) >> Expect.equal 2
                         ]
         , Test.test "a unit whose health drops to zero is removed from the field" <|
             \_ ->
@@ -116,6 +117,11 @@ suite =
 oneTower : Level
 oneTower =
     Level.keepTowers (\site -> site.tile == ( 3, 6 )) Level.level
+
+
+archer : Tower.Stats
+archer =
+    Tower.stats Archer
 
 
 {-| The given units on the North lane, facing the one tower (ready to fire),
