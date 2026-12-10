@@ -106,7 +106,9 @@ entry says what was chosen for now and why.
   between shots, 8–12 damage per hit (random, from the game's seed),
   instant hits. Bolts are visual only. Each tower site in a level names
   its kind, so new kinds slot in (roadmap Phase 5).
-- **Targeting: nearest unit in range.** Ties go to the lowest unit id.
+- **Targeting: nearest unit in range,** except that a shieldbearer in
+  range taunts: the tower must shoot the nearest shieldbearer instead
+  (`Game.chooseTarget`). Ties go to the lowest unit id.
   "First along the path", "lowest HP" and similar rules are open.
 - **The seed is fixed at 2026**, so every game rolls the same way when
   played the same way. A random seed per game would need a seed from JS

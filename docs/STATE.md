@@ -73,8 +73,8 @@ unit selected.
   milliseconds left over from the last frame, which are not yet a whole tick.
   `Paused` carries nothing, so a pause can't keep stale time around. In TS
   terms: `{ kind: "running", carriedMs: number } | { kind: "paused" }`.
-- `UnitKind` (in `Game.Unit`) is `Footman | Ram | Scout`, like
-  `"footman" | "ram" | "scout"`. Its numbers come from `Unit.stats` (cost,
+- `UnitKind` (in `Game.Unit`) is `Footman | Ram | Scout | Shieldbearer`,
+  like `"footman" | "ram" | "scout" | "shieldbearer"`. Its numbers come from `Unit.stats` (cost,
   HP, speed, keep damage, and gate damage with the ticks between gate
   hits), along with its name and a one-line `description` the HUD shows
   under the unit buttons for the selected unit. Towers work the same

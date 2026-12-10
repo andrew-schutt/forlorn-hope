@@ -31,6 +31,16 @@ suite =
                         |> List.filter (\kind -> (Unit.stats kind).maxHp <= (Unit.stats Scout).maxHp)
                         |> Expect.equal []
             ]
+        , Test.describe "the shieldbearer is a protector: tougher than a footman, cheaper than a ram"
+            [ Test.test "it has more HP than a footman" <|
+                \_ ->
+                    (Unit.stats Shieldbearer).maxHp
+                        |> Expect.greaterThan (Unit.stats Footman).maxHp
+            , Test.test "it is cheaper than a ram" <|
+                \_ ->
+                    (Unit.stats Shieldbearer).cost
+                        |> Expect.lessThan (Unit.stats Ram).cost
+            ]
         , Test.test "every unit has a one-line description for the HUD" <|
             \_ ->
                 Unit.all

@@ -10,6 +10,7 @@ type UnitKind
     = Footman
     | Ram
     | Scout
+    | Shieldbearer
 
 
 {-| Every kind of unit in the game. Levels choose which of them to offer
@@ -20,7 +21,7 @@ type UnitKind
 -}
 all : List UnitKind
 all =
-    [ Footman, Ram, Scout ]
+    [ Footman, Ram, Scout, Shieldbearer ]
 
 
 {-| `description` is one line for the HUD saying what the unit is for.
@@ -48,3 +49,6 @@ stats kind =
 
         Scout ->
             { name = "Scout", description = "Fast and fragile. Sent after footmen, scouts catch up and draw the towers' fire.", cost = 5, maxHp = 15, speed = Speed.metersPerSecond 2.4, keepDamage = 3, gateDamage = 1, attackCooldownTicks = 60 }
+
+        Shieldbearer ->
+            { name = "Shieldbearer", description = "Towers in range must shoot a shieldbearer before anything else.", cost = 20, maxHp = 70, speed = Speed.metersPerSecond 1.2, keepDamage = 10, gateDamage = 3, attackCooldownTicks = 60 }

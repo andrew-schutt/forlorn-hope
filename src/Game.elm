@@ -47,7 +47,7 @@ import Game.Board as Board exposing (Tile)
 import Game.Clock as Clock
 import Game.Level as Level exposing (Lane, Level)
 import Game.Tower as Tower exposing (TowerKind)
-import Game.Unit as Unit exposing (UnitKind)
+import Game.Unit as Unit exposing (UnitKind(..))
 import Game.World exposing (WorldCoordinates)
 import Length exposing (Length, Meters)
 import Point2d exposing (Point2d)
@@ -869,9 +869,8 @@ ageShots battle =
     }
 
 
-{-| Every standing tower counts down its cooldown; a ready one hits the
-nearest unit in range (ties go to the lowest unit id) for a random amount of
-damage. Towers act in level order, each seeing the damage dealt by the ones
+{-| Every standing tower counts down its cooldown; a ready one hits its
+target (see `chooseTarget`) for a random amount of damage. Towers act in level order, each seeing the damage dealt by the ones
 before. Destroyed towers do nothing.
 -}
 fireTowers : Random.Seed -> Battle -> ( Battle, Random.Seed )
@@ -888,7 +887,7 @@ fireTowers startSeed battle =
                         cooldown =
                             max 0 (standing.cooldown - 1)
                     in
-                    case ( cooldown, nearestTarget tower current.units ) of
+                    case ( cooldown, chooseTarget tower current.units ) of
                         ( 0, Just target ) ->
                             let
                                 ( damage, nextSeed ) =
@@ -910,20 +909,39 @@ fireTowers startSeed battle =
         |> (\( fired, nextSeed, readied ) -> ( { fired | towers = readied }, nextSeed ))
 
 
-nearestTarget : Tower -> List Unit -> Maybe Unit
-nearestTarget tower candidates =
+{-| A tower's target: the nearest unit in range (ties go to the lowest unit
+id), except that a shieldbearer in range taunts: if there is one, the
+tower must shoot the nearest shieldbearer instead.
+-}
+chooseTarget : Tower -> List Unit -> Maybe Unit
+chooseTarget tower candidates =
     let
-        towerPoint : Point2d Meters WorldCoordinates
-        towerPoint =
-            Board.tileCenter tower.tile
-
-        distanceTo : Unit -> Length
-        distanceTo unit =
-            Point2d.distanceFrom towerPoint (unitPosition unit)
+        inRange : List Unit
+        inRange =
+            List.filter (isInRange tower) candidates
     in
+    case List.filter (\unit -> unit.kind == Shieldbearer) inRange of
+        [] ->
+            nearestTo tower inRange
+
+        taunting ->
+            nearestTo tower taunting
+
+
+isInRange : Tower -> Unit -> Bool
+isInRange tower unit =
+    unit.hp > 0 && (distanceFromTower tower unit |> Quantity.lessThanOrEqualTo (Tower.stats tower.kind).range)
+
+
+distanceFromTower : Tower -> Unit -> Length
+distanceFromTower tower unit =
+    Point2d.distanceFrom (Board.tileCenter tower.tile) (unitPosition unit)
+
+
+nearestTo : Tower -> List Unit -> Maybe Unit
+nearestTo tower candidates =
     candidates
-        |> List.filter (\unit -> unit.hp > 0 && (distanceTo unit |> Quantity.lessThanOrEqualTo (Tower.stats tower.kind).range))
-        |> List.sortBy (\unit -> ( Length.inMeters (distanceTo unit), unit.id ))
+        |> List.sortBy (\unit -> ( Length.inMeters (distanceFromTower tower unit), unit.id ))
         |> List.head
 
 

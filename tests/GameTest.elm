@@ -261,7 +261,7 @@ invariants =
         , Test.fuzz actionsFuzzer "the budget bounds the army: never more units on the field than the starting budget buys" <|
             \actions ->
                 history actions
-                    |> List.all (\game -> List.length (units game) <= Level.budget Level.level // cheapestCost)
+                    |> List.all (\game -> List.length (units game) <= Level.budget fuzzLevel // cheapestCost)
                     |> Expect.equal True
         , Test.fuzz2 Fuzz.int actionsFuzzer "the simulation is deterministic: same seed and same actions, same state" <|
             \seed actions ->
@@ -289,7 +289,7 @@ campaignFuzzer =
     let
         level : Level
         level =
-            Level.level
+            fuzzLevel
 
         everyOther : List a -> List a
         everyOther items =
@@ -341,12 +341,12 @@ endsIn expected campaign =
             False
 
 
-{-| The cheapest unit the level being played (`Level.level`) offers. Not the
-cheapest in the whole game: a unit the level doesn't offer can't be bought.
+{-| The cheapest unit the fuzzed level offers. (It offers every unit, but a
+level's own list is what decides what can be bought.)
 -}
 cheapestCost : Int
 cheapestCost =
-    Level.units Level.level |> List.map (Unit.stats >> .cost) |> List.minimum |> Maybe.withDefault 1
+    Level.units fuzzLevel |> List.map (Unit.stats >> .cost) |> List.minimum |> Maybe.withDefault 1
 
 
 type Action
@@ -386,7 +386,7 @@ apply action game =
 -}
 history : List Action -> List Game
 history =
-    historyFrom newGame
+    historyFrom (Game.init fuzzLevel (Random.initialSeed 7))
 
 
 historyFrom : Game -> List Action -> List Game
@@ -407,7 +407,7 @@ historyFrom start actions =
 
 run : Random.Seed -> List Action -> Game
 run seed actions =
-    List.foldl apply (Game.init Level.level seed) actions
+    List.foldl apply (Game.init fuzzLevel seed) actions
 
 
 progressNeverDecreases : Game -> Game -> Bool
@@ -437,6 +437,17 @@ isOver game =
 
         _ ->
             False
+
+
+{-| The level the fuzzers play: Two Roads, offering every unit in the game,
+so random orders are never refused for their kind and every unit's rules
+are fuzzed.
+-}
+fuzzLevel : Level
+fuzzLevel =
+    Level.definition Level.level
+        |> (\definition -> Level.fromDefinition { definition | units = Unit.all })
+        |> Result.withDefault Level.level
 
 
 {-| The real level, with its towers.

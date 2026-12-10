@@ -37,6 +37,9 @@ unitEntity unit =
                 Scout ->
                     ( 0.1, 0.32, ( 226, 186, 72 ) )
 
+                Shieldbearer ->
+                    ( 0.2, 0.5, ( 70, 110, 190 ) )
+
         -- Wounded units fade towards dark grey.
         health : Float
         health =
