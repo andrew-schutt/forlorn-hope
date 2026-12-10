@@ -16,6 +16,7 @@ The first vertical slice (Steps 0–6 of the seed) is done.
   change.
 - `docs/OPEN-QUESTIONS.md`: design placeholders and deferred engineering
   items.
+- `docs/ROADMAP.md`: the phased plan for what to build next.
 - `README.md`: commands and layout. `tools/README.md`: verification scripts.
 
 ## About the owner
