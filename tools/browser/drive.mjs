@@ -78,7 +78,11 @@ try {
   // Wait passively: a long-running promise inside the page can stall the
   // protocol, so scenarios should start things and return quickly.
   await sleep(Number(waitMs));
-  console.log("hud:", await evaluate(`document.querySelector(".hud").innerText.replace(/\\n/g, " | ")`));
+  // The HUD while a level is being played; the whole page on the list of levels.
+  console.log(
+    "hud:",
+    await evaluate(`(document.querySelector(".hud") || document.querySelector("main")).innerText.replace(/\\n/g, " | ")`),
+  );
   console.log(
     "renderer:",
     await evaluate(`(() => {

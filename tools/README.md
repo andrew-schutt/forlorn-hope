@@ -17,10 +17,11 @@ Run everything from the repo root.
 tools/balance/run.sh
 ```
 
-Plays fixed armies on each level listed in `BalanceReport.elm` (today, one
-level with eight armies) with the numbers currently in `src/`. For each army
-it prints the result with seed 2026 (the game's seed) and how many of seeds
-1–50 it wins. Takes about 15 seconds. To check a new level, add it to the
+Plays fixed armies on each level listed in `BalanceReport.elm` (all four
+levels, 25 armies) with the numbers currently in `src/`. For each army it
+prints the result with seed 2026 (the game's seed) and how many of seeds
+1–50 it wins. "waiting" means every unit bought is gone but budget is left,
+so the real game would wait for more orders. Takes about 50 seconds. To check a new level, add it to the
 `levels` list with the armies worth trying.
 
 It plays games with `tests/Support/Siege.elm`, the same helper the
@@ -56,11 +57,15 @@ then prints the HUD text and the renderer, and saves a screenshot. Scenarios
 should start things and return quickly; a long wait inside the page stalls
 the protocol.
 
-Both scenarios start by choosing "Two Roads" on the list of levels and
-waiting one frame for the HUD to appear.
+The page opens on the list of levels. Scenarios choose a level and wait
+one animation frame for the HUD to appear. On the list of levels, the
+printed "hud" is the whole page's text.
 
-- `scenarios/victory.js`: the known winning army (6 rams and 2 footmen on the
-  South lane). After about 50 s the HUD shows "Victory!".
+- `scenarios/victory.js`: plays the campaign from the start. It wins The
+  Approach with 10 footmen, follows "Next level: Two Roads", and plays its
+  known winning army (6 rams and 2 footmen on the South lane). Wait about
+  75 s; the HUD then shows Two Roads won and offers "Next level: The Long
+  Way".
 - `scenarios/stress.js`: orders 200 units. Use it through `stress.sh`.
 
 ### Check picking by eye
@@ -79,8 +84,9 @@ sit under each point.
 GL=--use-angle=metal tools/browser/stress.sh stress.png
 ```
 
-Temporarily sets the budget to 5000, the spawn spacing to 0.05 m and removes
-the towers, so 200 units can be on the field. Then it runs the stress
+Temporarily starts the app on a campaign of just Two Roads with a budget
+of 5000 and no towers, and sets the spawn spacing to 0.05 m, so 200 units
+can be on the field. Then it runs the stress
 scenario and prints the frame-time readout. It restores `src/` with
 `git checkout` afterwards, even on failure, so it refuses to run while
 `src/` has uncommitted changes.

@@ -7,6 +7,7 @@ module Game.Level exposing
     , Problem(..)
     , TowerSite
     , all
+    , approach
     , briefing
     , budget
     , definition
@@ -16,11 +17,13 @@ module Game.Level exposing
     , keepHp
     , keepTiles
     , keepTowers
+    , killZone
     , laneAt
     , laneLength
     , laneTiles
     , lanes
     , level
+    , longWay
     , name
     , pointOnLane
     , size
@@ -146,11 +149,32 @@ levels here.
 -}
 all : List Level
 all =
-    [ level ]
+    [ approach, level, longWay, killZone ]
 
 
-{-| Today's only level: two lanes, North and South, six towers. It is in
-`all`, so a test checks that it passes `fromDefinition`.
+{-| Level 1. One straight road and two towers, footmen only: the player
+learns to order units and start the assault. Ten footmen win; five don't.
+-}
+approach : Level
+approach =
+    Level
+        { name = "The Approach"
+        , briefing = "One road, two towers. Pick footmen, send them down the road, then start the assault."
+        , units = [ Footman ]
+        , size = { columns = 11, rows = 7 }
+        , lanes = [ { name = "Road", start = ( 0, 3 ), legs = [ ( East, 9 ) ] } ]
+        , keep = { southWest = ( 10, 2 ), northEast = ( 10, 4 ) }
+        , keepHp = 50
+        , budget = 100
+        , towers =
+            [ { tile = ( 3, 5 ), kind = Archer }
+            , { tile = ( 7, 1 ), kind = Archer }
+            ]
+        }
+
+
+{-| Level 2, the first level ever built: two lanes, North and South, six
+towers. Teaches choosing a lane.
 -}
 level : Level
 level =
@@ -173,6 +197,68 @@ level =
             , { tile = ( 10, 4 ), kind = Archer }
             , { tile = ( 11, 6 ), kind = Archer }
             , { tile = ( 11, 2 ), kind = Archer }
+            ]
+        }
+
+
+{-| Level 3. The Short lane runs straight past five towers; the Long lane
+zig-zags past only two. Everything sent down the Long lane wins; anything
+sent down the Short lane, or split between them, dies.
+-}
+longWay : Level
+longWay =
+    Level
+        { name = "The Long Way"
+        , briefing = "The short road runs past five towers. The long road winds past two."
+        , units = [ Footman, Ram ]
+        , size = { columns = 15, rows = 9 }
+        , lanes =
+            [ { name = "Short", start = ( 0, 5 ), legs = [ ( East, 13 ) ] }
+            , { name = "Long"
+              , start = ( 0, 2 )
+              , legs = [ ( East, 3 ), ( South, 2 ), ( East, 4 ), ( North, 2 ), ( East, 3 ), ( South, 2 ), ( East, 3 ), ( North, 4 ) ]
+              }
+            ]
+        , keep = { southWest = ( 14, 4 ), northEast = ( 14, 6 ) }
+        , keepHp = 120
+        , budget = 200
+        , towers =
+            [ { tile = ( 2, 6 ), kind = Archer }
+            , { tile = ( 5, 4 ), kind = Archer }
+            , { tile = ( 7, 6 ), kind = Archer }
+            , { tile = ( 9, 6 ), kind = Archer }
+            , { tile = ( 11, 6 ), kind = Archer }
+            , { tile = ( 5, 1 ), kind = Archer }
+            , { tile = ( 12, 2 ), kind = Archer }
+            ]
+        }
+
+
+{-| Level 4. Both lanes run side by side between two rows of three towers.
+Footmen are shot to pieces there; rams can take it, if they're split so the
+towers' fire is split too. (Eight rams on one lane lose.)
+-}
+killZone : Level
+killZone =
+    Level
+        { name = "Kill Zone"
+        , briefing = "Both roads run through a gauntlet of six towers. Send something that can take a beating."
+        , units = [ Footman, Ram ]
+        , size = { columns = 15, rows = 9 }
+        , lanes =
+            [ { name = "North", start = ( 0, 7 ), legs = [ ( East, 5 ), ( South, 2 ), ( East, 8 ) ] }
+            , { name = "South", start = ( 0, 1 ), legs = [ ( East, 5 ), ( North, 3 ), ( East, 8 ) ] }
+            ]
+        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , keepHp = 120
+        , budget = 240
+        , towers =
+            [ { tile = ( 7, 6 ), kind = Archer }
+            , { tile = ( 9, 6 ), kind = Archer }
+            , { tile = ( 11, 6 ), kind = Archer }
+            , { tile = ( 8, 3 ), kind = Archer }
+            , { tile = ( 10, 3 ), kind = Archer }
+            , { tile = ( 12, 3 ), kind = Archer }
             ]
         }
 

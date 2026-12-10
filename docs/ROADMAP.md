@@ -83,7 +83,9 @@ board size.
    - *The Long Way* — a long winding safe lane and a short deadly one.
      Teaches that the short route isn't always best.
    - *Kill Zone* — towers clustered at a chokepoint where lanes run close.
-     Teaches sending rams to soak fire.
+     Teaches sending rams to soak fire. *Built as "footmen can't survive
+     the gauntlet, rams split across both lanes can"; see DECISIONS for
+     why.*
 5. **Every level ships with a "par army" test.** Each level carries a known
    army that must win on most seeds and a naive army that must lose. That
    turns "this level is solvable but not trivial" from a hope into a test,
@@ -92,7 +94,8 @@ board size.
 Design questions: Should progress survive a reload? (That needs
 `localStorage`, which in Elm means a port, so it needs your sign-off under
 hard rule 5.) Do levels have a score or stars (budget left, units lost)?
-Does every level need to be beaten in order?
+Does every level need to be beaten in order? *Answered on 2026-12-10: no
+saving (no port), no score, and strict order. See DECISIONS.*
 
 ## Phase 3: Siege mechanics
 

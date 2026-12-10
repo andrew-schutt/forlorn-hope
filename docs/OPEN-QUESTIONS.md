@@ -5,18 +5,24 @@ entry says what was chosen for now and why.
 
 ## Board and level
 
-- **Board size is set per level; today's level is 15 × 9 tiles**, one
+- **Board size is set per level** (The Approach is 11 × 7, the others
+  15 × 9), one
   meter each. Odd sizes put the camera's aim point on a tile center, which
   makes picking easy to test. No other reason. There is no upper limit on
   board size yet; a very large board would be slow to build and too small
   on screen to play.
-- **One fixed level** (`Game.Level.level`) with two lanes, North and South.
-  They start on the west edge (red spawn tiles) and end next to a keep that
-  covers a 1 × 3 rectangle of tiles on the east edge. Six towers stand between and beside
-  the lanes. The layout was chosen by eye. Open: more levels, level loading,
-  more lanes, lanes that merge or branch.
+- **Four built-in levels** (`Game.Level.all`), in campaign order: The
+  Approach, Two Roads, The Long Way and Kill Zone. Each has its lanes
+  starting on the west edge (red spawn tiles) and a keep covering a 1 × 3
+  rectangle on the east edge. Layouts were sketched by hand and then tuned
+  with the balance tool (see "Balance" below). Open: level loading, more
+  lanes, lanes that merge or branch.
 - **Lanes never share tiles.** This keeps "click a lane tile to deploy there"
   unambiguous. Merging lanes would need another way to choose a lane.
+- **The board can fall below the fold.** The HUD gained two lines in
+  Phase 2 (the level's name and briefing), so in a browser window about
+  800 px tall the bottom rows of the board need a scroll. A window-sized
+  canvas (roadmap Phase 6) would fix it.
 - **Fixed canvas size, 960 × 600 CSS pixels**, and a camera the player
   can't move. The camera frames the level's board: it aims at the middle
   and pulls back in proportion to the board (the 15 × 9 view, scaled by
@@ -85,12 +91,26 @@ entry says what was chosen for now and why.
   unit. With budget left the game waits for you; there is no time limit, and
   "give up" is the restart button.
 - **Balance was tuned with a simulation** over a few fixed armies, now kept
-  as `tools/balance/run.sh`. With towers at 8–12 damage every 0.67 s, 6 rams
-  plus 2 footmen on one lane wins on either lane (49–50 of 50 seeds).
-  Footmen-only and split armies lose on every seed. 3 rams plus 11 footmen
-  is a coin flip on the North lane (22 of 50) and almost never wins on the
-  South lane (1 of 50). Weaker towers let every army win, and stronger towers
-  made every army lose. Real balance is open.
+  as `tools/balance/run.sh`, which reports every level. Wins out of 50
+  seeds:
+  - *The Approach* (footmen only, budget 100, keep 50, two towers): 10
+    footmen win 50; 7 win 35; 5 win none.
+  - *Two Roads* (budget 200, keep 120, six towers): 6 rams plus 2 footmen
+    on one lane win on either lane (49–50). Footmen-only and split armies
+    never win. 3 rams plus 11 footmen is a coin flip on the North lane
+    (22) and almost never wins on the South lane (1).
+  - *The Long Way* (budget 200, keep 120; five towers on the Short lane,
+    two on the Long): 20 footmen or 6 rams plus 2 footmen on the Long lane
+    win 50. The same armies on the Short lane, or split, never win. 10
+    footmen on the Long lane never win.
+  - *Kill Zone* (budget 240, keep 120; both lanes between two rows of
+    three towers): 8 rams split across both lanes win 50, 7 rams plus 3
+    footmen 49. 8 rams on one lane, 6 rams plus 6 footmen, and any
+    footman swarm almost never win (0–3).
+
+  With towers at 8–12 damage every 0.67 s. On Two Roads, weaker towers
+  let every army win and stronger towers made every army lose. Real
+  balance is open.
 
 ## HUD and controls
 

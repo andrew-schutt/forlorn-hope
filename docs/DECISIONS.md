@@ -132,6 +132,30 @@ here. All of them tighten; none removes, narrows or skips anything.
 - **Leaving a level carries its random state forward.** The next level
   chosen starts from where the last game's rolls stopped, the same rule as
   Restart, so every game is still deterministic from seed 2026.
+- **The four levels, and how each teaches its lesson.** All were sketched
+  by hand, then tuned with the balance tool until the par and naive armies
+  behaved:
+  - *The Approach* offers only footmen and one road, so the only choice is
+    how many to send. Ten win; half as many never do.
+  - *Two Roads* is the original level, unchanged.
+  - *The Long Way*: everything sent down the Long lane wins, anything on
+    the Short lane (or split between the two) loses. A second tower on the
+    Long lane keeps it from being free: 10 footmen there lose.
+  - *Kill Zone* asks for something slightly different from the roadmap's
+    wording ("sending rams to soak fire"). With today's numbers a ram does
+    more keep damage per coin than a footman (40 for 30, against 10 for
+    10) and is far tougher, so a ram-heavy army always beats a mixed one;
+    no layout made "rams soak fire for footmen" the best play. The level
+    teaches instead that footmen can't survive a gauntlet and rams can,
+    and, as a second lesson, that 8 rams on one lane lose while 8 split
+    across both lanes win, because splitting splits the towers' fire. Real
+    "soaking" fits better once Phase 4 adds cheap decoys (the scout) or
+    taunting (the shieldbearer).
+- **"The Approach" offers only footmen.** The first level should have the
+  fewest buttons. A naive army there can't spend the whole budget and
+  still lose, since there is only one unit and one road. So its naive
+  army is "half the budget", which never wins: those footmen die, and the
+  game then waits for more orders, as it does on every level.
 
 ## Simulation numbers
 
@@ -147,9 +171,10 @@ here. All of them tighten; none removes, narrows or skips anything.
 ## Testing
 
 - **Par-army tests guard balance.** `tests/Game/ParArmyTest.elm` plays
-  whole games: on today's level, 6 rams and 2 footmen on the North lane
-  must win at least 18 of 20 seeds, and 20 footmen split across both lanes
-  must win none. Stronger towers (16–20 damage) make the first fail. The
+  whole games: on every level, a par army must win at least 18 of 20
+  seeds and a naive army must win none (on Two Roads: 6 rams and 2 footmen
+  on the North lane, and 20 footmen split across both lanes). A test also
+  checks that every built-in level has an entry. Stronger towers (16–20 damage) make the first fail. The
   balance report and these tests play games with the same helper,
   `tests/Support/Siege.elm`. When balance changes on purpose, update the
   expectations and say why in the commit.

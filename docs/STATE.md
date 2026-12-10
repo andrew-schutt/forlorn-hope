@@ -172,7 +172,7 @@ type Phase                     -- internal, not exported
   same seed and the same inputs always give the same game.
 - `budget` is how much the player can still spend. Each deploy pays the
   unit's cost up front. The starting budget comes from the level
-  (`Level.budget`, 200 on today's level).
+  (`Level.budget`, from 100 on The Approach to 240 on Kill Zone).
 - `Phase` is a three-case union (a TS discriminated union with three
   variants):
   - `PlanningPhase orders`: before the attack. `orders` are units paid for
@@ -309,8 +309,10 @@ Each broken rule is reported as a `Problem`, naming the lane or tile, for
 example `TowerOnLane ( 4, 7 )` or `LaneDoesNotReachKeep "North"`. `Level.describeProblem` turns one into a sentence, such as "A tower
 at (4, 7) stands on a lane."
 
-`Level.level` is "Two Roads", the first level, and `Level.all` lists every
-built-in level in campaign order. Built-in levels are written with the private constructor directly,
+`Level.all` lists the built-in levels in campaign order: `Level.approach`
+("The Approach"), `Level.level` ("Two Roads", the original level; tests
+use it as their default), `Level.longWay` ("The Long Way") and
+`Level.killZone` ("Kill Zone"). Built-in levels are written with the private constructor directly,
 not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.
 

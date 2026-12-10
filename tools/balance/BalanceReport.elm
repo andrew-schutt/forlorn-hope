@@ -30,7 +30,15 @@ type alias LevelReport =
 
 levels : List LevelReport
 levels =
-    [ { name = "Two Roads (today's level)"
+    [ { name = "The Approach"
+      , level = Level.approach
+      , armies =
+            [ ( "10 footmen", List.repeat 10 ( Footman, "Road" ) )
+            , ( "7 footmen", List.repeat 7 ( Footman, "Road" ) )
+            , ( "5 footmen", List.repeat 5 ( Footman, "Road" ) )
+            ]
+      }
+    , { name = "Two Roads"
       , level = Level.level
       , armies =
             [ ( "20 footmen, split", List.concat (List.repeat 10 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
@@ -43,6 +51,30 @@ levels =
             , ( "3 rams + 11 footmen, North", List.repeat 3 ( Ram, "North" ) ++ List.repeat 11 ( Footman, "North" ) )
             ]
       }
+    , { name = "The Long Way"
+      , level = Level.longWay
+      , armies =
+            [ ( "20 footmen, Long", List.repeat 20 ( Footman, "Long" ) )
+            , ( "10 footmen, Long", List.repeat 10 ( Footman, "Long" ) )
+            , ( "20 footmen, Short", List.repeat 20 ( Footman, "Short" ) )
+            , ( "20 footmen, split", List.concat (List.repeat 10 [ ( Footman, "Long" ), ( Footman, "Short" ) ]) )
+            , ( "6 rams + 2 footmen, Long", List.repeat 6 ( Ram, "Long" ) ++ List.repeat 2 ( Footman, "Long" ) )
+            , ( "6 rams + 2 footmen, Short", List.repeat 6 ( Ram, "Short" ) ++ List.repeat 2 ( Footman, "Short" ) )
+            , ( "6 rams + 2 footmen, split", List.concat (List.repeat 3 [ ( Ram, "Long" ), ( Ram, "Short" ) ]) ++ [ ( Footman, "Long" ), ( Footman, "Short" ) ] )
+            ]
+      }
+    , { name = "Kill Zone"
+      , level = Level.killZone
+      , armies =
+            [ ( "24 footmen, split", List.concat (List.repeat 12 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
+            , ( "24 footmen, North", List.repeat 24 ( Footman, "North" ) )
+            , ( "8 rams, split", List.concat (List.repeat 4 [ ( Ram, "North" ), ( Ram, "South" ) ]) )
+            , ( "8 rams, North", List.repeat 8 ( Ram, "North" ) )
+            , ( "7 rams + 3 footmen, split", List.concat (List.repeat 3 [ ( Ram, "North" ), ( Ram, "South" ) ]) ++ [ ( Ram, "North" ), ( Footman, "South" ), ( Footman, "South" ), ( Footman, "South" ) ] )
+            , ( "6 rams + 6 footmen, split", List.concat (List.repeat 3 [ ( Ram, "North" ), ( Ram, "South" ) ]) ++ List.concat (List.repeat 3 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
+            , ( "4 rams + 12 footmen, split", List.concat (List.repeat 2 [ ( Ram, "North" ), ( Ram, "South" ) ]) ++ List.concat (List.repeat 6 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
+            ]
+      }
     ]
 
 
@@ -52,7 +84,9 @@ suite =
         \_ ->
             levels
                 |> List.map reportLevel
-                |> String.join "\n\n"
+                -- One newline, not a blank line: run.sh prints up to the
+                -- first blank line.
+                |> String.join "\n"
                 |> (\text -> "BALANCE REPORT (seed 2026 result, then wins over seeds 1-50)\n" ++ text)
                 |> Expect.fail
 
@@ -68,7 +102,7 @@ reportArmy : Level -> ( String, Army ) -> String
 reportArmy level ( name, army ) =
     "  "
         ++ String.padRight 28 ' ' name
-        ++ String.padRight 17 ' ' (result level army)
+        ++ String.padRight 30 ' ' (result level army)
         ++ String.fromInt (Siege.winsOver (List.range 1 50) level army)
         ++ "/50 wins"
 
@@ -88,4 +122,6 @@ result level army =
             "lose (keep " ++ String.fromInt (Game.keepHp final) ++ ")"
 
         _ ->
-            "unfinished"
+            -- Everything bought is gone but money is left: the real game
+            -- waits for more orders rather than calling it a defeat.
+            "waiting (" ++ String.fromInt (Game.budget final) ++ " budget left)"
