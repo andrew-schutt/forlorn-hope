@@ -1,0 +1,74 @@
+# Tools
+
+Scripts used to check things the test suite can't: balance, what the game
+looks like, and speed. They are not part of `npm run check`, and nothing
+compiles them automatically, so a change to the game's API can break them.
+Fix them when that happens.
+
+Run everything from the repo root.
+
+## Balance report
+
+```sh
+tools/balance/run.sh
+```
+
+Plays eight fixed armies against the real level with the numbers currently
+in `src/`. For each army it prints the result with seed 2026 (the game's
+seed) and how many of seeds 1–50 it wins. Takes about 15 seconds.
+
+To try other numbers, edit the constants in `src/Game.elm`,
+`src/Game/Unit.elm` or `src/Game/Level.elm`, run the report, then put them
+back (or commit them, if that's the point).
+
+How it works: elm-test only prints computed text when a test fails, so the
+report is a single test that always "fails" with the table as its message.
+The script copies `BalanceReport.elm` into `tests/` for one run and removes it
+afterwards.
+
+## Browser scripts
+
+These drive headless Chrome over the DevTools protocol. They need
+`npm run dev` running, Google Chrome, and Node 22 or later (for the built-in
+`WebSocket`).
+
+Rendering defaults to software (SwiftShader). Set
+`GL=--use-angle=metal` to use the GPU on macOS. `CHROME=/path/to/chrome`
+overrides the Chrome binary, and `URL` overrides the page.
+
+### Play a scenario
+
+```sh
+node tools/browser/drive.mjs tools/browser/scenarios/victory.js 50000 victory.png
+```
+
+Loads the page, runs the scenario, waits the given number of milliseconds,
+then prints the HUD text and the renderer, and saves a screenshot. Scenarios
+should start things and return quickly; a long wait inside the page stalls
+the protocol.
+
+- `scenarios/victory.js`: the known winning army (6 rams and 2 footmen on the
+  South lane). After about 50 s the HUD shows "Victory!".
+- `scenarios/stress.js`: orders 200 units. Use it through `stress.sh`.
+
+### Check picking by eye
+
+```sh
+node tools/browser/hover.mjs hover 480,300 5,5 955,595
+```
+
+Moves the mouse to each point (CSS pixels from the canvas's top-left corner)
+and saves `hover-0.png`, `hover-1.png`, and so on. The yellow highlight should
+sit under each point.
+
+### 200-unit performance check
+
+```sh
+GL=--use-angle=metal tools/browser/stress.sh stress.png
+```
+
+Temporarily sets the budget to 5000, the spawn spacing to 0.05 m and removes
+the towers, so 200 units can be on the field. Then it runs the stress
+scenario and prints the frame-time readout. It restores `src/` with
+`git checkout` afterwards, even on failure, so it refuses to run while
+`src/` has uncommitted changes.

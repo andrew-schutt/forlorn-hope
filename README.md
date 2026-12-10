@@ -77,7 +77,12 @@ the JavaScript side stays a one-line `Elm.Main.init` (see `main.js`).
 - `docs/STATE.md` — plain-English guide to the state and messages.
 - `docs/OPEN-QUESTIONS.md` — design decisions deferred or filled with a
   placeholder.
+- `docs/DECISIONS.md` — why things are the way they are, and every check
+  change the owner approved.
+- `docs/SEED.md` — the original project brief, verbatim.
 - `docs/reviews/` — the independent reviews.
+- `tools/` — balance report and headless-Chrome scripts (picking, a full
+  game, the 200-unit performance check); see `tools/README.md`.
 
 ## How to play
 

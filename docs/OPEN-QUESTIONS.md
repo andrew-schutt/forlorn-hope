@@ -65,11 +65,13 @@ entry says what was chosen for now and why.
   units on the field, none waiting, and too little budget for the cheapest
   unit. With budget left the game waits for you; there is no time limit, and
   "give up" is the restart button.
-- **Balance was tuned with a throwaway simulation** (seed 2026) over a few
-  fixed strategies. With towers at 8–12 damage every 0.67 s, putting all the
-  rams on one lane wins. Footmen-only and split strategies lose, some with
-  the keep down to 10–20 HP. Weaker towers let every strategy win, and
-  stronger towers made every strategy lose. Real balance is open.
+- **Balance was tuned with a simulation** over a few fixed armies, now kept
+  as `tools/balance/run.sh`. With towers at 8–12 damage every 0.67 s, 6 rams
+  plus 2 footmen on one lane wins on either lane (49–50 of 50 seeds).
+  Footmen-only and split armies lose on every seed. 3 rams plus 11 footmen
+  is a coin flip on the North lane (22 of 50) and almost never wins on the
+  South lane (1 of 50). Weaker towers let every army win, and stronger towers
+  made every army lose. Real balance is open.
 
 ## HUD and controls
 
@@ -82,8 +84,9 @@ entry says what was chosen for now and why.
   huge budget and tight spawn spacing put 200 units on the field. Headless
   Chrome on an Apple M4 GPU (Metal) held 60 fps (16.7 ms average, 18 ms
   worst). Software rendering (SwiftShader) managed 47 fps. Normal play can't
-  reach 200 units (the budget buys at most 20). The stress settings were not
-  committed. Making this a dev-only mode is open.
+  reach 200 units (the budget buys at most 20). `tools/browser/stress.sh`
+  applies the stress settings temporarily and restores `src/` afterwards.
+  A built-in dev-only mode is open.
 - **No manual pause button**, no menus, no settings, no sound.
 
 ## Engineering items deferred from the final review

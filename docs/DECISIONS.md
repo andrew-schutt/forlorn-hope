@@ -1,0 +1,120 @@
+# Decisions
+
+Why the project is the way it is: one entry per decision, with the reason
+and, where the owner approved it, when. The brief it all started from is
+[`SEED.md`](SEED.md). Game-design placeholders that are still open live in
+[`OPEN-QUESTIONS.md`](OPEN-QUESTIONS.md); this file is for choices that are
+settled, or were settled for a reason worth remembering.
+
+Add an entry whenever a choice would surprise someone reading the seed.
+
+## Check changes approved by the owner
+
+The seed freezes the checks (hard rule 8). Every change to them is listed
+here. All of them tighten; none removes, narrows or skips anything.
+
+| Date | Change | Why | Commit |
+| --- | --- | --- | --- |
+| 2026-12-09 | Added the `NoRenderingInGame` review rule, with its own tests | The seed's "Game.\* must not import Scene3d, WebGL, Browser or Html" was only a convention. The Step 0 review suggested enforcing it | `6e774a3` |
+| 2026-12-09 | `npm run check` also runs the review rule's tests and `vite build` | The rule needs its own tests to be trusted, and the dev-server build can break without `elm make` noticing. Step 0 review | `6e774a3` |
+| 2026-12-09 | Deleted `tests/SmokeTest.elm` (2 + 2 == 4) | A toolchain placeholder from Step 0. You chose to delete it once real game tests existed | `d748cf3` |
+| 2026-12-10 | Widened `NoRenderingInGame` to `Svg`, `VirtualDom` and `Math` (linear-algebra) | Other ways to reach rendering from `Game.*`. Step 2 review | `65aec3a` |
+
+## Where the project departs from the seed
+
+- **`elm-3d-camera` is 4.x, not 3.x.** The seed's install-order warning is
+  out of date: `elm-3d-scene` 1.1.0 requires `elm-3d-camera` 4.x and
+  `elm-geometry` 4.x. The packages were installed in the order the seed
+  asked for, and the solver picked 4.x with no conflict. Acknowledged by the
+  owner on 2026-12-10.
+- **Elm 0.19.3 everywhere; no fallback to 0.19.1.** Every tool in Step 0
+  accepted it.
+- **`Game.Phase` has three cases, not four.** The seed's example
+  (`Planning | WaveInProgress | Victory | Defeat`) became
+  `Planning | Assault | Over Outcome`, so the end state carries the frozen
+  battle for display and "won" and "lost" share all their behavior.
+
+## Toolchain
+
+- **Vite + `vite-plugin-elm` as the dev server.** `elm-watch` 1.x only
+  compiles and has no server (that's in the 2.0 beta). The JS side is still
+  one line, `Elm.Main.init`, in `main.js`.
+- **Every tool is a pinned local npm dev dependency** (exact versions in
+  `package.json`), so nothing needs a global install and versions can't drift.
+- **`elm.json` was regenerated with `elm init` during Step 0** to drop packages
+  the hello-world didn't use (`NoUnused.Dependencies` flags them). Each
+  package was then installed by the step that first needed it.
+
+## Architecture
+
+- **Phantom types are written `type X = X Never`**, not `type X = X`. The
+  second form looks like a constructor that is never used, and
+  `NoUnused.CustomTypeConstructors` flags it.
+- **Picking uses DOM coordinates directly.** `Camera3d.ray` takes a screen
+  rectangle; giving it one from `(0, height)` to `(width, 0)` makes y point
+  down, like `offsetY`. elm-3d-scene sizes the canvas in CSS pixels and
+  never scales by `devicePixelRatio`, so mouse and viewport use the same
+  units. Hits behind the camera are rejected.
+- **The canvas size lives in one place,** `Render.Camera.viewport`. CSS no
+  longer sets it.
+- **Lanes are a start tile plus straight legs** (`(heading, count)`), and the
+  keep is a rectangle. A diagonal lane can't be written. This replaced
+  free-form waypoints after the Step 2 review found a bug with diagonals.
+- **`Game` stores its `Level`,** so tests can run the real rules on a
+  modified level, such as one with no towers. `Main` reads lanes from
+  `model.game.level`. The renderer still draws the fixed level; see
+  OPEN-QUESTIONS.
+- **Animation frames are subscribed to only when needed** (assault running,
+  or the readout shown, and not paused). The decision is the pure, tested
+  `Main.wantsAnimationFrames`.
+- **The tab-hidden pause applies only during the assault.** While planning
+  or after the end nothing moves, so pausing would just make the player click
+  Resume for nothing.
+- **The F key ignores Ctrl/Cmd/Alt and auto-repeat,** so the browser's Find
+  (Cmd+F) still works.
+- **The frame-time readout clamps samples to 0.01 ms – 60 s.** The fuzzer
+  found finite values at both ends that overflowed to Infinity in the
+  display.
+
+## Simulation numbers
+
+- **Seed 2026.** Fixed, so the same play gives the same game. Restart
+  continues from the old game's seed, so replays differ but stay
+  deterministic.
+- **Spawn spacing 0.75 m, not 0.8 m.** At 1.6 m/s, 0.8 m is exactly 30 ticks,
+  which put tests one floating-point rounding away from flaking.
+- **Towers 8–12 damage every 40 ticks, keep HP 120.** The first numbers (6–10
+  every 45) let every strategy win. These were tuned with what is now
+  `tools/balance/run.sh`; see OPEN-QUESTIONS for what wins.
+
+## Testing
+
+- **End-game coverage is enforced, not hoped for.** The campaign fuzzer
+  plays whole games and uses `Test.expectDistribution` to require at least
+  20% victories and 20% defeats. Random action sequences almost never ended
+  a game (0 victories in 1000 runs), so the end-game invariants were
+  silently untested before.
+- **Key tests were mutation-checked.** The code was broken on purpose (no
+  shot cap, seed ignored, farthest target, walking backwards, no budget
+  condition for defeat, typo in `offsetX`, pause check dropped) and each
+  break failed a test. That caught one picking test that passed for the
+  wrong reason.
+- **Board clicks aren't tested through elm-program-test.** A click that
+  misses a lane produces no message, because the decoder fails on purpose,
+  and elm-program-test treats a failing decoder as an error. The picking
+  tests and `Level.laneAt` tests cover it in two halves, as the seed
+  suggests.
+- **The `Browser.Events` wiring is checked by playing,** because
+  elm-program-test can only simulate port subscriptions.
+
+## Verified outside the test suite
+
+These come from running the real game, with the scripts in `tools/`.
+
+- **Picking:** the hover highlight sits under the cursor at all four
+  board corners and the center (`tools/browser/hover.mjs`).
+- **Performance:** 200 units on the field held 60 fps (16.7 ms average, 18 ms
+  worst) on an Apple M4 GPU in headless Chrome, and 47 fps with software
+  rendering (`tools/browser/stress.sh`). The GPU figure was rechecked on
+  2026-12-10 with the same result.
+- **A full game can be won through the UI** (`tools/browser/scenarios/victory.js`).
