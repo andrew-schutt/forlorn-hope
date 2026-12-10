@@ -133,6 +133,16 @@ here. All of them tighten; none removes, narrows or skips anything.
   screen union carries them, so leaving or entering a level can't forget a
   reset. The frame-time readout stays at the top as a preference that
   follows the player from level to level.
+- **A stalled assault says so and stops redrawing** (review 7.1). When
+  every unit is gone and money is left, the game still waits for more
+  orders (it isn't a defeat), but `Game.isStalled` now names that state.
+  The HUD tells the player to send more or restart, and no animation
+  frames are asked for until something can move again. It waits for the
+  last bolts to fade first, so the final shot isn't frozen on screen. A
+  side effect: tower cooldowns don't tick down while stalled, so how long
+  the player waits doesn't change the game. `Siege.playOut` also stops at
+  a stall instead of running to its 20 000-tick limit; this changed no
+  result in the balance report.
 - **F does nothing on the list of levels** (review 7.2). The list has no
   readout, so toggling it there only kept animation frames running with
   nothing to show.

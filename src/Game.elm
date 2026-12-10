@@ -14,6 +14,7 @@ module Game exposing
     , canDeploy
     , deploy
     , init
+    , isStalled
     , keepHp
     , level
     , maxShots
@@ -297,6 +298,25 @@ battleField field (Game game) =
 
         OverPhase _ battle ->
             field battle
+
+
+{-| The assault is under way but nothing can happen until the player acts:
+no units on the field, none waiting to enter, and no bolts still in flight.
+The game isn't lost, because there is money left to send more (otherwise
+the last tick would have declared defeat). Nothing moves until the player
+deploys again, restarts or leaves.
+-}
+isStalled : Game -> Bool
+isStalled (Game game) =
+    case game.phase of
+        AssaultPhase battle ->
+            List.isEmpty battle.units && List.isEmpty battle.waiting && List.isEmpty battle.shots
+
+        PlanningPhase _ ->
+            False
+
+        OverPhase _ _ ->
+            False
 
 
 

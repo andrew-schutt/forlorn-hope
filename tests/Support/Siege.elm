@@ -18,7 +18,9 @@ type alias Army =
 
 {-| Buy the army while planning (skipping orders the budget can't cover or
 whose lane isn't in the level), start the assault, and run it until the game
-is over, or for at most 20 000 ticks (about 5.5 minutes of game time).
+is over or stalled (every unit gone with money left, so nothing more can
+happen without new orders), or for at most 20 000 ticks (about 5.5 minutes
+of game time).
 -}
 playOut : Level -> Army -> Random.Seed -> Game
 playOut level army seed =
@@ -47,7 +49,7 @@ deployTo kind laneName game =
             game
 
 
-{-| Run in chunks of 600 ticks (10 s), stopping early once the game is over.
+{-| Run one tick at a time, stopping as soon as the game is over or stalled.
 -}
 runUntilOver : Int -> Game -> Game
 runUntilOver ticksLeft game =
@@ -56,8 +58,8 @@ runUntilOver ticksLeft game =
             game
 
         _ ->
-            if ticksLeft <= 0 then
+            if ticksLeft <= 0 || Game.isStalled game then
                 game
 
             else
-                runUntilOver (ticksLeft - 600) (Game.steps (min 600 ticksLeft) game)
+                runUntilOver (ticksLeft - 1) (Game.steps 1 game)

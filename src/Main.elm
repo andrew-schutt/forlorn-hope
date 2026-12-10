@@ -273,15 +273,18 @@ subscriptions model =
 
 {-| Animation frames drive the simulation and the frame-time readout. They are
 only needed while a level is being played, and there only while the assault
-runs or the readout is shown, and never while paused; otherwise the app
-doesn't redraw every frame. The list of levels never needs them.
+has something moving (it isn't stalled) or the readout is shown, and never
+while paused; otherwise the app doesn't redraw every frame. The list of
+levels never needs them.
 -}
 wantsAnimationFrames : Model -> Bool
 wantsAnimationFrames model =
     case model.screen of
         Playing session ->
             not (Clock.isPaused session.clock)
-                && (Game.status (gameOf session) == Assault || FrameReadout.isShown model.frameReadout)
+                && ((Game.status (gameOf session) == Assault && not (Game.isStalled (gameOf session)))
+                        || FrameReadout.isShown model.frameReadout
+                   )
 
         ChoosingLevel _ ->
             False
@@ -468,7 +471,11 @@ statusText clock game =
                 "Planning: pick a unit, send it to a lane (button or click the lane), then start the assault."
 
             Assault ->
-                "Assault in progress."
+                if Game.isStalled game then
+                    "Your units are spent and the keep still stands. Send more, or restart."
+
+                else
+                    "Assault in progress."
 
             Over Victory ->
                 "Victory! The keep has fallen."

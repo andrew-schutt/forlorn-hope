@@ -148,9 +148,10 @@ auto-repeat from a held key, produce nothing.
 
 Animation frames are subscribed to only when `Main.wantsAnimationFrames` is
 true: a level is being played, its clock is not paused, and either its
-assault is running or the readout is shown. So on the list of levels,
-while planning, after the game ends, or while paused, the app does no
-per-frame work and doesn't redraw the 3D scene every frame.
+assault is running and not stalled (`Game.isStalled`), or the readout is
+shown. So on the list of levels, while planning, while stalled, after the
+game ends, or while paused, the app does no per-frame work and doesn't
+redraw the 3D scene every frame.
 
 No commands (side effects) are ever produced.
 
@@ -237,6 +238,7 @@ type Phase                     -- internal, not exported
 | `keepHp` | the level's value while planning, the battle's afterwards |
 | `units`, `towers`, `shots` | what's on the field; empty lists while planning. After the end, `shots` still returns the last tick's bolts; the view chooses not to draw them |
 | `waiting` | orders paid for but not on the field yet: all orders while planning, then those still waiting for their lane |
+| `isStalled` | true during the assault when nothing can happen until the player acts: no units on the field, none waiting, no bolts in flight (and so, since it isn't a defeat, money left to send more). The HUD then says "Your units are spent and the keep still stands. Send more, or restart." and no animation frames are asked for |
 
 ### Changing a game
 

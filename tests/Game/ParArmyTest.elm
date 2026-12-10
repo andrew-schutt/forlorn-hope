@@ -6,9 +6,9 @@ change on purpose, these expectations may change too; say so in the commit.
 -}
 
 import Expect
-import Game exposing (Status(..))
+import Game exposing (Outcome(..), Status(..))
 import Game.Level as Level exposing (Level)
-import Game.Unit exposing (UnitKind(..))
+import Game.Unit as Unit exposing (UnitKind(..))
 import Random
 import Support.Siege as Siege exposing (Army)
 import Test exposing (Test)
@@ -17,44 +17,31 @@ import Test exposing (Test)
 suite : Test
 suite =
     Test.describe "par armies"
-        [ parArmies "The Approach (one road; teaches deploying)"
-            Level.approach
-            { wins = ( "10 footmen, the whole budget", List.repeat 10 ( Footman, "Road" ) )
-            , loses = ( "5 footmen, half the budget", List.repeat 5 ( Footman, "Road" ) )
-            }
-        , parArmies "Two Roads (teaches choosing a lane)"
-            Level.level
-            { wins = ( "6 rams and 2 footmen on the North lane", List.repeat 6 ( Ram, "North" ) ++ List.repeat 2 ( Footman, "North" ) )
-            , loses = ( "20 footmen split across both lanes", List.concat (List.repeat 10 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
-            }
-        , parArmies "The Long Way (teaches that the short road isn't always best)"
-            Level.longWay
-            { wins = ( "20 footmen on the Long lane", List.repeat 20 ( Footman, "Long" ) )
-            , loses = ( "20 footmen on the Short lane", List.repeat 20 ( Footman, "Short" ) )
-            }
-        , parArmies "Kill Zone (teaches sending rams to soak fire)"
-            Level.killZone
-            { wins = ( "8 rams split across both lanes", List.concat (List.repeat 4 [ ( Ram, "North" ), ( Ram, "South" ) ]) )
-            , loses = ( "24 footmen split across both lanes", List.concat (List.repeat 12 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
-            }
-        , Test.test "every built-in level has par armies above" <|
+        [ Test.describe "each level" (List.map parArmyTests parArmies)
+        , Test.test "every built-in level has par armies, in campaign order" <|
             \_ ->
+                List.map .level parArmies
+                    |> Expect.equal Level.all
+        , Test.describe "an army that spends the whole budget is always played to the end"
+            (List.map
+                (\level ->
+                    Test.test (Level.name level) <|
+                        \_ ->
+                            Siege.playOut level (wholeBudget level) (Random.initialSeed 3)
+                                |> Game.status
+                                |> (\status -> status == Over Victory || status == Over Defeat)
+                                |> Expect.equal True
+                )
                 Level.all
-                    |> Expect.equal [ Level.approach, Level.level, Level.longWay, Level.killZone ]
-        , Test.test "an army that spends the whole budget is always played to the end" <|
+            )
+        , Test.test "an army that leaves money unspent stops when the assault stalls, not at the tick limit" <|
             \_ ->
-                [ List.repeat 20 ( Footman, "North" ), List.repeat 6 ( Ram, "South" ) ++ List.repeat 2 ( Footman, "South" ) ]
-                    |> List.map (\army -> Siege.playOut Level.level army (Random.initialSeed 3) |> Game.status)
-                    |> List.all
-                        (\status ->
-                            case status of
-                                Over _ ->
-                                    True
-
-                                _ ->
-                                    False
-                        )
-                    |> Expect.equal True
+                -- Stopping at the stall leaves the tower that fired last still
+                -- cooling down (a bolt lives 8 ticks, a cooldown is 40).
+                -- Running on to the tick limit would leave every tower ready.
+                Siege.playOut Level.approach (List.repeat 5 ( Footman, "Road" )) (Random.initialSeed 3)
+                    |> (\game -> ( Game.status game, Game.isStalled game, List.any (\tower -> tower.cooldown > 0) (Game.towers game) ))
+                    |> Expect.equal ( Assault, True, True )
         , Test.test "orders for a lane the level doesn't have are skipped, not paid for" <|
             \_ ->
                 Siege.playOut Level.level [ ( Ram, "Nowhere" ) ] (Random.initialSeed 3)
@@ -63,11 +50,77 @@ suite =
         ]
 
 
+type alias ParArmies =
+    { description : String
+    , level : Level
+    , wins : ( String, Army )
+    , loses : ( String, Army )
+    }
+
+
+{-| One entry per built-in level, in campaign order. A test checks this
+list against `Level.all`, so a new level can't ship without one.
+-}
+parArmies : List ParArmies
+parArmies =
+    [ { description = "The Approach (one road; teaches deploying)"
+      , level = Level.approach
+      , wins = ( "10 footmen, the whole budget", List.repeat 10 ( Footman, "Road" ) )
+      , loses = ( "5 footmen, half the budget", List.repeat 5 ( Footman, "Road" ) )
+      }
+    , { description = "Two Roads (teaches choosing a lane)"
+      , level = Level.level
+      , wins = ( "6 rams and 2 footmen on the North lane", List.repeat 6 ( Ram, "North" ) ++ List.repeat 2 ( Footman, "North" ) )
+      , loses = ( "20 footmen split across both lanes", List.concat (List.repeat 10 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
+      }
+    , { description = "The Long Way (teaches that the short road isn't always best)"
+      , level = Level.longWay
+      , wins = ( "20 footmen on the Long lane", List.repeat 20 ( Footman, "Long" ) )
+      , loses = ( "20 footmen on the Short lane", List.repeat 20 ( Footman, "Short" ) )
+      }
+    , { description = "Kill Zone (teaches sending rams to soak fire)"
+      , level = Level.killZone
+      , wins = ( "8 rams split across both lanes", List.concat (List.repeat 4 [ ( Ram, "North" ), ( Ram, "South" ) ]) )
+      , loses = ( "24 footmen split across both lanes", List.concat (List.repeat 12 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
+      }
+    ]
+
+
+{-| The cheapest unit the level offers, as many as the budget buys, sent
+round-robin across its lanes.
+-}
+wholeBudget : Level -> Army
+wholeBudget level =
+    let
+        cheapest : UnitKind
+        cheapest =
+            Level.units level
+                |> List.sortBy (\kind -> (Unit.stats kind).cost)
+                |> List.head
+                |> Maybe.withDefault Footman
+
+        laneNames : List String
+        laneNames =
+            List.map .name (Level.lanes level)
+
+        count : Int
+        count =
+            Level.budget level // (Unit.stats cheapest).cost
+    in
+    List.range 0 (count - 1)
+        |> List.map
+            (\i ->
+                ( cheapest
+                , List.drop (modBy (max 1 (List.length laneNames)) i) laneNames |> List.head |> Maybe.withDefault ""
+                )
+            )
+
+
 {-| The par army must win on at least 18 of 20 seeds; the naive army on
 none.
 -}
-parArmies : String -> Level -> { wins : ( String, Army ), loses : ( String, Army ) } -> Test
-parArmies description level { wins, loses } =
+parArmyTests : ParArmies -> Test
+parArmyTests { description, level, wins, loses } =
     Test.describe description
         [ Test.test (Tuple.first wins ++ " win on at least 18 of 20 seeds") <|
             \_ ->

@@ -146,6 +146,14 @@ hudFlows =
                                 >> Query.has [ Selector.disabled True ]
                             )
                         ]
+        , Test.test "when every unit is gone but money is left, the HUD says to send more" <|
+            \_ ->
+                startWith (withGame (\game -> Game.assaultUnderWay { level = Game.level game, seed = Game.seed game, budget = 50, keepHp = 60, units = [], waiting = [], shots = [] } |> Game.steps 1))
+                    |> Expect.all
+                        [ ProgramTest.expectViewHas [ Selector.text "Your units are spent and the keep still stands. Send more, or restart." ]
+                        , ProgramTest.clickButton "Deploy to North lane"
+                            >> ProgramTest.expectViewHas [ Selector.text "Assault in progress." ]
+                        ]
         , Test.test "when the assault is spent, the HUD announces defeat" <|
             \_ ->
                 startWith (withGame (endedIn Defeat))

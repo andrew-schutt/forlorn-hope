@@ -5,6 +5,7 @@ import Game exposing (Game, Outcome(..), Status(..), UnitSetup)
 import Game.Level as Level exposing (Lane, Level)
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
+import Point2d
 import Random
 import Test exposing (Test)
 
@@ -60,6 +61,46 @@ suite =
                     |> Game.steps 1
                     |> Game.status
                     |> Expect.equal Assault
+        , Test.describe "a stalled assault: nothing left on the field, but money to send more"
+            [ Test.test "is stalled when no units are on the field or waiting, no bolts fly, and money is left" <|
+                \_ ->
+                    battle emptyBattle
+                        |> Game.steps 1
+                        |> Expect.all
+                            [ Game.status >> Expect.equal Assault
+                            , Game.isStalled >> Expect.equal True
+                            ]
+            , Test.test "is not stalled while units are on the field" <|
+                \_ ->
+                    battle { emptyBattle | units = [ footmanAt 0 ] }
+                        |> Game.steps 1
+                        |> Game.isStalled
+                        |> Expect.equal False
+            , Test.test "is not stalled while orders wait to enter" <|
+                \_ ->
+                    battle { emptyBattle | waiting = [ { kind = Footman, lane = north } ] }
+                        |> Game.isStalled
+                        |> Expect.equal False
+            , Test.test "is not stalled while a bolt is still in flight, so the last shot isn't frozen on screen" <|
+                \_ ->
+                    battle { emptyBattle | shots = [ { from = Point2d.origin, to = Point2d.origin, ticksLeft = 3 } ] }
+                        |> Game.isStalled
+                        |> Expect.equal False
+            , Test.test "deploying more ends the stall" <|
+                \_ ->
+                    battle emptyBattle
+                        |> Game.steps 1
+                        |> Game.deploy Footman north
+                        |> Game.isStalled
+                        |> Expect.equal False
+            , Test.test "planning and finished games are never stalled" <|
+                \_ ->
+                    [ Game.init Level.level (Random.initialSeed 1)
+                    , battle { emptyBattle | budget = 0 } |> Game.steps 1
+                    ]
+                        |> List.map Game.isStalled
+                        |> Expect.equal [ False, False ]
+            ]
         , Test.test "once the game is over, ticks and deploys change nothing" <|
             \_ ->
                 let

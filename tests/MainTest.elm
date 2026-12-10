@@ -109,6 +109,17 @@ suite =
                         |> Tuple.first
                         |> Main.wantsAnimationFrames
                         |> Expect.equal True
+            , Test.test "not while the assault is stalled: every unit is gone but money is left" <|
+                \_ ->
+                    withGame (\game -> Game.assaultUnderWay { level = Level.level, seed = Game.seed game, budget = 50, keepHp = 60, units = [], waiting = [], shots = [] } |> Game.steps 1) assaultUnderWay
+                        |> (\model -> ( gameOf model |> Maybe.map Game.isStalled, Main.wantsAnimationFrames model ))
+                        |> Expect.equal ( Just True, False )
+            , Test.test "while stalled, if the frame-time readout is shown" <|
+                \_ ->
+                    withGame (\game -> Game.assaultUnderWay { level = Level.level, seed = Game.seed game, budget = 50, keepHp = 60, units = [], waiting = [], shots = [] } |> Game.steps 1) assaultUnderWay
+                        |> updates [ ToggleFrameTimeReadout ]
+                        |> Main.wantsAnimationFrames
+                        |> Expect.equal True
             , Test.test "not after the game is over" <|
                 \_ ->
                     let

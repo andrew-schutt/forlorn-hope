@@ -88,8 +88,9 @@ entry says what was chosen for now and why.
   the same idea expressed through keep damage.
 - **Lose: nothing left to fight with.** That means, during the assault, no
   units on the field, none waiting, and too little budget for the cheapest
-  unit. With budget left the game waits for you; there is no time limit, and
-  "give up" is the restart button.
+  unit the level offers. With budget left the game waits for you (the HUD
+  says your units are spent and to send more or restart); there is no time
+  limit, and "give up" is the restart button.
 - **Balance was tuned with a simulation** over a few fixed armies, now kept
   as `tools/balance/run.sh`, which reports every level. Wins out of 50
   seeds:
