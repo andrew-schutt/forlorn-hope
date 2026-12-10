@@ -91,10 +91,6 @@ entry says what was chosen for now and why.
 
 ## Engineering items deferred from the final review
 
-- **The renderer draws the fixed `Level.level`**, while `Main` and the
-  simulation use `game.level`. They are always the same level today. If
-  levels become data, build the board meshes at init and keep them in the
-  model.
 - **The keep and the towers are about 20 separate draw calls.** elm-3d-scene
   reuses one shared mesh per primitive, so it's cheap. The worst case is
   about 80 draw calls, and the 200-unit stress test held 60 fps. Merging

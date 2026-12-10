@@ -1,6 +1,6 @@
 module Render.Structures exposing (entity)
 
-{-| The keep and the defenders' towers, from the fixed level.
+{-| The keep and the defenders' towers of a level.
 
 `Scene3d.block` and `Scene3d.cylinder` reuse one shared mesh per primitive
 inside elm-3d-scene and only place it with a transform, so drawing many of
@@ -13,7 +13,7 @@ import Color
 import Cylinder3d
 import Direction3d
 import Game.Board as Board exposing (Tile)
-import Game.Level as Level
+import Game.Level exposing (Keep, Level)
 import Game.World exposing (WorldCoordinates)
 import Length
 import Point2d
@@ -22,19 +22,19 @@ import Scene3d exposing (Entity)
 import Scene3d.Material as Material
 
 
-entity : Entity WorldCoordinates
-entity =
-    Scene3d.group (keep :: List.map (\site -> tower site.tile) Level.level.towers)
+entity : Level -> Entity WorldCoordinates
+entity level =
+    Scene3d.group (keep level.keep :: List.map (\site -> tower site.tile) level.towers)
 
 
-keep : Entity WorldCoordinates
-keep =
+keep : Keep -> Entity WorldCoordinates
+keep corners =
     let
         ( west, south ) =
-            Level.level.keep.southWest
+            corners.southWest
 
         ( east, north ) =
-            Level.level.keep.northEast
+            corners.northEast
 
         -- Outer edges of the keep's tile rectangle, in meters.
         x0 : Float

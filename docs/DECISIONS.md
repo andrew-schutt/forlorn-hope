@@ -70,8 +70,11 @@ here. All of them tighten; none removes, narrows or skips anything.
   (roadmap Phase 1).
 - **`Game` stores its `Level`,** so tests can run the real rules on a
   modified level, such as one with no towers. `Main` reads lanes from
-  `Game.level model.game`. The renderer still draws the fixed level; see
-  OPEN-QUESTIONS.
+  `Game.level model.game`, and the renderer draws it.
+- **Board meshes live in the model,** built by `Main.newGameOn` when a
+  level starts, instead of being top-level constants. Top-level constants
+  could only ever draw one fixed level. They're still built once per level,
+  never in `view`.
 - **Animation frames are subscribed to only when needed** (assault running,
   or the readout shown, and not paused). The decision is the pure, tested
   `Main.wantsAnimationFrames`.

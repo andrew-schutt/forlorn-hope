@@ -9,13 +9,23 @@ import Game.Level as Level
 import Json.Decode as Decode
 import Main exposing (Msg(..))
 import Random
+import Render.Board
 import Test exposing (Test)
 
 
 suite : Test
 suite =
     Test.describe "Main.update wiring of the game loop"
-        [ Test.test "a 10-second frame runs only the capped number of ticks" <|
+        [ Test.test "a new game on a level draws that level's board, not the default one" <|
+            \_ ->
+                let
+                    model : Main.Model
+                    model =
+                        Main.newGameOn otherLevel (Random.initialSeed 4)
+                in
+                ( Game.level model.game, Render.Board.builtFor model.board )
+                    |> Expect.equal ( otherLevel, otherLevel )
+        , Test.test "a 10-second frame runs only the capped number of ticks" <|
             \_ ->
                 let
                     ( afterFrame, _ ) =
@@ -127,6 +137,18 @@ suite =
                 afterFrame.game
                     |> Expect.equal assaultUnderWay.game
         ]
+
+
+{-| The default level with only its first lane and no towers.
+-}
+otherLevel : Level.Level
+otherLevel =
+    let
+        base : Level.Level
+        base =
+            Level.level
+    in
+    { base | lanes = List.take 1 base.lanes, towers = [] }
 
 
 initial : Main.Model

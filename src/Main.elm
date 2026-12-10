@@ -1,4 +1,4 @@
-module Main exposing (Model, Msg(..), init, keyDecoder, main, update, view, wantsAnimationFrames)
+module Main exposing (Model, Msg(..), init, keyDecoder, main, newGameOn, update, view, wantsAnimationFrames)
 
 import Angle
 import Browser
@@ -34,6 +34,7 @@ import Scene3d
 
 type alias Model =
     { game : Game
+    , board : Render.Board.Meshes
     , clock : Clock
     , selectedUnit : UnitKind
     , hoveredTile : Maybe Tile
@@ -55,14 +56,22 @@ type Msg
 
 init : () -> ( Model, Cmd Msg )
 init _ =
-    ( { game = Game.init Level.level (Random.initialSeed 2026)
-      , clock = Clock.start
-      , selectedUnit = Footman
-      , hoveredTile = Nothing
-      , frameReadout = FrameReadout.hidden
-      }
-    , Cmd.none
-    )
+    ( newGameOn Level.level (Random.initialSeed 2026), Cmd.none )
+
+
+{-| A fresh app on a level: a new game, and that level's board meshes, built
+here once rather than in `view`. The game and the board are always set
+together, so the board drawn is the level being played.
+-}
+newGameOn : Level -> Random.Seed -> Model
+newGameOn level seed =
+    { game = Game.init level seed
+    , board = Render.Board.meshes level
+    , clock = Clock.start
+    , selectedUnit = Footman
+    , hoveredTile = Nothing
+    , frameReadout = FrameReadout.hidden
+    }
 
 
 
@@ -361,8 +370,8 @@ scene model =
         , clipDepth = Length.meters 0.1
         , background = Scene3d.backgroundColor (Color.rgb255 29 31 36)
         , entities =
-            Render.Board.entity
-                :: Render.Structures.entity
+            Render.Board.entity model.board
+                :: Render.Structures.entity (Game.level model.game)
                 :: Render.Board.hoverHighlight model.hoveredTile
                 :: battleEntities model.game
         }

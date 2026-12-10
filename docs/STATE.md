@@ -11,6 +11,7 @@ discriminated union. A `type alias` of a record is a plain object type.
 ```elm
 type alias Model =
     { game : Game                  -- the simulation (see below)
+    , board : Render.Board.Meshes  -- the board meshes of the game's level
     , clock : Clock                -- turns frame times into simulation ticks
     , selectedUnit : UnitKind      -- which unit the deploy buttons/clicks send
     , hoveredTile : Maybe Tile     -- tile under the mouse, if any
@@ -18,8 +19,9 @@ type alias Model =
     }
 ```
 
-Initial state: `Game.init Level.level (Random.initialSeed 2026)`, a running
-clock with nothing carried over, `Footman` selected, nothing hovered, and the
+Initial state: `Main.newGameOn Level.level (Random.initialSeed 2026)`. That
+is a new game on the level, the level's board meshes, a running clock with
+nothing carried over, `Footman` selected, nothing hovered, and the
 frame-time readout hidden.
 
 - `Clock` (in `Game.Clock`) is `Running Float | Paused`. `Running` carries the
@@ -36,11 +38,17 @@ frame-time readout hidden.
   so a hidden readout can't hold stale samples. It is plain HUD text:
   average, fps, and worst of the recorded frames.
 
-The level lives inside `game` (`Game.level model.game`). `Main` reads lanes and
-keep HP from there. The renderer (`Render.Board`, `Render.Structures`) draws
-the fixed `Level.level` instead. Its meshes are built once as top-level
-constants, which is what elm-3d-scene asks for. Today the two are always the
-same level; see OPEN-QUESTIONS.
+The level lives inside `game` (`Game.level model.game`). `Main` reads lanes
+and keep HP from there, and the renderer draws it:
+
+- `board` holds the merged tile meshes for the level. Building meshes is
+  expensive, so they are built once, by `newGameOn`, and kept in the model,
+  never rebuilt in `view` (elm-3d-scene's advice). `newGameOn` sets `game`
+  and `board` together, so the board drawn is always the level being
+  played; a test checks this on a level that isn't the default.
+- The keep and towers (`Render.Structures`) are drawn straight from
+  `Game.level model.game` each frame. They use elm-3d-scene's shared
+  primitives, which cost nothing to build.
 
 ## `Main.Msg`: what can happen
 

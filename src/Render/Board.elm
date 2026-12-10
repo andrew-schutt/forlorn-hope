@@ -1,17 +1,18 @@
-module Render.Board exposing (entity, hoverHighlight)
+module Render.Board exposing (Meshes, builtFor, entity, hoverHighlight, meshes)
 
 {-| Static board geometry, plus the hover highlight.
 
-Tiles are merged into a few meshes, one per color (grass, lane, spawn), built
-once as top-level values, so the whole board is a handful of draw calls no
-matter how many tiles it has. Gaps between tiles let the darker ground plane
+Tiles are merged into a few meshes, one per color (grass, lane, spawn), so
+the whole board is a handful of draw calls no matter how many tiles it has.
+Building them is expensive, so `meshes` is called once when a level starts
+and the result is kept in the model, never rebuilt in `view`. Gaps between tiles let the darker ground plane
 show through as grid lines.
 
 -}
 
 import Color exposing (Color)
 import Game.Board as Board exposing (Tile)
-import Game.Level as Level
+import Game.Level as Level exposing (Level)
 import Game.World exposing (WorldCoordinates)
 import Length exposing (Meters)
 import Point3d exposing (Point3d)
@@ -21,13 +22,59 @@ import Scene3d.Mesh as Mesh
 import Triangle3d exposing (Triangle3d)
 
 
-entity : Entity WorldCoordinates
-entity =
+{-| The merged board meshes for one level, and the level they were built
+from (so a test can check the board drawn is the level being played).
+-}
+type Meshes
+    = Meshes
+        { level : Level
+        , ground : Mesh.Uniform WorldCoordinates
+        , grass : Mesh.Uniform WorldCoordinates
+        , lane : Mesh.Uniform WorldCoordinates
+        , spawn : Mesh.Uniform WorldCoordinates
+        }
+
+
+{-| Build the board meshes for a level. Expensive: call it once per level.
+-}
+meshes : Level -> Meshes
+meshes level =
+    let
+        laneTiles : List Tile
+        laneTiles =
+            List.concatMap Level.laneTiles level.lanes
+
+        spawnTiles : List Tile
+        spawnTiles =
+            List.map .start level.lanes
+    in
+    Meshes
+        { level = level
+        , ground = groundMesh
+        , grass =
+            Board.allTiles
+                |> List.filter (\tile -> not (List.member tile laneTiles))
+                |> tilesMesh
+        , lane =
+            laneTiles
+                |> List.filter (\tile -> not (List.member tile spawnTiles))
+                |> tilesMesh
+        , spawn = tilesMesh spawnTiles
+        }
+
+
+builtFor : Meshes -> Level
+builtFor (Meshes board) =
+    board.level
+
+
+entity : Meshes -> Entity WorldCoordinates
+entity (Meshes board) =
     Scene3d.group
-        [ Scene3d.mesh (Material.matte (Color.rgb255 52 58 48)) groundMesh
-        , Scene3d.mesh (Material.matte (Color.rgb255 112 142 86)) grassMesh
-        , Scene3d.mesh (Material.matte (Color.rgb255 176 150 104)) laneMesh
-        , Scene3d.mesh (Material.matte (Color.rgb255 170 84 70)) spawnMesh
+        [ Scene3d.mesh (Material.matte (Color.rgb255 52 58 48)) board.ground
+        , Scene3d.mesh (Material.matte (Color.rgb255 112 142 86)) board.grass
+        , Scene3d.mesh (Material.matte (Color.rgb255 176 150 104)) board.lane
+        , Scene3d.mesh (Material.matte (Color.rgb255 170 84 70)) board.spawn
         ]
 
 
@@ -86,35 +133,6 @@ groundMesh =
             (Point3d.meters (w + margin) (h + margin) -0.01)
             (Point3d.meters -margin (h + margin) -0.01)
         )
-
-
-laneTiles : List Tile
-laneTiles =
-    List.concatMap Level.laneTiles Level.level.lanes
-
-
-spawnTiles : List Tile
-spawnTiles =
-    List.map .start Level.level.lanes
-
-
-grassMesh : Mesh.Uniform WorldCoordinates
-grassMesh =
-    Board.allTiles
-        |> List.filter (\tile -> not (List.member tile laneTiles))
-        |> tilesMesh
-
-
-laneMesh : Mesh.Uniform WorldCoordinates
-laneMesh =
-    laneTiles
-        |> List.filter (\tile -> not (List.member tile spawnTiles))
-        |> tilesMesh
-
-
-spawnMesh : Mesh.Uniform WorldCoordinates
-spawnMesh =
-    tilesMesh spawnTiles
 
 
 tilesMesh : List Tile -> Mesh.Uniform WorldCoordinates
