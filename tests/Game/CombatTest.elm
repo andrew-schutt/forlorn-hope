@@ -73,7 +73,7 @@ suite =
                     |> Game.shots
                     |> Expect.all
                         [ List.length >> Expect.equal Game.maxShots
-                        , List.filter (\shot -> shot.ticksLeft > 1000) >> List.length >> Expect.equal (Game.maxShots - 1)
+                        , List.filter (\shot -> shot.from == oldShot.from) >> List.length >> Expect.equal (Game.maxShots - 1)
                         ]
         , Test.fuzz Fuzz.int "the same seed always gives the same damage" <|
             \seed ->
@@ -166,7 +166,7 @@ oldShot =
         point =
             Level.pointOnLane north (Length.meters 3)
     in
-    { from = point, to = point, ticksLeft = 5000 }
+    { from = point, to = point, ticksLeft = Game.shotLifetimeTicks }
 
 
 north : Lane

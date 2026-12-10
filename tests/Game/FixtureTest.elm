@@ -10,7 +10,9 @@ import Fuzz exposing (Fuzzer)
 import Game exposing (Status(..))
 import Game.Level as Level exposing (Lane)
 import Game.Unit as Unit exposing (UnitKind(..))
-import Length
+import Game.World exposing (WorldCoordinates)
+import Length exposing (Meters)
+import Point2d exposing (Point2d)
 import Random
 import Test exposing (Test)
 
@@ -98,14 +100,36 @@ suite =
         , Test.test "only the newest bolts up to the cap are kept" <|
             \_ ->
                 let
+                    -- Bolt i starts i decimeters along the North lane, so
+                    -- each one can be told apart by where it starts.
+                    start : Int -> Point2d Meters WorldCoordinates
+                    start i =
+                        Level.pointOnLane north (Length.meters (toFloat i / 10))
+
+                    bolt : Int -> Game.Shot
+                    bolt i =
+                        { from = start i, to = start i, ticksLeft = 3 }
+                in
+                Game.assaultUnderWay { setup | shots = List.map bolt (List.range 1 (Game.maxShots + 5)) }
+                    |> Game.shots
+                    |> List.map .from
+                    |> Expect.equal (List.map start (List.range 6 (Game.maxShots + 5)))
+        , Test.test "a bolt's remaining life is kept between 1 tick and a new bolt's lifetime" <|
+            \_ ->
+                let
                     bolt : Int -> Game.Shot
                     bolt ticksLeft =
                         { from = Level.pointOnLane north (Length.meters 0), to = Level.pointOnLane north (Length.meters 0), ticksLeft = ticksLeft }
                 in
-                Game.assaultUnderWay { setup | shots = List.map bolt (List.range 1 (Game.maxShots + 5)) }
+                Game.assaultUnderWay { setup | shots = List.map bolt [ -4, 0, 3, 9999 ] }
                     |> Game.shots
                     |> List.map .ticksLeft
-                    |> Expect.equal (List.range 6 (Game.maxShots + 5))
+                    |> Expect.equal [ 1, 1, 3, Game.shotLifetimeTicks ]
+        , Test.test "the budget is at most the level's starting budget (budgets only go down)" <|
+            \_ ->
+                Game.assaultUnderWay { setup | budget = Level.budget Level.level + 1 }
+                    |> Game.budget
+                    |> Expect.equal (Level.budget Level.level)
         , Test.test "at most maxUnitsOnField units are put on the field; the first ones given are kept" <|
             \_ ->
                 Game.assaultUnderWay
@@ -121,7 +145,11 @@ suite =
             \given ->
                 Game.assaultUnderWay given
                     |> Expect.all
-                        [ Game.budget >> Expect.atLeast 0
+                        [ Game.budget >> Expect.all [ Expect.atLeast 0, Expect.atMost (Level.budget given.level) ]
+                        , Game.shots
+                            >> List.all (\shot -> shot.ticksLeft >= 1 && shot.ticksLeft <= Game.shotLifetimeTicks)
+                            >> Expect.equal True
+                            >> Expect.onFail "a bolt's remaining life is out of range"
                         , Game.keepHp >> Expect.all [ Expect.atLeast 1, Expect.atMost (Level.keepHp given.level) ]
                         , Game.shots >> List.length >> Expect.atMost Game.maxShots
                         , Game.units
@@ -158,22 +186,23 @@ setup =
 setupFuzzer : Fuzzer Game.Setup
 setupFuzzer =
     Fuzz.map5
-        (\budget keepHp units waiting shotCount ->
+        (\budget keepHp units waiting shotLives ->
             { setup
                 | budget = budget
                 , keepHp = keepHp
                 , units = units
                 , waiting = waiting
                 , shots =
-                    List.repeat shotCount
-                        { from = Level.pointOnLane north (Length.meters 0), to = Level.pointOnLane north (Length.meters 0), ticksLeft = 3 }
+                    List.map
+                        (\ticksLeft -> { from = Level.pointOnLane north (Length.meters 0), to = Level.pointOnLane north (Length.meters 0), ticksLeft = ticksLeft })
+                        shotLives
             }
         )
         Fuzz.int
         Fuzz.int
         (Fuzz.listOfLengthBetween 0 10 unitSetupFuzzer)
         (Fuzz.listOfLengthBetween 0 5 (Fuzz.map2 Game.Order (Fuzz.oneOfValues Unit.all) laneFuzzer))
-        (Fuzz.intRange 0 (Game.maxShots * 2))
+        (Fuzz.listOfLengthBetween 0 (Game.maxShots * 2) Fuzz.int)
 
 
 unitSetupFuzzer : Fuzzer Game.UnitSetup

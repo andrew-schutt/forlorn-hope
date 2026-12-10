@@ -102,9 +102,11 @@ No commands (side effects) are ever produced.
 `Game` is **opaque**: other modules can read it only through functions, and
 change it only through the game's own rules. In TypeScript terms, it's a
 class with private fields and public getters, and no public constructor
-except `init` (and the test fixture below). So no code outside `Game` can
-build a state the rules can't reach, such as "won, but the keep still has
-HP".
+except `init` and the test fixture below. So code outside `Game` can't
+build the worst kind of impossible state, such as "won, but the keep still
+has HP": a won or lost game only comes from a tick. The fixture can start
+an assault in situations a real battle wouldn't produce, such as units
+bunched closer than spawn spacing; see its section. Only tests use it.
 
 Inside, it is:
 
@@ -191,16 +193,21 @@ Tests need exact situations, such as one unit next to one tower.
 `Game.assaultUnderWay setup` starts an assault from a description of the
 battlefield (`Setup`: level, seed, budget, keep HP, units, waiting orders,
 bolts). Every tower in the level is on the field and ready to fire. It
-**corrects** anything the real game could never produce instead of trusting
-it:
+**corrects** values outside the ranges the real game keeps to, instead of
+trusting them:
 
 - units are numbered 1, 2, 3, ... in the order given;
 - unit HP is kept between 1 and the unit's maximum, and progress on the lane;
 - keep HP is kept between 1 and the level's keep HP;
-- a negative budget becomes 0;
+- the budget is kept between 0 and the level's starting budget;
 - units and orders on lanes that aren't in the level are dropped, and at
   most `maxUnitsOnField` units are kept (the first ones given);
-- only the newest `maxShots` bolts are kept.
+- only the newest `maxShots` bolts are kept, each with 1 to
+  `shotLifetimeTicks` ticks left.
+
+Allowed on purpose, because tests need them: a unit may start exactly at
+the end of its lane (the next tick it hits the keep), and units may be
+anywhere along their lanes, closer together than spawn spacing would allow.
 
 It always starts in the assault. A test that needs a won or lost game sets
 up the situation and runs a tick, so the real rules decide the outcome.

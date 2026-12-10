@@ -451,19 +451,24 @@ type alias UnitSetup =
 
 
 {-| Start an assault from a `Setup`. Every tower in the level is on the field
-and ready. Anything the real game could never produce is corrected rather
-than trusted, so this can't build an impossible state:
+and ready. Values out of the ranges the real game keeps to are corrected
+rather than trusted:
 
   - units are numbered 1, 2, 3, ... in the order given;
   - unit HP is kept between 1 and the unit's maximum, and progress on the lane;
   - keep HP is kept between 1 and the level's keep HP (0 would be a victory
     nobody has declared yet);
-  - a negative budget becomes 0;
+  - the budget is kept between 0 and the level's starting budget;
   - units and orders on lanes that aren't in the level are dropped, and at
     most `maxUnitsOnField` units are kept (the first ones given);
-  - only the newest `maxShots` bolts are kept.
+  - only the newest `maxShots` bolts are kept, each with 1 to
+    `shotLifetimeTicks` ticks left.
 
-Whether the game is won or lost is decided by the next tick, as always.
+Two things are allowed on purpose, because tests need them: a unit may start
+exactly at the end of its lane (the next tick it hits the keep), and units
+and bolts may be anywhere along their lanes, unlike a real battle where
+spawn spacing keeps units apart. Whether the game is won or lost is decided
+by the next tick, as always.
 
 -}
 assaultUnderWay : Setup -> Game
@@ -490,7 +495,7 @@ assaultUnderWay given =
     in
     Game
         { level = given.level
-        , budget = max 0 given.budget
+        , budget = clamp 0 (Level.budget given.level) given.budget
         , seed = given.seed
         , phase =
             AssaultPhase
@@ -498,7 +503,9 @@ assaultUnderWay given =
                 , waiting = List.filter (.lane >> onLevel) given.waiting
                 , nextUnitId = List.length fieldUnits + 1
                 , towers = readyTowers given.level
-                , shots = List.drop (List.length given.shots - maxShots) given.shots
+                , shots =
+                    List.drop (List.length given.shots - maxShots) given.shots
+                        |> List.map (\shot -> { shot | ticksLeft = clamp 1 shotLifetimeTicks shot.ticksLeft })
                 , keepHp = clamp 1 (Level.keepHp given.level) given.keepHp
                 }
         }
