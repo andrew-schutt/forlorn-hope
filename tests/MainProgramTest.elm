@@ -2,8 +2,10 @@ module MainProgramTest exposing (suite)
 
 import Browser.Events exposing (Visibility(..))
 import Expect
-import Game exposing (Game, Outcome(..), Phase(..))
+import Game exposing (Game, Outcome(..))
 import Game.Board as Board exposing (Tile)
+import Game.Level as Level
+import Game.Unit exposing (UnitKind(..))
 import Html.Attributes
 import Json.Encode as Encode
 import Main exposing (Msg(..))
@@ -176,24 +178,41 @@ startWith prepare =
         |> ProgramTest.start ()
 
 
+{-| The same game, played to the given end by the real rules. Victory: a
+footman at the end of a lane takes the keep's last hit point. Defeat: nothing
+on the field and no money left.
+-}
 endedIn : Outcome -> Game -> Game
 endedIn outcome game =
-    { game
-        | phase =
-            Over outcome
-                { units = []
-                , waiting = []
-                , nextUnitId = 0
-                , towers = []
-                , shots = []
-                , keepHp =
-                    if outcome == Victory then
-                        0
+    let
+        level : Level.Level
+        level =
+            Game.level game
 
-                    else
-                        40
+        fresh : Game.Setup
+        fresh =
+            { level = level
+            , seed = Game.seed game
+            , budget = Game.budget game
+            , keepHp = 1
+            , units = []
+            , waiting = []
+            , shots = []
+            }
+    in
+    case outcome of
+        Victory ->
+            Game.assaultUnderWay
+                { fresh
+                    | units =
+                        List.take 1 level.lanes
+                            |> List.map (\lane -> { kind = Footman, lane = lane, progress = Level.laneLength lane, hp = 1 })
                 }
-    }
+                |> Game.steps 1
+
+        Defeat ->
+            Game.assaultUnderWay { fresh | budget = 0, keepHp = 40 }
+                |> Game.steps 1
 
 
 clickTimes : Int -> String -> Program -> Program

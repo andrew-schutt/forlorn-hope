@@ -6,9 +6,9 @@ import FrameReadout
 import Game
 import Game.Clock as Clock
 import Game.Level as Level
-import Game.Unit exposing (UnitKind(..))
 import Json.Decode as Decode
 import Main exposing (Msg(..))
+import Random
 import Test exposing (Test)
 
 
@@ -91,17 +91,23 @@ suite =
             , Test.test "not after the game is over" <|
                 \_ ->
                     let
-                        game : Game.Game
-                        game =
-                            assaultUnderWay.game
-
-                        -- No money left: once the two footmen are gone, it's a defeat.
+                        -- No money left and nothing on the field: the next
+                        -- tick is a defeat.
                         ended : Game.Game
                         ended =
-                            Game.steps 20000 { game | budget = 0 }
+                            Game.assaultUnderWay
+                                { level = Level.level
+                                , seed = Random.initialSeed 1
+                                , budget = 0
+                                , keepHp = Level.level.keepHp
+                                , units = []
+                                , waiting = []
+                                , shots = []
+                                }
+                                |> Game.steps 1
                     in
-                    ( Game.keepHp ended > 0 && not (Game.canDeploy Footman ended), Main.wantsAnimationFrames { assaultUnderWay | game = ended } )
-                        |> Expect.equal ( True, False )
+                    ( Game.status ended, Main.wantsAnimationFrames { assaultUnderWay | game = ended } )
+                        |> Expect.equal ( Game.Over Game.Defeat, False )
             ]
         , Test.test "hiding the tab while planning does not pause (nothing is moving)" <|
             \_ ->

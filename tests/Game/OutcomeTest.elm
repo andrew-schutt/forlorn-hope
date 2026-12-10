@@ -1,7 +1,7 @@
 module Game.OutcomeTest exposing (suite)
 
 import Expect
-import Game exposing (Battle, Game, Outcome(..), Phase(..), Unit)
+import Game exposing (Game, Outcome(..), Status(..), UnitSetup)
 import Game.Level as Level exposing (Lane, Level)
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
@@ -14,11 +14,11 @@ suite =
     Test.describe "winning and losing"
         [ Test.test "a unit that reaches the end of its lane hits the keep and leaves the field" <|
             \_ ->
-                battle { emptyBattle | units = [ footmanNearKeep 1 ] }
+                battle { emptyBattle | units = [ footmanNearKeep ] }
                     |> Game.steps 2
                     |> Expect.all
-                        [ keepHp >> Expect.equal (Just (Level.level.keepHp - (Unit.stats Footman).keepDamage))
-                        , units >> Expect.equal []
+                        [ Game.keepHp >> Expect.equal (Level.level.keepHp - (Unit.stats Footman).keepDamage)
+                        , Game.units >> Expect.equal []
                         ]
         , Test.test "a ram hits the keep harder than a footman" <|
             \_ ->
@@ -26,55 +26,46 @@ suite =
                     |> Expect.greaterThan (Unit.stats Footman).keepDamage
         , Test.test "when the keep's HP reaches zero the assault is won" <|
             \_ ->
-                battle { emptyBattle | units = [ footmanNearKeep 1 ], keepHp = 3 }
+                battle { emptyBattle | units = [ footmanNearKeep ], keepHp = 3 }
                     |> Game.steps 2
-                    |> .phase
-                    |> isOver Victory
-                    |> Expect.equal True
+                    |> Game.status
+                    |> Expect.equal (Over Victory)
         , Test.test "keep HP stops at zero, never below" <|
             \_ ->
-                battle { emptyBattle | units = [ footmanNearKeep 1, footmanNearKeep 2 ], keepHp = 3 }
+                battle { emptyBattle | units = [ footmanNearKeep, footmanNearKeep ], keepHp = 3 }
                     |> Game.steps 2
-                    |> keepHp
-                    |> Expect.equal (Just 0)
+                    |> Game.keepHp
+                    |> Expect.equal 0
         , Test.test "with no units left, none waiting and too little budget for any unit, the assault is lost" <|
             \_ ->
-                battle emptyBattle
-                    |> withBudget (cheapestCost - 1)
+                battle { emptyBattle | budget = cheapestCost - 1 }
                     |> Game.steps 1
-                    |> .phase
-                    |> isOver Defeat
-                    |> Expect.equal True
+                    |> Game.status
+                    |> Expect.equal (Over Defeat)
         , Test.test "not lost while the player can still afford a unit" <|
             \_ ->
-                battle emptyBattle
-                    |> withBudget cheapestCost
+                battle { emptyBattle | budget = cheapestCost }
                     |> Game.steps 1
-                    |> .phase
-                    |> isAssault
-                    |> Expect.equal True
+                    |> Game.status
+                    |> Expect.equal Assault
         , Test.test "not lost while units are still on the field" <|
             \_ ->
-                battle { emptyBattle | units = [ footmanAt 1 0 ] }
-                    |> withBudget 0
+                battle { emptyBattle | units = [ footmanAt 0 ], budget = 0 }
                     |> Game.steps 1
-                    |> .phase
-                    |> isAssault
-                    |> Expect.equal True
+                    |> Game.status
+                    |> Expect.equal Assault
         , Test.test "not lost while orders are still waiting to enter" <|
             \_ ->
-                battle { emptyBattle | waiting = [ { kind = Footman, lane = north } ] }
-                    |> withBudget 0
+                battle { emptyBattle | waiting = [ { kind = Footman, lane = north } ], budget = 0 }
                     |> Game.steps 1
-                    |> .phase
-                    |> isAssault
-                    |> Expect.equal True
+                    |> Game.status
+                    |> Expect.equal Assault
         , Test.test "once the game is over, ticks and deploys change nothing" <|
             \_ ->
                 let
                     over : Game
                     over =
-                        battle { emptyBattle | units = [ footmanNearKeep 1 ], keepHp = 3 } |> Game.steps 2
+                        battle { emptyBattle | units = [ footmanNearKeep ], keepHp = 3 } |> Game.steps 2
                 in
                 over
                     |> Game.steps 100
@@ -85,8 +76,10 @@ suite =
             \_ ->
                 Game.init Level.level (Random.initialSeed 1)
                     |> Game.startAssault
-                    |> keepHp
-                    |> Expect.equal (Just Level.level.keepHp)
+                    |> Expect.all
+                        [ Game.status >> Expect.equal Assault
+                        , Game.keepHp >> Expect.equal Level.level.keepHp
+                        ]
         ]
 
 
@@ -106,30 +99,23 @@ quiet =
     { base | towers = [] }
 
 
-emptyBattle : Battle
+{-| An assault on the quiet level with nothing on the field yet.
+-}
+emptyBattle : Game.Setup
 emptyBattle =
-    { units = []
+    { level = quiet
+    , seed = Random.initialSeed 3
+    , budget = quiet.budget
+    , keepHp = quiet.keepHp
+    , units = []
     , waiting = []
-    , nextUnitId = 100
-    , towers = []
     , shots = []
-    , keepHp = Level.level.keepHp
     }
 
 
-battle : Battle -> Game
-battle b =
-    let
-        game : Game
-        game =
-            Game.init quiet (Random.initialSeed 3)
-    in
-    { game | phase = Assault b }
-
-
-withBudget : Int -> Game -> Game
-withBudget budget game =
-    { game | budget = budget }
+battle : Game.Setup -> Game
+battle =
+    Game.assaultUnderWay
 
 
 cheapestCost : Int
@@ -137,16 +123,16 @@ cheapestCost =
     Unit.all |> List.map (Unit.stats >> .cost) |> List.minimum |> Maybe.withDefault 0
 
 
-footmanAt : Int -> Float -> Unit
-footmanAt id meters =
-    { id = id, kind = Footman, lane = north, progress = Length.meters meters, hp = (Unit.stats Footman).maxHp }
+footmanAt : Float -> UnitSetup
+footmanAt meters =
+    { kind = Footman, lane = north, progress = Length.meters meters, hp = (Unit.stats Footman).maxHp }
 
 
 {-| A footman one centimeter from the end of the North lane.
 -}
-footmanNearKeep : Int -> Unit
-footmanNearKeep id =
-    footmanAt id (Length.inMeters (Level.laneLength north) - 0.01)
+footmanNearKeep : UnitSetup
+footmanNearKeep =
+    footmanAt (Length.inMeters (Level.laneLength north) - 0.01)
 
 
 north : Lane
@@ -155,46 +141,3 @@ north =
         |> List.filter (\lane -> lane.name == "North")
         |> List.head
         |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
-
-
-battleOf : Game -> Maybe Battle
-battleOf game =
-    case game.phase of
-        Assault b ->
-            Just b
-
-        Over _ b ->
-            Just b
-
-        Planning _ ->
-            Nothing
-
-
-units : Game -> List Unit
-units =
-    battleOf >> Maybe.map .units >> Maybe.withDefault []
-
-
-keepHp : Game -> Maybe Int
-keepHp =
-    battleOf >> Maybe.map .keepHp
-
-
-isOver : Outcome -> Phase -> Bool
-isOver expected phase =
-    case phase of
-        Over outcome _ ->
-            outcome == expected
-
-        _ ->
-            False
-
-
-isAssault : Phase -> Bool
-isAssault phase =
-    case phase of
-        Assault _ ->
-            True
-
-        _ ->
-            False

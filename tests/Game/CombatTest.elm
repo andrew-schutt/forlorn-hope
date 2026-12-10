@@ -2,10 +2,12 @@ module Game.CombatTest exposing (suite)
 
 import Expect
 import Fuzz
-import Game exposing (Battle, Game, Phase(..), Tower, Unit)
+import Game exposing (Game, Unit, UnitSetup)
 import Game.Level as Level exposing (Lane, Level)
 import Game.Unit as Unit exposing (UnitKind(..))
-import Length
+import Game.World exposing (WorldCoordinates)
+import Length exposing (Meters)
+import Point2d exposing (Point2d)
 import Random
 import Test exposing (Test)
 
@@ -15,7 +17,7 @@ suite =
     Test.describe "towers"
         [ Test.test "a ready tower damages a unit in range by its damage roll" <|
             \_ ->
-                duel [ footmanAt 1 3 ]
+                duel [ footmanAt 3 ]
                     |> Game.steps 1
                     |> unitHps
                     |> List.map (\hp -> (Unit.stats Footman).maxHp - hp)
@@ -25,35 +27,36 @@ suite =
                         ]
         , Test.test "a unit out of range takes no damage" <|
             \_ ->
-                duel [ footmanAt 1 0 ]
+                duel [ footmanAt 0 ]
                     |> Game.steps 1
                     |> unitHps
                     |> Expect.equal [ (Unit.stats Footman).maxHp ]
         , Test.test "the tower shoots the nearest unit in range" <|
             \_ ->
                 -- Tower at (3.5, 6.5). Progress 3 m is (3.5, 7.5), 1 m away;
-                -- progress 1.5 m is (2.0, 7.5), about 1.8 m away.
-                duel [ footmanAt 1 1.5, footmanAt 2 3 ]
+                -- progress 1.5 m is (2.0, 7.5), about 1.8 m away. Units are
+                -- numbered in the order given, so these are units 1 and 2.
+                duel [ footmanAt 1.5, footmanAt 3 ]
                     |> Game.steps 1
                     |> units
                     |> List.map (\unit -> ( unit.id, unit.hp < (Unit.stats Footman).maxHp ))
                     |> Expect.equal [ ( 1, False ), ( 2, True ) ]
         , Test.test "after firing, a tower waits its cooldown before firing again" <|
             \_ ->
-                duel [ ramAt 1 3 ]
+                duel [ ramAt 3 ]
                     |> Expect.all
                         [ hitsOver Game.towerCooldownTicks >> Expect.equal 1
                         , hitsOver (Game.towerCooldownTicks + 1) >> Expect.equal 2
                         ]
         , Test.test "a unit whose health drops to zero is removed from the field" <|
             \_ ->
-                duel [ { id = 1, kind = Footman, lane = north, progress = Length.meters 3, hp = 1 } ]
+                duel [ { kind = Footman, lane = north, progress = Length.meters 3, hp = 1 } ]
                     |> Game.steps 1
                     |> units
                     |> Expect.equal []
         , Test.test "each hit spawns one visible bolt, which expires after its lifetime" <|
             \_ ->
-                duel [ ramAt 1 3 ]
+                duel [ ramAt 3 ]
                     |> Expect.all
                         [ Game.steps 1 >> liveShots >> Expect.equal 1
                         , Game.steps (Game.shotLifetimeTicks + 1) >> liveShots >> Expect.equal 0
@@ -63,13 +66,10 @@ suite =
                 let
                     full : Game
                     full =
-                        duel [ ramAt 1 3 ]
-                            |> mapBattle (\battle -> { battle | shots = List.repeat Game.maxShots oldShot })
+                        Game.assaultUnderWay { duelSetup | units = [ ramAt 3 ], shots = List.repeat Game.maxShots oldShot }
                 in
                 Game.steps 1 full
-                    |> battleOf
-                    |> Maybe.map .shots
-                    |> Maybe.withDefault []
+                    |> Game.shots
                     |> Expect.all
                         [ List.length >> Expect.equal Game.maxShots
                         , List.filter (\shot -> shot.ticksLeft > 1000) >> List.length >> Expect.equal (Game.maxShots - 1)
@@ -79,13 +79,13 @@ suite =
                 let
                     run : () -> Game
                     run () =
-                        duelWithSeed seed [ ramAt 1 3 ] |> Game.steps 200
+                        duelWithSeed seed [ ramAt 3 ] |> Game.steps 200
                 in
                 run () |> Expect.equal (run ())
         , Test.test "different seeds give different damage rolls (the seed is really used)" <|
             \_ ->
                 List.range 1 20
-                    |> List.map (\seed -> duelWithSeed seed [ ramAt 1 3 ] |> Game.steps 200 |> unitHps)
+                    |> List.map (\seed -> duelWithSeed seed [ ramAt 3 ] |> Game.steps 200 |> unitHps)
                     |> List.foldl
                         (\hps distinct ->
                             if List.member hps distinct then
@@ -101,9 +101,9 @@ suite =
             \_ ->
                 Game.init Level.level (Random.initialSeed 0)
                     |> Game.startAssault
-                    |> battleOf
-                    |> Maybe.map (.towers >> List.map .tile)
-                    |> Expect.equal (Just (List.map .tile Level.level.towers))
+                    |> Game.towers
+                    |> List.map (\tower -> ( tower.tile, tower.cooldown ))
+                    |> Expect.equal (List.map (\site -> ( site.tile, 0 )) Level.level.towers)
         ]
 
 
@@ -123,54 +123,49 @@ oneTower =
     { base | towers = [ { tile = ( 3, 6 ) } ] }
 
 
-duel : List Unit -> Game
+{-| The given units on the North lane, facing the one tower (ready to fire),
+with plenty of keep HP and budget.
+-}
+duel : List UnitSetup -> Game
 duel =
     duelWithSeed 42
 
 
-duelWithSeed : Int -> List Unit -> Game
+duelWithSeed : Int -> List UnitSetup -> Game
 duelWithSeed seed fieldUnits =
-    let
-        game : Game
-        game =
-            Game.init oneTower (Random.initialSeed seed)
-    in
-    { game
-        | phase =
-            Assault
-                { units = fieldUnits
-                , waiting = []
-                , nextUnitId = 100
-                , towers = [ readyTower ]
-                , shots = []
-                , keepHp = 100
-                }
+    Game.assaultUnderWay { duelSetup | seed = Random.initialSeed seed, units = fieldUnits }
+
+
+duelSetup : Game.Setup
+duelSetup =
+    { level = oneTower
+    , seed = Random.initialSeed 42
+    , budget = oneTower.budget
+    , keepHp = 100
+    , units = []
+    , waiting = []
+    , shots = []
     }
 
 
-readyTower : Tower
-readyTower =
-    { tile = ( 3, 6 ), cooldown = 0 }
+footmanAt : Float -> UnitSetup
+footmanAt meters =
+    { kind = Footman, lane = north, progress = Length.meters meters, hp = (Unit.stats Footman).maxHp }
 
 
-footmanAt : Int -> Float -> Unit
-footmanAt id meters =
-    { id = id, kind = Footman, lane = north, progress = Length.meters meters, hp = (Unit.stats Footman).maxHp }
-
-
-ramAt : Int -> Float -> Unit
-ramAt id meters =
-    { id = id, kind = Ram, lane = north, progress = Length.meters meters, hp = (Unit.stats Ram).maxHp }
+ramAt : Float -> UnitSetup
+ramAt meters =
+    { kind = Ram, lane = north, progress = Length.meters meters, hp = (Unit.stats Ram).maxHp }
 
 
 oldShot : Game.Shot
 oldShot =
     let
-        unit : Unit
-        unit =
-            ramAt 99 3
+        point : Point2d Meters WorldCoordinates
+        point =
+            Level.pointOnLane north (Length.meters 3)
     in
-    { from = Game.unitPosition unit, to = Game.unitPosition unit, ticksLeft = 5000 }
+    { from = point, to = point, ticksLeft = 5000 }
 
 
 north : Lane
@@ -181,32 +176,9 @@ north =
         |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
 
 
-battleOf : Game -> Maybe Battle
-battleOf game =
-    case game.phase of
-        Assault battle ->
-            Just battle
-
-        Over _ battle ->
-            Just battle
-
-        Planning _ ->
-            Nothing
-
-
-mapBattle : (Battle -> Battle) -> Game -> Game
-mapBattle f game =
-    case game.phase of
-        Assault battle ->
-            { game | phase = Assault (f battle) }
-
-        _ ->
-            game
-
-
 units : Game -> List Unit
 units =
-    battleOf >> Maybe.map .units >> Maybe.withDefault []
+    Game.units
 
 
 unitHps : Game -> List Int
@@ -216,7 +188,7 @@ unitHps =
 
 liveShots : Game -> Int
 liveShots =
-    battleOf >> Maybe.map (.shots >> List.length) >> Maybe.withDefault 0
+    Game.shots >> List.length
 
 
 {-| Run n ticks one at a time and count how many ticks lowered the (single)

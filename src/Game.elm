@@ -1,27 +1,37 @@
 module Game exposing
-    ( Battle
-    , Game
+    ( Game
     , Order
     , Outcome(..)
-    , Phase(..)
+    , Setup
     , Shot
+    , Status(..)
     , Tower
     , Unit
+    , UnitSetup
+    , assaultUnderWay
+    , budget
     , canAfford
     , canDeploy
     , deploy
     , init
     , keepHp
+    , level
     , maxShots
     , restart
+    , seed
     , shotLifetimeTicks
+    , shots
     , spawnSpacing
     , startAssault
+    , status
     , steps
     , towerCooldownTicks
     , towerDamageMax
     , towerDamageMin
+    , towers
     , unitPosition
+    , units
+    , waiting
     )
 
 {-| The siege simulation: pure, deterministic, advanced one fixed tick at a
@@ -40,31 +50,47 @@ import Quantity
 import Random
 
 
-{-| `level` is fixed for the whole game. `seed` is the simulation's own
-random state; it is stepped explicitly, so the same seed and the same inputs
-always give the same game.
+{-| A game in progress. It is opaque: other modules read it through the
+functions below (`status`, `budget`, `units`, ...) and change it only through
+the game's own rules (`deploy`, `startAssault`, `steps`, `restart`), so no
+module can build a state the rules can't reach.
+
+`level` is fixed for the whole game. `seed` is the simulation's own random
+state; it is stepped explicitly, so the same seed and the same inputs always
+give the same game.
+
 -}
-type alias Game =
-    { level : Level
-    , budget : Int
-    , seed : Random.Seed
-    , phase : Phase
-    }
+type Game
+    = Game
+        { level : Level
+        , budget : Int
+        , seed : Random.Seed
+        , phase : Phase
+        }
 
 
-{-| Where the siege stands.
+{-| Where the siege stands (internal; read it with `status`).
 
-  - `Planning orders`: the player is choosing units; `orders` are deployments
-    paid for but not yet on the field. Nothing moves.
-  - `Assault battle`: the attack is under way and the simulation runs.
-  - `Over outcome battle`: the game has ended; `battle` is frozen as it was
-    on the last tick so it can still be shown.
+  - `PlanningPhase orders`: the player is choosing units; `orders` are
+    deployments paid for but not yet on the field. Nothing moves.
+  - `AssaultPhase battle`: the attack is under way and the simulation runs.
+  - `OverPhase outcome battle`: the game has ended; `battle` is frozen as it
+    was on the last tick so it can still be shown.
 
 -}
 type Phase
-    = Planning (List Order)
-    | Assault Battle
-    | Over Outcome Battle
+    = PlanningPhase (List Order)
+    | AssaultPhase Battle
+    | OverPhase Outcome Battle
+
+
+{-| The phase as other modules see it: which stage the game is in, with no
+data to build anything from.
+-}
+type Status
+    = Planning
+    | Assault
+    | Over Outcome
 
 
 type Outcome
@@ -162,40 +188,132 @@ maxShots =
 
 
 init : Level -> Random.Seed -> Game
-init level seed =
-    { level = level
-    , budget = level.budget
-    , seed = seed
-    , phase = Planning []
-    }
-
-
-{-| The keep's current HP: the level's starting value until the assault
-begins, then the battle's.
--}
-keepHp : Game -> Int
-keepHp game =
-    case game.phase of
-        Planning _ ->
-            game.level.keepHp
-
-        Assault battle ->
-            battle.keepHp
-
-        Over _ battle ->
-            battle.keepHp
+init givenLevel givenSeed =
+    Game
+        { level = givenLevel
+        , budget = givenLevel.budget
+        , seed = givenSeed
+        , phase = PlanningPhase []
+        }
 
 
 {-| A fresh game on the same level. Its seed is the old game's current seed,
 so a replay gets different rolls but is still deterministic.
 -}
 restart : Game -> Game
-restart game =
+restart (Game game) =
     init game.level game.seed
 
 
+
+-- READING THE GAME
+
+
+status : Game -> Status
+status (Game game) =
+    case game.phase of
+        PlanningPhase _ ->
+            Planning
+
+        AssaultPhase _ ->
+            Assault
+
+        OverPhase outcome _ ->
+            Over outcome
+
+
+level : Game -> Level
+level (Game game) =
+    game.level
+
+
+{-| How much the player can still spend.
+-}
+budget : Game -> Int
+budget (Game game) =
+    game.budget
+
+
+{-| The simulation's current random state.
+-}
+seed : Game -> Random.Seed
+seed (Game game) =
+    game.seed
+
+
+{-| The keep's current HP: the level's starting value until the assault
+begins, then the battle's.
+-}
+keepHp : Game -> Int
+keepHp (Game game) =
+    case game.phase of
+        PlanningPhase _ ->
+            game.level.keepHp
+
+        AssaultPhase battle ->
+            battle.keepHp
+
+        OverPhase _ battle ->
+            battle.keepHp
+
+
+{-| Units on the field. None while planning.
+-}
+units : Game -> List Unit
+units =
+    battleField .units
+
+
+{-| Orders paid for but not yet on the field: everything ordered while
+planning, then whatever is still waiting for its lane to clear.
+-}
+waiting : Game -> List Order
+waiting (Game game) =
+    case game.phase of
+        PlanningPhase orders ->
+            orders
+
+        AssaultPhase battle ->
+            battle.waiting
+
+        OverPhase _ battle ->
+            battle.waiting
+
+
+{-| The defenders' towers with their cooldowns. None until the assault starts.
+-}
+towers : Game -> List Tower
+towers =
+    battleField .towers
+
+
+{-| Live bolts. None while planning. After the end, the bolts of the last
+tick are kept (the HUD chooses not to draw them).
+-}
+shots : Game -> List Shot
+shots =
+    battleField .shots
+
+
+battleField : (Battle -> List a) -> Game -> List a
+battleField field (Game game) =
+    case game.phase of
+        PlanningPhase _ ->
+            []
+
+        AssaultPhase battle ->
+            field battle
+
+        OverPhase _ battle ->
+            field battle
+
+
+
+-- PLAYING
+
+
 canAfford : UnitKind -> Game -> Bool
-canAfford kind game =
+canAfford kind (Game game) =
     (Unit.stats kind).cost <= game.budget
 
 
@@ -203,78 +321,84 @@ canAfford kind game =
 can afford it and the game is not over.
 -}
 canDeploy : UnitKind -> Game -> Bool
-canDeploy kind game =
+canDeploy kind (Game game) =
     case game.phase of
-        Over _ _ ->
+        OverPhase _ _ ->
             False
 
         _ ->
-            canAfford kind game
+            canAfford kind (Game game)
 
 
 {-| Pay for a unit and send it to a lane. Does nothing if the player can't
 afford it or the lane is not part of the level.
 -}
 deploy : UnitKind -> Lane -> Game -> Game
-deploy kind lane game =
-    if canDeploy kind game && List.member lane game.level.lanes then
+deploy kind lane (Game game) =
+    if canDeploy kind (Game game) && List.member lane game.level.lanes then
         let
             order : Order
             order =
                 { kind = kind, lane = lane }
 
-            paid : Game
+            paid : Int
             paid =
-                { game | budget = game.budget - (Unit.stats kind).cost }
+                game.budget - (Unit.stats kind).cost
         in
         case game.phase of
-            Planning orders ->
-                { paid | phase = Planning (orders ++ [ order ]) }
+            PlanningPhase orders ->
+                Game { game | budget = paid, phase = PlanningPhase (orders ++ [ order ]) }
 
-            Assault battle ->
-                { paid | phase = Assault { battle | waiting = battle.waiting ++ [ order ] } }
+            AssaultPhase battle ->
+                Game { game | budget = paid, phase = AssaultPhase { battle | waiting = battle.waiting ++ [ order ] } }
 
-            Over _ _ ->
-                game
+            OverPhase _ _ ->
+                Game game
 
     else
-        game
+        Game game
 
 
 startAssault : Game -> Game
-startAssault game =
+startAssault (Game game) =
     case game.phase of
-        Planning orders ->
-            { game
-                | phase =
-                    Assault
-                        { units = []
-                        , waiting = orders
-                        , nextUnitId = 0
-                        , towers = List.map (\site -> { tile = site.tile, cooldown = 0 }) game.level.towers
-                        , shots = []
-                        , keepHp = game.level.keepHp
-                        }
-            }
+        PlanningPhase orders ->
+            Game
+                { game
+                    | phase =
+                        AssaultPhase
+                            { units = []
+                            , waiting = orders
+                            , nextUnitId = 0
+                            , towers = readyTowers game.level
+                            , shots = []
+                            , keepHp = game.level.keepHp
+                            }
+                }
 
-        Assault _ ->
-            game
+        AssaultPhase _ ->
+            Game game
 
-        Over _ _ ->
-            game
+        OverPhase _ _ ->
+            Game game
+
+
+readyTowers : Level -> List Tower
+readyTowers givenLevel =
+    List.map (\site -> { tile = site.tile, cooldown = 0 }) givenLevel.towers
 
 
 {-| Advance the simulation by one fixed tick (`Game.Clock.tickMs`).
 -}
 step : Game -> Game
-step game =
+step (Game game) =
     case game.phase of
-        Planning _ ->
-            game
+        PlanningPhase _ ->
+            Game game
 
-        Assault battle ->
+        AssaultPhase battle ->
             let
-                ( afterFiring, seed ) =
+                ( afterFiring, nextSeed ) =
                     battle
                         |> moveUnits
                         |> unitsReachKeep
@@ -285,13 +409,14 @@ step game =
                 next =
                     afterFiring |> removeDead |> spawnWaiting
             in
-            { game
-                | seed = seed
-                , phase = decidePhase game.budget next
-            }
+            Game
+                { game
+                    | seed = nextSeed
+                    , phase = decidePhase game.budget next
+                }
 
-        Over _ _ ->
-            game
+        OverPhase _ _ ->
+            Game game
 
 
 {-| Run `step` n times (n fixed ticks).
@@ -308,6 +433,86 @@ steps n game =
 unitPosition : Unit -> Point2d Meters WorldCoordinates
 unitPosition unit =
     Level.pointOnLane unit.lane unit.progress
+
+
+
+-- STARTING FROM A GIVEN BATTLEFIELD
+
+
+{-| An assault already under way, described field by field. Tests use it to
+set up exact situations, such as one unit next to one tower.
+-}
+type alias Setup =
+    { level : Level
+    , seed : Random.Seed
+    , budget : Int
+    , keepHp : Int
+    , units : List UnitSetup
+    , waiting : List Order
+    , shots : List Shot
+    }
+
+
+{-| A unit to put on the field. It gets its id from its place in the list.
+-}
+type alias UnitSetup =
+    { kind : UnitKind
+    , lane : Lane
+    , progress : Length
+    , hp : Int
+    }
+
+
+{-| Start an assault from a `Setup`. Every tower in the level is on the field
+and ready. Anything the real game could never produce is corrected rather
+than trusted, so this can't build an impossible state:
+
+  - units are numbered 1, 2, 3, ... in the order given;
+  - unit HP is kept between 1 and the unit's maximum, and progress on the lane;
+  - keep HP is kept between 1 and the level's keep HP (0 would be a victory
+    nobody has declared yet);
+  - a negative budget becomes 0;
+  - units and orders on lanes that aren't in the level are dropped;
+  - only the newest `maxShots` bolts are kept.
+
+Whether the game is won or lost is decided by the next tick, as always.
+
+-}
+assaultUnderWay : Setup -> Game
+assaultUnderWay given =
+    let
+        onLevel : Lane -> Bool
+        onLevel lane =
+            List.member lane given.level.lanes
+
+        fieldUnits : List Unit
+        fieldUnits =
+            given.units
+                |> List.filter (.lane >> onLevel)
+                |> List.indexedMap
+                    (\index unit ->
+                        { id = index + 1
+                        , kind = unit.kind
+                        , lane = unit.lane
+                        , progress = unit.progress |> Quantity.clamp Quantity.zero (Level.laneLength unit.lane)
+                        , hp = clamp 1 (Unit.stats unit.kind).maxHp unit.hp
+                        }
+                    )
+    in
+    Game
+        { level = given.level
+        , budget = max 0 given.budget
+        , seed = given.seed
+        , phase =
+            AssaultPhase
+                { units = fieldUnits
+                , waiting = List.filter (.lane >> onLevel) given.waiting
+                , nextUnitId = List.length fieldUnits + 1
+                , towers = readyTowers given.level
+                , shots = List.drop (List.length given.shots - maxShots) given.shots
+                , keepHp = clamp 1 given.level.keepHp given.keepHp
+                }
+        }
 
 
 
@@ -342,12 +547,12 @@ spawnWaiting battle =
     let
         ( spawned, stillWaiting, nextId ) =
             List.foldl
-                (\order ( new, waiting, id ) ->
+                (\order ( new, held, id ) ->
                     if isLaneClear order.lane (battle.units ++ new) then
-                        ( new ++ [ newUnit id order ], waiting, id + 1 )
+                        ( new ++ [ newUnit id order ], held, id + 1 )
 
                     else
-                        ( new, waiting ++ [ order ], id )
+                        ( new, held ++ [ order ], id )
                 )
                 ( [], [], battle.nextUnitId )
                 battle.waiting
@@ -360,8 +565,8 @@ spawnWaiting battle =
 
 
 isLaneClear : Lane -> List Unit -> Bool
-isLaneClear lane units =
-    List.all (\unit -> unit.lane /= lane || (unit.progress |> Quantity.greaterThanOrEqualTo spawnSpacing)) units
+isLaneClear lane onField =
+    List.all (\unit -> unit.lane /= lane || (unit.progress |> Quantity.greaterThanOrEqualTo spawnSpacing)) onField
 
 
 newUnit : Int -> Order -> Unit
@@ -399,15 +604,15 @@ fight with: no units on the field, none waiting, and too little budget to buy
 any unit.
 -}
 decidePhase : Int -> Battle -> Phase
-decidePhase budget battle =
+decidePhase moneyLeft battle =
     if battle.keepHp <= 0 then
-        Over Victory battle
+        OverPhase Victory battle
 
-    else if List.isEmpty battle.units && List.isEmpty battle.waiting && not (List.any (\kind -> (Unit.stats kind).cost <= budget) Unit.all) then
-        Over Defeat battle
+    else if List.isEmpty battle.units && List.isEmpty battle.waiting && not (List.any (\kind -> (Unit.stats kind).cost <= moneyLeft) Unit.all) then
+        OverPhase Defeat battle
 
     else
-        Assault battle
+        AssaultPhase battle
 
 
 
@@ -429,9 +634,9 @@ in range (ties go to the lowest unit id) for a random amount of damage.
 Towers act in level order, each seeing the damage dealt by the ones before.
 -}
 fireTowers : Random.Seed -> Battle -> ( Battle, Random.Seed )
-fireTowers seed battle =
+fireTowers startSeed battle =
     List.foldl
-        (\tower ( current, currentSeed, towers ) ->
+        (\tower ( current, currentSeed, handled ) ->
             let
                 cooldown : Int
                 cooldown =
@@ -448,19 +653,19 @@ fireTowers seed battle =
                         , shots = addShot { from = Board.tileCenter tower.tile, to = unitPosition target, ticksLeft = shotLifetimeTicks } current.shots
                       }
                     , nextSeed
-                    , towers ++ [ { tower | cooldown = towerCooldownTicks } ]
+                    , handled ++ [ { tower | cooldown = towerCooldownTicks } ]
                     )
 
                 _ ->
-                    ( current, currentSeed, towers ++ [ { tower | cooldown = cooldown } ] )
+                    ( current, currentSeed, handled ++ [ { tower | cooldown = cooldown } ] )
         )
-        ( battle, seed, [] )
+        ( battle, startSeed, [] )
         battle.towers
-        |> (\( fired, nextSeed, towers ) -> ( { fired | towers = towers }, nextSeed ))
+        |> (\( fired, nextSeed, readied ) -> ( { fired | towers = readied }, nextSeed ))
 
 
 nearestTarget : Tower -> List Unit -> Maybe Unit
-nearestTarget tower units =
+nearestTarget tower candidates =
     let
         towerPoint : Point2d Meters WorldCoordinates
         towerPoint =
@@ -470,7 +675,7 @@ nearestTarget tower units =
         distanceTo unit =
             Point2d.distanceFrom towerPoint (unitPosition unit)
     in
-    units
+    candidates
         |> List.filter (\unit -> unit.hp > 0 && (distanceTo unit |> Quantity.lessThanOrEqualTo towerRange))
         |> List.sortBy (\unit -> ( Length.inMeters (distanceTo unit), unit.id ))
         |> List.head
@@ -486,8 +691,8 @@ damageIf id damage unit =
 
 
 addShot : Shot -> List Shot -> List Shot
-addShot shot shots =
-    List.drop (List.length shots + 1 - maxShots) shots ++ [ shot ]
+addShot shot live =
+    List.drop (List.length live + 1 - maxShots) live ++ [ shot ]
 
 
 removeDead : Battle -> Battle

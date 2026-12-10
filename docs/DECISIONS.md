@@ -61,9 +61,16 @@ here. All of them tighten; none removes, narrows or skips anything.
 - **Lanes are a start tile plus straight legs** (`(heading, count)`), and the
   keep is a rectangle. A diagonal lane can't be written. This replaced
   free-form waypoints after the Step 2 review found a bug with diagonals.
+- **`Game` is opaque, with one test fixture.** Other modules read it
+  through functions (`Game.status`, `Game.units`, ...) and change it only
+  through the rules. Tests set up exact battlefields with
+  `Game.assaultUnderWay`, which corrects out-of-range values instead of
+  trusting them, and reach a won or lost game only by running a tick.
+  The final review of the slice asked for this before the state grows
+  (roadmap Phase 1).
 - **`Game` stores its `Level`,** so tests can run the real rules on a
   modified level, such as one with no towers. `Main` reads lanes from
-  `model.game.level`. The renderer still draws the fixed level; see
+  `Game.level model.game`. The renderer still draws the fixed level; see
   OPEN-QUESTIONS.
 - **Animation frames are subscribed to only when needed** (assault running,
   or the readout shown, and not paused). The decision is the pure, tested

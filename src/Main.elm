@@ -6,7 +6,7 @@ import Browser.Events exposing (Visibility(..))
 import Color
 import Direction3d
 import FrameReadout exposing (FrameReadout)
-import Game exposing (Game, Outcome(..), Phase(..))
+import Game exposing (Game, Outcome(..), Status(..))
 import Game.Board exposing (Tile)
 import Game.Clock as Clock exposing (Clock)
 import Game.Level as Level exposing (Lane, Level)
@@ -107,8 +107,8 @@ update msg model =
             )
 
         TabVisibilityChanged Hidden ->
-            case model.game.phase of
-                Assault _ ->
+            case Game.status model.game of
+                Assault ->
                     ( { model | clock = Clock.pause model.clock }, Cmd.none )
 
                 _ ->
@@ -146,8 +146,8 @@ wantsAnimationFrames model =
     let
         assaultRunning : Bool
         assaultRunning =
-            case model.game.phase of
-                Assault _ ->
+            case Game.status model.game of
+                Assault ->
                     True
 
                 _ ->
@@ -201,7 +201,7 @@ view model =
             [ Html.Attributes.class "board"
             , Html.Events.on "mousemove" (Decode.map PointAtTile tileUnderMouse)
             , Html.Events.on "mouseleave" (Decode.succeed (PointAtTile Nothing))
-            , Html.Events.on "click" (laneClick model.game.level)
+            , Html.Events.on "click" (laneClick (Game.level model.game))
             ]
             [ scene model ]
         ]
@@ -212,27 +212,24 @@ viewHud model =
     Html.section [ Html.Attributes.class "hud" ]
         [ Html.p [ Html.Attributes.class "status" ] [ Html.text (statusText model) ]
         , Html.div [ Html.Attributes.class "row" ]
-            [ Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Budget: " ++ String.fromInt model.game.budget) ]
+            [ Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Budget: " ++ String.fromInt (Game.budget model.game)) ]
             , Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Keep HP: " ++ String.fromInt (Game.keepHp model.game)) ]
-            , case model.game.phase of
-                Planning orders ->
-                    Html.p [] [ Html.text (String.fromInt (List.length orders) ++ " ordered") ]
+            , case Game.status model.game of
+                Planning ->
+                    Html.p [] [ Html.text (String.fromInt (List.length (Game.waiting model.game)) ++ " ordered") ]
 
-                Assault battle ->
-                    viewBattleCounts battle
-
-                Over _ battle ->
-                    viewBattleCounts battle
+                _ ->
+                    viewBattleCounts model.game
             ]
         , Html.div [ Html.Attributes.class "row" ]
             [ Html.div [ Html.Attributes.class "group" ]
                 (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton model.selectedUnit) Unit.all)
             , Html.div [ Html.Attributes.class "group" ]
-                (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton model) model.game.level.lanes)
+                (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton model) (Game.level model.game).lanes)
             ]
         , Html.div [ Html.Attributes.class "row" ]
-            [ case model.game.phase of
-                Planning _ ->
+            [ case Game.status model.game of
+                Planning ->
                     Html.button [ Html.Attributes.class "primary", Html.Events.onClick StartAssault ] [ Html.text "Start assault" ]
 
                 _ ->
@@ -269,27 +266,27 @@ statusText model =
         "Paused (the tab was hidden)."
 
     else
-        case model.game.phase of
-            Planning _ ->
+        case Game.status model.game of
+            Planning ->
                 "Planning: pick a unit, send it to a lane (button or click the lane), then start the assault."
 
-            Assault _ ->
+            Assault ->
                 "Assault in progress."
 
-            Over Victory _ ->
+            Over Victory ->
                 "Victory! The keep has fallen."
 
-            Over Defeat _ ->
+            Over Defeat ->
                 "Defeat: the assault is spent and the keep still stands."
 
 
-viewBattleCounts : Game.Battle -> Html Msg
-viewBattleCounts battle =
+viewBattleCounts : Game -> Html Msg
+viewBattleCounts game =
     Html.p []
         [ Html.text
-            (String.fromInt (List.length battle.units)
+            (String.fromInt (List.length (Game.units game))
                 ++ " on the field, "
-                ++ String.fromInt (List.length battle.waiting)
+                ++ String.fromInt (List.length (Game.waiting game))
                 ++ " waiting to enter"
             )
         ]
@@ -371,17 +368,17 @@ scene model =
         }
 
 
+{-| Units are drawn during the assault and frozen after the end; bolts only
+while the assault runs. Nothing is on the field while planning.
+-}
 battleEntities : Game -> List (Scene3d.Entity WorldCoordinates)
 battleEntities game =
-    case game.phase of
-        Planning _ ->
-            []
+    case Game.status game of
+        Assault ->
+            Render.Units.entities (Game.units game) ++ Render.Shots.entities (Game.shots game)
 
-        Assault battle ->
-            Render.Units.entities battle.units ++ Render.Shots.entities battle.shots
-
-        Over _ battle ->
-            Render.Units.entities battle.units
+        _ ->
+            Render.Units.entities (Game.units game)
 
 
 main : Program () Model Msg

@@ -10,7 +10,7 @@ that is the only way elm-test prints a computed string.
 -}
 
 import Expect
-import Game exposing (Game, Outcome(..), Phase(..))
+import Game exposing (Game, Outcome(..), Status(..))
 import Game.Level as Level
 import Game.Unit exposing (UnitKind(..))
 import Random
@@ -64,12 +64,12 @@ play seed orders =
                 |> Game.startAssault
                 |> Game.steps 20000
     in
-    case final.phase of
-        Over Victory _ ->
+    case Game.status final of
+        Over Victory ->
             "WIN"
 
-        Over Defeat battle ->
-            "lose (keep " ++ String.fromInt battle.keepHp ++ ")"
+        Over Defeat ->
+            "lose (keep " ++ String.fromInt (Game.keepHp final) ++ ")"
 
         _ ->
             "unfinished"
@@ -77,7 +77,7 @@ play seed orders =
 
 deployTo : UnitKind -> String -> Game -> Game
 deployTo kind laneName game =
-    case List.filter (\lane -> lane.name == laneName) game.level.lanes of
+    case List.filter (\lane -> lane.name == laneName) (Game.level game).lanes of
         lane :: _ ->
             Game.deploy kind lane game
 

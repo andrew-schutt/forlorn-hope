@@ -36,7 +36,7 @@ frame-time readout hidden.
   so a hidden readout can't hold stale samples. It is plain HUD text:
   average, fps, and worst of the recorded frames.
 
-The level lives inside `game` (`model.game.level`). `Main` reads lanes and
+The level lives inside `game` (`Game.level model.game`). `Main` reads lanes and
 keep HP from there. The renderer (`Render.Board`, `Render.Structures`) draws
 the fixed `Level.level` instead. Its meshes are built once as top-level
 constants, which is what elm-3d-scene asks for. Today the two are always the
@@ -57,7 +57,7 @@ same level; see OPEN-QUESTIONS.
 | `TabVisibilityChanged v` | the tab is hidden or shown | `Hidden` pauses the clock **only during the assault**. While planning or after the end, nothing moves, so it does nothing. `Visible` never does anything: the player resumes with the button |
 
 **Board clicks.** A click on a lane tile becomes `DeployToLane lane`, using
-`Level.laneAt model.game.level`. A click anywhere else produces **no message
+`Level.laneAt (Game.level model.game)`. A click anywhere else produces **no message
 at all**, because the event decoder fails on purpose.
 
 **Mouse positions.** These are `offsetX`/`offsetY` from the canvas, in CSS
@@ -86,26 +86,32 @@ No commands (side effects) are ever produced.
 
 ## `Game.Game`: the simulation
 
+`Game` is **opaque**: other modules can read it only through functions, and
+change it only through the game's own rules. In TypeScript terms, it's a
+class with private fields and public getters, and no public constructor
+except `init` (and the test fixture below). So no code outside `Game` can
+build a state the rules can't reach, such as "won, but the keep still has
+HP".
+
+Inside, it is:
+
 ```elm
-type alias Game =
-    { level : Level        -- the fixed level this game is played on
-    , budget : Int
-    , seed : Random.Seed   -- the simulation's own random state
-    , phase : Phase
-    }
+type Game
+    = Game
+        { level : Level        -- the level this game is played on
+        , budget : Int
+        , seed : Random.Seed   -- the simulation's own random state
+        , phase : Phase
+        }
 
-type Phase
-    = Planning (List Order)
-    | Assault Battle
-    | Over Outcome Battle
-
-type Outcome
-    = Victory
-    | Defeat
+type Phase                     -- internal, not exported
+    = PlanningPhase (List Order)
+    | AssaultPhase Battle
+    | OverPhase Outcome Battle
 ```
 
-- `level` is fixed for the whole game. It is stored so tests can run the
-  same rules on a modified level, for example one without towers.
+- `level` is fixed for the whole game. Tests can run the same rules on a
+  modified level, for example one without towers, by passing it to `init`.
 - `seed` is the simulation's random state, used for tower damage rolls. It
   is advanced explicitly every time a number is drawn and stored back, so the
   same seed and the same inputs always give the same game.
@@ -114,19 +120,19 @@ type Outcome
   (`level.budget`, 200 on today's level).
 - `Phase` is a three-case union (a TS discriminated union with three
   variants):
-  - `Planning orders`: before the attack. `orders` are units paid for and
-    assigned to a lane. Nothing moves; ticks do nothing.
-  - `Assault battle`: the attack is running. Units exist **only** here and
-    in `Over`, so "units walking during planning" can't be represented.
-  - `Over outcome battle`: the game ended in `Victory` or `Defeat`. `battle`
-    is frozen as it was on the last tick, so the board can still show it
-    (its units, but not its bolts). Ticks, deploys and `startAssault` all do
-    nothing. Only `Over` carries an `Outcome`, so "won but still running"
-    can't be represented. Note that `Phase(..)` and `Battle` are exported,
-    so code outside `Game` (today only tests) *can* build inconsistent
-    states, such as `Over Victory` with keep HP left. See OPEN-QUESTIONS.
+  - `PlanningPhase orders`: before the attack. `orders` are units paid for
+    and assigned to a lane. Nothing moves; ticks do nothing.
+  - `AssaultPhase battle`: the attack is running. Units exist **only** here
+    and in `OverPhase`, so "units walking during planning" can't be
+    represented.
+  - `OverPhase outcome battle`: the game ended in `Victory` or `Defeat`.
+    `battle` is frozen as it was on the last tick, so the board can still
+    show it (its units, but not its bolts). Ticks, deploys and
+    `startAssault` all do nothing. Only this case carries an `Outcome`, so
+    "won but still running" can't be represented. The only way into it is
+    a tick that decides the game is over.
 - `Order` is `{ kind : UnitKind, lane : Lane }`.
-- `Battle` is `{ units, waiting, nextUnitId, towers, shots, keepHp }`.
+- `Battle` (internal) is `{ units, waiting, nextUnitId, towers, shots, keepHp }`.
   - `waiting` holds orders not yet on the field. Each tick, a waiting order
     enters if its lane is clear: the newest unit on that lane has walked at
     least `spawnSpacing` (0.75 m). That gives at most one new unit per lane
@@ -145,11 +151,41 @@ type Outcome
   only ever grows. When it reaches the lane's end, the unit hits the keep
   and leaves the field. `Game.unitPosition` turns it into a world point.
 
-Operations, all pure:
+### Reading a game
+
+| Function | Returns |
+| --- | --- |
+| `status` | `Planning`, `Assault` or `Over Victory` / `Over Defeat`. A plain union with no data inside (like `"planning" \| "assault" \| { over: "victory" \| "defeat" }`), so nothing can be built from it |
+| `level`, `budget`, `seed` | the fields of the same name |
+| `keepHp` | the level's value while planning, the battle's afterwards |
+| `units`, `towers`, `shots` | what's on the field; empty lists while planning |
+| `waiting` | orders paid for but not on the field yet: all orders while planning, then those still waiting for their lane |
+
+### Changing a game
+
+All pure: each takes a game and returns a new one.
 
 - `deploy`, `startAssault`, `restart`, and `steps n`;
-- `canAfford`, `canDeploy` (affordable and not over);
-- `keepHp` (the level's value while planning, the battle's afterwards).
+- `canAfford`, `canDeploy` (affordable and not over) to ask first.
+
+### The test fixture: `assaultUnderWay`
+
+Tests need exact situations, such as one unit next to one tower.
+`Game.assaultUnderWay setup` starts an assault from a description of the
+battlefield (`Setup`: level, seed, budget, keep HP, units, waiting orders,
+bolts). Every tower in the level is on the field and ready to fire. It
+**corrects** anything the real game could never produce instead of trusting
+it:
+
+- units are numbered 1, 2, 3, ... in the order given;
+- unit HP is kept between 1 and the unit's maximum, and progress on the lane;
+- keep HP is kept between 1 and the level's keep HP;
+- a negative budget becomes 0;
+- units and orders on lanes that aren't in the level are dropped;
+- only the newest `maxShots` bolts are kept.
+
+It always starts in the assault. A test that needs a won or lost game sets
+up the situation and runs a tick, so the real rules decide the outcome.
 
 `steps n` runs n fixed ticks of 1/60 s. Each tick (internally, the
 unexported `step`) does this:

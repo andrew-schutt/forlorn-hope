@@ -91,12 +91,6 @@ entry says what was chosen for now and why.
 
 ## Engineering items deferred from the final review
 
-- **`Phase` and `Battle` are fully exported.** The constructors let tests
-  build exact situations, such as one tower next to one unit. They also let
-  any module build inconsistent states, such as `Over Victory` with keep HP
-  left. Only tests do this today; `Main` only reads. Making `Phase` opaque
-  needs a test-fixture API in `Game`. That is worth doing before the state
-  grows.
 - **The renderer draws the fixed `Level.level`**, while `Main` and the
   simulation use `game.level`. They are always the same level today. If
   levels become data, build the board meshes at init and keep them in the

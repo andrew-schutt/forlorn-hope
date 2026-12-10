@@ -2,7 +2,7 @@ module GameTest exposing (suite)
 
 import Expect
 import Fuzz exposing (Fuzzer)
-import Game exposing (Battle, Game, Phase(..), Unit)
+import Game exposing (Game, Status(..), Unit)
 import Game.Clock as Clock
 import Game.Level as Level exposing (Lane, Level)
 import Game.Unit as Unit exposing (UnitKind(..))
@@ -31,8 +31,9 @@ deploying =
             \_ ->
                 newGame
                     |> Expect.all
-                        [ .budget >> Expect.equal Level.level.budget
-                        , .phase >> Expect.equal (Planning [])
+                        [ Game.budget >> Expect.equal Level.level.budget
+                        , Game.status >> Expect.equal Planning
+                        , Game.waiting >> Expect.equal []
                         ]
         , Test.test "the starting budget comes from the level" <|
             \_ ->
@@ -42,13 +43,13 @@ deploying =
                         Level.level
                 in
                 Game.init { level | budget = 55 } (Random.initialSeed 1)
-                    |> .budget
+                    |> Game.budget
                     |> Expect.equal 55
         , Test.test "deploying spends the unit's cost" <|
             \_ ->
                 newGame
                     |> Game.deploy Ram north
-                    |> .budget
+                    |> Game.budget
                     |> Expect.equal (Level.level.budget - (Unit.stats Ram).cost)
         , Test.test "deploying while planning queues the order; nothing walks yet" <|
             \_ ->
@@ -56,19 +57,21 @@ deploying =
                     |> Game.deploy Footman north
                     |> Game.deploy Ram south
                     |> Game.steps 30
-                    |> .phase
-                    |> Expect.equal
-                        (Planning
-                            [ { kind = Footman, lane = north }
-                            , { kind = Ram, lane = south }
-                            ]
-                        )
+                    |> Expect.all
+                        [ Game.status >> Expect.equal Planning
+                        , Game.waiting
+                            >> Expect.equal
+                                [ { kind = Footman, lane = north }
+                                , { kind = Ram, lane = south }
+                                ]
+                        , units >> Expect.equal []
+                        ]
         , Test.test "a unit the player can't afford is not deployed and costs nothing" <|
             \_ ->
                 let
                     broke : Game
                     broke =
-                        { newGame | budget = (Unit.stats Ram).cost - 1 }
+                        gameWithBudget ((Unit.stats Ram).cost - 1)
                 in
                 Game.deploy Ram north broke
                     |> Expect.equal broke
@@ -79,19 +82,29 @@ deploying =
                     |> Expect.equal newGame
         , Test.test "canAfford compares the unit's cost with the budget" <|
             \_ ->
-                ( Game.canAfford Ram { newGame | budget = 30 }
-                , Game.canAfford Ram { newGame | budget = 29 }
+                ( Game.canAfford Ram (gameWithBudget 30)
+                , Game.canAfford Ram (gameWithBudget 29)
                 )
                     |> Expect.equal ( True, False )
         , Test.test "canDeploy is false once the game is over, even with budget left" <|
             \_ ->
                 let
+                    -- One footman a step from the keep, which has 1 HP left.
                     over : Game
                     over =
-                        { newGame | phase = Game.Over Game.Victory { units = [], waiting = [], nextUnitId = 0, towers = [], shots = [], keepHp = 0 } }
+                        Game.assaultUnderWay
+                            { level = Level.level
+                            , seed = Random.initialSeed 7
+                            , budget = Level.level.budget
+                            , keepHp = 1
+                            , units = [ { kind = Footman, lane = north, progress = Level.laneLength north, hp = 1 } ]
+                            , waiting = []
+                            , shots = []
+                            }
+                            |> Game.steps 1
                 in
-                ( Game.canDeploy Footman newGame, Game.canDeploy Footman over )
-                    |> Expect.equal ( True, False )
+                ( Game.canDeploy Footman newGame, Game.canDeploy Footman over, Game.status over )
+                    |> Expect.equal ( True, False, Over Game.Victory )
         , Test.test "restarting gives a fresh game on the same level, seeded from the old game" <|
             \_ ->
                 let
@@ -100,7 +113,7 @@ deploying =
                         newGame |> Game.deploy Ram north |> Game.startAssault |> Game.steps 600
                 in
                 Game.restart played
-                    |> Expect.equal (Game.init played.level played.seed)
+                    |> Expect.equal (Game.init (Game.level played) (Game.seed played))
         , Test.test "deploying during the assault also works" <|
             \_ ->
                 newGame
@@ -194,7 +207,7 @@ invariants =
         [ Test.fuzz actionsFuzzer "the budget never goes negative" <|
             \actions ->
                 history actions
-                    |> List.all (\game -> game.budget >= 0)
+                    |> List.all (\game -> Game.budget game >= 0)
                     |> Expect.equal True
         , Test.fuzz actionsFuzzer "unit health never goes negative" <|
             \actions ->
@@ -221,8 +234,8 @@ invariants =
             \campaign ->
                 campaignHistory campaign
                     |> Expect.all
-                        [ List.filterMap keepHpOf >> List.all (\hp -> hp >= 0) >> Expect.equal True >> Expect.onFail "keep HP went negative"
-                        , List.all (\game -> game.budget >= 0 && List.all (\unit -> unit.hp >= 0) (units game)) >> Expect.equal True >> Expect.onFail "budget or unit HP went negative"
+                        [ List.map Game.keepHp >> List.all (\hp -> hp >= 0) >> Expect.equal True >> Expect.onFail "keep HP went negative"
+                        , List.all (\game -> Game.budget game >= 0 && List.all (\unit -> unit.hp >= 0) (units game)) >> Expect.equal True >> Expect.onFail "budget or unit HP went negative"
                         , List.map isOver
                             >> List.foldl (\over ( seenOver, ok ) -> ( seenOver || over, ok && (over || not seenOver) )) ( False, True )
                             >> Tuple.second
@@ -299,8 +312,8 @@ endingDistribution =
 
 endsIn : Game.Outcome -> Campaign -> Bool
 endsIn expected campaign =
-    case (List.foldl apply (campaignStart campaign) (campaignActions campaign)).phase of
-        Over outcome _ ->
+    case Game.status (List.foldl apply (campaignStart campaign) (campaignActions campaign)) of
+        Over outcome ->
             outcome == expected
 
         _ ->
@@ -389,35 +402,17 @@ progressNeverDecreases before after =
 
 liveShots : Game -> Int
 liveShots game =
-    battleOf game |> Maybe.map (.shots >> List.length) |> Maybe.withDefault 0
-
-
-keepHpOf : Game -> Maybe Int
-keepHpOf game =
-    battleOf game |> Maybe.map .keepHp
+    List.length (Game.shots game)
 
 
 isOver : Game -> Bool
 isOver game =
-    case game.phase of
-        Over _ _ ->
+    case Game.status game of
+        Over _ ->
             True
 
         _ ->
             False
-
-
-battleOf : Game -> Maybe Battle
-battleOf game =
-    case game.phase of
-        Planning _ ->
-            Nothing
-
-        Assault battle ->
-            Just battle
-
-        Over _ battle ->
-            Just battle
 
 
 {-| The real level, with its towers.
@@ -440,8 +435,20 @@ quietGame =
 
 
 units : Game -> List Unit
-units game =
-    battleOf game |> Maybe.map .units |> Maybe.withDefault []
+units =
+    Game.units
+
+
+{-| The real level with a different starting budget.
+-}
+gameWithBudget : Int -> Game
+gameWithBudget amount =
+    let
+        level : Level
+        level =
+            Level.level
+    in
+    Game.init { level | budget = amount } (Random.initialSeed 7)
 
 
 metersPerTick : UnitKind -> Float
