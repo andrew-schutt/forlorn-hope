@@ -103,6 +103,8 @@ towers by their tile.
 type Problem
     = NoLanes
     | DuplicateLaneName String
+    | BlankLaneName
+    | LaneHasNoLegs String
     | LegShorterThanOneTile String
     | LaneDoesNotStartOnSpawnEdge String
     | LaneLeavesBoard String
@@ -156,11 +158,13 @@ level =
 {-| Make a level from a definition, or list everything wrong with it. A
 valid level has:
 
-  - at least one lane, and no two lanes with the same name;
+  - at least one lane, and no two lanes with the same name or a blank name;
   - everything on its own board (`size`);
   - lanes that start on the spawn edge (column 0), stay on the board, never
     cross themselves or each other, never enter the keep, and end next to
-    it, with every leg at least one tile long;
+    it, with at least one leg and every leg at least one tile long (a lane
+    with no legs would be zero meters long, and its units would reach the
+    keep before any tower could fire);
   - a keep that covers at least one tile, all on the board;
   - keep HP of at least 1 and a budget of at least 0;
   - towers on the board, off every lane, off the keep, one per tile.
@@ -191,6 +195,12 @@ describeProblem problem =
 
         DuplicateLaneName name ->
             "More than one lane is called " ++ name ++ "."
+
+        BlankLaneName ->
+            "A lane has a blank name."
+
+        LaneHasNoLegs name ->
+            "Lane " ++ name ++ " has no legs, so it would be zero meters long."
 
         LegShorterThanOneTile name ->
             "Lane " ++ name ++ " has a leg shorter than one tile."
@@ -308,7 +318,9 @@ laneProblems boardSize keepArea lane =
                 []
     in
     List.concat
-        [ when (List.any (\( _, count ) -> count < 1) lane.legs) (LegShorterThanOneTile lane.name)
+        [ when (String.isEmpty (String.trim lane.name)) BlankLaneName
+        , when (List.isEmpty lane.legs) (LaneHasNoLegs lane.name)
+        , when (List.any (\( _, count ) -> count < 1) lane.legs) (LegShorterThanOneTile lane.name)
         , when (Tuple.first lane.start /= 0) (LaneDoesNotStartOnSpawnEdge lane.name)
         , when (not (List.all (Board.contains boardSize) tiles)) (LaneLeavesBoard lane.name)
         , when (not (List.isEmpty (duplicates tiles))) (LaneCrossesItself lane.name)

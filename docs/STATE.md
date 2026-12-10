@@ -250,11 +250,11 @@ type alias Definition =
 
 A valid level has:
 
-- at least one lane, and no two lanes with the same name;
+- at least one lane, and no two lanes with the same name or a blank name;
 - everything on its own board (`size`);
 - lanes that start on the spawn edge (column 0), stay on the board, never
   cross themselves or each other, never enter the keep, and end next to
-  it, with every leg at least one tile long;
+  it, with at least one leg and every leg at least one tile long;
 - a keep that covers at least one tile, all on the board;
 - keep HP of at least 1 and a budget of at least 0;
 - towers on the board, off every lane, off the keep, one per tile.

@@ -141,6 +141,12 @@ checkingDefinitions =
             { base | lanes = [] }
         , rejects "two lanes with the same name" (DuplicateLaneName "North") <|
             { base | lanes = [ north, { south | name = "North" } ] }
+        , rejects "a lane with no legs (it would be zero meters long)" (LaneHasNoLegs "Stub") <|
+            { base | lanes = [ { name = "Stub", start = ( 0, 4 ), legs = [] } ], keep = { southWest = ( 1, 4 ), northEast = ( 1, 4 ) }, towers = [] }
+        , rejects "a blank lane name" BlankLaneName <|
+            { base | lanes = [ north, { south | name = "  " } ] }
+        , rejects "an empty lane name" BlankLaneName <|
+            { base | lanes = [ north, { south | name = "" } ] }
         , rejects "a leg shorter than one tile" (LegShorterThanOneTile "North") <|
             { base | lanes = [ { north | legs = north.legs ++ [ ( East, 0 ) ] }, south ] }
         , rejects "a lane that starts off the spawn edge" (LaneDoesNotStartOnSpawnEdge "North") <|
@@ -173,12 +179,14 @@ checkingDefinitions =
             { base | towers = base.towers ++ [ { tile = ( 3, 6 ), kind = Archer } ] }
         , Test.test "describes problems in plain English, naming the lane or tile" <|
             \_ ->
-                [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne ]
+                [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName ]
                     |> List.map Level.describeProblem
                     |> Expect.equal
                         [ "A tower at (4, 7) stands on a lane."
                         , "Lanes North and Copy share a tile."
                         , "The keep needs at least 1 HP."
+                        , "Lane Stub has no legs, so it would be zero meters long."
+                        , "A lane has a blank name."
                         ]
         , Test.fuzz2 Fuzz.int (Fuzz.listOfLength 6 Fuzz.bool) "withBudget and keepTowers always give a valid level" <|
             \amount keeps ->
@@ -314,7 +322,7 @@ followsTheRules definition =
 
         laneArea : List Tile
         laneArea =
-            List.concatMap Level.laneTiles definition.lanes
+            List.concatMap walk definition.lanes
 
         towerTiles : List Tile
         towerTiles =
@@ -325,9 +333,11 @@ followsTheRules definition =
             let
                 tiles : List Tile
                 tiles =
-                    Level.laneTiles lane
+                    walk lane
             in
-            List.all (\( _, count ) -> count >= 1) lane.legs
+            not (List.isEmpty lane.legs)
+                && not (String.isEmpty (String.trim lane.name))
+                && List.all (\( _, count ) -> count >= 1) lane.legs
                 && (Tuple.first lane.start == 0)
                 && List.all onThisBoard tiles
                 && (List.length (unique tiles) == List.length tiles)
@@ -351,6 +361,38 @@ followsTheRules definition =
         && (definition.budget >= 0)
         && List.all (\tile -> onThisBoard tile && not (List.member tile laneArea) && not (List.member tile keepArea)) towerTiles
         && (List.length (unique towerTiles) == List.length towerTiles)
+
+
+{-| The tiles a lane covers, worked out one step at a time (on purpose not
+with `Level.laneTiles`, so the two can disagree).
+-}
+walk : Lane -> List Tile
+walk lane =
+    lane.legs
+        |> List.concatMap (\( heading, count ) -> List.repeat (max 0 count) heading)
+        |> List.foldl
+            (\heading ( ( column, row ), visited ) ->
+                let
+                    next : Tile
+                    next =
+                        case heading of
+                            North ->
+                                ( column, row + 1 )
+
+                            South ->
+                                ( column, row - 1 )
+
+                            East ->
+                                ( column + 1, row )
+
+                            West ->
+                                ( column - 1, row )
+                in
+                ( next, next :: visited )
+            )
+            ( lane.start, [ lane.start ] )
+        |> Tuple.second
+        |> List.reverse
 
 
 uniqueStrings : List String -> List String
@@ -448,7 +490,7 @@ changeFuzzer =
                 nearBoard
                 (Fuzz.listOfLengthBetween 0 4 legFuzzer)
           )
-        , ( 1, Fuzz.map2 (\index name -> mapLane index (\lane -> { lane | name = name })) (Fuzz.intRange 0 1) (Fuzz.oneOfValues [ "North", "South", "East" ]) )
+        , ( 1, Fuzz.map2 (\index name -> mapLane index (\lane -> { lane | name = name })) (Fuzz.intRange 0 1) (Fuzz.oneOfValues [ "North", "South", "East", "", " " ]) )
         , ( 2, Fuzz.map (\hp d -> { d | keepHp = hp }) (Fuzz.intRange -2 300) )
         , ( 2, Fuzz.map (\amount d -> { d | budget = amount }) (Fuzz.intRange -5 500) )
         ]

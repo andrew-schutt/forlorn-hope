@@ -53,15 +53,25 @@ keep corners =
         y1 : Float
         y1 =
             toFloat (north + 1)
+
+        insetX : Float
+        insetX =
+            min 0.25 ((x1 - x0) / 2 - 0.1)
+
+        insetY : Float
+        insetY =
+            min 0.9 ((y1 - y0) / 2 - 0.1)
     in
     Scene3d.group
         [ -- Walls: the whole rectangle, inset a little.
           Scene3d.block (Material.matte (Color.rgb255 120 116 128))
             (Block3d.from (Point3d.meters (x0 + 0.08) (y0 + 0.08) 0) (Point3d.meters (x1 - 0.08) (y1 - 0.08) 1.6))
 
-        -- Tower on top: inset more along y (the long side) than along x.
+        -- Tower on top: inset 0.25 m along x and 0.9 m along y (tuned for
+        -- today's 1 x 3 keep), but never more than leaves 0.2 m of tower,
+        -- so a smaller keep doesn't turn the block inside out.
         , Scene3d.block (Material.matte (Color.rgb255 92 70 110))
-            (Block3d.from (Point3d.meters (x0 + 0.25) (y0 + 0.9) 1.6) (Point3d.meters (x1 - 0.25) (y1 - 0.9) 2.4))
+            (Block3d.from (Point3d.meters (x0 + insetX) (y0 + insetY) 1.6) (Point3d.meters (x1 - insetX) (y1 - insetY) 2.4))
         ]
 
 

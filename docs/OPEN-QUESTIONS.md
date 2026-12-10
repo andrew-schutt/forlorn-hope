@@ -23,9 +23,12 @@ entry says what was chosen for now and why.
   whichever side needs more room). Resizing with the window and moving the
   camera are open.
 - **Level rules are a placeholder set.** `Level.fromDefinition` enforces
-  them (see STATE.md). Lanes must start on the west edge and end next to
-  the keep, and may not share tiles. Open: spawns on other edges, lanes
-  that merge, towers that share a tile with something.
+  them (see STATE.md). Lanes must start on the west edge, have at least
+  one leg, end next to the keep, and may not share tiles. The keep may
+  stand anywhere on the board (decided after the Phase 1 review: the
+  roadmap leaves placement open, so the rule wasn't added). Open: spawns
+  on other edges, lanes that merge, towers that share a tile with
+  something, a maximum board size.
 - **High-DPI screens render at 1× resolution** (slightly blurry). Getting
   `devicePixelRatio` would need a flag passed from JS, and supersampling
   costs fill rate. Deferred until the slice works.
