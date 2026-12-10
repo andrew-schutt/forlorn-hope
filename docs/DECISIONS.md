@@ -225,6 +225,23 @@ here. All of them tighten; none removes, narrows or skips anything.
   levels, so the first five levels and their par armies stay as they
   are. Each new unit gets its own teaching level appended to the
   campaign, taking it to nine levels.
+- **Scouts work sent *after* footmen, not first.** The roadmap guessed
+  that scouts sent first would draw fire from what follows. In the
+  simulation they don't: they outrun everything, reach the towers alone
+  and die without shielding anyone. Sent after the footmen, they catch up
+  inside the towers' range, are nearer the towers than the footmen, and
+  take the arrows. Drawing Fire teaches that order. Its towers are bunched
+  near the keep, so the scouts catch up just as the column arrives; with
+  the towers mid-road no mix won.
+- **Drawing Fire is level 6:** one road, four towers near the keep,
+  footmen and scouts only, budget 150, keep 40. Its par army is 10
+  footmen then 10 scouts (50 of 50 seeds). Tests also check that footmen
+  alone, scouts alone, and the par army with the scouts first all lose,
+  and that 10 scouts can't do the keep's 40 damage by themselves, so the
+  par army's win means footmen got through.
+- **Each unit has a one-line description,** shown in the HUD under the
+  unit buttons for the selected unit. The roadmap noted the HUD had a
+  cost but no description; new units need one to be learnable.
 
 ## Simulation numbers
 

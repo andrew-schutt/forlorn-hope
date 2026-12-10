@@ -28,6 +28,27 @@ suite =
                                 |> List.isEmpty
                         )
                     |> Expect.equal []
+        , Test.describe "Drawing Fire: scouts win by drawing fire, and only when they follow the footmen"
+            [ Test.test "10 footmen alone win on none of 20 seeds" <|
+                \_ ->
+                    Siege.winsOver seeds Level.drawingFire (footmen 10)
+                        |> Expect.equal 0
+            , Test.test "the same 20 units with the scouts sent first win on none of 20 seeds" <|
+                \_ ->
+                    Siege.winsOver seeds Level.drawingFire (scouts 10 ++ footmen 10)
+                        |> Expect.equal 0
+            , Test.test "30 scouts alone win on none of 20 seeds" <|
+                \_ ->
+                    Siege.winsOver seeds Level.drawingFire (scouts 30)
+                        |> Expect.equal 0
+            , Test.test "the par army's win needs footmen at the keep: its 10 scouts alone can't do the keep's damage" <|
+                \_ ->
+                    -- So when 10 footmen then 10 scouts win, footmen reached
+                    -- the keep, which 10 footmen alone never do: the scouts
+                    -- took arrows meant for them.
+                    (10 * (Unit.stats Scout).keepDamage)
+                        |> Expect.lessThan (Level.keepHp Level.drawingFire)
+            ]
         , Test.test "every built-in level has par armies, in campaign order" <|
             \_ ->
                 List.map .level parArmies
@@ -108,7 +129,24 @@ parArmies =
       , wins = ( "6 rams and 2 footmen on the Gated lane", List.repeat 6 ( Ram, "Gated" ) ++ List.repeat 2 ( Footman, "Gated" ) )
       , loses = ( "20 footmen on the Gated lane", List.repeat 20 ( Footman, "Gated" ) )
       }
+    , { description = "Drawing Fire (teaches that scouts sent behind footmen catch up and draw fire)"
+      , level = Level.drawingFire
+      , wins = ( "10 footmen, then 10 scouts", footmen 10 ++ scouts 10 )
+      , loses = ( "15 footmen, the whole budget", footmen 15 )
+      }
     ]
+
+
+{-| On Drawing Fire's one lane.
+-}
+footmen : Int -> Army
+footmen n =
+    List.repeat n ( Footman, "Road" )
+
+
+scouts : Int -> Army
+scouts n =
+    List.repeat n ( Scout, "Road" )
 
 
 {-| The cheapest unit the level offers, as many as the budget buys, sent

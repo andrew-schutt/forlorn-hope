@@ -17,11 +17,11 @@ Run everything from the repo root.
 tools/balance/run.sh
 ```
 
-Plays fixed armies on each level listed in `BalanceReport.elm` (all five
-levels, 33 armies) with the numbers currently in `src/`. For each army it
+Plays fixed armies on each level listed in `BalanceReport.elm` (all six
+levels, 40 armies) with the numbers currently in `src/`. For each army it
 prints the result with seed 2026 (the game's seed) and how many of seeds
 1–50 it wins. "waiting" means every unit bought is gone but budget is left,
-so the real game would wait for more orders. Takes about 65 seconds. To check a new level, add it to the
+so the real game would wait for more orders. Takes about 75 seconds. To check a new level, add it to the
 `levels` list with the armies worth trying.
 
 It plays games with `tests/Support/Siege.elm`, the same helper the
@@ -66,6 +66,11 @@ printed "hud" is the whole page's text.
   known winning army (6 rams and 2 footmen on the South lane). Wait about
   75 s; the HUD then shows Two Roads won and offers "Next level: The Long
   Way".
+- `scenarios/campaign.js`: plays the whole campaign from the start, each
+  level with its par army, following "Next level" after each victory.
+  Wait about 2.5 minutes (112 s on the GPU). The printed `log:` line should end in
+  "campaign won"; it says "stuck on <level>" if a level was lost. When a
+  level is added, add its par army to the list at the top.
 - `scenarios/stress.js`: orders 200 units. Use it through `stress.sh`.
 
 ### Check picking by eye

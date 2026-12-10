@@ -47,4 +47,4 @@ stats kind =
             { name = "Ram", description = "Slow and tough. Breaks gates and hits the keep hard.", cost = 30, maxHp = 120, speed = Speed.metersPerSecond 0.8, keepDamage = 40, gateDamage = 30, attackCooldownTicks = 60 }
 
         Scout ->
-            { name = "Scout", description = "Fast and fragile. Send scouts first to draw the towers' fire.", cost = 5, maxHp = 15, speed = Speed.metersPerSecond 2.4, keepDamage = 3, gateDamage = 1, attackCooldownTicks = 60 }
+            { name = "Scout", description = "Fast and fragile. Sent after footmen, scouts catch up and draw the towers' fire.", cost = 5, maxHp = 15, speed = Speed.metersPerSecond 2.4, keepDamage = 3, gateDamage = 1, attackCooldownTicks = 60 }

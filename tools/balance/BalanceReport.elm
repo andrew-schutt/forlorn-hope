@@ -88,6 +88,18 @@ levels =
             , ( "1 ram + 17 footmen, Gated", List.repeat 1 ( Ram, "Gated" ) ++ List.repeat 17 ( Footman, "Gated" ) )
             ]
       }
+    , { name = "Drawing Fire"
+      , level = Level.drawingFire
+      , armies =
+            [ ( "10 footmen, then 10 scouts", List.repeat 10 ( Footman, "Road" ) ++ List.repeat 10 ( Scout, "Road" ) )
+            , ( "10 scouts, then 10 footmen", List.repeat 10 ( Scout, "Road" ) ++ List.repeat 10 ( Footman, "Road" ) )
+            , ( "8 footmen, then 14 scouts", List.repeat 8 ( Footman, "Road" ) ++ List.repeat 14 ( Scout, "Road" ) )
+            , ( "12 footmen, then 6 scouts", List.repeat 12 ( Footman, "Road" ) ++ List.repeat 6 ( Scout, "Road" ) )
+            , ( "footman, scout, x10", List.concat (List.repeat 10 [ ( Footman, "Road" ), ( Scout, "Road" ) ]) )
+            , ( "15 footmen", List.repeat 15 ( Footman, "Road" ) )
+            , ( "30 scouts", List.repeat 30 ( Scout, "Road" ) )
+            ]
+      }
     ]
 
 

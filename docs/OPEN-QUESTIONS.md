@@ -11,8 +11,9 @@ entry says what was chosen for now and why.
   makes picking easy to test. No other reason. There is no upper limit on
   board size yet; a very large board would be slow to build and too small
   on screen to play.
-- **Five built-in levels** (`Game.Level.all`), in campaign order: The
-  Approach, Two Roads, The Long Way, Kill Zone and The Gatehouse. Each has its lanes
+- **Six built-in levels** (`Game.Level.all`), in campaign order: The
+  Approach, Two Roads, The Long Way, Kill Zone, The Gatehouse and Drawing
+  Fire. Each has its lanes
   starting on the west edge (red spawn tiles) and a keep covering a 1 × 3
   rectangle on the east edge. Layouts were sketched by hand and then tuned
   with the balance tool (see "Balance" below). Open: level loading, more
@@ -152,6 +153,11 @@ entry says what was chosen for now and why.
     review the gate had one tower, and 20 footmen broke it every time,
     which contradicted the level's briefing; the tower at (6, 4) was
     added to fix that.
+  - *Drawing Fire* (footmen and scouts, budget 150, keep 40; one road,
+    four towers bunched near the keep): 10 footmen then 10 scouts win
+    50; 8 footmen then 14 scouts 45; 12 footmen then 6 scouts 10. The
+    same 20 units with the scouts first, scouts and footmen alternating,
+    15 footmen, or 30 scouts win none.
   With towers at 8–12 damage every 0.67 s. On Two Roads, weaker towers
   let every army win and stronger towers made every army lose. Real
   balance is open.

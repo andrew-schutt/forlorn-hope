@@ -13,6 +13,7 @@ module Game.Level exposing
     , budget
     , definition
     , describeProblem
+    , drawingFire
     , fromDefinition
     , gateStop
     , gatehouse
@@ -167,7 +168,7 @@ levels here.
 -}
 all : List Level
 all =
-    [ approach, level, longWay, killZone, gatehouse ]
+    [ approach, level, longWay, killZone, gatehouse, drawingFire ]
 
 
 {-| Level 1. One straight road and two towers, footmen only: the player
@@ -315,6 +316,34 @@ gatehouse =
             , { tile = ( 6, 4 ), kind = Archer }
             ]
         , gates = [ { tile = ( 7, 3 ), hp = 500 } ]
+        }
+
+
+{-| Level 6, the scout's level. One road, four towers bunched near the
+keep. Towers shoot the nearest unit, and scouts are fast: sent after the
+footmen, they catch up just as the column reaches the towers, and take
+arrows meant for the footmen. 10 footmen then 10 scouts win; the same
+units with the scouts first lose (the scouts run ahead and die alone), and
+so do footmen alone or scouts alone.
+-}
+drawingFire : Level
+drawingFire =
+    Level
+        { name = "Drawing Fire"
+        , briefing = "Scouts are fast and cheap. Send them after your footmen: they catch up at the towers and draw the arrows."
+        , units = [ Footman, Scout ]
+        , size = { columns = 15, rows = 9 }
+        , lanes = [ { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , keepHp = 40
+        , budget = 150
+        , towers =
+            [ { tile = ( 10, 3 ), kind = Archer }
+            , { tile = ( 11, 5 ), kind = Archer }
+            , { tile = ( 12, 3 ), kind = Archer }
+            , { tile = ( 12, 5 ), kind = Archer }
+            ]
+        , gates = []
         }
 
 

@@ -83,6 +83,8 @@ try {
     "hud:",
     await evaluate(`(document.querySelector(".hud") || document.querySelector("main")).innerText.replace(/\\n/g, " | ")`),
   );
+  // Scenarios that run for a while (campaign.js) keep a log of what they did.
+  console.log("log:", await evaluate(`(window.campaignLog || []).join(" | ")`));
   console.log(
     "renderer:",
     await evaluate(`(() => {
