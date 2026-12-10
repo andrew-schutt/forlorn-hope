@@ -25,12 +25,15 @@ Written in Elm, rendered with `ianmackenzie/elm-3d-scene` (pure Elm on WebGL).
 | Format check | `npm run check:format` (fix with `npx elm-format --yes src tests review/src review/tests`) |
 | Tests for the custom review rule | `npm run check:review-rules` |
 | Production build check | `npm run check:build` |
+| Tools check (balance report runs; browser scripts parse) | `npm run check:tools` |
 
 The definition of done for every step is the four checks: compile with
 `--optimize`, `elm-test`, `elm-review` with the pinned rule set, and
 `elm-format --validate`. `npm run check` runs those four and also, with the
 owner's approval after the Step 0 review, the tests for the custom review rule
-and a `vite build`, so a broken dev-server setup can't pass as done.
+and a `vite build`, so a broken dev-server setup can't pass as done. Since
+2026-12-10, also with the owner's approval, it runs `tools/check.sh` so the
+scripts in `tools/` can't silently break.
 
 ## Compiler version: Elm 0.19.3
 

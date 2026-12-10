@@ -1,9 +1,13 @@
 # Tools
 
 Scripts used to check things the test suite can't: balance, what the game
-looks like, and speed. They are not part of `npm run check`, and nothing
-compiles them automatically, so a change to the game's API can break them.
-Fix them when that happens.
+looks like, and speed.
+
+`npm run check` includes `tools/check.sh`, which runs the balance report for
+real (so it must compile against the current game) and syntax-checks the
+browser scripts. The browser scripts need Chrome and a running dev server,
+so the check can't run them. If you change HUD button labels, update the
+scenarios and run them by hand.
 
 Run everything from the repo root.
 

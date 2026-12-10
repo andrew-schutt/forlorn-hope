@@ -19,6 +19,7 @@ here. All of them tighten; none removes, narrows or skips anything.
 | 2026-12-09 | `npm run check` also runs the review rule's tests and `vite build` | The rule needs its own tests to be trusted, and the dev-server build can break without `elm make` noticing. Step 0 review | `6e774a3` |
 | 2026-12-09 | Deleted `tests/SmokeTest.elm` (2 + 2 == 4) | A toolchain placeholder from Step 0. You chose to delete it once real game tests existed | `d748cf3` |
 | 2026-12-10 | Widened `NoRenderingInGame` to `Svg`, `VirtualDom` and `Math` (linear-algebra) | Other ways to reach rendering from `Game.*`. Step 2 review | `65aec3a` |
+| 2026-12-10 | `npm run check` also runs `tools/check.sh` | Keeps `tools/` from rotting: the balance report must compile and run, and the browser scripts must parse. The browser scripts aren't run, because they need Chrome and a dev server | the commit adding `tools/check.sh` |
 
 ## Where the project departs from the seed
 

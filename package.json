@@ -10,9 +10,10 @@
     "check:test": "elm-test",
     "check:review": "elm-review",
     "check:format": "elm-format --validate src tests review/src review/tests",
-    "check": "npm run check:make && npm run check:test && npm run check:review && npm run check:format && npm run check:review-rules && npm run check:build",
+    "check": "npm run check:make && npm run check:test && npm run check:review && npm run check:format && npm run check:review-rules && npm run check:build && npm run check:tools",
     "check:review-rules": "cd review && elm-test",
-    "check:build": "vite build --logLevel warn --outDir node_modules/.cache/check-build --emptyOutDir"
+    "check:build": "vite build --logLevel warn --outDir node_modules/.cache/check-build --emptyOutDir",
+    "check:tools": "tools/check.sh"
   },
   "devDependencies": {
     "elm": "0.19.3-0",
