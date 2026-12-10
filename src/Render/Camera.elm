@@ -43,8 +43,10 @@ viewport =
 {-| Looks north at the middle of the board from the south, tilted down, so the
 spawn edge is on the left of the screen and the keep on the right.
 
-The distance was chosen by eye to frame a 15 x 9 board. Other boards scale it
-by whichever side needs more room, so the whole board stays in view.
+The distance was chosen by eye to frame a 15 x 9 board, then pulled back 10%
+so a keep or tower on a near corner tile isn't cut off. Other boards scale it
+by whichever side needs more room, so the whole board stays in view (tested
+on five board shapes in `PickingTest`).
 
 -}
 camera : Board.Size -> Camera3d Meters WorldCoordinates
@@ -58,7 +60,7 @@ camera size =
         { focalPoint = Point3d.meters (toFloat size.columns / 2) (toFloat size.rows / 2) 0
         , azimuth = Angle.degrees -90
         , elevation = Angle.degrees 55
-        , distance = Length.meters (17 * scale)
+        , distance = Length.meters (17 * 1.1 * scale)
         , projection = Camera3d.Perspective
         , fov = Camera3d.angle (Angle.degrees 40)
         }

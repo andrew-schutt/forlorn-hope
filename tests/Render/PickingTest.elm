@@ -24,6 +24,24 @@ suite =
         [ Test.describe "with the camera framing a 15 x 9 board (today's level)" (pickingOn { columns = 15, rows = 9 })
         , Test.describe "with the camera framing a 9 x 5 board" (pickingOn { columns = 9, rows = 5 })
         , Test.describe "with the camera framing a 25 x 15 board" (pickingOn { columns = 25, rows = 15 })
+        , Test.describe "with the camera framing a wide 31 x 3 board" (pickingOn { columns = 31, rows = 3 })
+        , Test.describe "with the camera framing a tall 5 x 21 board" (pickingOn { columns = 5, rows = 21 })
+        , Test.test "today's board: screen y grows downwards (480,200 is north of 480,400)" <|
+            \_ ->
+                case ( pickStandard (Point2d.pixels 480 200), pickStandard (Point2d.pixels 480 400) ) of
+                    ( Just ( _, upperRow ), Just ( _, lowerRow ) ) ->
+                        lowerRow |> Expect.lessThan upperRow
+
+                    _ ->
+                        Expect.fail "expected both screen points to be on the board"
+        , Test.test "today's board: screen x grows to the right (300,300 is west of 660,300)" <|
+            \_ ->
+                case ( pickStandard (Point2d.pixels 300 300), pickStandard (Point2d.pixels 660 300) ) of
+                    ( Just ( leftColumn, _ ), Just ( rightColumn, _ ) ) ->
+                        leftColumn |> Expect.lessThan rightColumn
+
+                    _ ->
+                        Expect.fail "expected both screen points to be on the board"
         , Test.test "pointing above the horizon picks nothing, even though the ray's line would hit the board behind the camera" <|
             \_ ->
                 -- Extended backwards, this ray would meet the ground at
@@ -43,6 +61,11 @@ standard =
     { columns = 15, rows = 9 }
 
 
+pickStandard : Point2d Pixels ScreenCoordinates -> Maybe Tile
+pickStandard =
+    Picking.tileAt standard (Render.Camera.camera standard) Render.Camera.viewport
+
+
 {-| The picking tests for one board size. Sizes are odd, so the camera's aim
 point (the middle of the board) is the center of a tile.
 -}
@@ -57,7 +80,33 @@ pickingOn size =
         screenPointOf =
             screenPointWith (Render.Camera.camera size)
     in
-    [ Test.test "the center of the screen picks the tile the camera is aimed at" <|
+    [ Test.test "the whole board is on screen, up to the height of the keep (2.4 m)" <|
+        \_ ->
+            let
+                w : Float
+                w =
+                    toFloat size.columns
+
+                h : Float
+                h =
+                    toFloat size.rows
+
+                offScreen : List ( Float, Float, Float )
+                offScreen =
+                    [ 0, 2.4 ]
+                        |> List.concatMap (\z -> [ ( 0, 0, z ), ( w, 0, z ), ( 0, h, z ), ( w, h, z ) ])
+                        |> List.filter
+                            (\corner ->
+                                let
+                                    onScreen : { x : Float, y : Float }
+                                    onScreen =
+                                        Point2d.toPixels (screenPoint3d (Render.Camera.camera size) corner)
+                                in
+                                onScreen.x < 0 || onScreen.x > 960 || onScreen.y < 0 || onScreen.y > 600
+                            )
+            in
+            offScreen |> Expect.equal []
+    , Test.test "the center of the screen picks the tile the camera is aimed at" <|
         \_ ->
             pick (Point2d.pixels 480 300)
                 |> Expect.equal (Just ( size.columns // 2, size.rows // 2 ))
@@ -89,23 +138,64 @@ pickingOn size =
         \_ ->
             pick (Point2d.pixels 1 1)
                 |> Expect.equal Nothing
-    , Test.test "screen y grows downwards: a point lower on screen picks a more southern tile" <|
+    , Test.test "screen y grows downwards: of two points above each other, the lower one picks a more southern tile" <|
         \_ ->
-            case ( pick (Point2d.pixels 480 200), pick (Point2d.pixels 480 400) ) of
-                ( Just ( _, upperRow ), Just ( _, lowerRow ) ) ->
+            let
+                -- Three quarters of the way from the screen center towards
+                -- the middle tile of the south and the north edge.
+                towardsSouth : Point2d Pixels ScreenCoordinates
+                towardsSouth =
+                    towards (screenPointOf (centerOf ( size.columns // 2, 0 )))
+
+                towardsNorth : Point2d Pixels ScreenCoordinates
+                towardsNorth =
+                    towards (screenPointOf (centerOf ( size.columns // 2, size.rows - 1 )))
+
+                ( lower, upper ) =
+                    if Point2d.yCoordinate towardsSouth |> Quantity.greaterThan (Point2d.yCoordinate towardsNorth) then
+                        ( towardsSouth, towardsNorth )
+
+                    else
+                        ( towardsNorth, towardsSouth )
+            in
+            case ( pick lower, pick upper ) of
+                ( Just ( _, lowerRow ), Just ( _, upperRow ) ) ->
                     lowerRow |> Expect.lessThan upperRow
 
                 _ ->
                     Expect.fail "expected both screen points to be on the board"
-    , Test.test "screen x grows to the right: a point further right picks a more eastern tile (towards the keep)" <|
+    , Test.test "screen x grows to the right: of two points side by side, the right one picks a more eastern tile (towards the keep)" <|
         \_ ->
-            case ( pick (Point2d.pixels 300 300), pick (Point2d.pixels 660 300) ) of
+            let
+                towardsWest : Point2d Pixels ScreenCoordinates
+                towardsWest =
+                    towards (screenPointOf (centerOf ( 0, size.rows // 2 )))
+
+                towardsEast : Point2d Pixels ScreenCoordinates
+                towardsEast =
+                    towards (screenPointOf (centerOf ( size.columns - 1, size.rows // 2 )))
+
+                ( right, left ) =
+                    if Point2d.xCoordinate towardsWest |> Quantity.greaterThan (Point2d.xCoordinate towardsEast) then
+                        ( towardsWest, towardsEast )
+
+                    else
+                        ( towardsEast, towardsWest )
+            in
+            case ( pick left, pick right ) of
                 ( Just ( leftColumn, _ ), Just ( rightColumn, _ ) ) ->
                     leftColumn |> Expect.lessThan rightColumn
 
                 _ ->
                     Expect.fail "expected both screen points to be on the board"
     ]
+
+
+{-| Three quarters of the way from the screen center to a point.
+-}
+towards : Point2d Pixels ScreenCoordinates -> Point2d Pixels ScreenCoordinates
+towards =
+    Point2d.interpolateFrom (Point2d.pixels 480 300) >> (\at -> at 0.75)
 
 
 centerOf : Tile -> ( Float, Float )
@@ -122,7 +212,12 @@ mouse offsets: (0, 0) top-left, y down.
 -}
 screenPointWith : Camera3d Meters WorldCoordinates -> ( Float, Float ) -> Point2d Pixels ScreenCoordinates
 screenPointWith camera ( x, y ) =
-    Point3d.meters x y 0
+    screenPoint3d camera ( x, y, 0 )
+
+
+screenPoint3d : Camera3d Meters WorldCoordinates -> ( Float, Float, Float ) -> Point2d Pixels ScreenCoordinates
+screenPoint3d camera ( x, y, z ) =
+    Point3d.meters x y z
         |> Point3d.Projection.toScreenSpace camera
             (Rectangle2d.from
                 (Point2d.xy Quantity.zero Render.Camera.viewport.height)

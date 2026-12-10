@@ -80,10 +80,13 @@ here. All of them tighten; none removes, narrows or skips anything.
   tests on the fixed level were kept. Tests change levels only through
   `withBudget` and `keepTowers`, which can't make a level invalid.
 - **Each level sets its board size,** and the camera frames it. The camera
-  keeps the hand-tuned 15 × 9 view and scales its distance by whichever
-  side of the board needs more room. Picking and board tests run on three
-  sizes (15 × 9, 9 × 5, 25 × 15), and a 25 × 15 board was checked by eye
-  in the browser.
+  keeps the hand-tuned 15 × 9 view, pulled back 10%, and scales its
+  distance by whichever side of the board needs more room. Picking tests
+  run on five shapes (15 × 9, 9 × 5, 25 × 15, 31 × 3, 5 × 21) and check
+  that the whole board, up to the keep's height, is inside the canvas.
+  Without the 10% pull-back, a keep or tower on a near corner of a 15 × 9
+  board stuck out of the canvas (found by the Phase 1 review's suggested
+  test). Checked by eye in the browser.
 - **Board meshes live in the model,** built by `Main.newGameOn` when a
   level starts, instead of being top-level constants. Top-level constants
   could only ever draw one fixed level. They're still built once per level,
