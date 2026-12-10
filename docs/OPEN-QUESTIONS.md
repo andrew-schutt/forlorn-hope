@@ -28,6 +28,17 @@ entry says what was chosen for now and why.
   and pulls back in proportion to the board (the 15 × 9 view, scaled by
   whichever side needs more room). Resizing with the window and moving the
   camera are open.
+- **The level rules don't check that a level can be won.** A level whose
+  budget can't buy any unit it offers passes `Level.fromDefinition` and is
+  lost the moment the assault starts (Phase 2 review, 2.4). Built-in
+  levels are covered by their par-army tests instead. Worth a rule once
+  levels come from elsewhere (the editor in the roadmap's Phase 6); adding
+  it now would change what today's tests accept (a budget of 0).
+- **A level's unit list is a plain list the rules keep non-empty** (Phase 2
+  review, 2.3). `Main.startSession` still has a fallback for an empty list
+  that can't happen. A non-empty type would remove it, but `Definition` is
+  meant to be plain data a person writes, so the check stays in
+  `fromDefinition`.
 - **Level rules are a placeholder set.** `Level.fromDefinition` enforces
   them (see STATE.md). Lanes must start on the west edge, have at least
   one leg, end next to the keep, and may not share tiles. The keep may

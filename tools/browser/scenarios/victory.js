@@ -17,7 +17,11 @@
   click("Show frame time (F)");
   click("Start assault");
 
+  // Give up after 60 s, so a run where The Approach isn't won doesn't
+  // leave the timer polling forever.
+  const startedAt = Date.now();
   const waitForNextLevel = setInterval(async () => {
+    if (Date.now() - startedAt > 60000) clearInterval(waitForNextLevel);
     if (!button("Next level: Two Roads")) return;
     clearInterval(waitForNextLevel);
     click("Next level: Two Roads");

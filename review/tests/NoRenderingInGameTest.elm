@@ -54,6 +54,18 @@ a = 1
                         , forbidden "Math.Vector3"
                         , forbidden "Math.Matrix4"
                         ]
+        , Test.test "reports the app's own wiring modules outside Render and Main (LevelInPlay, FrameReadout)" <|
+            \_ ->
+                """module Game.Units exposing (a)
+import LevelInPlay
+import FrameReadout
+a = 1
+"""
+                    |> Review.Test.run rule
+                    |> Review.Test.expectErrors
+                        [ forbidden "LevelInPlay"
+                        , forbidden "FrameReadout"
+                        ]
         , Test.test "allows geometry and units in Game modules" <|
             \_ ->
                 """module Game.Units exposing (a)
