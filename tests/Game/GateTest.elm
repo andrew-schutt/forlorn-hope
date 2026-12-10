@@ -107,6 +107,38 @@ suite =
                             |> Expect.equal []
                     ]
                     ()
+        , Test.fuzz2 armyFuzzer (Fuzz.intRange 1 600) "on a gated level, no unit's progress ever goes down from one tick to the next" <|
+            \army ticks ->
+                let
+                    start : Game
+                    start =
+                        army
+                            |> List.foldl (\( kind, lane ) current -> Game.deploy kind lane current) (Game.init (gated 150) (Random.initialSeed 7))
+                            |> Game.startAssault
+
+                    progressById : Game -> List ( Int, Float )
+                    progressById game =
+                        List.map (\unit -> ( unit.id, Length.inMeters unit.progress )) (Game.units game)
+
+                    wentBack : Game -> Game -> Bool
+                    wentBack before after =
+                        List.any
+                            (\( id, now ) -> List.any (\( oldId, old ) -> oldId == id && now < old) (progressById before))
+                            (progressById after)
+                in
+                List.range 1 ticks
+                    |> List.foldl
+                        (\_ ( game, bad ) ->
+                            let
+                                next : Game
+                                next =
+                                    Game.steps 1 game
+                            in
+                            ( next, bad || wentBack game next )
+                        )
+                        ( start, False )
+                    |> Tuple.second
+                    |> Expect.equal False
         ]
 
 
