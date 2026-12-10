@@ -135,6 +135,27 @@ startingTheAssault =
                     |> units
                     |> List.map (\unit -> ( unit.kind, unit.lane.name ))
                     |> Expect.equal [ ( Footman, "North" ), ( Ram, "South" ) ]
+        , Test.test "while the field holds maxUnitsOnField units, waiting orders keep waiting" <|
+            \_ ->
+                let
+                    level : Level
+                    level =
+                        Level.keepTowers (always False) Level.level
+                in
+                Game.assaultUnderWay
+                    { level = level
+                    , seed = Random.initialSeed 1
+                    , budget = 0
+                    , keepHp = Level.keepHp level
+                    , units = List.repeat Game.maxUnitsOnField { kind = Footman, lane = north, progress = Length.meters 5, hp = 30 }
+                    , waiting = [ { kind = Footman, lane = south } ]
+                    , shots = []
+                    }
+                    |> Game.steps 1
+                    |> Expect.all
+                        [ units >> List.length >> Expect.equal Game.maxUnitsOnField
+                        , Game.waiting >> Expect.equal [ { kind = Footman, lane = south } ]
+                        ]
         , Test.test "a second unit on the same lane waits until the first has walked the spawn spacing" <|
             \_ ->
                 let

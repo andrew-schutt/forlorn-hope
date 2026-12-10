@@ -106,6 +106,17 @@ suite =
                     |> Game.shots
                     |> List.map .ticksLeft
                     |> Expect.equal (List.range 6 (Game.maxShots + 5))
+        , Test.test "at most maxUnitsOnField units are put on the field; the first ones given are kept" <|
+            \_ ->
+                Game.assaultUnderWay
+                    { setup
+                        | units =
+                            List.range 1 (Game.maxUnitsOnField + 50)
+                                |> List.map (\i -> { kind = Footman, lane = north, progress = Length.meters 1, hp = i })
+                    }
+                    |> Game.units
+                    |> List.map .hp
+                    |> Expect.equal (List.range 1 Game.maxUnitsOnField |> List.map (min (Unit.stats Footman).maxHp))
         , Test.fuzz setupFuzzer "whatever it is given, the result obeys the game's invariants" <|
             \given ->
                 Game.assaultUnderWay given

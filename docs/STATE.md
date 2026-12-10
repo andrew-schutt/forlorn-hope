@@ -149,8 +149,11 @@ type Phase                     -- internal, not exported
 - `Battle` (internal) is `{ units, waiting, nextUnitId, towers, shots, keepHp }`.
   - `waiting` holds orders not yet on the field. Each tick, a waiting order
     enters if its lane is clear: the newest unit on that lane has walked at
-    least `spawnSpacing` (0.75 m). That gives at most one new unit per lane
-    per tick, and the queue keeps its order.
+    least `spawnSpacing` (0.75 m), and fewer than `maxUnitsOnField` (200)
+    units are on the field. That gives at most one new unit per lane per
+    tick, and the queue keeps its order. The cap is the number the
+    performance check measured; a level's budget may buy more, and the rest
+    wait.
   - `nextUnitId` numbers units so tests can follow one unit over time.
   - `towers : List Tower`: `Tower` is `{ tile, kind : TowerKind, cooldown : Int }`. They are
     created from the level's towers when the assault starts. `cooldown` counts
@@ -195,7 +198,8 @@ it:
 - unit HP is kept between 1 and the unit's maximum, and progress on the lane;
 - keep HP is kept between 1 and the level's keep HP;
 - a negative budget becomes 0;
-- units and orders on lanes that aren't in the level are dropped;
+- units and orders on lanes that aren't in the level are dropped, and at
+  most `maxUnitsOnField` units are kept (the first ones given);
 - only the newest `maxShots` bolts are kept.
 
 It always starts in the assault. A test that needs a won or lost game sets
@@ -213,7 +217,7 @@ unexported `step`) does this:
    adds a bolt, and resets its cooldown to its kind's `cooldownTicks`. For
    the archer tower that's 2.5 m, 8–12 damage and 40 ticks.
 4. Remove units at 0 HP. HP is clamped at 0, never negative.
-5. Let waiting units enter.
+5. Let waiting units enter (one per clear lane, while the field has room).
 6. Decide the phase. Keep HP 0 means `Over Victory`. If no units are on the
    field, none are waiting, and the budget can't buy the cheapest unit, it is
    `Over Defeat`. Otherwise the assault goes on.

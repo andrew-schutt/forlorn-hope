@@ -90,7 +90,9 @@ entry says what was chosen for now and why.
   huge budget and tight spawn spacing put 200 units on the field. Headless
   Chrome on an Apple M4 GPU (Metal) held 60 fps (16.7 ms average, 18 ms
   worst). Software rendering (SwiftShader) managed 47 fps. Normal play can't
-  reach 200 units (the budget buys at most 20). `tools/browser/stress.sh`
+  reach 200 units (the budget buys at most 20). Since Phase 1 each level
+  sets its own budget, so the game caps the field at 200 units
+  (`Game.maxUnitsOnField`); further orders wait. `tools/browser/stress.sh`
   applies the stress settings temporarily and restores `src/` afterwards.
   A built-in dev-only mode is open.
 - **No manual pause button**, no menus, no settings, no sound.

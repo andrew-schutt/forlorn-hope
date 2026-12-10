@@ -17,6 +17,7 @@ module Game exposing
     , keepHp
     , level
     , maxShots
+    , maxUnitsOnField
     , restart
     , seed
     , shotLifetimeTicks
@@ -154,6 +155,15 @@ spawnSpacing =
 shotLifetimeTicks : Int
 shotLifetimeTicks =
     8
+
+
+{-| Upper bound on units on the field at once: the number the 200-unit
+performance check measured (60 fps). A level's budget can buy more; the rest
+wait their turn to enter.
+-}
+maxUnitsOnField : Int
+maxUnitsOnField =
+    200
 
 
 {-| Upper bound on live bolts. When a new bolt would exceed it, the oldest is
@@ -449,7 +459,8 @@ than trusted, so this can't build an impossible state:
   - keep HP is kept between 1 and the level's keep HP (0 would be a victory
     nobody has declared yet);
   - a negative budget becomes 0;
-  - units and orders on lanes that aren't in the level are dropped;
+  - units and orders on lanes that aren't in the level are dropped, and at
+    most `maxUnitsOnField` units are kept (the first ones given);
   - only the newest `maxShots` bolts are kept.
 
 Whether the game is won or lost is decided by the next tick, as always.
@@ -466,6 +477,7 @@ assaultUnderWay given =
         fieldUnits =
             given.units
                 |> List.filter (.lane >> onLevel)
+                |> List.take maxUnitsOnField
                 |> List.indexedMap
                     (\index unit ->
                         { id = index + 1
@@ -517,7 +529,8 @@ moveUnit unit =
 
 
 {-| Let waiting orders onto the field, in order, at most one per lane per
-tick, and only onto a lane whose last unit has walked `spawnSpacing`.
+tick, only onto a lane whose last unit has walked `spawnSpacing`, and only
+while fewer than `maxUnitsOnField` units are on the field.
 -}
 spawnWaiting : Battle -> Battle
 spawnWaiting battle =
@@ -525,7 +538,7 @@ spawnWaiting battle =
         ( spawned, stillWaiting, nextId ) =
             List.foldl
                 (\order ( new, held, id ) ->
-                    if isLaneClear order.lane (battle.units ++ new) then
+                    if isLaneClear order.lane (battle.units ++ new) && List.length battle.units + List.length new < maxUnitsOnField then
                         ( new ++ [ newUnit id order ], held, id + 1 )
 
                     else
