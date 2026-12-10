@@ -125,6 +125,20 @@ suite =
                     |> Tuple.first
                     |> Main.wantsAnimationFrames
                     |> Expect.equal (Main.wantsAnimationFrames initial)
+        , Test.test "Restart after a pause starts a fresh clock: the next assault runs without pressing Resume" <|
+            \_ ->
+                let
+                    restartedAndStarted : Main.Model
+                    restartedAndStarted =
+                        List.foldl (\msg model -> Main.update msg model |> Tuple.first)
+                            assaultUnderWay
+                            [ TabVisibilityChanged Hidden, RestartGame, DeployToLane north, StartAssault ]
+
+                    ( afterFrame, _ ) =
+                        Main.update (FrameElapsed 100) restartedAndStarted
+                in
+                ( Clock.isPaused restartedAndStarted.clock, afterFrame.game == restartedAndStarted.game )
+                    |> Expect.equal ( False, False )
         , Test.test "while the tab is hidden, frames don't advance the game" <|
             \_ ->
                 let
@@ -144,6 +158,11 @@ suite =
 otherLevel : Level.Level
 otherLevel =
     Level.level |> Level.keepTowers (always False) |> Level.withBudget 77
+
+
+north : Level.Lane
+north =
+    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
 
 
 initial : Main.Model

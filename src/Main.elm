@@ -94,7 +94,9 @@ update msg model =
             ( { model | clock = Clock.resume model.clock }, Cmd.none )
 
         RestartGame ->
-            ( { model | game = Game.restart model.game }, Cmd.none )
+            -- A fresh clock too: a pause belongs to the assault it
+            -- interrupted, not to the new game.
+            ( { model | game = Game.restart model.game, clock = Clock.start }, Cmd.none )
 
         ToggleFrameTimeReadout ->
             ( { model | frameReadout = FrameReadout.toggle model.frameReadout }, Cmd.none )

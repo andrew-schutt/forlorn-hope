@@ -48,7 +48,7 @@ entry says what was chosen for now and why.
   ticks per frame.
 - **Pause:** hiding the tab during the assault pauses it, and the player
   must click "Resume". While planning or after the end, hiding the tab
-  does nothing. There is no manual pause button yet.
+  does nothing. Restart clears a pause. There is no manual pause button yet.
 
 ## Towers
 
@@ -82,8 +82,8 @@ entry says what was chosen for now and why.
 ## HUD and controls
 
 - **Restart is always available**, with no confirmation. It keeps the
-  selected unit and the frame-time readout, and gives the new game the old
-  game's current seed, so each replay rolls differently.
+  selected unit and the frame-time readout, clears any pause, and gives the
+  new game the old game's current seed, so each replay rolls differently.
 - **Frame-time readout:** F key or button. It shows the average, fps and
   worst of the last 60 frames.
 - **Performance check (not part of normal play).** A temporary build with a
