@@ -12,7 +12,7 @@ import Test exposing (Test)
 suite : Test
 suite =
     Test.describe "Game.Tower"
-        [ Test.test "the archer tower keeps the slice's numbers: 2.5 m range, a shot every 40 ticks, 8-12 damage" <|
+        [ Test.test "the archer tower keeps the slice's numbers (2.5 m range, a shot every 40 ticks, 8-12 damage) and has 100 HP" <|
             \_ ->
                 Tower.stats Archer
                     |> Expect.equal
@@ -21,6 +21,7 @@ suite =
                         , cooldownTicks = 40
                         , damageMin = 8
                         , damageMax = 12
+                        , maxHp = 100
                         }
         , Test.test "every kind's damage range is the right way round and its cooldown positive" <|
             \_ ->

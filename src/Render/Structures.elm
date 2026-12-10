@@ -1,6 +1,7 @@
-module Render.Structures exposing (entity)
+module Render.Structures exposing (entity, isRubble)
 
-{-| The keep and the defenders' towers of a level.
+{-| The keep and the defenders' towers of a level. A tower the game says is
+destroyed is drawn as rubble.
 
 `Scene3d.block` and `Scene3d.cylinder` reuse one shared mesh per primitive
 inside elm-3d-scene and only place it with a transform, so drawing many of
@@ -12,6 +13,7 @@ import Block3d
 import Color
 import Cylinder3d
 import Direction3d
+import Game exposing (TowerCondition(..))
 import Game.Board as Board exposing (Tile)
 import Game.Level as Level exposing (Keep, Level)
 import Game.Tower exposing (TowerKind(..))
@@ -23,9 +25,33 @@ import Scene3d exposing (Entity)
 import Scene3d.Material as Material
 
 
-entity : Level -> Entity WorldCoordinates
-entity level =
-    Scene3d.group (keep (Level.keep level) :: List.map (\site -> tower site.kind site.tile) (Level.towers level))
+{-| The level's keep and towers. `towers` are the game's towers on the field
+(none while planning, when every tower stands).
+-}
+entity : Level -> List Game.Tower -> Entity WorldCoordinates
+entity level towers =
+    Scene3d.group
+        (keep (Level.keep level)
+            :: List.map
+                (\site ->
+                    if isRubble towers site.tile then
+                        rubble site.tile
+
+                    else
+                        tower site.kind site.tile
+                )
+                (Level.towers level)
+        )
+
+
+{-| Whether the tower at this tile is destroyed, so it is drawn as rubble.
+
+@test-helper: tests check the drawing follows the game's tower state.
+
+-}
+isRubble : List Game.Tower -> Tile -> Bool
+isRubble towers tile =
+    List.any (\candidate -> candidate.tile == tile && candidate.condition == Destroyed) towers
 
 
 keep : Keep -> Entity WorldCoordinates
@@ -80,6 +106,28 @@ tower kind tile =
     case kind of
         Archer ->
             archerTower tile
+
+
+{-| What is left of a tower: its stone base, lower, and a few fallen blocks.
+-}
+rubble : Tile -> Entity WorldCoordinates
+rubble tile =
+    let
+        { x, y } =
+            Point2d.toMeters (Board.tileCenter tile)
+
+        stone : Float -> Float -> Float -> Entity WorldCoordinates
+        stone dx dy size =
+            Scene3d.block (Material.matte (Color.rgb255 120 114 110))
+                (Block3d.from (Point3d.meters (x + dx - size) (y + dy - size) 0.15) (Point3d.meters (x + dx + size) (y + dy + size) (0.15 + 2 * size)))
+    in
+    Scene3d.group
+        [ Scene3d.block (Material.matte (Color.rgb255 78 74 80))
+            (Block3d.from (Point3d.meters (x - 0.4) (y - 0.4) 0) (Point3d.meters (x + 0.4) (y + 0.4) 0.15))
+        , stone -0.15 0.1 0.12
+        , stone 0.18 -0.05 0.09
+        , stone 0.02 -0.2 0.07
+        ]
 
 
 {-| A stone base, a round shaft and a blue cap.

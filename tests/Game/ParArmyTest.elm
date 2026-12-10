@@ -8,6 +8,7 @@ change on purpose, these expectations may change too; say so in the commit.
 import Expect
 import Game exposing (Outcome(..), Status(..))
 import Game.Level as Level exposing (Level)
+import Game.Tower as Tower
 import Game.Unit as Unit exposing (UnitKind(..))
 import Random
 import Support.Siege as Siege exposing (Army)
@@ -40,7 +41,7 @@ suite =
                 -- cooling down (a bolt lives 8 ticks, a cooldown is 40).
                 -- Running on to the tick limit would leave every tower ready.
                 Siege.playOut Level.approach (List.repeat 5 ( Footman, "Road" )) (Random.initialSeed 3)
-                    |> (\game -> ( Game.status game, Game.isStalled game, List.any (\tower -> tower.cooldown > 0) (Game.towers game) ))
+                    |> (\game -> ( Game.status game, Game.isStalled game, List.any (\tower -> tower.condition /= Game.Standing { hp = (Tower.stats tower.kind).maxHp, cooldown = 0 }) (Game.towers game) ))
                     |> Expect.equal ( Assault, True, True )
         , Test.test "orders for a lane the level doesn't have are skipped, not paid for" <|
             \_ ->

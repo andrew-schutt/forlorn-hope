@@ -27,6 +27,7 @@ type alias Stats =
     , cooldownTicks : Int
     , damageMin : Int
     , damageMax : Int
+    , maxHp : Int
     }
 
 
@@ -34,4 +35,4 @@ stats : TowerKind -> Stats
 stats kind =
     case kind of
         Archer ->
-            { name = "Archer tower", range = Length.meters 2.5, cooldownTicks = 40, damageMin = 8, damageMax = 12 }
+            { name = "Archer tower", range = Length.meters 2.5, cooldownTicks = 40, damageMin = 8, damageMax = 12, maxHp = 100 }

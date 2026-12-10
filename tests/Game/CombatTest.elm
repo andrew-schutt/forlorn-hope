@@ -103,8 +103,8 @@ suite =
                 Game.init Level.level (Random.initialSeed 0)
                     |> Game.startAssault
                     |> Game.towers
-                    |> List.map (\tower -> ( tower.tile, tower.cooldown ))
-                    |> Expect.equal (List.map (\site -> ( site.tile, 0 )) (Level.towers Level.level))
+                    |> List.map (\tower -> ( tower.tile, tower.condition ))
+                    |> Expect.equal (List.map (\site -> ( site.tile, Game.Standing { hp = (Tower.stats site.kind).maxHp, cooldown = 0 } )) (Level.towers Level.level))
         ]
 
 

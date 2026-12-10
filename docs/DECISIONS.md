@@ -179,6 +179,18 @@ here. All of them tighten; none removes, narrows or skips anything.
   army is "half the budget", which never wins: those footmen die, and the
   game then waits for more orders, as it does on every level.
 
+## Phase 3: siege mechanics
+
+- **The owner's answers to the Phase 3 design questions (2026-12-10).** A
+  unit that reaches the keep still hits once and vanishes, so the four
+  existing levels keep their balance. Towers get HP and can be destroyed
+  now, with nothing to damage them until Phase 4 (tested through a
+  fixture). Both footmen and rams can break a gate, rams much harder.
+- **A tower is `Standing { hp, cooldown } | Destroyed`,** not an `hp`
+  number where 0 means destroyed. A destroyed tower then has no cooldown
+  to count down and no HP to go negative, and "fires while destroyed"
+  can't be written without matching on `Destroyed` on purpose.
+
 ## Simulation numbers
 
 - **Seed 2026.** Fixed, so the same play gives the same game. Restart

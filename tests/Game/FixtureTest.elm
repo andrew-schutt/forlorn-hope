@@ -9,6 +9,7 @@ import Expect
 import Fuzz exposing (Fuzzer)
 import Game exposing (Status(..))
 import Game.Level as Level exposing (Lane)
+import Game.Tower as Tower
 import Game.Unit as Unit exposing (UnitKind(..))
 import Game.World exposing (WorldCoordinates)
 import Length exposing (Meters)
@@ -50,7 +51,7 @@ suite =
             \_ ->
                 Game.assaultUnderWay setup
                     |> Game.towers
-                    |> Expect.equal (List.map (\site -> { tile = site.tile, kind = site.kind, cooldown = 0 }) (Level.towers Level.level))
+                    |> Expect.equal (List.map (\site -> { tile = site.tile, kind = site.kind, condition = Game.Standing { hp = (Tower.stats site.kind).maxHp, cooldown = 0 } }) (Level.towers Level.level))
         , Test.test "unit HP is kept between 1 and the unit's maximum" <|
             \_ ->
                 Game.assaultUnderWay

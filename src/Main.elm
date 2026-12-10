@@ -571,7 +571,7 @@ scene session =
         , background = Scene3d.backgroundColor (Color.rgb255 29 31 36)
         , entities =
             Render.Board.entity (LevelInPlay.board session.play)
-                :: Render.Structures.entity (Game.level game)
+                :: Render.Structures.entity (Game.level game) (Game.towers game)
                 :: Render.Board.hoverHighlight session.hoveredTile
                 :: battleEntities game
         }

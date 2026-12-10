@@ -91,7 +91,11 @@ entry says what was chosen for now and why.
 - **The seed is fixed at 2026**, so every game rolls the same way when
   played the same way. A random seed per game would need a seed from JS
   (flags) or a `Random.generate` command in `Main`.
-- **Towers can't be destroyed** and have no HP.
+- **Towers have HP (archer tower: 100) and can be destroyed, but nothing
+  damages them yet.** The owner chose to build tower HP in Phase 3 and let
+  Phase 4's sappers and catapults be the first attackers. A destroyed
+  tower never fires and is drawn as rubble. The number 100 is a
+  placeholder until something can hit towers.
 
 ## Winning and losing
 

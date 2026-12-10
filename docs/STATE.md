@@ -215,9 +215,25 @@ type Phase                     -- internal, not exported
     performance check measured; a level's budget may buy more, and the rest
     wait.
   - `nextUnitId` numbers units so tests can follow one unit over time.
-  - `towers : List Tower`: `Tower` is `{ tile, kind : TowerKind, cooldown : Int }`. They are
-    created from the level's towers when the assault starts. `cooldown` counts
-    down the ticks until the tower can fire again (0 means ready).
+  - `towers : List Tower`: `Tower` is `{ tile, kind : TowerKind, condition : TowerCondition }`.
+    They are created from the level's towers when the assault starts, all
+    standing at full HP and ready.
+
+    ```elm
+    type TowerCondition
+        = Standing { hp : Int, cooldown : Int }
+        | Destroyed
+    ```
+
+    Like `{ kind: "standing", hp, cooldown } | { kind: "destroyed" }`.
+    `hp` runs from 1 to the kind's `maxHp` (100 for the archer tower);
+    `cooldown` counts down the ticks until it can fire again (0 means
+    ready). A destroyed tower is rubble: it has no HP or cooldown, so it
+    can't fire and its HP can't go below zero. **Nothing in play damages
+    towers yet** (the owner's choice; sappers and catapults come in Phase
+    4), so only the test fixture `Game.setTowerHp tile hp` changes HP. It
+    works during the assault only; 0 or less destroys the tower, and more
+    than the maximum is kept at the maximum.
   - `shots : List Shot`: `Shot` is `{ from, to, ticksLeft }`, a purely visual
     bolt from a tower to the unit it hit. The hit itself is instant. There
     are never more than `maxShots` (32); when a new one would exceed that,
@@ -282,7 +298,8 @@ unexported `step`) does this:
 1. Move every unit. A unit that reaches the end of its lane hits the keep
    for its `keepDamage` (footman 10, ram 40) and leaves the field.
 2. Age the bolts and drop expired ones.
-3. Fire the towers, in level order. Each tower counts down its cooldown. A
+3. Fire the towers, in level order. Destroyed towers do nothing. Each
+   standing tower counts down its cooldown. A
    ready tower hits the nearest living unit within its kind's range (ties
    go to the lowest id) for a random amount in its kind's damage range,
    adds a bolt, and resets its cooldown to its kind's `cooldownTicks`. For

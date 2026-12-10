@@ -6,6 +6,7 @@ module Game exposing
     , Shot
     , Status(..)
     , Tower
+    , TowerCondition(..)
     , Unit
     , UnitSetup
     , assaultUnderWay
@@ -21,6 +22,7 @@ module Game exposing
     , maxUnitsOnField
     , restart
     , seed
+    , setTowerHp
     , shotLifetimeTicks
     , shots
     , spawnSpacing
@@ -116,14 +118,22 @@ type alias Battle =
     }
 
 
-{-| A defender's tower during the assault. `cooldown` is the number of ticks
-until it may fire again (0 = ready).
+{-| A defender's tower during the assault.
 -}
 type alias Tower =
     { tile : Tile
     , kind : TowerKind
-    , cooldown : Int
+    , condition : TowerCondition
     }
+
+
+{-| A standing tower has HP (1 up to its kind's `maxHp`) and a `cooldown`,
+the ticks until it may fire again (0 = ready). A destroyed tower is rubble:
+it has neither, so it can't fire and can't have HP below zero.
+-}
+type TowerCondition
+    = Standing { hp : Int, cooldown : Int }
+    | Destroyed
 
 
 {-| A purely visual bolt from a tower to the unit it hit. The hit itself is
@@ -269,10 +279,8 @@ waiting (Game game) =
             battle.waiting
 
 
-{-| The defenders' towers with their cooldowns. None until the assault starts.
-
-@test-helper: only tests use this so far.
-
+{-| The defenders' towers, standing (with HP and cooldown) or destroyed.
+None until the assault starts.
 -}
 towers : Game -> List Tower
 towers =
@@ -397,7 +405,9 @@ startAssault (Game game) =
 
 readyTowers : Level -> List Tower
 readyTowers givenLevel =
-    List.map (\site -> { tile = site.tile, kind = site.kind, cooldown = 0 }) (Level.towers givenLevel)
+    List.map
+        (\site -> { tile = site.tile, kind = site.kind, condition = Standing { hp = (Tower.stats site.kind).maxHp, cooldown = 0 } })
+        (Level.towers givenLevel)
 
 
 {-| Advance the simulation by one fixed tick (`Game.Clock.tickMs`).
@@ -538,6 +548,52 @@ assaultUnderWay given =
         }
 
 
+{-| Set the HP of the tower at a tile, during the assault. HP of 0 or less
+destroys it; HP above its kind's maximum is kept at the maximum. A standing
+tower keeps its cooldown (a destroyed one brought back starts ready). Does
+nothing while planning or after the end, or if no tower stands at the tile.
+
+Nothing in play damages towers yet (sappers and catapults come later), so
+this is how tests reach a damaged or destroyed tower.
+
+@test-helper: only tests use this so far.
+
+-}
+setTowerHp : Tile -> Int -> Game -> Game
+setTowerHp tile hp (Game game) =
+    let
+        setOn : Tower -> Tower
+        setOn tower =
+            if tower.tile /= tile then
+                tower
+
+            else if hp <= 0 then
+                { tower | condition = Destroyed }
+
+            else
+                let
+                    clamped : Int
+                    clamped =
+                        min hp (Tower.stats tower.kind).maxHp
+                in
+                case tower.condition of
+                    Standing standing ->
+                        { tower | condition = Standing { standing | hp = clamped } }
+
+                    Destroyed ->
+                        { tower | condition = Standing { hp = clamped, cooldown = 0 } }
+    in
+    case game.phase of
+        AssaultPhase battle ->
+            Game { game | phase = AssaultPhase { battle | towers = List.map setOn battle.towers } }
+
+        PlanningPhase _ ->
+            Game game
+
+        OverPhase _ _ ->
+            Game game
+
+
 
 -- INTERNALS
 
@@ -653,35 +709,41 @@ ageShots battle =
     }
 
 
-{-| Every tower counts down its cooldown; a ready tower hits the nearest unit
-in range (ties go to the lowest unit id) for a random amount of damage.
-Towers act in level order, each seeing the damage dealt by the ones before.
+{-| Every standing tower counts down its cooldown; a ready one hits the
+nearest unit in range (ties go to the lowest unit id) for a random amount of
+damage. Towers act in level order, each seeing the damage dealt by the ones
+before. Destroyed towers do nothing.
 -}
 fireTowers : Random.Seed -> Battle -> ( Battle, Random.Seed )
 fireTowers startSeed battle =
     List.foldl
         (\tower ( current, currentSeed, handled ) ->
-            let
-                cooldown : Int
-                cooldown =
-                    max 0 (tower.cooldown - 1)
-            in
-            case ( cooldown, nearestTarget tower current.units ) of
-                ( 0, Just target ) ->
-                    let
-                        ( damage, nextSeed ) =
-                            Random.step (Random.int (Tower.stats tower.kind).damageMin (Tower.stats tower.kind).damageMax) currentSeed
-                    in
-                    ( { current
-                        | units = List.map (damageIf target.id damage) current.units
-                        , shots = addShot { from = Board.tileCenter tower.tile, to = unitPosition target, ticksLeft = shotLifetimeTicks } current.shots
-                      }
-                    , nextSeed
-                    , handled ++ [ { tower | cooldown = (Tower.stats tower.kind).cooldownTicks } ]
-                    )
+            case tower.condition of
+                Destroyed ->
+                    ( current, currentSeed, handled ++ [ tower ] )
 
-                _ ->
-                    ( current, currentSeed, handled ++ [ { tower | cooldown = cooldown } ] )
+                Standing standing ->
+                    let
+                        cooldown : Int
+                        cooldown =
+                            max 0 (standing.cooldown - 1)
+                    in
+                    case ( cooldown, nearestTarget tower current.units ) of
+                        ( 0, Just target ) ->
+                            let
+                                ( damage, nextSeed ) =
+                                    Random.step (Random.int (Tower.stats tower.kind).damageMin (Tower.stats tower.kind).damageMax) currentSeed
+                            in
+                            ( { current
+                                | units = List.map (damageIf target.id damage) current.units
+                                , shots = addShot { from = Board.tileCenter tower.tile, to = unitPosition target, ticksLeft = shotLifetimeTicks } current.shots
+                              }
+                            , nextSeed
+                            , handled ++ [ { tower | condition = Standing { standing | cooldown = (Tower.stats tower.kind).cooldownTicks } } ]
+                            )
+
+                        _ ->
+                            ( current, currentSeed, handled ++ [ { tower | condition = Standing { standing | cooldown = cooldown } } ] )
         )
         ( battle, startSeed, [] )
         battle.towers
