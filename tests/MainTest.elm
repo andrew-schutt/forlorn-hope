@@ -6,11 +6,14 @@ import FrameReadout
 import Game
 import Game.Clock as Clock
 import Game.Level as Level
+import Game.Unit exposing (UnitKind(..))
 import Json.Decode as Decode
 import Main exposing (Msg(..))
 import Random
 import Render.Board
 import Test exposing (Test)
+import Test.Html.Query as Query
+import Test.Html.Selector as Selector
 
 
 suite : Test
@@ -25,6 +28,19 @@ suite =
                 in
                 ( ( Game.level model.game, Render.Board.builtFor model.board ), Level.size otherLevel )
                     |> Expect.equal ( ( otherLevel, otherLevel ), { columns = 17, rows = 11 } )
+        , Test.test "on a level that offers only rams, the ram starts selected and is the only unit button" <|
+            \_ ->
+                let
+                    model : Main.Model
+                    model =
+                        Main.newGameOn ramsOnly (Random.initialSeed 4)
+                in
+                Expect.all
+                    [ \_ -> model.selectedUnit |> Expect.equal Ram
+                    , \_ -> Main.view model |> Query.fromHtml |> Query.has [ Selector.text "Ram (cost 30)" ]
+                    , \_ -> Main.view model |> Query.fromHtml |> Query.hasNot [ Selector.text "Footman (cost 10)" ]
+                    ]
+                    ()
         , Test.test "a 10-second frame runs only the capped number of ticks" <|
             \_ ->
                 let
@@ -165,6 +181,20 @@ otherLevel =
             Level.definition Level.level
     in
     Level.fromDefinition { base | size = { columns = 17, rows = 11 } }
+        |> Result.withDefault Level.level
+
+
+{-| The default level offering only rams. If the definition were ever
+rejected, this falls back to the default level and the test above fails.
+-}
+ramsOnly : Level.Level
+ramsOnly =
+    let
+        base : Level.Definition
+        base =
+            Level.definition Level.level
+    in
+    Level.fromDefinition { base | units = [ Ram ] }
         |> Result.withDefault Level.level
 
 

@@ -21,8 +21,8 @@ type alias Model =
 
 Initial state: `Main.newGameOn Level.level (Random.initialSeed 2026)`. That
 is a new game on the level, the level's board meshes, a running clock with
-nothing carried over, `Footman` selected, nothing hovered, and the
-frame-time readout hidden.
+nothing carried over, the level's first unit selected (`Footman` on
+today's level), nothing hovered, and the frame-time readout hidden.
 
 - `Clock` (in `Game.Clock`) is `Running Float | Paused`. `Running` carries the
   milliseconds left over from the last frame, which are not yet a whole tick.
@@ -57,8 +57,8 @@ and keep HP from there, and the renderer draws it:
 
 | Message | Sent when | What `update` does |
 | --- | --- | --- |
-| `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)") is clicked | sets `selectedUnit` |
-| `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane`. It pays and orders the unit if affordable and the game isn't over. The buttons are disabled when `Game.canDeploy` is false |
+| `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)") is clicked. Only the units the level offers get a button | sets `selectedUnit` |
+| `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane`. It pays and orders the unit if the level offers it, it's affordable and the game isn't over. The buttons are disabled when `Game.canDeploy` is false |
 | `StartAssault` | "Start assault" is clicked (only shown while planning) | `Game.startAssault` |
 | `ResumeGame` | "Resume" is clicked (only shown while paused) | `Clock.resume`: running again, with nothing carried over |
 | `RestartGame` | "Restart" is clicked (always shown) | `Game.restart`: a fresh game on the same level, seeded from the old game's seed. The clock starts fresh (running, nothing carried over), so a pause never outlives the assault it interrupted. Selection, hovered tile and readout are kept |
@@ -185,7 +185,8 @@ type Phase                     -- internal, not exported
 All pure: each takes a game and returns a new one.
 
 - `deploy`, `startAssault`, `restart`, and `steps n`;
-- `canAfford`, `canDeploy` (affordable and not over) to ask first.
+- `canAfford`, `canDeploy` (the level offers it, it's affordable, and the
+  game isn't over) to ask first.
 
 ### The test fixture: `assaultUnderWay`
 
@@ -200,8 +201,9 @@ trusting them:
 - unit HP is kept between 1 and the unit's maximum, and progress on the lane;
 - keep HP is kept between 1 and the level's keep HP;
 - the budget is kept between 0 and the level's starting budget;
-- units and orders on lanes that aren't in the level are dropped, and at
-  most `maxUnitsOnField` units are kept (the first ones given);
+- units and orders on lanes that aren't in the level, or of kinds the level
+  doesn't offer, are dropped, and at most `maxUnitsOnField` units are kept
+  (the first ones given);
 - only the newest `maxShots` bolts are kept, each with 1 to
   `shotLifetimeTicks` ticks left.
 
@@ -226,8 +228,8 @@ unexported `step`) does this:
 4. Remove units at 0 HP. HP is clamped at 0, never negative.
 5. Let waiting units enter (one per clear lane, while the field has room).
 6. Decide the phase. Keep HP 0 means `Over Victory`. If no units are on the
-   field, none are waiting, and the budget can't buy the cheapest unit, it is
-   `Over Defeat`. Otherwise the assault goes on.
+   field, none are waiting, and the budget can't buy the cheapest unit the
+   level offers, it is `Over Defeat`. Otherwise the assault goes on.
 
 ## `Game.Level`: levels
 
@@ -239,7 +241,10 @@ So the game can trust any `Level` it's given.
 
 ```elm
 type alias Definition =
-    { size : Board.Size          -- { columns : Int, rows : Int }
+    { name : String              -- shown to the player, e.g. "Two Roads"
+    , briefing : String          -- one line on what the level teaches
+    , units : List UnitKind      -- what the player may deploy, in HUD order
+    , size : Board.Size          -- { columns : Int, rows : Int }
     , lanes : List Lane          -- { name, start : Tile, legs : List ( Heading, Int ) }
     , keep : Keep                -- { southWest : Tile, northEast : Tile }
     , keepHp : Int
@@ -250,6 +255,8 @@ type alias Definition =
 
 A valid level has:
 
+- a name that isn't blank, and at least one unit to deploy, none listed
+  twice;
 - at least one lane, and no two lanes with the same name or a blank name;
 - everything on its own board (`size`);
 - lanes that start on the spawn edge (column 0), stay on the board, never
@@ -268,7 +275,7 @@ level. Built-in levels are written with the private constructor directly,
 not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.
 
-Reading a level: `definition`, `size`, `lanes`, `keep`, `keepHp`, `budget`,
+Reading a level: `definition`, `name`, `briefing`, `units`, `size`, `lanes`, `keep`, `keepHp`, `budget`,
 `towers`, `keepTiles`, `laneAt`. Lane geometry: `laneTiles` (the tiles a lane
 covers, in walking order), `laneLength`, and `pointOnLane` (the point a
 given distance along it). `describeProblem` turns a `Problem` into a

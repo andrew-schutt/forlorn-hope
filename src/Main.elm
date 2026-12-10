@@ -61,14 +61,15 @@ init _ =
 
 {-| A fresh app on a level: a new game, and that level's board meshes, built
 here once rather than in `view`. The game and the board are always set
-together, so the board drawn is the level being played.
+together, so the board drawn is the level being played. The first unit the
+level offers starts selected (a level always offers at least one).
 -}
 newGameOn : Level -> Random.Seed -> Model
 newGameOn level seed =
     { game = Game.init level seed
     , board = Render.Board.meshes level
     , clock = Clock.start
-    , selectedUnit = Footman
+    , selectedUnit = Level.units level |> List.head |> Maybe.withDefault Footman
     , hoveredTile = Nothing
     , frameReadout = FrameReadout.hidden
     }
@@ -221,7 +222,9 @@ view model =
 viewHud : Model -> Html Msg
 viewHud model =
     Html.section [ Html.Attributes.class "hud" ]
-        [ Html.p [ Html.Attributes.class "status" ] [ Html.text (statusText model) ]
+        [ Html.h2 [] [ Html.text (Level.name (Game.level model.game)) ]
+        , Html.p [ Html.Attributes.class "briefing" ] [ Html.text (Level.briefing (Game.level model.game)) ]
+        , Html.p [ Html.Attributes.class "status" ] [ Html.text (statusText model) ]
         , Html.div [ Html.Attributes.class "row" ]
             [ Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Budget: " ++ String.fromInt (Game.budget model.game)) ]
             , Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Keep HP: " ++ String.fromInt (Game.keepHp model.game)) ]
@@ -234,7 +237,7 @@ viewHud model =
             ]
         , Html.div [ Html.Attributes.class "row" ]
             [ Html.div [ Html.Attributes.class "group" ]
-                (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton model.selectedUnit) Unit.all)
+                (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton model.selectedUnit) (Level.units (Game.level model.game)))
             , Html.div [ Html.Attributes.class "group" ]
                 (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton model) (Level.lanes (Game.level model.game)))
             ]

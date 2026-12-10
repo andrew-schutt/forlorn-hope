@@ -11,6 +11,12 @@ type UnitKind
     | Ram
 
 
+{-| Every kind of unit in the game. Levels choose which of them to offer
+(`Game.Level.units`).
+
+@test-helper: tests fuzz over every kind.
+
+-}
 all : List UnitKind
 all =
     [ Footman, Ram ]

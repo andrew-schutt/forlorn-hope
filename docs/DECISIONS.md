@@ -106,6 +106,18 @@ here. All of them tighten; none removes, narrows or skips anything.
   found finite values at both ends that overflowed to Infinity in the
   display.
 
+## Phase 2: levels
+
+- **The owner's answers to the Phase 2 design questions (2026-12-10).**
+  Campaign progress is lost on reload, so no port is added. Levels have no
+  score or stars; a level is won or not. Levels must be beaten in order:
+  the first is open, and winning one unlocks the next.
+- **Each level lists the units it offers.** The HUD shows a button only for
+  those, `Game.deploy` refuses any other, and defeat is judged by the
+  cheapest unit the level offers, not the cheapest in the game. Otherwise a
+  rams-only level with 20 gold left would wait forever for a footman the
+  player can't buy.
+
 ## Simulation numbers
 
 - **Seed 2026.** Fixed, so the same play gives the same game. Restart

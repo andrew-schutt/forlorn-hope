@@ -29,6 +29,8 @@ suite =
                 start
                     |> ProgramTest.expectViewHas
                         [ Selector.text "Forlorn Hope"
+                        , Selector.text "Two Roads"
+                        , Selector.text "Two lanes, six towers. Choose where to strike."
                         , Selector.text "Budget: 200"
                         , Selector.class "board"
                         ]

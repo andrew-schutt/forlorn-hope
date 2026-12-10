@@ -5,6 +5,7 @@ import Fuzz exposing (Fuzzer)
 import Game.Board as Board exposing (Tile)
 import Game.Level as Level exposing (Definition, Heading(..), Lane, Problem(..))
 import Game.Tower exposing (TowerKind(..))
+import Game.Unit exposing (UnitKind(..))
 import Test exposing (Test)
 import Test.Distribution
 
@@ -143,6 +144,17 @@ checkingDefinitions =
                 , Level.fromDefinition { withTower | size = { columns = 15, rows = 10 } } |> Result.map Level.size
                 )
                     |> Expect.equal ( Err True, Ok { columns = 15, rows = 10 } )
+        , rejects "a level with a blank name" BlankLevelName <|
+            { base | name = " " }
+        , rejects "a level with no units to deploy" NoUnits <|
+            { base | units = [] }
+        , rejects "a unit listed twice" (UnitListedTwice Ram) <|
+            { base | units = [ Ram, Footman, Ram ] }
+        , Test.test "a level can offer only some units, in its own order" <|
+            \_ ->
+                Level.fromDefinition { base | units = [ Ram ] }
+                    |> Result.map Level.units
+                    |> Expect.equal (Ok [ Ram ])
         , rejects "a level with no lanes" NoLanes <|
             { base | lanes = [] }
         , rejects "two lanes with the same name" (DuplicateLaneName "North") <|
@@ -185,7 +197,7 @@ checkingDefinitions =
             { base | towers = base.towers ++ [ { tile = ( 3, 6 ), kind = Archer } ] }
         , Test.test "describes problems in plain English, naming the lane or tile" <|
             \_ ->
-                [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName ]
+                [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName, BlankLevelName, NoUnits, UnitListedTwice Ram ]
                     |> List.map Level.describeProblem
                     |> Expect.equal
                         [ "A tower at (4, 7) stands on a lane."
@@ -193,6 +205,9 @@ checkingDefinitions =
                         , "The keep needs at least 1 HP."
                         , "Lane Stub has no legs, so it would be zero meters long."
                         , "A lane has a blank name."
+                        , "The level has a blank name."
+                        , "The level offers no units to deploy."
+                        , "The level lists Ram more than once."
                         ]
         , Test.fuzz2 Fuzz.int (Fuzz.listOfLength 6 Fuzz.bool) "withBudget and keepTowers always give a valid level" <|
             \amount keeps ->
@@ -357,7 +372,10 @@ followsTheRules definition =
                             False
                    )
     in
-    not (List.isEmpty definition.lanes)
+    not (String.isEmpty (String.trim definition.name))
+        && not (List.isEmpty definition.units)
+        && (List.length (uniqueUnits definition.units) == List.length definition.units)
+        && not (List.isEmpty definition.lanes)
         && (List.length (uniqueStrings (List.map .name definition.lanes)) == List.length definition.lanes)
         && List.all laneIsGood definition.lanes
         && (List.length (unique laneArea) == List.length laneArea)
@@ -415,6 +433,20 @@ uniqueStrings items =
         items
 
 
+uniqueUnits : List UnitKind -> List UnitKind
+uniqueUnits items =
+    List.foldl
+        (\item acc ->
+            if List.member item acc then
+                acc
+
+            else
+                item :: acc
+        )
+        []
+        items
+
+
 acceptedAndRejected : Test.Distribution Definition
 acceptedAndRejected =
     Test.expectDistribution
@@ -424,7 +456,8 @@ acceptedAndRejected =
 
 
 {-| The fixed level with one or two random changes: a tower moved or
-added, the keep moved, a lane redrawn or renamed, or new keep HP or budget.
+added, the keep moved, a lane redrawn or renamed, new keep HP or budget, a
+new level name, or a new list of units.
 Many results are still valid and many aren't.
 -}
 definitionFuzzer : Fuzzer Definition
@@ -499,4 +532,6 @@ changeFuzzer =
         , ( 1, Fuzz.map2 (\index name -> mapLane index (\lane -> { lane | name = name })) (Fuzz.intRange 0 1) (Fuzz.oneOfValues [ "North", "South", "East", "", " " ]) )
         , ( 2, Fuzz.map (\hp d -> { d | keepHp = hp }) (Fuzz.intRange -2 300) )
         , ( 2, Fuzz.map (\amount d -> { d | budget = amount }) (Fuzz.intRange -5 500) )
+        , ( 1, Fuzz.map (\name d -> { d | name = name }) (Fuzz.oneOfValues [ "Two Roads", "", " ", "x" ]) )
+        , ( 2, Fuzz.map (\units d -> { d | units = units }) (Fuzz.listOfLengthBetween 0 3 (Fuzz.oneOfValues [ Footman, Ram ])) )
         ]

@@ -7,6 +7,7 @@ module Game.Level exposing
     , Problem(..)
     , TowerSite
     , all
+    , briefing
     , budget
     , definition
     , describeProblem
@@ -20,9 +21,11 @@ module Game.Level exposing
     , laneTiles
     , lanes
     , level
+    , name
     , pointOnLane
     , size
     , towers
+    , units
     , withBudget
     )
 
@@ -37,6 +40,7 @@ plain data a level is written as.
 
 import Game.Board as Board exposing (Tile)
 import Game.Tower exposing (TowerKind(..))
+import Game.Unit exposing (UnitKind(..))
 import Game.World exposing (WorldCoordinates)
 import Length exposing (Length, Meters)
 import LineSegment2d exposing (LineSegment2d)
@@ -51,10 +55,15 @@ type Level
     = Level Definition
 
 
-{-| A level written out as plain data.
+{-| A level written out as plain data. `name` and `briefing` (one line on
+what the level teaches) are shown to the player. `units` are the kinds the
+player may deploy on this level, in the order the HUD shows them.
 -}
 type alias Definition =
-    { size : Board.Size
+    { name : String
+    , briefing : String
+    , units : List UnitKind
+    , size : Board.Size
     , lanes : List Lane
     , keep : Keep
     , keepHp : Int
@@ -102,7 +111,10 @@ type alias TowerSite =
 towers by their tile.
 -}
 type Problem
-    = NoLanes
+    = BlankLevelName
+    | NoUnits
+    | UnitListedTwice UnitKind
+    | NoLanes
     | DuplicateLaneName String
     | BlankLaneName
     | LaneHasNoLegs String
@@ -145,7 +157,10 @@ all =
 level : Level
 level =
     Level
-        { size = { columns = 15, rows = 9 }
+        { name = "Two Roads"
+        , briefing = "Two lanes, six towers. Choose where to strike."
+        , units = [ Footman, Ram ]
+        , size = { columns = 15, rows = 9 }
         , lanes =
             [ { name = "North", start = ( 0, 7 ), legs = [ ( East, 8 ), ( South, 2 ), ( East, 5 ) ] }
             , { name = "South", start = ( 0, 1 ), legs = [ ( East, 5 ), ( North, 2 ), ( East, 8 ) ] }
@@ -171,6 +186,8 @@ level =
 {-| Make a level from a definition, or list everything wrong with it. A
 valid level has:
 
+  - a name that isn't blank, and at least one unit to deploy, none listed
+    twice;
   - at least one lane, and no two lanes with the same name or a blank name;
   - everything on its own board (`size`);
   - lanes that start on the spawn edge (column 0), stay on the board, never
@@ -208,35 +225,44 @@ describeProblem problem =
             "(" ++ String.fromInt column ++ ", " ++ String.fromInt row ++ ")"
     in
     case problem of
+        BlankLevelName ->
+            "The level has a blank name."
+
+        NoUnits ->
+            "The level offers no units to deploy."
+
+        UnitListedTwice kind ->
+            "The level lists " ++ (Game.Unit.stats kind).name ++ " more than once."
+
         NoLanes ->
             "The level has no lanes."
 
-        DuplicateLaneName name ->
-            "More than one lane is called " ++ name ++ "."
+        DuplicateLaneName laneName ->
+            "More than one lane is called " ++ laneName ++ "."
 
         BlankLaneName ->
             "A lane has a blank name."
 
-        LaneHasNoLegs name ->
-            "Lane " ++ name ++ " has no legs, so it would be zero meters long."
+        LaneHasNoLegs laneName ->
+            "Lane " ++ laneName ++ " has no legs, so it would be zero meters long."
 
-        LegShorterThanOneTile name ->
-            "Lane " ++ name ++ " has a leg shorter than one tile."
+        LegShorterThanOneTile laneName ->
+            "Lane " ++ laneName ++ " has a leg shorter than one tile."
 
-        LaneDoesNotStartOnSpawnEdge name ->
-            "Lane " ++ name ++ " doesn't start on the spawn edge (column 0)."
+        LaneDoesNotStartOnSpawnEdge laneName ->
+            "Lane " ++ laneName ++ " doesn't start on the spawn edge (column 0)."
 
-        LaneLeavesBoard name ->
-            "Lane " ++ name ++ " leaves the board."
+        LaneLeavesBoard laneName ->
+            "Lane " ++ laneName ++ " leaves the board."
 
-        LaneCrossesItself name ->
-            "Lane " ++ name ++ " crosses itself."
+        LaneCrossesItself laneName ->
+            "Lane " ++ laneName ++ " crosses itself."
 
-        LaneEntersKeep name ->
-            "Lane " ++ name ++ " runs into the keep."
+        LaneEntersKeep laneName ->
+            "Lane " ++ laneName ++ " runs into the keep."
 
-        LaneDoesNotReachKeep name ->
-            "Lane " ++ name ++ " doesn't end next to the keep."
+        LaneDoesNotReachKeep laneName ->
+            "Lane " ++ laneName ++ " doesn't end next to the keep."
 
         LanesShareTiles first second ->
             "Lanes " ++ first ++ " and " ++ second ++ " share a tile."
@@ -290,7 +316,10 @@ problems given =
                 []
     in
     List.concat
-        [ when (List.isEmpty given.lanes) NoLanes
+        [ when (String.isEmpty (String.trim given.name)) BlankLevelName
+        , when (List.isEmpty given.units) NoUnits
+        , List.map UnitListedTwice (duplicates given.units)
+        , when (List.isEmpty given.lanes) NoLanes
         , List.map DuplicateLaneName (duplicates (List.map .name given.lanes))
         , List.concatMap (laneProblems given.size keepArea) given.lanes
         , sharedTiles given.lanes
@@ -412,6 +441,26 @@ rectangle corners =
 definition : Level -> Definition
 definition (Level given) =
     given
+
+
+name : Level -> String
+name (Level given) =
+    given.name
+
+
+{-| One line on what the level teaches.
+-}
+briefing : Level -> String
+briefing (Level given) =
+    given.briefing
+
+
+{-| The kinds of unit the player may deploy here, in display order. Never
+empty.
+-}
+units : Level -> List UnitKind
+units (Level given) =
+    given.units
 
 
 size : Level -> Board.Size

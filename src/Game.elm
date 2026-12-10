@@ -310,8 +310,8 @@ canAfford kind (Game game) =
     (Unit.stats kind).cost <= game.budget
 
 
-{-| Whether `deploy` would do anything with this unit right now: the player
-can afford it and the game is not over.
+{-| Whether `deploy` would do anything with this unit right now: the level
+offers it, the player can afford it, and the game is not over.
 -}
 canDeploy : UnitKind -> Game -> Bool
 canDeploy kind (Game game) =
@@ -320,11 +320,12 @@ canDeploy kind (Game game) =
             False
 
         _ ->
-            canAfford kind (Game game)
+            List.member kind (Level.units game.level) && canAfford kind (Game game)
 
 
-{-| Pay for a unit and send it to a lane. Does nothing if the player can't
-afford it or the lane is not part of the level.
+{-| Pay for a unit and send it to a lane. Does nothing if the level doesn't
+offer that unit, the player can't afford it, or the lane is not part of the
+level.
 -}
 deploy : UnitKind -> Lane -> Game -> Game
 deploy kind lane (Game game) =
@@ -405,7 +406,7 @@ step (Game game) =
             Game
                 { game
                     | seed = nextSeed
-                    , phase = decidePhase game.budget next
+                    , phase = decidePhase (Level.units game.level) game.budget next
                 }
 
         OverPhase _ _ ->
@@ -465,8 +466,8 @@ rather than trusted:
   - keep HP is kept between 1 and the level's keep HP (0 would be a victory
     nobody has declared yet);
   - the budget is kept between 0 and the level's starting budget;
-  - units and orders on lanes that aren't in the level are dropped, and at
-    most `maxUnitsOnField` units are kept (the first ones given);
+  - units and orders on lanes that aren't in the level, or of kinds the
+    level doesn't offer, are dropped, and at most `maxUnitsOnField` units are kept (the first ones given);
   - only the newest `maxShots` bolts are kept, each with 1 to
     `shotLifetimeTicks` ticks left.
 
@@ -482,14 +483,14 @@ by the next tick, as always.
 assaultUnderWay : Setup -> Game
 assaultUnderWay given =
     let
-        onLevel : Lane -> Bool
-        onLevel lane =
-            List.member lane (Level.lanes given.level)
+        onLevel : { a | kind : UnitKind, lane : Lane } -> Bool
+        onLevel { kind, lane } =
+            List.member lane (Level.lanes given.level) && List.member kind (Level.units given.level)
 
         fieldUnits : List Unit
         fieldUnits =
             given.units
-                |> List.filter (.lane >> onLevel)
+                |> List.filter onLevel
                 |> List.take maxUnitsOnField
                 |> List.indexedMap
                     (\index unit ->
@@ -508,7 +509,7 @@ assaultUnderWay given =
         , phase =
             AssaultPhase
                 { units = fieldUnits
-                , waiting = List.filter (.lane >> onLevel) given.waiting
+                , waiting = List.filter onLevel given.waiting
                 , nextUnitId = List.length fieldUnits + 1
                 , towers = readyTowers given.level
                 , shots =
@@ -606,14 +607,14 @@ unitsReachKeep battle =
 
 {-| Victory when the keep has no HP left. Defeat when nothing is left to
 fight with: no units on the field, none waiting, and too little budget to buy
-any unit.
+any unit the level offers.
 -}
-decidePhase : Int -> Battle -> Phase
-decidePhase moneyLeft battle =
+decidePhase : List UnitKind -> Int -> Battle -> Phase
+decidePhase offered moneyLeft battle =
     if battle.keepHp <= 0 then
         OverPhase Victory battle
 
-    else if List.isEmpty battle.units && List.isEmpty battle.waiting && not (List.any (\kind -> (Unit.stats kind).cost <= moneyLeft) Unit.all) then
+    else if List.isEmpty battle.units && List.isEmpty battle.waiting && not (List.any (\kind -> (Unit.stats kind).cost <= moneyLeft) offered) then
         OverPhase Defeat battle
 
     else

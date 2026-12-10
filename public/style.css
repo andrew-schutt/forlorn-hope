@@ -14,3 +14,5 @@ html, body { margin: 0; background: #1d1f24; color: #e8e4d8; font-family: system
 .hud button.primary { border-color: #c9a945; background: #5a4a1e; }
 .hud button[aria-pressed="true"] { border-color: #f3d98b; background: #4a4430; }
 .hud button:disabled { opacity: 0.45; cursor: not-allowed; }
+.hud h2 { margin: 0; font-size: 18px; }
+.hud .briefing { color: #b8b2a2; font-style: italic; }
