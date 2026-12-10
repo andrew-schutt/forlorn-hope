@@ -21,6 +21,7 @@ type alias Stats =
     , cost : Int
     , maxHp : Int
     , speed : Speed
+    , keepDamage : Int
     }
 
 
@@ -28,7 +29,7 @@ stats : UnitKind -> Stats
 stats kind =
     case kind of
         Footman ->
-            { name = "Footman", cost = 10, maxHp = 30, speed = Speed.metersPerSecond 1.6 }
+            { name = "Footman", cost = 10, maxHp = 30, speed = Speed.metersPerSecond 1.6, keepDamage = 10 }
 
         Ram ->
-            { name = "Ram", cost = 30, maxHp = 120, speed = Speed.metersPerSecond 0.8 }
+            { name = "Ram", cost = 30, maxHp = 120, speed = Speed.metersPerSecond 0.8, keepDamage = 40 }

@@ -31,15 +31,15 @@ entry says what was chosen for now and why.
 - **Budget: 200, paid when a unit is ordered.** There is no refund, income,
   or way to cancel an order.
 - **Two unit types**, with numbers picked by feel:
-  | Unit | Cost | HP | Speed |
-  | --- | --- | --- | --- |
-  | Footman | 10 | 30 | 1.6 m/s |
-  | Ram | 30 | 120 | 0.8 m/s |
+  | Unit | Cost | HP | Speed | Keep damage |
+  | --- | --- | --- | --- | --- |
+  | Footman | 10 | 30 | 1.6 m/s | 10 |
+  | Ram | 30 | 120 | 0.8 m/s | 40 |
 - **Deploying is allowed both before and during the assault.** Orders queue
   up and enter their lane one by one, 0.75 m apart.
 - **Units on a lane don't collide.** Faster footmen walk through a slower ram.
-- **Units stop at the end of their lane**, next to the keep, until keep
-  damage exists (Step 5).
+- **A unit that reaches the keep hits it once and is gone.** It doesn't
+  stay to keep attacking.
 - **Simulation runs at 60 ticks per second** (fixed timestep), capped at 5
   ticks per frame.
 - **Pause:** hiding the tab pauses the game, and the player must click
@@ -47,7 +47,7 @@ entry says what was chosen for now and why.
 
 ## Towers
 
-- **One tower type.** Range 2.5 m, 0.75 s between shots, 6–10 damage per
+- **One tower type.** Range 2.5 m, 0.67 s between shots, 8–12 damage per
   hit (random, from the game's seed), instant hits. Bolts are visual only.
 - **Targeting: nearest unit in range.** Ties go to the lowest unit id.
   "First along the path", "lowest HP" and similar rules are open.
@@ -55,3 +55,17 @@ entry says what was chosen for now and why.
   played the same way. A random seed per game would need a seed from JS
   (flags) or a `Random.generate` command in `Main`.
 - **Towers can't be destroyed** and have no HP.
+
+## Winning and losing
+
+- **Win: keep HP reaches 0** (keep HP 120). "Enough units reach the keep" is
+  the same idea expressed through keep damage.
+- **Lose: nothing left to fight with.** That means, during the assault, no
+  units on the field, none waiting, and too little budget for the cheapest
+  unit. With budget left the game waits for you; there is no time limit, and
+  "give up" is the restart button.
+- **Balance was tuned with a throwaway simulation** (seed 2026) over a few
+  fixed strategies. With towers at 8–12 damage every 0.67 s, putting all the
+  rams on one lane wins. Footmen-only and split strategies lose, some with
+  the keep down to 10–20 HP. Weaker towers let every strategy win, and
+  stronger towers made every strategy lose. Real balance is open.

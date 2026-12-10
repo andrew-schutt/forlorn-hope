@@ -28,6 +28,7 @@ import Quantity
 type alias Level =
     { lanes : List Lane
     , keep : Keep
+    , keepHp : Int
     , towers : List TowerSite
     }
 
@@ -70,6 +71,7 @@ level =
         , { name = "South", start = ( 0, 1 ), legs = [ ( East, 5 ), ( North, 2 ), ( East, 8 ) ] }
         ]
     , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+    , keepHp = 120
     , towers =
         [ { tile = ( 3, 6 ) }
         , { tile = ( 3, 2 ) }

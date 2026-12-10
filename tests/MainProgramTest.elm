@@ -2,6 +2,7 @@ module MainProgramTest exposing (suite)
 
 import Browser.Events exposing (Visibility(..))
 import Expect
+import Game exposing (Game, Outcome(..), Phase(..))
 import Game.Board as Board exposing (Tile)
 import Html.Attributes
 import Json.Encode as Encode
@@ -74,6 +75,20 @@ hudFlows =
                         [ ProgramTest.expectViewHas [ Selector.text "Assault in progress." ]
                         , ProgramTest.expectViewHasNot [ Selector.text "Start assault" ]
                         ]
+        , Test.test "when the keep falls, the HUD announces victory and deploying is disabled" <|
+            \_ ->
+                startWith (\model -> ( { model | game = endedIn Victory model.game }, Cmd.none ))
+                    |> Expect.all
+                        [ ProgramTest.expectViewHas [ Selector.text "Victory! The keep has fallen.", Selector.text "Keep HP: 0" ]
+                        , ProgramTest.expectView
+                            (Query.find [ Selector.tag "button", Selector.containing [ Selector.text "Deploy to North lane" ] ]
+                                >> Query.has [ Selector.disabled True ]
+                            )
+                        ]
+        , Test.test "when the assault is spent, the HUD announces defeat" <|
+            \_ ->
+                startWith (\model -> ( { model | game = endedIn Defeat model.game }, Cmd.none ))
+                    |> ProgramTest.expectViewHas [ Selector.text "Defeat: the assault is spent and the keep still stands." ]
         , Test.test "hiding the tab pauses the game and offers Resume, which unpauses it" <|
             \_ ->
                 startWith (Main.update (TabVisibilityChanged Hidden))
@@ -136,6 +151,26 @@ startWith prepare =
         , view = Main.view
         }
         |> ProgramTest.start ()
+
+
+endedIn : Outcome -> Game -> Game
+endedIn outcome game =
+    { game
+        | phase =
+            Over outcome
+                { units = []
+                , waiting = []
+                , nextUnitId = 0
+                , towers = []
+                , shots = []
+                , keepHp =
+                    if outcome == Victory then
+                        0
+
+                    else
+                        40
+                }
+    }
 
 
 clickTimes : Int -> String -> Program -> Program

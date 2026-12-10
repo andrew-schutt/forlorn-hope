@@ -2,11 +2,13 @@ module Game exposing
     ( Battle
     , Game
     , Order
+    , Outcome(..)
     , Phase(..)
     , Shot
     , Tower
     , Unit
     , canAfford
+    , canDeploy
     , deploy
     , init
     , maxShots
@@ -54,11 +56,19 @@ type alias Game =
   - `Planning orders`: the player is choosing units; `orders` are deployments
     paid for but not yet on the field. Nothing moves.
   - `Assault battle`: the attack is under way and the simulation runs.
+  - `Over outcome battle`: the game has ended; `battle` is frozen as it was
+    on the last tick so it can still be shown.
 
 -}
 type Phase
     = Planning (List Order)
     | Assault Battle
+    | Over Outcome Battle
+
+
+type Outcome
+    = Victory
+    | Defeat
 
 
 {-| A unit the player has paid for, assigned to a lane, not yet on the field.
@@ -75,6 +85,7 @@ type alias Battle =
     , nextUnitId : Int
     , towers : List Tower
     , shots : List Shot
+    , keepHp : Int
     }
 
 
@@ -124,21 +135,21 @@ towerRange =
     Length.meters 2.5
 
 
-{-| 0.75 seconds between shots.
+{-| Two thirds of a second between shots.
 -}
 towerCooldownTicks : Int
 towerCooldownTicks =
-    45
+    40
 
 
 towerDamageMin : Int
 towerDamageMin =
-    6
+    8
 
 
 towerDamageMax : Int
 towerDamageMax =
-    10
+    12
 
 
 shotLifetimeTicks : Int
@@ -168,12 +179,25 @@ canAfford kind game =
     (Unit.stats kind).cost <= game.budget
 
 
+{-| Whether `deploy` would do anything with this unit right now: the player
+can afford it and the game is not over.
+-}
+canDeploy : UnitKind -> Game -> Bool
+canDeploy kind game =
+    case game.phase of
+        Over _ _ ->
+            False
+
+        _ ->
+            canAfford kind game
+
+
 {-| Pay for a unit and send it to a lane. Does nothing if the player can't
 afford it or the lane is not part of the level.
 -}
 deploy : UnitKind -> Lane -> Game -> Game
 deploy kind lane game =
-    if canAfford kind game && List.member lane game.level.lanes then
+    if canDeploy kind game && List.member lane game.level.lanes then
         let
             order : Order
             order =
@@ -189,6 +213,9 @@ deploy kind lane game =
 
             Assault battle ->
                 { paid | phase = Assault { battle | waiting = battle.waiting ++ [ order ] } }
+
+            Over _ _ ->
+                game
 
     else
         game
@@ -206,10 +233,14 @@ startAssault game =
                         , nextUnitId = 0
                         , towers = List.map (\site -> { tile = site.tile, cooldown = 0 }) game.level.towers
                         , shots = []
+                        , keepHp = game.level.keepHp
                         }
             }
 
         Assault _ ->
+            game
+
+        Over _ _ ->
             game
 
 
@@ -226,13 +257,21 @@ step game =
                 ( afterFiring, seed ) =
                     battle
                         |> moveUnits
+                        |> unitsReachKeep
                         |> ageShots
                         |> fireTowers game.seed
+
+                next : Battle
+                next =
+                    afterFiring |> removeDead |> spawnWaiting
             in
             { game
                 | seed = seed
-                , phase = Assault (afterFiring |> removeDead |> spawnWaiting)
+                , phase = decidePhase game.budget next
             }
+
+        Over _ _ ->
+            game
 
 
 {-| Run `step` n times (n fixed ticks).
@@ -313,6 +352,42 @@ newUnit id order =
     , progress = Quantity.zero
     , hp = (Unit.stats order.kind).maxHp
     }
+
+
+
+-- THE KEEP AND THE OUTCOME
+
+
+{-| Units at the end of their lane hit the keep for their `keepDamage` and
+leave the field. Keep HP stops at zero.
+-}
+unitsReachKeep : Battle -> Battle
+unitsReachKeep battle =
+    let
+        ( arrived, walking ) =
+            List.partition (\unit -> unit.progress |> Quantity.greaterThanOrEqualTo (Level.laneLength unit.lane)) battle.units
+
+        damage : Int
+        damage =
+            arrived |> List.map (\unit -> (Unit.stats unit.kind).keepDamage) |> List.sum
+    in
+    { battle | units = walking, keepHp = max 0 (battle.keepHp - damage) }
+
+
+{-| Victory when the keep has no HP left. Defeat when nothing is left to
+fight with: no units on the field, none waiting, and too little budget to buy
+any unit.
+-}
+decidePhase : Int -> Battle -> Phase
+decidePhase budget battle =
+    if battle.keepHp <= 0 then
+        Over Victory battle
+
+    else if List.isEmpty battle.units && List.isEmpty battle.waiting && not (List.any (\kind -> (Unit.stats kind).cost <= budget) Unit.all) then
+        Over Defeat battle
+
+    else
+        Assault battle
 
 
 

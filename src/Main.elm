@@ -5,7 +5,7 @@ import Browser
 import Browser.Events exposing (Visibility(..))
 import Color
 import Direction3d
-import Game exposing (Game, Phase(..))
+import Game exposing (Game, Outcome(..), Phase(..))
 import Game.Board exposing (Tile)
 import Game.Clock as Clock exposing (Clock)
 import Game.Level as Level exposing (Lane)
@@ -136,6 +136,7 @@ viewHud model =
     Html.section [ Html.Attributes.class "hud" ]
         [ Html.p [ Html.Attributes.class "status" ] [ Html.text (statusText model) ]
         , Html.p [] [ Html.text ("Budget: " ++ String.fromInt model.game.budget) ]
+        , Html.p [] [ Html.text ("Keep HP: " ++ String.fromInt (keepHp model.game)) ]
         , if Clock.isPaused model.clock then
             Html.button [ Html.Events.onClick ResumeGame ] [ Html.text "Resume" ]
 
@@ -153,7 +154,10 @@ viewHud model =
                     ]
 
             Assault battle ->
-                Html.p [] [ Html.text (String.fromInt (List.length battle.units) ++ " on the field, " ++ String.fromInt (List.length battle.waiting) ++ " waiting to enter") ]
+                viewBattleCounts battle
+
+            Over _ battle ->
+                viewBattleCounts battle
         ]
 
 
@@ -169,6 +173,37 @@ statusText model =
 
             Assault _ ->
                 "Assault in progress."
+
+            Over Victory _ ->
+                "Victory! The keep has fallen."
+
+            Over Defeat _ ->
+                "Defeat: the assault is spent and the keep still stands."
+
+
+viewBattleCounts : Game.Battle -> Html Msg
+viewBattleCounts battle =
+    Html.p []
+        [ Html.text
+            (String.fromInt (List.length battle.units)
+                ++ " on the field, "
+                ++ String.fromInt (List.length battle.waiting)
+                ++ " waiting to enter"
+            )
+        ]
+
+
+keepHp : Game -> Int
+keepHp game =
+    case game.phase of
+        Planning _ ->
+            game.level.keepHp
+
+        Assault battle ->
+            battle.keepHp
+
+        Over _ battle ->
+            battle.keepHp
 
 
 unitButton : UnitKind -> UnitKind -> Html Msg
@@ -195,7 +230,7 @@ deployButton : Model -> Lane -> Html Msg
 deployButton model lane =
     Html.button
         [ Html.Events.onClick (DeployToLane lane)
-        , Html.Attributes.disabled (not (Game.canAfford model.selectedUnit model.game))
+        , Html.Attributes.disabled (not (Game.canDeploy model.selectedUnit model.game))
         ]
         [ Html.text ("Deploy to " ++ lane.name ++ " lane") ]
 
@@ -255,6 +290,9 @@ battleEntities game =
 
         Assault battle ->
             Render.Units.entities battle.units ++ Render.Shots.entities battle.shots
+
+        Over _ battle ->
+            Render.Units.entities battle.units
 
 
 main : Program () Model Msg

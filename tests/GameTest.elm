@@ -2,7 +2,7 @@ module GameTest exposing (suite)
 
 import Expect
 import Fuzz exposing (Fuzzer)
-import Game exposing (Game, Phase(..), Unit)
+import Game exposing (Battle, Game, Phase(..), Unit)
 import Game.Clock as Clock
 import Game.Level as Level exposing (Lane, Level)
 import Game.Unit as Unit exposing (UnitKind(..))
@@ -71,6 +71,15 @@ deploying =
                 ( Game.canAfford Ram { newGame | budget = 30 }
                 , Game.canAfford Ram { newGame | budget = 29 }
                 )
+                    |> Expect.equal ( True, False )
+        , Test.test "canDeploy is false once the game is over, even with budget left" <|
+            \_ ->
+                let
+                    over : Game
+                    over =
+                        { newGame | phase = Game.Over Game.Victory { units = [], waiting = [], nextUnitId = 0, towers = [], shots = [], keepHp = 0 } }
+                in
+                ( Game.canDeploy Footman newGame, Game.canDeploy Footman over )
                     |> Expect.equal ( True, False )
         , Test.test "deploying during the assault also works" <|
             \_ ->
@@ -148,15 +157,14 @@ walking =
                     |> Maybe.map (.progress >> Length.inMeters)
                     |> Maybe.withDefault -1
                     |> Expect.within (Expect.Absolute 1.0e-9) (10 * metersPerTick Footman)
-        , Test.test "a unit stops at the end of its lane, next to the keep" <|
+        , Test.test "a unit that reaches the end of its lane leaves the field (it has hit the keep)" <|
             \_ ->
                 quietGame
                     |> Game.deploy Footman north
                     |> Game.startAssault
                     |> Game.steps 5000
                     |> units
-                    |> List.map .progress
-                    |> Expect.equal [ Level.laneLength north ]
+                    |> Expect.equal []
         ]
 
 
@@ -188,6 +196,19 @@ invariants =
             \actions ->
                 history actions
                     |> List.all (\game -> liveShots game <= Game.maxShots)
+                    |> Expect.equal True
+        , Test.fuzz actionsFuzzer "keep HP never goes negative" <|
+            \actions ->
+                history actions
+                    |> List.filterMap keepHpOf
+                    |> List.all (\hp -> hp >= 0)
+                    |> Expect.equal True
+        , Test.fuzz actionsFuzzer "once the game is over it stays over" <|
+            \actions ->
+                history actions
+                    |> List.map isOver
+                    |> List.foldl (\over ( seenOver, ok ) -> ( seenOver || over, ok && (over || not seenOver) )) ( False, True )
+                    |> Tuple.second
                     |> Expect.equal True
         , Test.fuzz2 Fuzz.int actionsFuzzer "the simulation is deterministic: same seed and same actions, same state" <|
             \seed actions ->
@@ -270,12 +291,35 @@ progressNeverDecreases before after =
 
 liveShots : Game -> Int
 liveShots game =
+    battleOf game |> Maybe.map (.shots >> List.length) |> Maybe.withDefault 0
+
+
+keepHpOf : Game -> Maybe Int
+keepHpOf game =
+    battleOf game |> Maybe.map .keepHp
+
+
+isOver : Game -> Bool
+isOver game =
+    case game.phase of
+        Over _ _ ->
+            True
+
+        _ ->
+            False
+
+
+battleOf : Game -> Maybe Battle
+battleOf game =
     case game.phase of
         Planning _ ->
-            0
+            Nothing
 
         Assault battle ->
-            List.length battle.shots
+            Just battle
+
+        Over _ battle ->
+            Just battle
 
 
 {-| The real level, with its towers.
@@ -299,12 +343,7 @@ quietGame =
 
 units : Game -> List Unit
 units game =
-    case game.phase of
-        Planning _ ->
-            []
-
-        Assault battle ->
-            battle.units
+    battleOf game |> Maybe.map .units |> Maybe.withDefault []
 
 
 metersPerTick : UnitKind -> Float

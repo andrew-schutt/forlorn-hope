@@ -32,7 +32,7 @@ over, `Footman` selected, nothing hovered.
 | Message | Sent when | What `update` does |
 | --- | --- | --- |
 | `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)") is clicked | sets `selectedUnit` |
-| `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane` (pays and orders the unit, if affordable) |
+| `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane` (pays and orders the unit, if affordable and the game isn't over). The buttons are disabled when `Game.canDeploy` is false |
 | `StartAssault` | "Start assault" is clicked (only shown while planning) | `Game.startAssault` |
 | `ResumeGame` | "Resume" is clicked (only shown while paused) | `Clock.resume`: running again, with nothing carried over |
 | `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`) | sets `hoveredTile` |
@@ -67,6 +67,11 @@ type alias Game =
 type Phase
     = Planning (List Order)
     | Assault Battle
+    | Over Outcome Battle
+
+type Outcome
+    = Victory
+    | Defeat
 ```
 
 - `level` is fixed for the whole game. It is stored so tests can run the
@@ -80,10 +85,16 @@ type Phase
 - `Phase` is a two-case union:
   - `Planning orders`: before the attack. `orders` are units paid for and
     assigned to a lane. Nothing moves, and `Game.step` does nothing.
-  - `Assault battle`: the attack is running. Units exist **only** here, so
-    "units walking during planning" can't be represented.
+  - `Assault battle`: the attack is running. Units exist **only** here and
+    in `Over`, so "units walking during planning" can't be represented.
+  - `Over outcome battle`: the game has ended in `Victory` or `Defeat`.
+    `battle` is frozen as it was on the last tick so the board can still show
+    it. Ticks, deploys and `startAssault` all do nothing here.
+    (`Phase` is a TS union with three cases. Only `Over` carries an
+    `Outcome`, so "won but still running" can't be represented.)
 - `Order` is `{ kind : UnitKind, lane : Lane }`.
-- `Battle` is `{ units, waiting, nextUnitId, towers, shots }`.
+- `Battle` is `{ units, waiting, nextUnitId, towers, shots, keepHp }`.
+  `keepHp` starts at `level.keepHp` (120) and never goes below 0.
   `waiting` holds orders not yet on the field. Each tick, a waiting order
   enters if its lane is clear: the newest unit on that lane has walked at
   least `spawnSpacing` (0.75 m). That gives at most one new unit per lane per
@@ -101,17 +112,22 @@ type Phase
   only ever grows, and stops at the lane's end next to the keep.
   `Game.unitPosition` turns it into a world point.
 
-Operations, all pure: `deploy`, `startAssault`, `canAfford`, and `steps n`.
+Operations, all pure: `deploy`, `startAssault`, `canAfford`, `canDeploy`
+(affordable and not over), and `steps n`.
 `steps n` runs n fixed ticks of 1/60 s. Each tick does this:
 
-1. Move every unit.
+1. Move every unit. A unit that reaches the end of its lane hits the keep
+   for its `keepDamage` (footman 10, ram 40) and leaves the field.
 2. Age the bolts and drop expired ones.
 3. Fire the towers, in level order. Each tower counts down its cooldown. A
    ready tower hits the nearest living unit within 2.5 m (ties go to the
-   lowest id) for a random 6–10 damage, adds a bolt, and resets its
-   cooldown to 45 ticks.
+   lowest id) for a random 8–12 damage, adds a bolt, and resets its
+   cooldown to 40 ticks.
 4. Remove units at 0 HP. HP is clamped at 0, never negative.
 5. Let waiting units enter.
+6. Decide the phase. Keep HP 0 means `Over Victory`. If no units are on the
+   field, none are waiting, and the budget can't buy the cheapest unit, it is
+   `Over Defeat`. Otherwise the assault goes on.
 
 ## `Game.Clock`: the fixed timestep
 

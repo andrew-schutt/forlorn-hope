@@ -143,6 +143,7 @@ duelWithSeed seed fieldUnits =
                 , nextUnitId = 100
                 , towers = [ readyTower ]
                 , shots = []
+                , keepHp = 100
                 }
     }
 
@@ -186,6 +187,9 @@ battleOf game =
         Assault battle ->
             Just battle
 
+        Over _ battle ->
+            Just battle
+
         Planning _ ->
             Nothing
 
@@ -196,7 +200,7 @@ mapBattle f game =
         Assault battle ->
             { game | phase = Assault (f battle) }
 
-        Planning _ ->
+        _ ->
             game
 
 
