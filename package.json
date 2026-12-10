@@ -1,0 +1,23 @@
+{
+  "name": "forlorn-hope",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Reverse tower defense in Elm + elm-3d-scene",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check:make": "elm make src/Main.elm --optimize --output=/dev/null",
+    "check:test": "elm-test",
+    "check:review": "elm-review",
+    "check:format": "elm-format --validate src tests review/src",
+    "check": "npm run check:make && npm run check:test && npm run check:review && npm run check:format"
+  },
+  "devDependencies": {
+    "elm": "0.19.3-0",
+    "elm-format": "0.8.8",
+    "elm-review": "2.13.5",
+    "elm-test": "0.19.3-0",
+    "vite": "8.4.2",
+    "vite-plugin-elm": "4.0.0"
+  }
+}
