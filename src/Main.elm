@@ -208,7 +208,7 @@ view model =
         , viewHud model
         , Html.div
             [ Html.Attributes.class "board"
-            , Html.Events.on "mousemove" (Decode.map PointAtTile tileUnderMouse)
+            , Html.Events.on "mousemove" (Decode.map PointAtTile (tileUnderMouse (Game.level model.game)))
             , Html.Events.on "mouseleave" (Decode.succeed (PointAtTile Nothing))
             , Html.Events.on "click" (laneClick (Game.level model.game))
             ]
@@ -334,10 +334,10 @@ deployButton model lane =
 `offsetX`/`offsetY` are relative to the event's target element, which is the
 canvas (it fills this wrapper exactly).
 -}
-tileUnderMouse : Decoder (Maybe Tile)
-tileUnderMouse =
+tileUnderMouse : Level -> Decoder (Maybe Tile)
+tileUnderMouse level =
     Decode.map2
-        (\x y -> Picking.tileAt Render.Camera.camera Render.Camera.viewport (Point2d.pixels x y))
+        (\x y -> Picking.tileAt (Level.size level) (Render.Camera.camera (Level.size level)) Render.Camera.viewport (Point2d.pixels x y))
         (Decode.field "offsetX" Decode.float)
         (Decode.field "offsetY" Decode.float)
 
@@ -347,7 +347,7 @@ else produce no message at all.
 -}
 laneClick : Level -> Decoder Msg
 laneClick level =
-    tileUnderMouse
+    tileUnderMouse level
         |> Decode.andThen
             (\tile ->
                 case Maybe.andThen (Level.laneAt level) tile of
@@ -366,7 +366,7 @@ scene model =
         , sunlightDirection = Direction3d.xyZ (Angle.degrees 60) (Angle.degrees -50)
         , shadows = False
         , dimensions = ( Render.Camera.viewportWidth, Render.Camera.viewportHeight )
-        , camera = Render.Camera.camera
+        , camera = Render.Camera.camera (Level.size (Game.level model.game))
         , clipDepth = Length.meters 0.1
         , background = Scene3d.backgroundColor (Color.rgb255 29 31 36)
         , entities =

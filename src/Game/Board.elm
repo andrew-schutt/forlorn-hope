@@ -1,6 +1,7 @@
-module Game.Board exposing (Tile, allTiles, columns, rows, tileAt, tileCenter)
+module Game.Board exposing (Size, Tile, allTiles, contains, tileAt, tileCenter)
 
-{-| The board: a flat grid of square tiles, one meter on a side.
+{-| The board: a flat grid of square tiles, one meter on a side. Each level
+says how big its board is.
 
 Tile `( column, row )` covers the world square from `( column, row )` to
 `( column + 1, row + 1 )` meters. Column 0 is the attackers' spawn edge (west);
@@ -20,22 +21,26 @@ type alias Tile =
     ( Int, Int )
 
 
-columns : Int
-columns =
-    15
-
-
-rows : Int
-rows =
-    9
+{-| How many tiles the board has across (columns, west to east) and up
+(rows, south to north).
+-}
+type alias Size =
+    { columns : Int
+    , rows : Int
+    }
 
 
 {-| Every tile on the board, row by row.
 -}
-allTiles : List Tile
-allTiles =
-    List.range 0 (rows - 1)
-        |> List.concatMap (\row -> List.range 0 (columns - 1) |> List.map (\column -> ( column, row )))
+allTiles : Size -> List Tile
+allTiles size =
+    List.range 0 (size.rows - 1)
+        |> List.concatMap (\row -> List.range 0 (size.columns - 1) |> List.map (\column -> ( column, row )))
+
+
+contains : Size -> Tile -> Bool
+contains size ( column, row ) =
+    column >= 0 && column < size.columns && row >= 0 && row < size.rows
 
 
 {-| The world position of a tile's center, on the ground.
@@ -48,8 +53,8 @@ tileCenter ( column, row ) =
 {-| The tile under a ground point, or `Nothing` if the point is off the board.
 A tile includes its west and south edges, not its east and north edges.
 -}
-tileAt : Point2d Meters WorldCoordinates -> Maybe Tile
-tileAt point =
+tileAt : Size -> Point2d Meters WorldCoordinates -> Maybe Tile
+tileAt size point =
     let
         { x, y } =
             Point2d.toMeters point
@@ -62,7 +67,7 @@ tileAt point =
         row =
             floor y
     in
-    if x >= 0 && y >= 0 && column < columns && row < rows then
+    if x >= 0 && y >= 0 && contains size ( column, row ) then
         Just ( column, row )
 
     else

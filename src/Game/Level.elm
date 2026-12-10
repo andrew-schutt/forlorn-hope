@@ -20,6 +20,7 @@ module Game.Level exposing
     , lanes
     , level
     , pointOnLane
+    , size
     , towers
     , withBudget
     )
@@ -51,7 +52,8 @@ type Level
 {-| A level written out as plain data.
 -}
 type alias Definition =
-    { lanes : List Lane
+    { size : Board.Size
+    , lanes : List Lane
     , keep : Keep
     , keepHp : Int
     , budget : Int
@@ -123,7 +125,8 @@ checks that it passes `fromDefinition`.
 level : Level
 level =
     Level
-        { lanes =
+        { size = { columns = 15, rows = 9 }
+        , lanes =
             [ { name = "North", start = ( 0, 7 ), legs = [ ( East, 8 ), ( South, 2 ), ( East, 5 ) ] }
             , { name = "South", start = ( 0, 1 ), legs = [ ( East, 5 ), ( North, 2 ), ( East, 8 ) ] }
             ]
@@ -149,6 +152,7 @@ level =
 valid level has:
 
   - at least one lane, and no two lanes with the same name;
+  - everything on its own board (`size`);
   - lanes that start on the spawn edge (column 0), stay on the board, never
     cross themselves or each other, never enter the keep, and end next to
     it, with every leg at least one tile long;
@@ -240,6 +244,10 @@ problems given =
         laneArea =
             List.concatMap laneTiles given.lanes
 
+        isOnBoard : Tile -> Bool
+        isOnBoard =
+            Board.contains given.size
+
         when : Bool -> Problem -> List Problem
         when condition problem =
             if condition then
@@ -251,7 +259,7 @@ problems given =
     List.concat
         [ when (List.isEmpty given.lanes) NoLanes
         , List.map DuplicateLaneName (duplicates (List.map .name given.lanes))
-        , List.concatMap (laneProblems keepArea) given.lanes
+        , List.concatMap (laneProblems given.size keepArea) given.lanes
         , sharedTiles given.lanes
         , when (List.isEmpty keepArea) KeepIsEmpty
         , when (not (List.all isOnBoard keepArea)) KeepLeavesBoard
@@ -270,8 +278,8 @@ problems given =
         ]
 
 
-laneProblems : List Tile -> Lane -> List Problem
-laneProblems keepArea lane =
+laneProblems : Board.Size -> List Tile -> Lane -> List Problem
+laneProblems boardSize keepArea lane =
     let
         tiles : List Tile
         tiles =
@@ -297,7 +305,7 @@ laneProblems keepArea lane =
     List.concat
         [ when (List.any (\( _, count ) -> count < 1) lane.legs) (LegShorterThanOneTile lane.name)
         , when (Tuple.first lane.start /= 0) (LaneDoesNotStartOnSpawnEdge lane.name)
-        , when (not (List.all isOnBoard tiles)) (LaneLeavesBoard lane.name)
+        , when (not (List.all (Board.contains boardSize) tiles)) (LaneLeavesBoard lane.name)
         , when (not (List.isEmpty (duplicates tiles))) (LaneCrossesItself lane.name)
         , when (List.any (\tile -> List.member tile keepArea) tiles) (LaneEntersKeep lane.name)
         , when (not endsNextToKeep) (LaneDoesNotReachKeep lane.name)
@@ -342,11 +350,6 @@ duplicates items =
         |> Tuple.second
 
 
-isOnBoard : Tile -> Bool
-isOnBoard ( column, row ) =
-    column >= 0 && column < Board.columns && row >= 0 && row < Board.rows
-
-
 isNeighbor : Tile -> Tile -> Bool
 isNeighbor ( c1, r1 ) ( c2, r2 ) =
     abs (c1 - c2) + abs (r1 - r2) == 1
@@ -372,6 +375,11 @@ rectangle corners =
 definition : Level -> Definition
 definition (Level given) =
     given
+
+
+size : Level -> Board.Size
+size (Level given) =
+    given.size
 
 
 lanes : Level -> List Lane

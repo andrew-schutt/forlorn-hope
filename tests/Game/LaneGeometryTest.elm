@@ -43,7 +43,7 @@ suite =
                 Level.lanes Level.level
                     |> List.map
                         (\lane ->
-                            Board.tileAt (Level.pointOnLane lane (Length.meters meters))
+                            Board.tileAt (Level.size Level.level) (Level.pointOnLane lane (Length.meters meters))
                                 |> Maybe.map (\tile -> List.member tile (Level.laneTiles lane))
                         )
                     |> List.all ((==) (Just True))

@@ -71,6 +71,8 @@ at all**, because the event decoder fails on purpose.
 **Mouse positions.** These are `offsetX`/`offsetY` from the canvas, in CSS
 pixels. The decoder `Main.tileUnderMouse` passes them to
 `Render.Picking.tileAt`, which casts a ray from the camera onto the ground.
+The camera (`Render.Camera.camera`) and the board's edges both come from
+the level's board size (`Level.size`).
 It returns `Nothing` off the board, and also when the ray could only hit the
 ground behind the camera. The listeners sit on the wrapper `div.board`. The
 canvas fills it exactly, and `offsetX`/`offsetY` are measured from the
@@ -222,7 +224,8 @@ So the game can trust any `Level` it's given.
 
 ```elm
 type alias Definition =
-    { lanes : List Lane          -- { name, start : Tile, legs : List ( Heading, Int ) }
+    { size : Board.Size          -- { columns : Int, rows : Int }
+    , lanes : List Lane          -- { name, start : Tile, legs : List ( Heading, Int ) }
     , keep : Keep                -- { southWest : Tile, northEast : Tile }
     , keepHp : Int
     , budget : Int               -- what the player starts with
@@ -233,6 +236,7 @@ type alias Definition =
 A valid level has:
 
 - at least one lane, and no two lanes with the same name;
+- everything on its own board (`size`);
 - lanes that start on the spawn edge (column 0), stay on the board, never
   cross themselves or each other, never enter the keep, and end next to
   it, with every leg at least one tile long;
@@ -247,7 +251,7 @@ at (4, 7) stands on a lane."
 `Level.level` is today's only level. It is written as a `Definition` inside
 `Game.Level`, and a test checks that `fromDefinition` accepts it.
 
-Reading a level: `definition`, `lanes`, `keep`, `keepHp`, `budget`, `towers`,
+Reading a level: `definition`, `size`, `lanes`, `keep`, `keepHp`, `budget`, `towers`,
 `keepTiles`, `laneAt`. Two changes can't make a level invalid, so they're
 offered for tests and later for level variants: `withBudget` (a negative
 amount becomes 0) and `keepTowers` (keep only the towers that pass a test).

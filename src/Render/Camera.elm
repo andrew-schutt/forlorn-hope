@@ -42,14 +42,23 @@ viewport =
 
 {-| Looks north at the middle of the board from the south, tilted down, so the
 spawn edge is on the left of the screen and the keep on the right.
+
+The distance was chosen by eye to frame a 15 x 9 board. Other boards scale it
+by whichever side needs more room, so the whole board stays in view.
+
 -}
-camera : Camera3d Meters WorldCoordinates
-camera =
+camera : Board.Size -> Camera3d Meters WorldCoordinates
+camera size =
+    let
+        scale : Float
+        scale =
+            max (toFloat size.columns / 15) (toFloat size.rows / 9)
+    in
     Camera3d.orbitZ
-        { focalPoint = Point3d.meters (toFloat Board.columns / 2) (toFloat Board.rows / 2) 0
+        { focalPoint = Point3d.meters (toFloat size.columns / 2) (toFloat size.rows / 2) 0
         , azimuth = Angle.degrees -90
         , elevation = Angle.degrees 55
-        , distance = Length.meters 17
+        , distance = Length.meters (17 * scale)
         , projection = Camera3d.Perspective
         , fov = Camera3d.angle (Angle.degrees 40)
         }

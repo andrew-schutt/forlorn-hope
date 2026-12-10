@@ -50,9 +50,9 @@ meshes level =
     in
     Meshes
         { level = level
-        , ground = groundMesh
+        , ground = groundMesh (Level.size level)
         , grass =
-            Board.allTiles
+            Board.allTiles (Level.size level)
                 |> List.filter (\tile -> not (List.member tile laneTiles))
                 |> tilesMesh
         , lane =
@@ -111,8 +111,8 @@ highlightColor =
 
 {-| One large quad slightly below the tiles.
 -}
-groundMesh : Mesh.Uniform WorldCoordinates
-groundMesh =
+groundMesh : Board.Size -> Mesh.Uniform WorldCoordinates
+groundMesh size =
     let
         margin : Float
         margin =
@@ -120,11 +120,11 @@ groundMesh =
 
         w : Float
         w =
-            toFloat Board.columns
+            toFloat size.columns
 
         h : Float
         h =
-            toFloat Board.rows
+            toFloat size.rows
     in
     Mesh.facets
         (quad

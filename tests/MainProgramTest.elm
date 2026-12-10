@@ -240,7 +240,7 @@ clickTile tile =
         onScreen : { x : Float, y : Float }
         onScreen =
             Point3d.meters center.x center.y 0
-                |> Point3d.Projection.toScreenSpace Render.Camera.camera
+                |> Point3d.Projection.toScreenSpace (Render.Camera.camera (Level.size Level.level))
                     (Rectangle2d.from
                         (Point2d.xy Quantity.zero Render.Camera.viewport.height)
                         (Point2d.xy Render.Camera.viewport.width Quantity.zero)

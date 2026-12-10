@@ -37,8 +37,8 @@ type alias Viewport =
     }
 
 
-tileAt : Camera3d Meters WorldCoordinates -> Viewport -> Point2d Pixels ScreenCoordinates -> Maybe Tile
-tileAt camera viewport screenPoint =
+tileAt : Board.Size -> Camera3d Meters WorldCoordinates -> Viewport -> Point2d Pixels ScreenCoordinates -> Maybe Tile
+tileAt boardSize camera viewport screenPoint =
     let
         -- elm-3d-camera wants the screen as a rectangle from its bottom-left
         -- to its top-right corner; in DOM coordinates the bottom-left corner
@@ -59,7 +59,7 @@ tileAt camera viewport screenPoint =
                 -- The ray is an infinite line, so it can also "hit" the
                 -- ground behind the camera. Only accept hits in front of it.
                 if isInFront ray hit then
-                    Board.tileAt (Point2d.xy (Point3d.xCoordinate hit) (Point3d.yCoordinate hit))
+                    Board.tileAt boardSize (Point2d.xy (Point3d.xCoordinate hit) (Point3d.yCoordinate hit))
 
                 else
                     Nothing

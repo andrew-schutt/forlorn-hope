@@ -125,6 +125,17 @@ checkingDefinitions =
                 Level.fromDefinition { base | budget = 0, keepHp = 1 }
                     |> Result.map Level.definition
                     |> Expect.equal (Ok { base | budget = 0, keepHp = 1 })
+        , Test.test "the board size comes from the definition: a tile off one board can be on a bigger one" <|
+            \_ ->
+                let
+                    withTower : Definition
+                    withTower =
+                        { base | towers = base.towers ++ [ { tile = ( 5, 9 ) } ] }
+                in
+                ( Level.fromDefinition withTower |> Result.mapError (List.member (TowerOffBoard ( 5, 9 ))) |> Result.map (always ())
+                , Level.fromDefinition { withTower | size = { columns = 15, rows = 10 } } |> Result.map Level.size
+                )
+                    |> Expect.equal ( Err True, Ok { columns = 15, rows = 10 } )
         , rejects "a level with no lanes" NoLanes <|
             { base | lanes = [] }
         , rejects "two lanes with the same name" (DuplicateLaneName "North") <|
@@ -218,9 +229,16 @@ isNeighbor ( c1, r1 ) ( c2, r2 ) =
     abs (c1 - c2) + abs (r1 - r2) == 1
 
 
+{-| On the fixed level's board (15 x 9).
+-}
 isOnBoard : Tile -> Bool
-isOnBoard ( column, row ) =
-    column >= 0 && column < Board.columns && row >= 0 && row < Board.rows
+isOnBoard =
+    isOnBoardOf base.size
+
+
+isOnBoardOf : Board.Size -> Tile -> Bool
+isOnBoardOf size ( column, row ) =
+    column >= 0 && column < size.columns && row >= 0 && row < size.rows
 
 
 unique : List Tile -> List Tile
@@ -280,6 +298,10 @@ how `fromDefinition` does it.
 followsTheRules : Definition -> Bool
 followsTheRules definition =
     let
+        onThisBoard : Tile -> Bool
+        onThisBoard =
+            isOnBoardOf definition.size
+
         keepArea : List Tile
         keepArea =
             List.concatMap
@@ -306,7 +328,7 @@ followsTheRules definition =
             in
             List.all (\( _, count ) -> count >= 1) lane.legs
                 && (Tuple.first lane.start == 0)
-                && List.all isOnBoard tiles
+                && List.all onThisBoard tiles
                 && (List.length (unique tiles) == List.length tiles)
                 && List.all identity (List.map2 isNeighbor tiles (List.drop 1 tiles))
                 && not (List.any (\tile -> List.member tile keepArea) tiles)
@@ -323,10 +345,10 @@ followsTheRules definition =
         && List.all laneIsGood definition.lanes
         && (List.length (unique laneArea) == List.length laneArea)
         && not (List.isEmpty keepArea)
-        && List.all isOnBoard keepArea
+        && List.all onThisBoard keepArea
         && (definition.keepHp >= 1)
         && (definition.budget >= 0)
-        && List.all (\tile -> isOnBoard tile && not (List.member tile laneArea) && not (List.member tile keepArea)) towerTiles
+        && List.all (\tile -> onThisBoard tile && not (List.member tile laneArea) && not (List.member tile keepArea)) towerTiles
         && (List.length (unique towerTiles) == List.length towerTiles)
 
 
@@ -367,13 +389,13 @@ changeFuzzer =
     let
         nearBoard : Fuzzer Tile
         nearBoard =
-            Fuzz.pair (Fuzz.intRange -1 (Board.columns + 1)) (Fuzz.intRange -1 (Board.rows + 1))
+            Fuzz.pair (Fuzz.intRange -1 (base.size.columns + 1)) (Fuzz.intRange -1 (base.size.rows + 1))
 
         -- Mostly on the board, sometimes just off it.
         towerTile : Fuzzer Tile
         towerTile =
             Fuzz.frequency
-                [ ( 3, Fuzz.pair (Fuzz.intRange 0 (Board.columns - 1)) (Fuzz.intRange 0 (Board.rows - 1)) )
+                [ ( 3, Fuzz.pair (Fuzz.intRange 0 (base.size.columns - 1)) (Fuzz.intRange 0 (base.size.rows - 1)) )
                 , ( 1, nearBoard )
                 ]
 

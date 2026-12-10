@@ -5,9 +5,11 @@ entry says what was chosen for now and why.
 
 ## Board and level
 
-- **Board size: 15 × 9 tiles, one meter each.** Odd sizes put the camera's
-  aim point on a tile center, which makes picking easy to test. No other
-  reason.
+- **Board size is set per level; today's level is 15 × 9 tiles**, one
+  meter each. Odd sizes put the camera's aim point on a tile center, which
+  makes picking easy to test. No other reason. There is no upper limit on
+  board size yet; a very large board would be slow to build and too small
+  on screen to play.
 - **One fixed level** (`Game.Level.level`) with two lanes, North and South.
   They start on the west edge (red spawn tiles) and end next to a keep that
   covers a 1 × 3 rectangle of tiles on the east edge. Six towers stand between and beside
@@ -15,8 +17,11 @@ entry says what was chosen for now and why.
   more lanes, lanes that merge or branch.
 - **Lanes never share tiles.** This keeps "click a lane tile to deploy there"
   unambiguous. Merging lanes would need another way to choose a lane.
-- **Fixed canvas size, 960 × 600 CSS pixels**, and a fixed camera. Resizing
-  with the window and moving the camera are open.
+- **Fixed canvas size, 960 × 600 CSS pixels**, and a camera the player
+  can't move. The camera frames the level's board: it aims at the middle
+  and pulls back in proportion to the board (the 15 × 9 view, scaled by
+  whichever side needs more room). Resizing with the window and moving the
+  camera are open.
 - **Level rules are a placeholder set.** `Level.fromDefinition` enforces
   them (see STATE.md). Lanes must start on the west edge and end next to
   the keep, and may not share tiles. Open: spawns on other edges, lanes
