@@ -12,35 +12,50 @@ discriminated union. A `type alias` of a record is a plain object type.
 type alias Model =
     { campaign : Campaign          -- which levels are won, open or locked
     , screen : Screen              -- the list of levels, or a level being played
-    , seed : Random.Seed           -- where the next chosen level's random rolls start
-    , clock : Clock                -- turns frame times into simulation ticks
-    , selectedUnit : UnitKind      -- which unit the deploy buttons/clicks send
-    , hoveredTile : Maybe Tile     -- tile under the mouse, if any
-    , frameReadout : FrameReadout  -- the HUD's frame-time readout
+    , frameReadout : FrameReadout  -- the frame-time readout (shown only while playing)
     }
 
 type Screen
-    = ChoosingLevel                -- the list of levels
-    | Playing LevelInPlay          -- a game, and the board meshes built for its level
+    = ChoosingLevel Random.Seed    -- the list of levels; the seed the next level starts from
+    | Playing Session              -- a level being played
+
+type alias Session =
+    { play : LevelInPlay           -- the game, and the board meshes built for its level
+    , clock : Clock                -- turns frame times into simulation ticks
+    , selectedUnit : UnitKind      -- which unit the deploy buttons/clicks send
+    , hoveredTile : Maybe Tile     -- tile under the mouse, if any
+    }
 ```
 
-In TS terms, `screen` is `{ kind: "choosingLevel" } | { kind: "playing", play: LevelInPlay }`.
-Only `Playing` has a game, so nothing can tick, deploy or pause while the
-list of levels is shown.
+In TS terms, `screen` is
+`{ kind: "choosingLevel", seed: Seed } | { kind: "playing", session: Session }`.
+Everything that only makes sense while playing lives in the `Session`, and
+the seed lives only on the list. So the list of levels has no game, clock
+or hovered tile to go stale, and entering or leaving a level builds a fresh
+record: there is nothing to remember to reset.
+
+The frame-time readout stays at the top because it is the player's
+preference across levels: switched on in one level, it is still on in the
+next. It is drawn and fed with frames only while playing.
 
 Initial state: `Main.startCampaign Level.all (Random.initialSeed 2026)`.
 That is a new campaign over every built-in level with nothing won, the list
-of levels on screen, a running clock, `Footman` selected, nothing hovered,
-and the frame-time readout hidden. (`startCampaign` is also how tests start
-campaigns of their own levels.)
+of levels on screen (holding seed 2026), and the frame-time readout hidden.
+(`startCampaign` is also how tests start campaigns of their own levels.)
+
+A new `Session` (`Main.startSession level seed`) is a new game on the level
+from that seed, a running clock, nothing hovered, and the level's first
+unit selected.
 
 - `Campaign` (in `Game.Campaign`) is opaque. Inside, it is the levels in
   order and **how many have been won**. Levels must be beaten in order, so
   the won levels are always the first N, and storing just N means "level 3
   won while level 2 is locked" can't be represented. `Campaign.levels`
   gives each level with its `Standing`: `Won` (can be replayed), `Open`
-  (the next to beat) or `Locked`. `Campaign.recordWin level` only changes
-  anything when `level` is the open one. Progress is lost on reload (the
+  (the next to beat) or `Locked`. `Campaign.canPlay level` is true for won
+  and open levels. `Campaign.recordWin level` only changes anything when
+  `level` is the open one. `Campaign.start` keeps only the first copy of a
+  level listed twice, since a second copy could never be won. Progress is lost on reload (the
   owner's choice; saving it would need a port).
 - `LevelInPlay` (in `src/LevelInPlay.elm`) is opaque: a `Game` and the
   board meshes built for its level. It can only be made by
@@ -48,9 +63,11 @@ campaigns of their own levels.)
   be changed with `LevelInPlay.mapGame`, which ignores a change that would
   leave a game on another level. So the board drawn is always the level
   being played.
-- `seed`: when a level is chosen, its game starts from this. Leaving a
-  level stores the game's current random state here, so playing again
-  rolls differently but is still deterministic.
+- The seed a chosen level starts from is the **current** random state:
+  the one stored in `ChoosingLevel` when choosing from the list, or the
+  game's own when "Next level: …" is clicked after a victory. Leaving a
+  level stores the game's random state in `ChoosingLevel`. So every game
+  rolls differently but is still deterministic from seed 2026.
 
 - `Clock` (in `Game.Clock`) is `Running Float | Paused`. `Running` carries the
   milliseconds left over from the last frame, which are not yet a whole tick.
@@ -84,22 +101,22 @@ lanes, units and keep HP from there, and the renderer draws it:
 
 | Message | Sent when | What `update` does |
 | --- | --- | --- |
-| `ChooseLevel level` | a level's button on the list is clicked (locked levels' buttons are disabled), or "Next level: …" is clicked after a victory | If the level is won or open: starts a game on it from `seed` (`Playing`), with a fresh clock, nothing hovered, and the level's first unit selected. A locked level, or one not in the campaign, does nothing |
-| `ReturnToLevelSelect` | "Back to levels" is clicked (always shown while playing) | Leaves the level, even mid-assault, with no confirmation, like Restart. Stores the game's random state in `seed`, and resets the clock and hover |
-| `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)") is clicked. Only the units the level offers get a button | sets `selectedUnit` |
-| `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane`. It pays and orders the unit if the level offers it, it's affordable and the game isn't over. The buttons are disabled when `Game.canDeploy` is false |
+| `ChooseLevel level` | a level's button on the list is clicked (locked levels' buttons are disabled), or "Next level: …" is clicked after a victory | If `Campaign.canPlay level`: a new `Session` on it (`Playing`), from the current random state (see above). A locked level, or one not in the campaign, does nothing |
+| `ReturnToLevelSelect` | "Back to levels" is clicked (always shown while playing) | Leaves the level, even mid-assault, with no confirmation, like Restart: `ChoosingLevel` with the game's random state. The session (clock, pause, hover, selection) is dropped with it |
+| `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)") is clicked. Only the units the level offers get a button | sets the session's `selectedUnit` |
+| `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane`. It pays and orders the unit if the level offers it, it's affordable, the lane is one of the level's, and the game isn't over. The buttons are disabled when `Game.canDeploy` is false |
 | `StartAssault` | "Start assault" is clicked (only shown while planning) | `Game.startAssault` |
 | `ResumeGame` | "Resume" is clicked (only shown while paused) | `Clock.resume`: running again, with nothing carried over |
 | `RestartGame` | "Restart" is clicked (always shown) | `Game.restart`: a fresh game on the same level, seeded from the old game's seed. The clock starts fresh (running, nothing carried over), so a pause never outlives the assault it interrupted. Selection, hovered tile and readout are kept |
-| `ToggleFrameTimeReadout` | the F key is pressed, or the "Show/Hide frame time (F)" button is clicked | `FrameReadout.toggle` |
+| `ToggleFrameTimeReadout` | the F key is pressed, or the "Show/Hide frame time (F)" button is clicked | `FrameReadout.toggle` while playing. On the list of levels it does nothing, because there is no readout to show there |
 | `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`) | sets `hoveredTile` |
 | `FrameElapsed ms` | every browser animation frame, while subscribed (see below) | `Clock.advance` decides how many fixed ticks to run (0–5), and `Game.steps n` runs them. The raw delta is also recorded in the readout (if shown) |
 | `TabVisibilityChanged v` | the tab is hidden or shown | `Hidden` pauses the clock **only during the assault** of a level being played. While planning or after the end, nothing moves, so it does nothing. `Visible` never does anything: the player resumes with the button |
 
-On the list of levels, every message about the game (deploying, starting,
-restarting, resuming, ticks, pausing) changes nothing. Frames still feed the
-frame-time readout if it is shown, but the readout's button is only on the
-HUD, so it can only be shown by pressing F.
+On the list of levels, every message except `ChooseLevel` changes nothing:
+there is no game to deploy to, start, restart, resume, tick or pause, and
+no readout to toggle or feed. Animation frames aren't subscribed to there
+at all (see below).
 
 **Winning a level.** After every message, if the level being played is
 won, `update` records the win in the campaign (`Campaign.recordWin`).
@@ -107,7 +124,7 @@ Recording a win twice changes nothing, so this is safe to repeat. Losing
 records nothing.
 
 **Board clicks.** A click on a lane tile becomes `DeployToLane lane`, using
-`Level.laneAt (Game.level model.game)`. A click anywhere else produces **no message
+`Main.laneClick`, which asks `Level.laneAt` of the level being played. A click anywhere else produces **no message
 at all**, because the event decoder fails on purpose.
 
 **Mouse positions.** These are `offsetX`/`offsetY` from the canvas, in CSS
@@ -130,9 +147,10 @@ auto-repeat from a held key, produce nothing.
 - key presses.
 
 Animation frames are subscribed to only when `Main.wantsAnimationFrames` is
-true: the clock is not paused, and either a level's assault is running or
-the readout is shown. So while planning, after the game ends, or while paused,
-the app does no per-frame work and doesn't redraw the 3D scene every frame.
+true: a level is being played, its clock is not paused, and either its
+assault is running or the readout is shown. So on the list of levels,
+while planning, after the game ends, or while paused, the app does no
+per-frame work and doesn't redraw the 3D scene every frame.
 
 No commands (side effects) are ever produced.
 
@@ -203,7 +221,8 @@ type Phase                     -- internal, not exported
     bolt from a tower to the unit it hit. The hit itself is instant. There
     are never more than `maxShots` (32); when a new one would exceed that,
     the oldest is dropped.
-  - `keepHp` starts at the level's keep HP (120) and never goes below 0.
+  - `keepHp` starts at the level's keep HP (50 on The Approach, 120 on the
+    others) and never goes below 0.
 - `Unit` is `{ id, kind, lane, progress : Length, hp : Int }`. `progress` is
   the distance walked along the lane, in meters (an `elm-units` `Length`). It
   only ever grows. When it reaches the lane's end, the unit hits the keep
@@ -223,7 +242,9 @@ type Phase                     -- internal, not exported
 
 All pure: each takes a game and returns a new one.
 
-- `deploy`, `startAssault`, `restart`, and `steps n`;
+- `deploy` (does nothing unless the level offers the unit, it's
+  affordable, the lane is one of the level's, and the game isn't over),
+  `startAssault`, `restart`, and `steps n`;
 - `canAfford`, `canDeploy` (the level offers it, it's affordable, and the
   game isn't over) to ask first.
 

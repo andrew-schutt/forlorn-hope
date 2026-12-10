@@ -58,6 +58,21 @@ suite =
                 in
                 List.map (\level -> Campaign.standing level campaign) threeLevels
                     |> Expect.equal [ Just Won, Just Open, Nothing ]
+        , Test.test "a level can be played when it is won or open, not when locked or not in the campaign" <|
+            \_ ->
+                let
+                    campaign : Campaign
+                    campaign =
+                        Campaign.start (List.take 2 threeLevels) |> Campaign.recordWin first
+                in
+                List.map (\level -> Campaign.canPlay level campaign) threeLevels
+                    |> Expect.equal [ True, True, False ]
+        , Test.test "a level listed twice is kept once, so the campaign can always be finished" <|
+            \_ ->
+                Campaign.start [ first, second, first, second, third ]
+                    |> Campaign.levels
+                    |> List.map Tuple.first
+                    |> Expect.equal threeLevels
         , Test.test "the level after a given one, if there is one" <|
             \_ ->
                 List.map (\level -> Campaign.next level (Campaign.start threeLevels)) threeLevels

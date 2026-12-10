@@ -191,19 +191,19 @@ mouseOverBoard =
             \_ ->
                 start
                     |> mouseOnBoard "mousemove" 480 300
-                    |> ProgramTest.expectModel (.hoveredTile >> Expect.equal (Just ( 7, 4 )))
+                    |> ProgramTest.expectModel (hoveredTile >> Expect.equal (Just (Just ( 7, 4 ))))
         , Test.test "moving the mouse over empty space hovers nothing" <|
             \_ ->
                 start
                     |> mouseOnBoard "mousemove" 480 300
                     |> mouseOnBoard "mousemove" 1 1
-                    |> ProgramTest.expectModel (.hoveredTile >> Expect.equal Nothing)
+                    |> ProgramTest.expectModel (hoveredTile >> Expect.equal (Just Nothing))
         , Test.test "leaving the canvas clears the hover" <|
             \_ ->
                 start
                     |> mouseOnBoard "mousemove" 480 300
                     |> ProgramTest.simulateDomEvent (Query.find [ Selector.class "board" ]) ( "mouseleave", Encode.object [] )
-                    |> ProgramTest.expectModel (.hoveredTile >> Expect.equal Nothing)
+                    |> ProgramTest.expectModel (hoveredTile >> Expect.equal (Just Nothing))
         , Test.test "clicking a South lane tile deploys the selected unit to the South lane" <|
             \_ ->
                 start
@@ -246,15 +246,28 @@ onCampaign levels prepare =
         |> ProgramTest.start ()
 
 
+{-| The hovered tile, wrapped in `Just` only while a level is being played,
+so "hovers nothing" can't pass on the list of levels.
+-}
+hoveredTile : Main.Model -> Maybe (Maybe Tile)
+hoveredTile model =
+    case model.screen of
+        Playing session ->
+            Just session.hoveredTile
+
+        ChoosingLevel _ ->
+            Nothing
+
+
 {-| Change the game being played, if a level is being played.
 -}
 withGame : (Game -> Game) -> Main.Model -> Main.Model
 withGame change model =
     case model.screen of
-        Playing play ->
-            { model | screen = Playing (LevelInPlay.mapGame change play) }
+        Playing session ->
+            { model | screen = Playing { session | play = LevelInPlay.mapGame change session.play } }
 
-        ChoosingLevel ->
+        ChoosingLevel _ ->
             model
 
 

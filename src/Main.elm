@@ -1,4 +1,4 @@
-module Main exposing (Model, Msg(..), Screen(..), init, keyDecoder, main, startCampaign, update, view, wantsAnimationFrames)
+module Main exposing (Model, Msg(..), Screen(..), Session, init, keyDecoder, main, startCampaign, update, view, wantsAnimationFrames)
 
 import Angle
 import Browser
@@ -37,21 +37,33 @@ import Scene3d
 type alias Model =
     { campaign : Campaign
     , screen : Screen
-    , seed : Random.Seed
-    , clock : Clock
-    , selectedUnit : UnitKind
-    , hoveredTile : Maybe Tile
     , frameReadout : FrameReadout
     }
 
 
-{-| What the player is looking at: the list of levels, or a level being
-played. Only a level being played has a game, so nothing can tick, deploy
-or pause while the list is shown.
+{-| What the player is looking at.
+
+  - `ChoosingLevel seed`: the list of levels. `seed` is the random state the
+    next level chosen starts from.
+  - `Playing session`: a level being played. Everything that only makes
+    sense while playing lives in the session, so entering or leaving a
+    level builds a fresh one and nothing stale can carry over.
+
 -}
 type Screen
-    = ChoosingLevel
-    | Playing LevelInPlay
+    = ChoosingLevel Random.Seed
+    | Playing Session
+
+
+{-| A level being played: the game and its board, the clock that ticks it,
+the unit the deploy buttons send, and the tile under the mouse.
+-}
+type alias Session =
+    { play : LevelInPlay
+    , clock : Clock
+    , selectedUnit : UnitKind
+    , hoveredTile : Maybe Tile
+    }
 
 
 type Msg
@@ -84,12 +96,21 @@ the built-in one through `init`.
 startCampaign : List Level -> Random.Seed -> Model
 startCampaign levels seed =
     { campaign = Campaign.start levels
-    , screen = ChoosingLevel
-    , seed = seed
-    , clock = Clock.start
-    , selectedUnit = Footman
-    , hoveredTile = Nothing
+    , screen = ChoosingLevel seed
     , frameReadout = FrameReadout.hidden
+    }
+
+
+{-| A fresh session on a level: a new game from `seed`, a running clock,
+nothing hovered, and the level's first unit selected (a level always offers
+at least one, so the fallback is never used).
+-}
+startSession : Level -> Random.Seed -> Session
+startSession level seed =
+    { play = LevelInPlay.start level seed
+    , clock = Clock.start
+    , selectedUnit = Level.units level |> List.head |> Maybe.withDefault Footman
+    , hoveredTile = Nothing
     }
 
 
@@ -108,134 +129,129 @@ Recording a win twice changes nothing, so this can run after every message.
 recordVictory : Model -> Model
 recordVictory model =
     case model.screen of
-        Playing play ->
-            case Game.status (LevelInPlay.game play) of
+        Playing session ->
+            case Game.status (gameOf session) of
                 Over Victory ->
-                    { model | campaign = Campaign.recordWin (Game.level (LevelInPlay.game play)) model.campaign }
+                    { model | campaign = Campaign.recordWin (Game.level (gameOf session)) model.campaign }
 
                 _ ->
                     model
 
-        ChoosingLevel ->
+        ChoosingLevel _ ->
             model
 
 
 updateModel : Msg -> Model -> Model
 updateModel msg model =
+    case ( msg, model.screen ) of
+        ( ChooseLevel level, _ ) ->
+            -- From the list, or "Next level" after a victory. Either way the
+            -- new game continues from the current random state.
+            if Campaign.canPlay level model.campaign then
+                { model | screen = Playing (startSession level (seedNow model.screen)) }
+
+            else
+                model
+
+        ( ReturnToLevelSelect, Playing session ) ->
+            { model | screen = ChoosingLevel (Game.seed (gameOf session)) }
+
+        ( FrameElapsed deltaMs, Playing session ) ->
+            let
+                ( ticks, clock ) =
+                    Clock.advance deltaMs session.clock
+            in
+            { model
+                | screen = Playing (changeGame (Game.steps ticks) { session | clock = clock })
+                , frameReadout = FrameReadout.record deltaMs model.frameReadout
+            }
+
+        ( ToggleFrameTimeReadout, Playing _ ) ->
+            { model | frameReadout = FrameReadout.toggle model.frameReadout }
+
+        ( _, Playing session ) ->
+            { model | screen = Playing (updateSession msg session) }
+
+        ( _, ChoosingLevel _ ) ->
+            -- The list of levels has no game, board or readout: everything
+            -- but choosing a level is ignored here.
+            model
+
+
+{-| Messages that only change the level being played.
+-}
+updateSession : Msg -> Session -> Session
+updateSession msg session =
     case msg of
-        ChooseLevel level ->
-            case Campaign.standing level model.campaign of
-                Just Locked ->
-                    model
-
-                Just _ ->
-                    -- A fresh clock and hover: neither belongs to the new
-                    -- level. The level's first unit starts selected (a level
-                    -- always offers at least one).
-                    { model
-                        | screen = Playing (LevelInPlay.start level (seedNow model))
-                        , clock = Clock.start
-                        , hoveredTile = Nothing
-                        , selectedUnit = Level.units level |> List.head |> Maybe.withDefault model.selectedUnit
-                    }
-
-                Nothing ->
-                    model
-
-        ReturnToLevelSelect ->
-            { model | screen = ChoosingLevel, seed = seedNow model, clock = Clock.start, hoveredTile = Nothing }
-
         SelectUnitType kind ->
-            { model | selectedUnit = kind }
+            { session | selectedUnit = kind }
 
         DeployToLane lane ->
-            changeGame (Game.deploy model.selectedUnit lane) model
+            changeGame (Game.deploy session.selectedUnit lane) session
 
         StartAssault ->
-            changeGame Game.startAssault model
+            changeGame Game.startAssault session
 
         ResumeGame ->
-            whilePlaying (\_ -> { model | clock = Clock.resume model.clock }) model
+            { session | clock = Clock.resume session.clock }
 
         RestartGame ->
             -- A fresh clock too: a pause belongs to the assault it
             -- interrupted, not to the new game.
-            whilePlaying (\_ -> changeGame Game.restart { model | clock = Clock.start }) model
-
-        ToggleFrameTimeReadout ->
-            { model | frameReadout = FrameReadout.toggle model.frameReadout }
+            changeGame Game.restart { session | clock = Clock.start }
 
         PointAtTile tile ->
-            { model | hoveredTile = tile }
-
-        FrameElapsed deltaMs ->
-            let
-                recorded : Model
-                recorded =
-                    { model | frameReadout = FrameReadout.record deltaMs model.frameReadout }
-            in
-            whilePlaying
-                (\_ ->
-                    let
-                        ( ticks, clock ) =
-                            Clock.advance deltaMs model.clock
-                    in
-                    changeGame (Game.steps ticks) { recorded | clock = clock }
-                )
-                recorded
+            { session | hoveredTile = tile }
 
         TabVisibilityChanged Hidden ->
-            whilePlaying
-                (\game ->
-                    case Game.status game of
-                        Assault ->
-                            { model | clock = Clock.pause model.clock }
+            case Game.status (gameOf session) of
+                Assault ->
+                    { session | clock = Clock.pause session.clock }
 
-                        _ ->
-                            -- Nothing is moving while planning or after the
-                            -- end, so there is nothing to protect by pausing.
-                            model
-                )
-                model
+                _ ->
+                    -- Nothing is moving while planning or after the end, so
+                    -- there is nothing to protect by pausing.
+                    session
 
         TabVisibilityChanged Visible ->
-            model
+            session
+
+        -- Handled in `updateModel`, because they change more than the session.
+        ChooseLevel _ ->
+            session
+
+        ReturnToLevelSelect ->
+            session
+
+        FrameElapsed _ ->
+            session
+
+        ToggleFrameTimeReadout ->
+            session
 
 
-{-| Do something only while a level is being played; on the list of levels,
-return the model unchanged.
+gameOf : Session -> Game
+gameOf session =
+    LevelInPlay.game session.play
+
+
+changeGame : (Game -> Game) -> Session -> Session
+changeGame change session =
+    { session | play = LevelInPlay.mapGame change session.play }
+
+
+{-| The random state the next game starts from: the current game's while a
+level is being played (so "Next level" and replays roll differently), and
+the stored one on the list of levels.
 -}
-whilePlaying : (Game -> Model) -> Model -> Model
-whilePlaying action model =
-    case model.screen of
-        Playing play ->
-            action (LevelInPlay.game play)
+seedNow : Screen -> Random.Seed
+seedNow screen =
+    case screen of
+        Playing session ->
+            Game.seed (gameOf session)
 
-        ChoosingLevel ->
-            model
-
-
-changeGame : (Game -> Game) -> Model -> Model
-changeGame change model =
-    case model.screen of
-        Playing play ->
-            { model | screen = Playing (LevelInPlay.mapGame change play) }
-
-        ChoosingLevel ->
-            model
-
-
-{-| The random state the next game starts from: the current game's, if a
-level is being played, so leaving and choosing again rolls differently.
--}
-seedNow : Model -> Random.Seed
-seedNow model =
-    case model.screen of
-        Playing play ->
-            Game.seed (LevelInPlay.game play)
-
-        ChoosingLevel ->
-            model.seed
+        ChoosingLevel seed ->
+            seed
 
 
 
@@ -256,22 +272,19 @@ subscriptions model =
 
 
 {-| Animation frames drive the simulation and the frame-time readout. They are
-only needed while the assault runs or the readout is shown, and never while
-paused; otherwise the app doesn't redraw every frame.
+only needed while a level is being played, and there only while the assault
+runs or the readout is shown, and never while paused; otherwise the app
+doesn't redraw every frame. The list of levels never needs them.
 -}
 wantsAnimationFrames : Model -> Bool
 wantsAnimationFrames model =
-    let
-        assaultRunning : Bool
-        assaultRunning =
-            case model.screen of
-                Playing play ->
-                    Game.status (LevelInPlay.game play) == Assault
+    case model.screen of
+        Playing session ->
+            not (Clock.isPaused session.clock)
+                && (Game.status (gameOf session) == Assault || FrameReadout.isShown model.frameReadout)
 
-                ChoosingLevel ->
-                    False
-    in
-    not (Clock.isPaused model.clock) && (assaultRunning || FrameReadout.isShown model.frameReadout)
+        ChoosingLevel _ ->
+            False
 
 
 {-| Keyboard shortcuts: F toggles the frame-time readout. Other keys, F with
@@ -315,11 +328,11 @@ view model =
     Html.main_ [ Html.Attributes.class "layout" ]
         (Html.h1 [] [ Html.text "Forlorn Hope" ]
             :: (case model.screen of
-                    ChoosingLevel ->
+                    ChoosingLevel _ ->
                         [ viewLevelSelect model.campaign ]
 
-                    Playing play ->
-                        viewPlaying model play
+                    Playing session ->
+                        viewPlaying model session
                )
         )
 
@@ -356,30 +369,35 @@ viewLevelChoice ( level, standing ) =
         ]
 
 
-viewPlaying : Model -> LevelInPlay -> List (Html Msg)
-viewPlaying model play =
+viewPlaying : Model -> Session -> List (Html Msg)
+viewPlaying model session =
     let
         level : Level
         level =
-            Game.level (LevelInPlay.game play)
+            Game.level (gameOf session)
     in
-    [ viewHud model (LevelInPlay.game play)
+    [ viewHud model session
     , Html.div
         [ Html.Attributes.class "board"
         , Html.Events.on "mousemove" (Decode.map PointAtTile (tileUnderMouse level))
         , Html.Events.on "mouseleave" (Decode.succeed (PointAtTile Nothing))
         , Html.Events.on "click" (laneClick level)
         ]
-        [ scene model play ]
+        [ scene session ]
     ]
 
 
-viewHud : Model -> Game -> Html Msg
-viewHud model game =
+viewHud : Model -> Session -> Html Msg
+viewHud model session =
+    let
+        game : Game
+        game =
+            gameOf session
+    in
     Html.section [ Html.Attributes.class "hud" ]
         [ Html.h2 [] [ Html.text (Level.name (Game.level game)) ]
         , Html.p [ Html.Attributes.class "briefing" ] [ Html.text (Level.briefing (Game.level game)) ]
-        , Html.p [ Html.Attributes.class "status" ] [ Html.text (statusText model.clock game) ]
+        , Html.p [ Html.Attributes.class "status" ] [ Html.text (statusText session.clock game) ]
         , Html.div [ Html.Attributes.class "row" ]
             [ Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Budget: " ++ String.fromInt (Game.budget game)) ]
             , Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Keep HP: " ++ String.fromInt (Game.keepHp game)) ]
@@ -392,9 +410,9 @@ viewHud model game =
             ]
         , Html.div [ Html.Attributes.class "row" ]
             [ Html.div [ Html.Attributes.class "group" ]
-                (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton model.selectedUnit) (Level.units (Game.level game)))
+                (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton session.selectedUnit) (Level.units (Game.level game)))
             , Html.div [ Html.Attributes.class "group" ]
-                (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton model.selectedUnit game) (Level.lanes (Game.level game)))
+                (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton session.selectedUnit game) (Level.lanes (Game.level game)))
             ]
         , Html.div [ Html.Attributes.class "row" ]
             [ case Game.status game of
@@ -412,7 +430,7 @@ viewHud model game =
 
                 _ ->
                     Html.text ""
-            , if Clock.isPaused model.clock then
+            , if Clock.isPaused session.clock then
                 Html.button [ Html.Attributes.class "primary", Html.Events.onClick ResumeGame ] [ Html.text "Resume" ]
 
               else
@@ -529,12 +547,12 @@ laneClick level =
             )
 
 
-scene : Model -> LevelInPlay -> Html Msg
-scene model play =
+scene : Session -> Html Msg
+scene session =
     let
         game : Game
         game =
-            LevelInPlay.game play
+            gameOf session
     in
     Scene3d.sunny
         { upDirection = Direction3d.positiveZ
@@ -545,9 +563,9 @@ scene model play =
         , clipDepth = Length.meters 0.1
         , background = Scene3d.backgroundColor (Color.rgb255 29 31 36)
         , entities =
-            Render.Board.entity (LevelInPlay.board play)
+            Render.Board.entity (LevelInPlay.board session.play)
                 :: Render.Structures.entity (Game.level game)
-                :: Render.Board.hoverHighlight model.hoveredTile
+                :: Render.Board.hoverHighlight session.hoveredTile
                 :: battleEntities game
         }
 

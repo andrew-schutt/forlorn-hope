@@ -32,7 +32,7 @@ suite =
                         playing ramsOnly
                 in
                 Expect.all
-                    [ \_ -> model.selectedUnit |> Expect.equal Ram
+                    [ \_ -> sessionOf model |> Maybe.map .selectedUnit |> Expect.equal (Just Ram)
                     , \_ -> Main.view model |> Query.fromHtml |> Query.has [ Selector.text "Ram (cost 30)" ]
                     , \_ -> Main.view model |> Query.fromHtml |> Query.hasNot [ Selector.text "Footman (cost 10)" ]
                     ]
@@ -46,8 +46,7 @@ suite =
                     ( afterCappedTicks, _ ) =
                         assaultUnderWay |> stepsDirectly Clock.maxTicksPerFrame
                 in
-                gameOf afterFrame
-                    |> Expect.equal (gameOf afterCappedTicks)
+                expectSameGame afterFrame afterCappedTicks
         , Test.test "the F key (either case) means ToggleFrameTimeReadout; other keys mean nothing" <|
             \_ ->
                 [ "f", "F", "x", "Enter" ]
@@ -149,8 +148,8 @@ suite =
                     ( afterFrame, _ ) =
                         Main.update (FrameElapsed 100) restartedAndStarted
                 in
-                ( Clock.isPaused restartedAndStarted.clock, gameOf afterFrame == gameOf restartedAndStarted )
-                    |> Expect.equal ( False, False )
+                ( sessionOf restartedAndStarted |> Maybe.map (.clock >> Clock.isPaused), gameOf afterFrame == gameOf restartedAndStarted )
+                    |> Expect.equal ( Just False, False )
         , Test.test "while the tab is hidden, frames don't advance the game" <|
             \_ ->
                 let
@@ -160,8 +159,7 @@ suite =
                     ( afterFrame, _ ) =
                         Main.update (FrameElapsed 100) hidden
                 in
-                gameOf afterFrame
-                    |> Expect.equal (gameOf assaultUnderWay)
+                expectSameGame afterFrame assaultUnderWay
         ]
 
 
@@ -198,23 +196,46 @@ playing level =
         |> Tuple.first
 
 
-gameOf : Main.Model -> Maybe Game
-gameOf model =
+sessionOf : Main.Model -> Maybe Main.Session
+sessionOf model =
     case model.screen of
-        Playing play ->
-            Just (LevelInPlay.game play)
+        Playing session ->
+            Just session
 
-        ChoosingLevel ->
+        ChoosingLevel _ ->
             Nothing
+
+
+gameOf : Main.Model -> Maybe Game
+gameOf =
+    sessionOf >> Maybe.map (.play >> LevelInPlay.game)
+
+
+onList : Main.Model -> Bool
+onList model =
+    sessionOf model == Nothing
+
+
+{-| Both models are playing a level, with equal games. Fails if either is on
+the list of levels, so a comparison can't pass by finding no game at all.
+-}
+expectSameGame : Main.Model -> Main.Model -> Expect.Expectation
+expectSameGame actual expected =
+    case ( gameOf actual, gameOf expected ) of
+        ( Just actualGame, Just expectedGame ) ->
+            actualGame |> Expect.equal expectedGame
+
+        _ ->
+            Expect.fail "expected both models to be playing a level"
 
 
 withGame : (Game -> Game) -> Main.Model -> Main.Model
 withGame change model =
     case model.screen of
-        Playing play ->
-            { model | screen = Playing (LevelInPlay.mapGame change play) }
+        Playing session ->
+            { model | screen = Playing { session | play = LevelInPlay.mapGame change session.play } }
 
-        ChoosingLevel ->
+        ChoosingLevel _ ->
             model
 
 
@@ -255,8 +276,8 @@ choosingLevels =
     Test.describe "choosing levels"
         [ Test.test "the app starts on the list of levels, with no level being played" <|
             \_ ->
-                ( Main.init () |> Tuple.first |> .screen, campaign.screen )
-                    |> Expect.equal ( ChoosingLevel, ChoosingLevel )
+                ( Main.init () |> Tuple.first |> onList, onList campaign )
+                    |> Expect.equal ( True, True )
         , Test.test "the built-in campaign is every built-in level, in order" <|
             \_ ->
                 Main.init ()
@@ -274,13 +295,11 @@ choosingLevels =
         , Test.test "choosing a locked level does nothing" <|
             \_ ->
                 updates [ ChooseLevel second ] campaign
-                    |> .screen
-                    |> Expect.equal ChoosingLevel
+                    |> Expect.equal campaign
         , Test.test "choosing a level that isn't in the campaign does nothing" <|
             \_ ->
                 updates [ ChooseLevel ramsOnly ] campaign
-                    |> .screen
-                    |> Expect.equal ChoosingLevel
+                    |> Expect.equal campaign
         , Test.test "winning a level records it in the campaign, which opens the next level" <|
             \_ ->
                 updates [ ChooseLevel first ] campaign
@@ -300,8 +319,8 @@ choosingLevels =
         , Test.test "Back to levels mid-assault leaves the level, and a pause doesn't follow the player out" <|
             \_ ->
                 updates [ ChooseLevel first, DeployToLane north, StartAssault, TabVisibilityChanged Hidden, ReturnToLevelSelect ] campaign
-                    |> (\model -> ( model.screen, Clock.isPaused model.clock, Main.wantsAnimationFrames model ))
-                    |> Expect.equal ( ChoosingLevel, False, False )
+                    |> (\model -> ( onList model, Main.wantsAnimationFrames model ))
+                    |> Expect.equal ( True, False )
         , Test.test "the next level chosen continues from the last game's random state, so a replay rolls differently" <|
             \_ ->
                 let
@@ -322,8 +341,23 @@ choosingLevels =
         , Test.test "on the list of levels, frames don't start anything and aren't asked for" <|
             \_ ->
                 updates [ FrameElapsed 16 ] campaign
-                    |> (\model -> ( model.screen, Main.wantsAnimationFrames model ))
-                    |> Expect.equal ( ChoosingLevel, False )
+                    |> (\model -> ( onList model, Main.wantsAnimationFrames model ))
+                    |> Expect.equal ( True, False )
+        , Test.test "on the list of levels, F does nothing: there is no readout to show there" <|
+            \_ ->
+                updates [ ToggleFrameTimeReadout ] campaign
+                    |> (\model -> ( model == campaign, Main.wantsAnimationFrames model ))
+                    |> Expect.equal ( True, False )
+        , Test.test "leaving a level with the readout shown doesn't keep frames running on the list" <|
+            \_ ->
+                updates [ ChooseLevel first, ToggleFrameTimeReadout, ReturnToLevelSelect ] campaign
+                    |> Main.wantsAnimationFrames
+                    |> Expect.equal False
+        , Test.test "the readout stays switched on for the next level chosen" <|
+            \_ ->
+                updates [ ChooseLevel first, ToggleFrameTimeReadout, ReturnToLevelSelect, ChooseLevel first ] campaign
+                    |> Main.wantsAnimationFrames
+                    |> Expect.equal True
         , Test.test "playing messages on the list of levels change nothing" <|
             \_ ->
                 updates [ DeployToLane north, StartAssault, RestartGame, ResumeGame, TabVisibilityChanged Hidden ] campaign

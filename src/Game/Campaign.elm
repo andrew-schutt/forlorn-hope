@@ -1,11 +1,12 @@
-module Game.Campaign exposing (Campaign, Standing(..), levels, next, recordWin, standing, start)
+module Game.Campaign exposing (Campaign, Standing(..), canPlay, levels, next, recordWin, standing, start)
 
 {-| The campaign: levels played in order. The first level is open; winning a
 level opens the next one. Progress lives only as long as the page (the
 owner chose not to save it; see DECISIONS.md).
 
-Levels are told apart by equality, so a campaign's levels must all differ
-(the built-in ones have distinct names, which a test checks).
+Levels are told apart by equality. `start` keeps only the first copy of a
+level listed twice, so every level in a campaign can be told apart and the
+campaign can always be finished.
 
 -}
 
@@ -36,11 +37,26 @@ type Standing
     | Locked
 
 
-{-| A new campaign over these levels, with nothing won.
+{-| A new campaign over these levels, with nothing won. A level listed more
+than once is kept only where it first appears: a second copy could never be
+won (wins are matched to the first), and the campaign would stall there.
 -}
 start : List Level -> Campaign
 start given =
-    Campaign { levels = given, wonCount = 0 }
+    Campaign
+        { levels =
+            List.foldl
+                (\level kept ->
+                    if List.member level kept then
+                        kept
+
+                    else
+                        kept ++ [ level ]
+                )
+                []
+                given
+        , wonCount = 0
+        }
 
 
 {-| Every level in order, with its standing.
@@ -56,6 +72,25 @@ standing : Level -> Campaign -> Maybe Standing
 standing level (Campaign campaign) =
     indexOf level campaign.levels
         |> Maybe.map (\index -> standingAt index campaign.wonCount)
+
+
+{-| Whether the player may start this level: it is won or open, not locked,
+and it is in the campaign.
+-}
+canPlay : Level -> Campaign -> Bool
+canPlay level campaign =
+    case standing level campaign of
+        Just Won ->
+            True
+
+        Just Open ->
+            True
+
+        Just Locked ->
+            False
+
+        Nothing ->
+            False
 
 
 {-| The level after this one, if there is one.

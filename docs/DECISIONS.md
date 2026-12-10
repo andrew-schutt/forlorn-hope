@@ -125,6 +125,17 @@ here. All of them tighten; none removes, narrows or skips anything.
   Phase 1 review noted the model held the level twice (in the game and in
   the board meshes). `LevelInPlay` is opaque and builds both at once; its
   `mapGame` ignores any change that would put a game on another level.
+- **What belongs to a level lives in its `Session`** (Phase 2 review,
+  2.1). The clock, the selected unit and the hovered tile exist only while
+  a level is played, and the next level's seed only on the list. The first
+  version kept them all at the top of the model and reset them by hand,
+  which is how Phase 1's "a pause survives Restart" bug happened. Now the
+  screen union carries them, so leaving or entering a level can't forget a
+  reset. The frame-time readout stays at the top as a preference that
+  follows the player from level to level.
+- **F does nothing on the list of levels** (review 7.2). The list has no
+  readout, so toggling it there only kept animation frames running with
+  nothing to show.
 - **Victory is recorded after every message, not only after frames.**
   `update` checks for a won game once at the end. Recording a win twice
   changes nothing, so this needs no "just won" flag, and no future way of
