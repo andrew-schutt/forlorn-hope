@@ -17,7 +17,6 @@ module Game exposing
     , shotLifetimeTicks
     , spawnSpacing
     , startAssault
-    , startingBudget
     , steps
     , towerCooldownTicks
     , towerDamageMax
@@ -119,11 +118,6 @@ type alias Unit =
     }
 
 
-startingBudget : Int
-startingBudget =
-    200
-
-
 {-| How far the last unit on a lane must have walked before the next one
 waiting for that lane may enter.
 -}
@@ -170,7 +164,7 @@ maxShots =
 init : Level -> Random.Seed -> Game
 init level seed =
     { level = level
-    , budget = startingBudget
+    , budget = level.budget
     , seed = seed
     , phase = Planning []
     }

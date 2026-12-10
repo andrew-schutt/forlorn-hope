@@ -29,11 +29,11 @@ python3 - <<'PY'
 import re
 p = "src/Game.elm"
 s = open(p).read()
-s, n1 = re.subn(r"startingBudget =\n    \d+", "startingBudget =\n    5000", s)
 s, n2 = re.subn(r"Length\.meters 0\.75", "Length.meters 0.05", s)
 open(p, "w").write(s)
 p = "src/Game/Level.elm"
 s = open(p).read()
+s, n1 = re.subn(r"budget = \d+", "budget = 5000", s)
 s, n3 = re.subn(r"towers =\n        \[.*?\]", "towers =\n        []", s, flags=re.S)
 open(p, "w").write(s)
 if (n1, n2, n3) != (1, 1, 1):

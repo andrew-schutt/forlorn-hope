@@ -29,6 +29,7 @@ type alias Level =
     { lanes : List Lane
     , keep : Keep
     , keepHp : Int
+    , budget : Int
     , towers : List TowerSite
     }
 
@@ -72,6 +73,7 @@ level =
         ]
     , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
     , keepHp = 120
+    , budget = 200
     , towers =
         [ { tile = ( 3, 6 ) }
         , { tile = ( 3, 2 ) }

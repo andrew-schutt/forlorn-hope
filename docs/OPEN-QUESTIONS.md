@@ -28,7 +28,7 @@ entry says what was chosen for now and why.
 
 ## Player and units
 
-- **Budget: 200, paid when a unit is ordered.** There is no refund, income,
+- **Budget: 200 (set per level), paid when a unit is ordered.** There is no refund, income,
   or way to cancel an order.
 - **Two unit types**, with numbers picked by feel:
   | Unit | Cost | HP | Speed | Keep damage |

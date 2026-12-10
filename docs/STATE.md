@@ -110,7 +110,8 @@ type Outcome
   is advanced explicitly every time a number is drawn and stored back, so the
   same seed and the same inputs always give the same game.
 - `budget` is how much the player can still spend. Each deploy pays the
-  unit's cost up front. Starting budget: 200.
+  unit's cost up front. The starting budget comes from the level
+  (`level.budget`, 200 on today's level).
 - `Phase` is a three-case union (a TS discriminated union with three
   variants):
   - `Planning orders`: before the attack. `orders` are units paid for and

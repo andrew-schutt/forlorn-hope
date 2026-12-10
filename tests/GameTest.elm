@@ -31,15 +31,25 @@ deploying =
             \_ ->
                 newGame
                     |> Expect.all
-                        [ .budget >> Expect.equal Game.startingBudget
+                        [ .budget >> Expect.equal Level.level.budget
                         , .phase >> Expect.equal (Planning [])
                         ]
+        , Test.test "the starting budget comes from the level" <|
+            \_ ->
+                let
+                    level : Level
+                    level =
+                        Level.level
+                in
+                Game.init { level | budget = 55 } (Random.initialSeed 1)
+                    |> .budget
+                    |> Expect.equal 55
         , Test.test "deploying spends the unit's cost" <|
             \_ ->
                 newGame
                     |> Game.deploy Ram north
                     |> .budget
-                    |> Expect.equal (Game.startingBudget - (Unit.stats Ram).cost)
+                    |> Expect.equal (Level.level.budget - (Unit.stats Ram).cost)
         , Test.test "deploying while planning queues the order; nothing walks yet" <|
             \_ ->
                 newGame
@@ -222,7 +232,7 @@ invariants =
         , Test.fuzz actionsFuzzer "the budget bounds the army: never more units on the field than the starting budget buys" <|
             \actions ->
                 history actions
-                    |> List.all (\game -> List.length (units game) <= Game.startingBudget // cheapestCost)
+                    |> List.all (\game -> List.length (units game) <= Level.level.budget // cheapestCost)
                     |> Expect.equal True
         , Test.fuzz2 Fuzz.int actionsFuzzer "the simulation is deterministic: same seed and same actions, same state" <|
             \seed actions ->
