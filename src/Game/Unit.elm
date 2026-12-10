@@ -9,6 +9,7 @@ import Speed exposing (Speed)
 type UnitKind
     = Footman
     | Ram
+    | Scout
 
 
 {-| Every kind of unit in the game. Levels choose which of them to offer
@@ -19,11 +20,14 @@ type UnitKind
 -}
 all : List UnitKind
 all =
-    [ Footman, Ram ]
+    [ Footman, Ram, Scout ]
 
 
+{-| `description` is one line for the HUD saying what the unit is for.
+-}
 type alias Stats =
     { name : String
+    , description : String
     , cost : Int
     , maxHp : Int
     , speed : Speed
@@ -37,7 +41,10 @@ stats : UnitKind -> Stats
 stats kind =
     case kind of
         Footman ->
-            { name = "Footman", cost = 10, maxHp = 30, speed = Speed.metersPerSecond 1.6, keepDamage = 10, gateDamage = 2, attackCooldownTicks = 60 }
+            { name = "Footman", description = "Quick and cheap: the backbone of any assault.", cost = 10, maxHp = 30, speed = Speed.metersPerSecond 1.6, keepDamage = 10, gateDamage = 2, attackCooldownTicks = 60 }
 
         Ram ->
-            { name = "Ram", cost = 30, maxHp = 120, speed = Speed.metersPerSecond 0.8, keepDamage = 40, gateDamage = 30, attackCooldownTicks = 60 }
+            { name = "Ram", description = "Slow and tough. Breaks gates and hits the keep hard.", cost = 30, maxHp = 120, speed = Speed.metersPerSecond 0.8, keepDamage = 40, gateDamage = 30, attackCooldownTicks = 60 }
+
+        Scout ->
+            { name = "Scout", description = "Fast and fragile. Send scouts first to draw the towers' fire.", cost = 5, maxHp = 15, speed = Speed.metersPerSecond 2.4, keepDamage = 3, gateDamage = 1, attackCooldownTicks = 60 }

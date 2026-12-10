@@ -34,6 +34,9 @@ unitEntity unit =
                 Ram ->
                     ( 0.3, 0.4, ( 120, 78, 44 ) )
 
+                Scout ->
+                    ( 0.1, 0.32, ( 226, 186, 72 ) )
+
         -- Wounded units fade towards dark grey.
         health : Float
         health =

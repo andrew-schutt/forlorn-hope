@@ -141,6 +141,13 @@ hudFlows =
                     |> ProgramTest.clickButton "Ram (cost 30)"
                     |> ProgramTest.clickButton "Deploy to South lane"
                     |> ProgramTest.expectViewHas [ Selector.text "Budget: 170" ]
+        , Test.test "the HUD says what the selected unit does, and changes when another is picked" <|
+            \_ ->
+                start
+                    |> ProgramTest.ensureViewHas [ Selector.text (Game.Unit.stats Footman).description ]
+                    |> ProgramTest.clickButton "Ram (cost 30)"
+                    |> ProgramTest.ensureViewHasNot [ Selector.text (Game.Unit.stats Footman).description ]
+                    |> ProgramTest.expectViewHas [ Selector.text (Game.Unit.stats Ram).description ]
         , Test.test "the selected unit button is marked as pressed" <|
             \_ ->
                 start

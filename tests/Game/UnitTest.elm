@@ -1,0 +1,57 @@
+module Game.UnitTest exposing (suite)
+
+{-| Each unit kind has a role, and its numbers must fit it. These tests pin
+the relationships the roles depend on, not exact numbers, so the balance
+tool can still tune them.
+-}
+
+import Expect
+import Game.Unit as Unit exposing (UnitKind(..))
+import Speed
+import Test exposing (Test)
+
+
+suite : Test
+suite =
+    Test.describe "unit roles"
+        [ Test.describe "the scout is a cheap, fast, fragile decoy"
+            [ Test.test "it is cheaper than every other unit" <|
+                \_ ->
+                    others Scout
+                        |> List.filter (\kind -> (Unit.stats kind).cost <= (Unit.stats Scout).cost)
+                        |> Expect.equal []
+            , Test.test "it is faster than every other unit" <|
+                \_ ->
+                    others Scout
+                        |> List.filter (\kind -> metersPerSecond kind >= metersPerSecond Scout)
+                        |> Expect.equal []
+            , Test.test "it has less HP than every other unit" <|
+                \_ ->
+                    others Scout
+                        |> List.filter (\kind -> (Unit.stats kind).maxHp <= (Unit.stats Scout).maxHp)
+                        |> Expect.equal []
+            ]
+        , Test.test "every unit has a one-line description for the HUD" <|
+            \_ ->
+                Unit.all
+                    |> List.filter
+                        (\kind ->
+                            let
+                                description : String
+                                description =
+                                    (Unit.stats kind).description
+                            in
+                            String.isEmpty (String.trim description) || String.contains "\n" description
+                        )
+                    |> Expect.equal []
+        ]
+
+
+others : UnitKind -> List UnitKind
+others kind =
+    List.filter (\other -> other /= kind) Unit.all
+
+
+metersPerSecond : UnitKind -> Float
+metersPerSecond kind =
+    Speed.inMetersPerSecond (Unit.stats kind).speed

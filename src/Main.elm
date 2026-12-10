@@ -418,6 +418,7 @@ viewHud model session =
             , Html.div [ Html.Attributes.class "group" ]
                 (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton session.selectedUnit game) (Level.lanes (Game.level game)))
             ]
+        , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (Unit.stats session.selectedUnit).description ]
         , Html.div [ Html.Attributes.class "row" ]
             [ case Game.status game of
                 Planning ->

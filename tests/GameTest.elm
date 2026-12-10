@@ -341,9 +341,12 @@ endsIn expected campaign =
             False
 
 
+{-| The cheapest unit the level being played (`Level.level`) offers. Not the
+cheapest in the whole game: a unit the level doesn't offer can't be bought.
+-}
 cheapestCost : Int
 cheapestCost =
-    Unit.all |> List.map (Unit.stats >> .cost) |> List.minimum |> Maybe.withDefault 1
+    Level.units Level.level |> List.map (Unit.stats >> .cost) |> List.minimum |> Maybe.withDefault 1
 
 
 type Action

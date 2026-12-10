@@ -73,9 +73,11 @@ unit selected.
   milliseconds left over from the last frame, which are not yet a whole tick.
   `Paused` carries nothing, so a pause can't keep stale time around. In TS
   terms: `{ kind: "running", carriedMs: number } | { kind: "paused" }`.
-- `UnitKind` (in `Game.Unit`) is `Footman | Ram`, like `"footman" | "ram"`.
-  Its numbers come from `Unit.stats` (cost, HP, speed, keep damage, and
-  gate damage with the ticks between gate hits). Towers work the same
+- `UnitKind` (in `Game.Unit`) is `Footman | Ram | Scout`, like
+  `"footman" | "ram" | "scout"`. Its numbers come from `Unit.stats` (cost,
+  HP, speed, keep damage, and gate damage with the ticks between gate
+  hits), along with its name and a one-line `description` the HUD shows
+  under the unit buttons for the selected unit. Towers work the same
   way: `TowerKind` (in `Game.Tower`) is `Archer` for now, and
   `Tower.stats` gives its range, cooldown, damage range and `maxHp`.
 - `Tile` is `( column, row )`, like `[number, number]`.
@@ -109,7 +111,7 @@ lanes, units and keep HP from there, and the renderer draws it:
 | --- | --- | --- |
 | `ChooseLevel level` | a level's button on the list is clicked (locked levels' buttons are disabled), or "Next level: …" is clicked after a victory | If `Campaign.canPlay level`: a new `Session` on it (`Playing`), from the current random state (see above). A locked level, or one not in the campaign, does nothing |
 | `ReturnToLevelSelect` | "Back to levels" is clicked (always shown while playing) | Leaves the level, even mid-assault, with no confirmation, like Restart: `ChoosingLevel` with the game's random state. The session (clock, pause, hover, selection) is dropped with it |
-| `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)") is clicked. Only the units the level offers get a button | sets the session's `selectedUnit` |
+| `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)") is clicked. Only the units the level offers get a button | sets the session's `selectedUnit`; the HUD shows that unit's description |
 | `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane`. It pays and orders the unit if the level offers it, it's affordable, the lane is one of the level's, and the game isn't over. The buttons are disabled when `Game.canDeploy` is false |
 | `StartAssault` | "Start assault" is clicked (only shown while planning) | `Game.startAssault` |
 | `ResumeGame` | "Resume" is clicked (only shown while paused) | `Clock.resume`: running again, with nothing carried over |

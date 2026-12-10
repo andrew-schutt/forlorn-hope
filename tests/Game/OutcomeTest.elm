@@ -154,9 +154,12 @@ battle =
     Game.assaultUnderWay
 
 
+{-| The cheapest unit the quiet level offers. Defeat is judged by what the
+level offers, not by every unit in the game.
+-}
 cheapestCost : Int
 cheapestCost =
-    Unit.all |> List.map (Unit.stats >> .cost) |> List.minimum |> Maybe.withDefault 0
+    Level.units quiet |> List.map (Unit.stats >> .cost) |> List.minimum |> Maybe.withDefault 0
 
 
 footmanAt : Float -> UnitSetup
