@@ -22,11 +22,15 @@ Written in Elm, rendered with `ianmackenzie/elm-3d-scene` (pure Elm on WebGL).
 | Compile (optimized, rejects `Debug.*`) | `npm run check:make` |
 | Tests | `npm run check:test` (or `npx elm-test`) |
 | Lint | `npm run check:review` (or `npx elm-review`) |
-| Format check | `npm run check:format` (fix with `npx elm-format --yes src tests review/src`) |
+| Format check | `npm run check:format` (fix with `npx elm-format --yes src tests review/src review/tests`) |
+| Tests for the custom review rule | `npm run check:review-rules` |
+| Production build check | `npm run check:build` |
 
-`npm run check` is the definition of done for every step: compile with
+The definition of done for every step is the four checks: compile with
 `--optimize`, `elm-test`, `elm-review` with the pinned rule set, and
-`elm-format --validate`.
+`elm-format --validate`. `npm run check` runs those four and also, with the
+owner's approval after the Step 0 review, the tests for the custom review rule
+and a `vite build`, so a broken dev-server setup can't pass as done.
 
 ## Compiler version: Elm 0.19.3
 
@@ -71,3 +75,8 @@ the JavaScript side stays a one-line `Elm.Main.init` (see `main.js`).
   (or `npx elm-test install` for test dependencies).
 - The `elm-review` rule set in `review/src/ReviewConfig.elm` is frozen. Rules
   are not removed, narrowed, or suppressed without the owner's approval.
+- One project rule, `NoRenderingInGame` (`review/src/`), was added after the
+  Step 0 review with the owner's approval. It rejects any import of
+  `Scene3d`, `WebGL`, `Browser`, `Html`, `Render` or `Main` (or their
+  submodules) from `Game` / `Game.*`, so the pure simulation can't
+  accidentally depend on rendering.

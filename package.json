@@ -9,8 +9,10 @@
     "check:make": "elm make src/Main.elm --optimize --output=/dev/null",
     "check:test": "elm-test",
     "check:review": "elm-review",
-    "check:format": "elm-format --validate src tests review/src",
-    "check": "npm run check:make && npm run check:test && npm run check:review && npm run check:format"
+    "check:format": "elm-format --validate src tests review/src review/tests",
+    "check": "npm run check:make && npm run check:test && npm run check:review && npm run check:format && npm run check:review-rules && npm run check:build",
+    "check:review-rules": "cd review && elm-test",
+    "check:build": "vite build --logLevel warn"
   },
   "devDependencies": {
     "elm": "0.19.3-0",

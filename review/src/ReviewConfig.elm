@@ -15,6 +15,7 @@ import NoDebug.TodoOrToString
 import NoExposingEverything
 import NoImportingEverything
 import NoMissingTypeAnnotation
+import NoRenderingInGame
 import NoUnused.CustomTypeConstructorArgs
 import NoUnused.CustomTypeConstructors
 import NoUnused.Dependencies
@@ -50,4 +51,7 @@ config =
 
     -- jfmengels/elm-review-simplify
     , Simplify.rule Simplify.defaults
+
+    -- project-specific (added after Step 0 with the owner's approval)
+    , NoRenderingInGame.rule
     ]
