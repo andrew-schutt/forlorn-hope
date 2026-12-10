@@ -56,6 +56,9 @@ then prints the HUD text and the renderer, and saves a screenshot. Scenarios
 should start things and return quickly; a long wait inside the page stalls
 the protocol.
 
+Both scenarios start by choosing "Two Roads" on the list of levels and
+waiting one frame for the HUD to appear.
+
 - `scenarios/victory.js`: the known winning army (6 rams and 2 footmen on the
   South lane). After about 50 s the HUD shows "Victory!".
 - `scenarios/stress.js`: orders 200 units. Use it through `stress.sh`.

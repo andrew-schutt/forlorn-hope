@@ -139,12 +139,10 @@ type Problem
 -- THE LEVEL
 
 
-{-| Every level built into the game. Built-in levels are written with the
-`Level` constructor directly, not through `fromDefinition`, so a test checks
-that each one in this list would pass it. Add new built-in levels here.
-
-@test-helper: only tests use this so far.
-
+{-| Every level built into the game, in campaign order. Built-in levels are
+written with the `Level` constructor directly, not through `fromDefinition`,
+so a test checks that each one in this list would pass it. Add new built-in
+levels here.
 -}
 all : List Level
 all =

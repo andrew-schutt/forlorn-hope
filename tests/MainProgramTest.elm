@@ -8,14 +8,18 @@ import Game.Level as Level
 import Game.Unit exposing (UnitKind(..))
 import Html.Attributes
 import Json.Encode as Encode
-import Main exposing (Msg(..))
+import Length
+import LevelInPlay
+import Main exposing (Msg(..), Screen(..))
 import Point2d
 import Point3d
 import Point3d.Projection
 import ProgramTest exposing (ProgramTest)
 import Quantity
+import Random
 import Rectangle2d
 import Render.Camera
+import Support.Levels exposing (first, threeLevels)
 import Test exposing (Test)
 import Test.Html.Query as Query
 import Test.Html.Selector as Selector
@@ -34,8 +38,61 @@ suite =
                         , Selector.text "Budget: 200"
                         , Selector.class "board"
                         ]
+        , levelSelect
         , hudFlows
         , mouseOverBoard
+        ]
+
+
+levelSelect : Test
+levelSelect =
+    Test.describe "choosing a level"
+        [ Test.test "the app opens on the list of levels: the first can be chosen, later ones are locked" <|
+            \_ ->
+                onCampaign threeLevels identity
+                    |> Expect.all
+                        [ ProgramTest.expectViewHas [ Selector.text "Choose a level" ]
+                        , ProgramTest.expectViewHasNot [ Selector.class "board" ]
+                        , expectLevelButton "First" False
+                        , expectLevelButton "Second" True
+                        , expectLevelButton "Third" True
+                        ]
+        , Test.test "choosing a level shows its name, its budget and the board" <|
+            \_ ->
+                onCampaign threeLevels identity
+                    |> ProgramTest.clickButton "First"
+                    |> ProgramTest.expectViewHas [ Selector.tag "h2", Selector.text "First", Selector.text "Budget: 200", Selector.class "board" ]
+        , Test.test "Back to levels leaves the level and shows the list again" <|
+            \_ ->
+                onCampaign threeLevels identity
+                    |> ProgramTest.clickButton "First"
+                    |> ProgramTest.clickButton "Deploy to North lane"
+                    |> ProgramTest.clickButton "Back to levels"
+                    |> Expect.all
+                        [ ProgramTest.expectViewHas [ Selector.text "Choose a level" ]
+                        , ProgramTest.expectViewHasNot [ Selector.class "board" ]
+                        ]
+        , Test.test "after winning the open level, the list shows it won and the next one can be chosen" <|
+            \_ ->
+                onCampaign threeLevels (winLevel first)
+                    |> ProgramTest.clickButton "Back to levels"
+                    |> Expect.all
+                        [ expectLevelButton "Second" False
+                        , expectLevelButton "Third" True
+                        , ProgramTest.expectView
+                            (Query.find [ Selector.class "level", Selector.containing [ Selector.text "First" ] ]
+                                >> Query.has [ Selector.text "Won" ]
+                            )
+                        ]
+        , Test.test "after a victory, a button leads straight to the next level" <|
+            \_ ->
+                onCampaign threeLevels (winLevel first)
+                    |> ProgramTest.clickButton "Next level: Second"
+                    |> ProgramTest.expectViewHas [ Selector.tag "h2", Selector.text "Second", Selector.text "Budget: 200", Selector.text "Start assault" ]
+        , Test.test "the last level's victory offers no next level" <|
+            \_ ->
+                onCampaign [ first ] (winLevel first)
+                    |> ProgramTest.expectViewHasNot [ Selector.text "Next level" ]
         ]
 
 
@@ -81,7 +138,7 @@ hudFlows =
                         ]
         , Test.test "when the keep falls, the HUD announces victory and deploying is disabled" <|
             \_ ->
-                startWith (\model -> ( { model | game = endedIn Victory model.game }, Cmd.none ))
+                startWith (withGame (endedIn Victory))
                     |> Expect.all
                         [ ProgramTest.expectViewHas [ Selector.text "Victory! The keep has fallen.", Selector.text "Keep HP: 0" ]
                         , ProgramTest.expectView
@@ -91,7 +148,7 @@ hudFlows =
                         ]
         , Test.test "when the assault is spent, the HUD announces defeat" <|
             \_ ->
-                startWith (\model -> ( { model | game = endedIn Defeat model.game }, Cmd.none ))
+                startWith (withGame (endedIn Defeat))
                     |> ProgramTest.expectViewHas [ Selector.text "Defeat: the assault is spent and the keep still stands." ]
         , Test.test "Restart starts a new game: budget refilled, back to planning" <|
             \_ ->
@@ -102,7 +159,7 @@ hudFlows =
                     |> ProgramTest.expectViewHas [ Selector.text "Budget: 200", Selector.text "Start assault", Selector.text "0 ordered" ]
         , Test.test "Restart is offered after a defeat" <|
             \_ ->
-                startWith (\model -> ( { model | game = endedIn Defeat model.game }, Cmd.none ))
+                startWith (withGame (endedIn Defeat))
                     |> ProgramTest.clickButton "Restart"
                     |> ProgramTest.expectViewHas [ Selector.text "Budget: 200", Selector.text "Start assault" ]
         , Test.test "the frame-time readout is hidden at first and toggled by its button" <|
@@ -118,7 +175,7 @@ hudFlows =
                         ]
         , Test.test "hiding the tab during the assault pauses it and offers Resume, which unpauses it" <|
             \_ ->
-                startWith (Main.update StartAssault >> Tuple.first >> Main.update (TabVisibilityChanged Hidden))
+                startWith (Main.update StartAssault >> Tuple.first >> Main.update (TabVisibilityChanged Hidden) >> Tuple.first)
                     |> Expect.all
                         [ ProgramTest.expectViewHas [ Selector.text "Paused (the tab was hidden)." ]
                         , ProgramTest.clickButton "Resume"
@@ -165,19 +222,77 @@ type alias Program =
 
 start : Program
 start =
-    startWith (\model -> ( model, Cmd.none ))
+    startWith identity
 
 
-{-| Start the app after applying some update to its initial model.
+{-| Start the app already playing today's level, after applying some change
+to that model.
 -}
-startWith : (Main.Model -> ( Main.Model, Cmd Msg )) -> Program
+startWith : (Main.Model -> Main.Model) -> Program
 startWith prepare =
+    onCampaign [ Level.level ] (Main.update (ChooseLevel Level.level) >> Tuple.first >> prepare)
+
+
+{-| Start the app on a campaign of the given levels, after applying some
+change to its first model (the list of levels).
+-}
+onCampaign : List Level.Level -> (Main.Model -> Main.Model) -> Program
+onCampaign levels prepare =
     ProgramTest.createElement
-        { init = \flags -> Main.init flags |> Tuple.first |> prepare
+        { init = \_ -> ( Main.startCampaign levels (Random.initialSeed 2026) |> prepare, Cmd.none )
         , update = Main.update
         , view = Main.view
         }
         |> ProgramTest.start ()
+
+
+{-| Change the game being played, if a level is being played.
+-}
+withGame : (Game -> Game) -> Main.Model -> Main.Model
+withGame change model =
+    case model.screen of
+        Playing play ->
+            { model | screen = Playing (LevelInPlay.mapGame change play) }
+
+        ChoosingLevel ->
+            model
+
+
+{-| Choose a level and win it through the real update: a footman one
+centimeter from the keep takes its last hit point on the next frame.
+-}
+winLevel : Level.Level -> Main.Model -> Main.Model
+winLevel level =
+    Main.update (ChooseLevel level)
+        >> Tuple.first
+        >> withGame (nearlyWon level)
+        >> Main.update (FrameElapsed 50)
+        >> Tuple.first
+
+
+nearlyWon : Level.Level -> Game -> Game
+nearlyWon level game =
+    Game.assaultUnderWay
+        { level = level
+        , seed = Game.seed game
+        , budget = 0
+        , keepHp = 1
+        , units =
+            List.take 1 (Level.lanes level)
+                |> List.map (\lane -> { kind = Footman, lane = lane, progress = Level.laneLength lane |> Quantity.minus (Length.meters 0.01), hp = 1 })
+        , waiting = []
+        , shots = []
+        }
+
+
+{-| The button for a level on the list, and whether it is disabled.
+-}
+expectLevelButton : String -> Bool -> Program -> Expect.Expectation
+expectLevelButton name disabled =
+    ProgramTest.expectView
+        (Query.find [ Selector.tag "button", Selector.containing [ Selector.text name ] ]
+            >> Query.has [ Selector.disabled disabled ]
+        )
 
 
 {-| The same game, played to the given end by the real rules. Victory: a

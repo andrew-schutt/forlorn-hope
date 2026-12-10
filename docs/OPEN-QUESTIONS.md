@@ -33,6 +33,16 @@ entry says what was chosen for now and why.
   `devicePixelRatio` would need a flag passed from JS, and supersampling
   costs fill rate. Deferred until the slice works.
 
+## Campaign
+
+- **Progress is lost on reload.** The owner chose this for Phase 2; saving
+  it would need `localStorage` and so a port (hard rule 5).
+- **No score or stars.** A level is won or not.
+- **Levels are beaten in order.** Won levels can be replayed. There is no
+  way to skip a level or reset progress (other than reloading).
+- **Leaving a level ("Back to levels") has no confirmation**, like
+  Restart. Nothing is saved, so nothing is lost but the game in progress.
+
 ## Player and units
 
 - **Budget: 200 (set per level), paid when a unit is ordered.** There is no refund, income,
@@ -101,12 +111,6 @@ entry says what was chosen for now and why.
 - **No manual pause button**, no menus, no settings, no sound.
 
 ## Engineering items deferred from the final review
-
-- **The model holds the level twice** (Phase 1 review, 2.2): in `game` and
-  in `board`, the meshes built for it. Only `Main.newGameOn` sets them, and
-  it sets both, so they always match today; a test checks it with a level
-  on a different board size. When Phase 2 adds choosing a level, bundle the
-  two into one opaque value that can only be replaced together.
 
 - **The keep and the towers are about 20 separate draw calls.** elm-3d-scene
   reuses one shared mesh per primitive, so it's cheap. The worst case is

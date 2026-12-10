@@ -10,19 +10,47 @@ discriminated union. A `type alias` of a record is a plain object type.
 
 ```elm
 type alias Model =
-    { game : Game                  -- the simulation (see below)
-    , board : Render.Board.Meshes  -- the board meshes of the game's level
+    { campaign : Campaign          -- which levels are won, open or locked
+    , screen : Screen              -- the list of levels, or a level being played
+    , seed : Random.Seed           -- where the next chosen level's random rolls start
     , clock : Clock                -- turns frame times into simulation ticks
     , selectedUnit : UnitKind      -- which unit the deploy buttons/clicks send
     , hoveredTile : Maybe Tile     -- tile under the mouse, if any
     , frameReadout : FrameReadout  -- the HUD's frame-time readout
     }
+
+type Screen
+    = ChoosingLevel                -- the list of levels
+    | Playing LevelInPlay          -- a game, and the board meshes built for its level
 ```
 
-Initial state: `Main.newGameOn Level.level (Random.initialSeed 2026)`. That
-is a new game on the level, the level's board meshes, a running clock with
-nothing carried over, the level's first unit selected (`Footman` on
-today's level), nothing hovered, and the frame-time readout hidden.
+In TS terms, `screen` is `{ kind: "choosingLevel" } | { kind: "playing", play: LevelInPlay }`.
+Only `Playing` has a game, so nothing can tick, deploy or pause while the
+list of levels is shown.
+
+Initial state: `Main.startCampaign Level.all (Random.initialSeed 2026)`.
+That is a new campaign over every built-in level with nothing won, the list
+of levels on screen, a running clock, `Footman` selected, nothing hovered,
+and the frame-time readout hidden. (`startCampaign` is also how tests start
+campaigns of their own levels.)
+
+- `Campaign` (in `Game.Campaign`) is opaque. Inside, it is the levels in
+  order and **how many have been won**. Levels must be beaten in order, so
+  the won levels are always the first N, and storing just N means "level 3
+  won while level 2 is locked" can't be represented. `Campaign.levels`
+  gives each level with its `Standing`: `Won` (can be replayed), `Open`
+  (the next to beat) or `Locked`. `Campaign.recordWin level` only changes
+  anything when `level` is the open one. Progress is lost on reload (the
+  owner's choice; saving it would need a port).
+- `LevelInPlay` (in `src/LevelInPlay.elm`) is opaque: a `Game` and the
+  board meshes built for its level. It can only be made by
+  `LevelInPlay.start level seed`, which builds both, and its game can only
+  be changed with `LevelInPlay.mapGame`, which ignores a change that would
+  leave a game on another level. So the board drawn is always the level
+  being played.
+- `seed`: when a level is chosen, its game starts from this. Leaving a
+  level stores the game's current random state here, so playing again
+  rolls differently but is still deterministic.
 
 - `Clock` (in `Game.Clock`) is `Running Float | Paused`. `Running` carries the
   milliseconds left over from the last frame, which are not yet a whole tick.
@@ -41,22 +69,23 @@ today's level), nothing hovered, and the frame-time readout hidden.
   so a hidden readout can't hold stale samples. It is plain HUD text:
   average, fps, and worst of the recorded frames.
 
-The level lives inside `game` (`Game.level model.game`). `Main` reads lanes
-and keep HP from there, and the renderer draws it:
+While playing, the level lives inside the game (`Game.level`). `Main` reads
+lanes, units and keep HP from there, and the renderer draws it:
 
-- `board` holds the merged tile meshes for the level. Building meshes is
-  expensive, so they are built once, by `newGameOn`, and kept in the model,
-  never rebuilt in `view` (elm-3d-scene's advice). `newGameOn` sets `game`
-  and `board` together, so the board drawn is always the level being
-  played; a test checks this on a level that isn't the default.
+- The `LevelInPlay`'s board holds the merged tile meshes for the level.
+  Building meshes is expensive, so they are built once, when the level is
+  chosen, never in `view` (elm-3d-scene's advice). A test checks that the
+  board is built for the chosen level, using a level that isn't the default.
 - The keep and towers (`Render.Structures`) are drawn straight from
-  `Game.level model.game` each frame. They use elm-3d-scene's shared
+  the game's level each frame. They use elm-3d-scene's shared
   primitives, which cost nothing to build.
 
 ## `Main.Msg`: what can happen
 
 | Message | Sent when | What `update` does |
 | --- | --- | --- |
+| `ChooseLevel level` | a level's button on the list is clicked (locked levels' buttons are disabled), or "Next level: …" is clicked after a victory | If the level is won or open: starts a game on it from `seed` (`Playing`), with a fresh clock, nothing hovered, and the level's first unit selected. A locked level, or one not in the campaign, does nothing |
+| `ReturnToLevelSelect` | "Back to levels" is clicked (always shown while playing) | Leaves the level, even mid-assault, with no confirmation, like Restart. Stores the game's random state in `seed`, and resets the clock and hover |
 | `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)") is clicked. Only the units the level offers get a button | sets `selectedUnit` |
 | `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane`. It pays and orders the unit if the level offers it, it's affordable and the game isn't over. The buttons are disabled when `Game.canDeploy` is false |
 | `StartAssault` | "Start assault" is clicked (only shown while planning) | `Game.startAssault` |
@@ -65,7 +94,17 @@ and keep HP from there, and the renderer draws it:
 | `ToggleFrameTimeReadout` | the F key is pressed, or the "Show/Hide frame time (F)" button is clicked | `FrameReadout.toggle` |
 | `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`) | sets `hoveredTile` |
 | `FrameElapsed ms` | every browser animation frame, while subscribed (see below) | `Clock.advance` decides how many fixed ticks to run (0–5), and `Game.steps n` runs them. The raw delta is also recorded in the readout (if shown) |
-| `TabVisibilityChanged v` | the tab is hidden or shown | `Hidden` pauses the clock **only during the assault**. While planning or after the end, nothing moves, so it does nothing. `Visible` never does anything: the player resumes with the button |
+| `TabVisibilityChanged v` | the tab is hidden or shown | `Hidden` pauses the clock **only during the assault** of a level being played. While planning or after the end, nothing moves, so it does nothing. `Visible` never does anything: the player resumes with the button |
+
+On the list of levels, every message about the game (deploying, starting,
+restarting, resuming, ticks, pausing) changes nothing. Frames still feed the
+frame-time readout if it is shown, but the readout's button is only on the
+HUD, so it can only be shown by pressing F.
+
+**Winning a level.** After every message, if the level being played is
+won, `update` records the win in the campaign (`Campaign.recordWin`).
+Recording a win twice changes nothing, so this is safe to repeat. Losing
+records nothing.
 
 **Board clicks.** A click on a lane tile becomes `DeployToLane lane`, using
 `Level.laneAt (Game.level model.game)`. A click anywhere else produces **no message
@@ -91,8 +130,8 @@ auto-repeat from a held key, produce nothing.
 - key presses.
 
 Animation frames are subscribed to only when `Main.wantsAnimationFrames` is
-true: the clock is not paused, and either the assault is running or the
-readout is shown. So while planning, after the game ends, or while paused,
+true: the clock is not paused, and either a level's assault is running or
+the readout is shown. So while planning, after the game ends, or while paused,
 the app does no per-frame work and doesn't redraw the 3D scene every frame.
 
 No commands (side effects) are ever produced.
@@ -270,8 +309,8 @@ Each broken rule is reported as a `Problem`, naming the lane or tile, for
 example `TowerOnLane ( 4, 7 )` or `LaneDoesNotReachKeep "North"`. `Level.describeProblem` turns one into a sentence, such as "A tower
 at (4, 7) stands on a lane."
 
-`Level.level` is today's only level, and `Level.all` lists every built-in
-level. Built-in levels are written with the private constructor directly,
+`Level.level` is "Two Roads", the first level, and `Level.all` lists every
+built-in level in campaign order. Built-in levels are written with the private constructor directly,
 not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.
 

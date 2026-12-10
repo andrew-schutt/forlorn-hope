@@ -3,14 +3,18 @@ module MainTest exposing (suite)
 import Browser.Events exposing (Visibility(..))
 import Expect
 import FrameReadout
-import Game
+import Game exposing (Game)
+import Game.Campaign as Campaign exposing (Standing(..))
 import Game.Clock as Clock
 import Game.Level as Level
 import Game.Unit exposing (UnitKind(..))
 import Json.Decode as Decode
-import Main exposing (Msg(..))
+import Length
+import LevelInPlay
+import Main exposing (Msg(..), Screen(..))
+import Quantity
 import Random
-import Render.Board
+import Support.Levels exposing (first, second, threeLevels)
 import Test exposing (Test)
 import Test.Html.Query as Query
 import Test.Html.Selector as Selector
@@ -19,21 +23,13 @@ import Test.Html.Selector as Selector
 suite : Test
 suite =
     Test.describe "Main.update wiring of the game loop"
-        [ Test.test "a new game on a level draws that level's board, not the default one" <|
-            \_ ->
-                let
-                    model : Main.Model
-                    model =
-                        Main.newGameOn otherLevel (Random.initialSeed 4)
-                in
-                ( ( Game.level model.game, Render.Board.builtFor model.board ), Level.size otherLevel )
-                    |> Expect.equal ( ( otherLevel, otherLevel ), { columns = 17, rows = 11 } )
+        [ choosingLevels
         , Test.test "on a level that offers only rams, the ram starts selected and is the only unit button" <|
             \_ ->
                 let
                     model : Main.Model
                     model =
-                        Main.newGameOn ramsOnly (Random.initialSeed 4)
+                        playing ramsOnly
                 in
                 Expect.all
                     [ \_ -> model.selectedUnit |> Expect.equal Ram
@@ -50,8 +46,8 @@ suite =
                     ( afterCappedTicks, _ ) =
                         assaultUnderWay |> stepsDirectly Clock.maxTicksPerFrame
                 in
-                afterFrame.game
-                    |> Expect.equal afterCappedTicks.game
+                gameOf afterFrame
+                    |> Expect.equal (gameOf afterCappedTicks)
         , Test.test "the F key (either case) means ToggleFrameTimeReadout; other keys mean nothing" <|
             \_ ->
                 [ "f", "F", "x", "Enter" ]
@@ -132,7 +128,7 @@ suite =
                                 }
                                 |> Game.steps 1
                     in
-                    ( Game.status ended, Main.wantsAnimationFrames { assaultUnderWay | game = ended } )
+                    ( Game.status ended, Main.wantsAnimationFrames (withGame (always ended) assaultUnderWay) )
                         |> Expect.equal ( Game.Over Game.Defeat, False )
             ]
         , Test.test "hiding the tab while planning does not pause (nothing is moving)" <|
@@ -153,7 +149,7 @@ suite =
                     ( afterFrame, _ ) =
                         Main.update (FrameElapsed 100) restartedAndStarted
                 in
-                ( Clock.isPaused restartedAndStarted.clock, afterFrame.game == restartedAndStarted.game )
+                ( Clock.isPaused restartedAndStarted.clock, gameOf afterFrame == gameOf restartedAndStarted )
                     |> Expect.equal ( False, False )
         , Test.test "while the tab is hidden, frames don't advance the game" <|
             \_ ->
@@ -164,24 +160,9 @@ suite =
                     ( afterFrame, _ ) =
                         Main.update (FrameElapsed 100) hidden
                 in
-                afterFrame.game
-                    |> Expect.equal assaultUnderWay.game
+                gameOf afterFrame
+                    |> Expect.equal (gameOf assaultUnderWay)
         ]
-
-
-{-| The default level on a bigger board (17 x 11), so its board meshes
-differ from the default level's. If the definition were ever rejected, this
-falls back to the default level and the test below fails.
--}
-otherLevel : Level.Level
-otherLevel =
-    let
-        base : Level.Definition
-        base =
-            Level.definition Level.level
-    in
-    Level.fromDefinition { base | size = { columns = 17, rows = 11 } }
-        |> Result.withDefault Level.level
 
 
 {-| The default level offering only rams. If the definition were ever
@@ -205,7 +186,149 @@ north =
 
 initial : Main.Model
 initial =
-    Main.init () |> Tuple.first
+    playing Level.level
+
+
+{-| The app on a one-level campaign, with that level chosen.
+-}
+playing : Level.Level -> Main.Model
+playing level =
+    Main.startCampaign [ level ] (Random.initialSeed 2026)
+        |> Main.update (ChooseLevel level)
+        |> Tuple.first
+
+
+gameOf : Main.Model -> Maybe Game
+gameOf model =
+    case model.screen of
+        Playing play ->
+            Just (LevelInPlay.game play)
+
+        ChoosingLevel ->
+            Nothing
+
+
+withGame : (Game -> Game) -> Main.Model -> Main.Model
+withGame change model =
+    case model.screen of
+        Playing play ->
+            { model | screen = Playing (LevelInPlay.mapGame change play) }
+
+        ChoosingLevel ->
+            model
+
+
+updates : List Msg -> Main.Model -> Main.Model
+updates msgs model =
+    List.foldl (\msg current -> Main.update msg current |> Tuple.first) model msgs
+
+
+{-| A footman one centimeter from the keep, which has 1 HP left: the next
+frame wins the level.
+-}
+nearlyWon : Level.Level -> Game -> Game
+nearlyWon level game =
+    Game.assaultUnderWay
+        { level = level
+        , seed = Game.seed game
+        , budget = 0
+        , keepHp = 1
+        , units =
+            List.take 1 (Level.lanes level)
+                |> List.map (\lane -> { kind = Footman, lane = lane, progress = Level.laneLength lane |> Quantity.minus (Length.meters 0.01), hp = 1 })
+        , waiting = []
+        , shots = []
+        }
+
+
+choosingLevels : Test
+choosingLevels =
+    let
+        campaign : Main.Model
+        campaign =
+            Main.startCampaign threeLevels (Random.initialSeed 2026)
+
+        standings : Main.Model -> List Standing
+        standings model =
+            Campaign.levels model.campaign |> List.map Tuple.second
+    in
+    Test.describe "choosing levels"
+        [ Test.test "the app starts on the list of levels, with no level being played" <|
+            \_ ->
+                ( Main.init () |> Tuple.first |> .screen, campaign.screen )
+                    |> Expect.equal ( ChoosingLevel, ChoosingLevel )
+        , Test.test "the built-in campaign is every built-in level, in order" <|
+            \_ ->
+                Main.init ()
+                    |> Tuple.first
+                    |> .campaign
+                    |> Campaign.levels
+                    |> List.map Tuple.first
+                    |> Expect.equal Level.all
+        , Test.test "choosing the open level starts a game on it" <|
+            \_ ->
+                updates [ ChooseLevel first ] campaign
+                    |> gameOf
+                    |> Maybe.map (\game -> ( Game.level game, Game.status game ))
+                    |> Expect.equal (Just ( first, Game.Planning ))
+        , Test.test "choosing a locked level does nothing" <|
+            \_ ->
+                updates [ ChooseLevel second ] campaign
+                    |> .screen
+                    |> Expect.equal ChoosingLevel
+        , Test.test "choosing a level that isn't in the campaign does nothing" <|
+            \_ ->
+                updates [ ChooseLevel ramsOnly ] campaign
+                    |> .screen
+                    |> Expect.equal ChoosingLevel
+        , Test.test "winning a level records it in the campaign, which opens the next level" <|
+            \_ ->
+                updates [ ChooseLevel first ] campaign
+                    |> withGame (nearlyWon first)
+                    |> updates [ FrameElapsed 50 ]
+                    |> standings
+                    |> Expect.equal [ Won, Open, Locked ]
+        , Test.test "losing a level records nothing" <|
+            \_ ->
+                updates [ ChooseLevel first ] campaign
+                    |> withGame (\game -> Game.assaultUnderWay { level = first, seed = Game.seed game, budget = 0, keepHp = 40, units = [], waiting = [], shots = [] })
+                    |> updates [ FrameElapsed 50 ]
+                    |> Expect.all
+                        [ gameOf >> Maybe.map Game.status >> Expect.equal (Just (Game.Over Game.Defeat))
+                        , standings >> Expect.equal [ Open, Locked, Locked ]
+                        ]
+        , Test.test "Back to levels mid-assault leaves the level, and a pause doesn't follow the player out" <|
+            \_ ->
+                updates [ ChooseLevel first, DeployToLane north, StartAssault, TabVisibilityChanged Hidden, ReturnToLevelSelect ] campaign
+                    |> (\model -> ( model.screen, Clock.isPaused model.clock, Main.wantsAnimationFrames model ))
+                    |> Expect.equal ( ChoosingLevel, False, False )
+        , Test.test "the next level chosen continues from the last game's random state, so a replay rolls differently" <|
+            \_ ->
+                let
+                    beforeLeaving : Main.Model
+                    beforeLeaving =
+                        updates ([ ChooseLevel first, DeployToLane north, StartAssault ] ++ List.repeat 60 (FrameElapsed 16)) campaign
+
+                    seedWhenLeaving : Maybe Random.Seed
+                    seedWhenLeaving =
+                        gameOf beforeLeaving |> Maybe.map Game.seed
+
+                    chosenAgain : Main.Model
+                    chosenAgain =
+                        updates [ ReturnToLevelSelect, ChooseLevel first ] beforeLeaving
+                in
+                ( seedWhenLeaving /= Just (Random.initialSeed 2026), gameOf chosenAgain |> Maybe.map Game.seed )
+                    |> Expect.equal ( True, seedWhenLeaving )
+        , Test.test "on the list of levels, frames don't start anything and aren't asked for" <|
+            \_ ->
+                updates [ FrameElapsed 16 ] campaign
+                    |> (\model -> ( model.screen, Main.wantsAnimationFrames model ))
+                    |> Expect.equal ( ChoosingLevel, False )
+        , Test.test "playing messages on the list of levels change nothing" <|
+            \_ ->
+                updates [ DeployToLane north, StartAssault, RestartGame, ResumeGame, TabVisibilityChanged Hidden ] campaign
+                    |> Expect.equal campaign
+        ]
 
 
 assaultUnderWay : Main.Model
@@ -217,4 +340,4 @@ assaultUnderWay =
 
 stepsDirectly : Int -> Main.Model -> ( Main.Model, Cmd Msg )
 stepsDirectly n model =
-    ( { model | game = Game.steps n model.game }, Cmd.none )
+    ( withGame (Game.steps n) model, Cmd.none )

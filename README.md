@@ -64,7 +64,8 @@ the JavaScript side stays a one-line `Elm.Main.init` (see `main.js`).
 
 - `src/Game.elm`, `src/Game/*` — the pure, deterministic simulation:
   `Game` (phases, units, towers, the keep, the tick), `Game.Clock` (fixed
-  timestep), `Game.Level` (the level data and lane paths), `Game.Board`
+  timestep), `Game.Level` (the level data and lane paths),
+  `Game.Campaign` (which levels are won, open or locked), `Game.Board`
   (tiles), `Game.Unit` and `Game.Tower` (unit and tower stats),
   `Game.World` (the world coordinate
   type). The `NoRenderingInGame` review rule keeps these modules free of
@@ -72,12 +73,14 @@ the JavaScript side stays a one-line `Elm.Main.init` (see `main.js`).
 - `src/Render/*` — turns game state into 3D entities (`Board`, `Structures`,
   `Units`, `Shots`), sets up the camera (`Camera`), and maps the mouse to
   tiles (`Picking`).
+- `src/LevelInPlay.elm` — the game being played together with the board
+  meshes built for its level, so the two always match.
 - `src/FrameReadout.elm` — the HUD's frame-time readout.
 - `src/Main.elm` — wires it together: model, messages, HUD, subscriptions.
 - `tests/` — `elm-test` unit and fuzz tests, plus `elm-program-test` tests
   that drive `Main` through its HUD and mouse events. `tests/Support/` holds
   helpers shared by tests and the balance report (`Siege` plays whole
-  games).
+  games; `Levels` makes small test campaigns).
 - `review/` — the pinned `elm-review` configuration, plus the project rule
   and its tests.
 - `docs/ROADMAP.md` — the phased plan for what to build next.

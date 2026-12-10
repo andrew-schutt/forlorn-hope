@@ -221,10 +221,8 @@ budget (Game game) =
     game.budget
 
 
-{-| The simulation's current random state.
-
-@test-helper: only tests use this so far.
-
+{-| The simulation's current random state. The next level chosen starts
+from it, so playing again rolls differently.
 -}
 seed : Game -> Random.Seed
 seed (Game game) =

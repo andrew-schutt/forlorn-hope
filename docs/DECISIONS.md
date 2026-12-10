@@ -90,8 +90,8 @@ here. All of them tighten; none removes, narrows or skips anything.
   Without the 10% pull-back, a keep or tower on a near corner of a 15 × 9
   board stuck out of the canvas (found by the Phase 1 review's suggested
   test). Checked by eye in the browser.
-- **Board meshes live in the model,** built by `Main.newGameOn` when a
-  level starts, instead of being top-level constants. Top-level constants
+- **Board meshes live in the model,** built when a level starts (since
+  Phase 2, by `LevelInPlay.start`), instead of being top-level constants. Top-level constants
   could only ever draw one fixed level. They're still built once per level,
   never in `view`.
 - **Animation frames are subscribed to only when needed** (assault running,
@@ -117,6 +117,21 @@ here. All of them tighten; none removes, narrows or skips anything.
   cheapest unit the level offers, not the cheapest in the game. Otherwise a
   rams-only level with 20 gold left would wait forever for a footman the
   player can't buy.
+- **The campaign stores how many levels are won, not which.** Levels are
+  won in order, so the won ones are always the first N. Storing N makes
+  "a later level won while an earlier one is locked" impossible to
+  represent, instead of something to test against.
+- **A game and its board meshes travel together as `LevelInPlay`.** The
+  Phase 1 review noted the model held the level twice (in the game and in
+  the board meshes). `LevelInPlay` is opaque and builds both at once; its
+  `mapGame` ignores any change that would put a game on another level.
+- **Victory is recorded after every message, not only after frames.**
+  `update` checks for a won game once at the end. Recording a win twice
+  changes nothing, so this needs no "just won" flag, and no future way of
+  winning can forget to record it.
+- **Leaving a level carries its random state forward.** The next level
+  chosen starts from where the last game's rolls stopped, the same rule as
+  Restart, so every game is still deterministic from seed 2026.
 
 ## Simulation numbers
 
