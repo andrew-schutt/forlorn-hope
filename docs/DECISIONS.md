@@ -259,5 +259,7 @@ These come from running the real game, with the scripts in `tools/`.
 - **Performance:** 200 units on the field held 60 fps (16.7 ms average, 18 ms
   worst) on an Apple M4 GPU in headless Chrome, and 47 fps with software
   rendering (`tools/browser/stress.sh`). The GPU figure was rechecked on
-  2026-12-10 with the same result.
+  2026-12-10 with the same result, and again after Phase 3 added gate and
+  rubble meshes: 16.7 ms average, 19 ms worst. (The stress level has no
+  gates; each gate is three more blocks, so even a few would not matter.)
 - **A full game can be won through the UI** (`tools/browser/scenarios/victory.js`).
