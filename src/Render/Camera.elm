@@ -1,4 +1,4 @@
-module Render.Camera exposing (camera, viewportHeight, viewportWidth)
+module Render.Camera exposing (camera, viewport, viewportHeight, viewportWidth)
 
 {-| The fixed camera and canvas size.
 
@@ -17,6 +17,7 @@ import Length exposing (Meters)
 import Pixels exposing (Pixels)
 import Point3d
 import Quantity exposing (Quantity)
+import Render.Picking as Picking
 
 
 viewportWidth : Quantity Int Pixels
@@ -27,6 +28,16 @@ viewportWidth =
 viewportHeight : Quantity Int Pixels
 viewportHeight =
     Pixels.int 600
+
+
+{-| The same size as `Picking.Viewport`. This is the single source of the
+canvas size: the CSS does not set it.
+-}
+viewport : Picking.Viewport
+viewport =
+    { width = Quantity.toFloatQuantity viewportWidth
+    , height = Quantity.toFloatQuantity viewportHeight
+    }
 
 
 {-| Looks north at the middle of the board from the south, tilted down, so the

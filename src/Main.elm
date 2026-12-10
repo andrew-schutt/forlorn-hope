@@ -11,7 +11,6 @@ import Html.Events
 import Json.Decode as Decode exposing (Decoder)
 import Length
 import Point2d
-import Quantity
 import Render.Board
 import Render.Camera
 import Render.Picking as Picking
@@ -59,16 +58,9 @@ canvas (it fills this wrapper exactly).
 tileUnderMouse : Decoder (Maybe Tile)
 tileUnderMouse =
     Decode.map2
-        (\x y -> Picking.tileAt Render.Camera.camera viewport (Point2d.pixels x y))
+        (\x y -> Picking.tileAt Render.Camera.camera Render.Camera.viewport (Point2d.pixels x y))
         (Decode.field "offsetX" Decode.float)
         (Decode.field "offsetY" Decode.float)
-
-
-viewport : Picking.Viewport
-viewport =
-    { width = Quantity.toFloatQuantity Render.Camera.viewportWidth
-    , height = Quantity.toFloatQuantity Render.Camera.viewportHeight
-    }
 
 
 scene : Model -> Html Msg

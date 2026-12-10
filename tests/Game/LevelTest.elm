@@ -22,7 +22,7 @@ suite =
             \lane ->
                 case List.reverse (Level.laneTiles lane) of
                     last :: _ ->
-                        List.any (isNeighbor last) Level.level.keep
+                        List.any (isNeighbor last) Level.keepTiles
                             |> Expect.equal True
 
                     [] ->
@@ -64,11 +64,29 @@ suite =
                 let
                     blocked : List Tile
                     blocked =
-                        Level.level.keep ++ List.concatMap Level.laneTiles Level.level.lanes
+                        Level.keepTiles ++ List.concatMap Level.laneTiles Level.level.lanes
                 in
                 Level.level.towers
                     |> List.filter (\tower -> not (isOnBoard tower.tile) || List.member tower.tile blocked)
                     |> Expect.equal []
+        , Test.test "every lane leg is at least one tile long" <|
+            \_ ->
+                Level.level.lanes
+                    |> List.concatMap .legs
+                    |> List.filter (\( _, count ) -> count < 1)
+                    |> Expect.equal []
+        , Test.test "the keep is a non-empty rectangle on the board" <|
+            \_ ->
+                ( List.isEmpty Level.keepTiles, List.all isOnBoard Level.keepTiles )
+                    |> Expect.equal ( False, True )
+        , Test.test "keepTiles covers the rectangle between its corners" <|
+            \_ ->
+                Level.keepTiles
+                    |> Expect.equal [ ( 14, 3 ), ( 14, 4 ), ( 14, 5 ) ]
+        , Test.test "laneTiles walks the legs in order" <|
+            \_ ->
+                Level.laneTiles { name = "L", start = ( 2, 2 ), legs = [ ( Level.East, 2 ), ( Level.North, 1 ), ( Level.West, 1 ) ] }
+                    |> Expect.equal [ ( 2, 2 ), ( 3, 2 ), ( 4, 2 ), ( 4, 3 ), ( 3, 3 ) ]
         , Test.test "laneAt finds the lane a tile belongs to" <|
             \_ ->
                 Level.level.lanes

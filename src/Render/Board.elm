@@ -95,7 +95,7 @@ laneTiles =
 
 spawnTiles : List Tile
 spawnTiles =
-    List.filterMap (\lane -> List.head lane.waypoints) Level.level.lanes
+    List.map .start Level.level.lanes
 
 
 grassMesh : Mesh.Uniform WorldCoordinates

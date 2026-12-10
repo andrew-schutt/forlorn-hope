@@ -59,11 +59,11 @@ the JavaScript side stays a one-line `Elm.Main.init` (see `main.js`).
 
 ## Layout
 
-- `src/` — Elm source. Planned split: `Game.*` is the pure simulation,
-  `Render.*` turns game state into 3D entities, `Main` wires them together.
-  (Only `Main` exists after Step 0.)
-- `tests/` — `elm-test` tests and `elm-program-test` tests (fuzz tests arrive
-  with the simulation).
+- `src/` — Elm source. `Game.*` is the pure simulation (board, level, and
+  later units and towers), `Render.*` turns game state into 3D entities and
+  maps the mouse to tiles (`Render.Picking`), and `Main` wires them together.
+- `tests/` — `elm-test` unit and fuzz tests, plus `elm-program-test` tests
+  that drive `Main` through its HUD and mouse events.
 - `review/` — the pinned `elm-review` configuration (frozen; see below).
 - `docs/STATE.md` — plain-English guide to the `Model` and `Msg` types.
 - `docs/OPEN-QUESTIONS.md` — game-design decisions deferred or stubbed.

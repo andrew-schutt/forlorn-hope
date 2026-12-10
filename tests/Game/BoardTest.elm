@@ -10,10 +10,11 @@ import Test exposing (Test)
 suite : Test
 suite =
     Test.describe "Game.Board"
-        [ Test.fuzz onBoardTile "the center of every tile maps back to that tile" <|
-            \tile ->
-                Board.tileAt (Board.tileCenter tile)
-                    |> Expect.equal (Just tile)
+        [ Test.test "the center of every tile maps back to that tile" <|
+            \_ ->
+                Board.allTiles
+                    |> List.filter (\tile -> Board.tileAt (Board.tileCenter tile) /= Just tile)
+                    |> Expect.equal []
         , Test.test "a point just inside the south-west corner is tile (0, 0)" <|
             \_ ->
                 Board.tileAt (Point2d.meters 0.01 0.01)
@@ -35,14 +36,13 @@ suite =
                     |> Expect.equal [ Nothing, Nothing, Nothing ]
         , Test.test "allTiles lists every tile exactly once" <|
             \_ ->
-                List.length Board.allTiles
-                    |> Expect.equal (Board.columns * Board.rows)
+                Board.allTiles
+                    |> Expect.equalLists
+                        (List.range 0 (Board.columns - 1)
+                            |> List.concatMap (\column -> List.range 0 (Board.rows - 1) |> List.map (\row -> ( column, row )))
+                            |> List.sortBy (\( column, row ) -> ( row, column ))
+                        )
         ]
-
-
-onBoardTile : Fuzz.Fuzzer ( Int, Int )
-onBoardTile =
-    Fuzz.pair (Fuzz.intRange 0 (Board.columns - 1)) (Fuzz.intRange 0 (Board.rows - 1))
 
 
 {-| A point beyond one of the four edges, by at least 1 cm.

@@ -34,15 +34,17 @@ type Msg
 A custom type with one case, like a TS discriminated union
 `{ kind: "PointAtTile", tile: Tile | null }`.
 
-- `PointAtTile tile` is sent whenever the mouse moves over the canvas (with
-  the tile under it, or `Nothing` if the cursor is over empty space), and
-  with `Nothing` when the mouse leaves the canvas.
-  `update` stores it in `hoveredTile`. The 3D view draws a yellow highlight
-  on that tile.
-- How the tile is found: the mouse position is read relative to the canvas
-  (`offsetX`/`offsetY`, CSS pixels) and passed to `Render.Picking.tileAt`,
-  which casts a ray from the camera through that point onto the ground plane.
-  That happens in the event decoder in `Main.view`, so `update` only ever sees
-  the resulting tile.
+- `PointAtTile tile` is sent on every mouse move over the board (with the
+  tile under the cursor, or `Nothing` over empty space), and with `Nothing`
+  when the mouse leaves the board. `update` stores it in `hoveredTile`. Each
+  message re-renders the view, which draws a yellow highlight on that tile.
+- How the tile is found: the listeners sit on the wrapper `div.board`, but
+  `offsetX`/`offsetY` are measured from the event's *target*, which is the
+  canvas. The canvas fills the wrapper exactly, so both give the same
+  position. The decoder `Main.tileUnderMouse` reads those CSS-pixel offsets
+  and calls `Render.Picking.tileAt`. That function casts a ray from the camera
+  through the point onto the ground plane. It returns `Nothing` when the ray
+  misses the board, and also when it would only hit the ground *behind* the
+  camera. `update` only ever sees the resulting tile.
 
 No commands (side effects) are produced, and there are no subscriptions yet.

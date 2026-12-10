@@ -30,33 +30,37 @@ entity =
 keep : Entity WorldCoordinates
 keep =
     let
-        columns : List Int
-        columns =
-            List.map Tuple.first Level.level.keep
+        ( west, south ) =
+            Level.level.keep.southWest
 
-        rows : List Int
-        rows =
-            List.map Tuple.second Level.level.keep
+        ( east, north ) =
+            Level.level.keep.northEast
 
-        lowest : List Int -> Float
-        lowest values =
-            List.minimum values |> Maybe.withDefault 0 |> toFloat
+        -- Outer edges of the keep's tile rectangle, in meters.
+        x0 : Float
+        x0 =
+            toFloat west
 
-        highest : List Int -> Float
-        highest values =
-            List.maximum values |> Maybe.withDefault 0 |> toFloat
+        y0 : Float
+        y0 =
+            toFloat south
+
+        x1 : Float
+        x1 =
+            toFloat (east + 1)
+
+        y1 : Float
+        y1 =
+            toFloat (north + 1)
     in
     Scene3d.group
-        [ Scene3d.block (Material.matte (Color.rgb255 120 116 128))
-            (Block3d.from
-                (Point3d.meters (lowest columns + 0.08) (lowest rows + 0.08) 0)
-                (Point3d.meters (highest columns + 0.92) (highest rows + 0.92) 1.6)
-            )
+        [ -- Walls: the whole rectangle, inset a little.
+          Scene3d.block (Material.matte (Color.rgb255 120 116 128))
+            (Block3d.from (Point3d.meters (x0 + 0.08) (y0 + 0.08) 0) (Point3d.meters (x1 - 0.08) (y1 - 0.08) 1.6))
+
+        -- Tower on top: inset more along y (the long side) than along x.
         , Scene3d.block (Material.matte (Color.rgb255 92 70 110))
-            (Block3d.from
-                (Point3d.meters (lowest columns + 0.25) (lowest rows + 0.9) 1.6)
-                (Point3d.meters (highest columns + 0.75) (highest rows + 0.1) 2.4)
-            )
+            (Block3d.from (Point3d.meters (x0 + 0.25) (y0 + 0.9) 1.6) (Point3d.meters (x1 - 0.25) (y1 - 0.9) 2.4))
         ]
 
 
