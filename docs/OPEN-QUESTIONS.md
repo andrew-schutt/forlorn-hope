@@ -69,3 +69,18 @@ entry says what was chosen for now and why.
   rams on one lane wins. Footmen-only and split strategies lose, some with
   the keep down to 10–20 HP. Weaker towers let every strategy win, and
   stronger towers made every strategy lose. Real balance is open.
+
+## HUD and controls
+
+- **Restart is always available**, with no confirmation. It keeps the
+  selected unit and the frame-time readout, and gives the new game the old
+  game's current seed, so each replay rolls differently.
+- **Frame-time readout:** F key or button. It shows the average, fps and
+  worst of the last 60 frames.
+- **Performance check (not part of normal play).** A temporary build with a
+  huge budget and tight spawn spacing put 200 units on the field. Headless
+  Chrome on an Apple M4 GPU (Metal) held 60 fps (16.7 ms average, 18 ms
+  worst). Software rendering (SwiftShader) managed 47 fps. Normal play can't
+  reach 200 units (the budget buys at most 20). The stress settings were not
+  committed. Making this a dev-only mode is open.
+- **No manual pause button**, no menus, no settings, no sound.

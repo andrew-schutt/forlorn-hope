@@ -1,0 +1,103 @@
+module FrameReadout exposing (FrameReadout, hidden, record, sampleCount, summary, toggle)
+
+{-| The HUD's frame-time readout, toggled with the F key.
+
+While hidden it records nothing, so a hidden readout never holds stale
+samples. While shown it keeps the last `maxSamples` frame deltas.
+
+-}
+
+
+type FrameReadout
+    = ReadoutHidden
+    | ReadoutShown (List Float)
+
+
+maxSamples : Int
+maxSamples =
+    60
+
+
+hidden : FrameReadout
+hidden =
+    ReadoutHidden
+
+
+toggle : FrameReadout -> FrameReadout
+toggle readout =
+    case readout of
+        ReadoutHidden ->
+            ReadoutShown []
+
+        ReadoutShown _ ->
+            ReadoutHidden
+
+
+{-| Record one frame's delta in milliseconds (newest first).
+-}
+record : Float -> FrameReadout -> FrameReadout
+record deltaMs readout =
+    case readout of
+        ReadoutHidden ->
+            ReadoutHidden
+
+        ReadoutShown samples ->
+            ReadoutShown (List.take maxSamples (deltaMs :: samples))
+
+
+sampleCount : FrameReadout -> Int
+sampleCount readout =
+    case readout of
+        ReadoutHidden ->
+            0
+
+        ReadoutShown samples ->
+            List.length samples
+
+
+{-| The text to show, or `Nothing` when the readout is hidden.
+-}
+summary : FrameReadout -> Maybe String
+summary readout =
+    case readout of
+        ReadoutHidden ->
+            Nothing
+
+        ReadoutShown [] ->
+            Just "Frame time: waiting for frames…"
+
+        ReadoutShown samples ->
+            let
+                count : Int
+                count =
+                    List.length samples
+
+                average : Float
+                average =
+                    List.sum samples / toFloat count
+
+                worst : Float
+                worst =
+                    List.maximum samples |> Maybe.withDefault average
+            in
+            Just
+                ("Frame time: "
+                    ++ oneDecimal average
+                    ++ " ms average ("
+                    ++ String.fromInt (round (1000 / average))
+                    ++ " fps), worst "
+                    ++ oneDecimal worst
+                    ++ " ms, last "
+                    ++ String.fromInt count
+                    ++ " frames"
+                )
+
+
+oneDecimal : Float -> String
+oneDecimal value =
+    let
+        tenths : Int
+        tenths =
+            round (value * 10)
+    in
+    String.fromInt (tenths // 10) ++ "." ++ String.fromInt (modBy 10 tenths)

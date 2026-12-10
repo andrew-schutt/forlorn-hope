@@ -2,11 +2,15 @@ html, body { margin: 0; background: #1d1f24; color: #e8e4d8; font-family: system
 .layout { max-width: 960px; margin: 0 auto; padding: 16px; }
 .layout h1 { margin: 0 0 12px; font-size: 24px; letter-spacing: 0.04em; }
 .board { display: inline-block; border-radius: 6px; overflow: hidden; }
-.hud { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 0 0 12px; font-size: 14px; }
+.hud { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; font-size: 14px; }
 .hud p { margin: 0; }
-.hud .status { flex-basis: 100%; color: #f3d98b; }
+.hud .status { color: #f3d98b; font-size: 15px; }
+.hud .row { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+.hud .stat { font-weight: 600; }
 .hud .group { display: flex; gap: 6px; align-items: center; }
+.hud .readout { font-family: ui-monospace, monospace; font-size: 12px; color: #9fb4c8; }
 .hud button { font: inherit; padding: 6px 10px; border-radius: 4px; border: 1px solid #5a5f6b; background: #2c3038; color: inherit; cursor: pointer; }
 .hud button:hover:not(:disabled) { background: #3a3f4a; }
+.hud button.primary { border-color: #c9a945; background: #5a4a1e; }
 .hud button[aria-pressed="true"] { border-color: #f3d98b; background: #4a4430; }
 .hud button:disabled { opacity: 0.45; cursor: not-allowed; }

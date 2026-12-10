@@ -89,6 +89,29 @@ hudFlows =
             \_ ->
                 startWith (\model -> ( { model | game = endedIn Defeat model.game }, Cmd.none ))
                     |> ProgramTest.expectViewHas [ Selector.text "Defeat: the assault is spent and the keep still stands." ]
+        , Test.test "Restart starts a new game: budget refilled, back to planning" <|
+            \_ ->
+                start
+                    |> ProgramTest.clickButton "Deploy to North lane"
+                    |> ProgramTest.clickButton "Start assault"
+                    |> ProgramTest.clickButton "Restart"
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 200", Selector.text "Start assault", Selector.text "0 ordered" ]
+        , Test.test "Restart is offered after a defeat" <|
+            \_ ->
+                startWith (\model -> ( { model | game = endedIn Defeat model.game }, Cmd.none ))
+                    |> ProgramTest.clickButton "Restart"
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 200", Selector.text "Start assault" ]
+        , Test.test "the frame-time readout is hidden at first and toggled by its button" <|
+            \_ ->
+                start
+                    |> Expect.all
+                        [ ProgramTest.expectViewHasNot [ Selector.text "Frame time:" ]
+                        , ProgramTest.clickButton "Show frame time (F)"
+                            >> ProgramTest.expectViewHas [ Selector.text "Frame time: waiting for frames…" ]
+                        , ProgramTest.clickButton "Show frame time (F)"
+                            >> ProgramTest.clickButton "Hide frame time (F)"
+                            >> ProgramTest.expectViewHasNot [ Selector.text "Frame time:" ]
+                        ]
         , Test.test "hiding the tab pauses the game and offers Resume, which unpauses it" <|
             \_ ->
                 startWith (Main.update (TabVisibilityChanged Hidden))

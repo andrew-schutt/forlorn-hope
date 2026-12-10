@@ -12,6 +12,7 @@ module Game exposing
     , deploy
     , init
     , maxShots
+    , restart
     , shotLifetimeTicks
     , spawnSpacing
     , startAssault
@@ -172,6 +173,14 @@ init level seed =
     , seed = seed
     , phase = Planning []
     }
+
+
+{-| A fresh game on the same level. Its seed is the old game's current seed,
+so a replay gets different rolls but is still deterministic.
+-}
+restart : Game -> Game
+restart game =
+    init game.level game.seed
 
 
 canAfford : UnitKind -> Game -> Bool

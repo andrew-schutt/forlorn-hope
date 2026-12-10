@@ -81,6 +81,15 @@ deploying =
                 in
                 ( Game.canDeploy Footman newGame, Game.canDeploy Footman over )
                     |> Expect.equal ( True, False )
+        , Test.test "restarting gives a fresh game on the same level, seeded from the old game" <|
+            \_ ->
+                let
+                    played : Game
+                    played =
+                        newGame |> Game.deploy Ram north |> Game.startAssault |> Game.steps 600
+                in
+                Game.restart played
+                    |> Expect.equal (Game.init played.level played.seed)
         , Test.test "deploying during the assault also works" <|
             \_ ->
                 newGame

@@ -14,11 +14,19 @@ type alias Model =
     , clock : Clock            -- turns frame times into simulation ticks
     , selectedUnit : UnitKind  -- which unit the deploy buttons/clicks send
     , hoveredTile : Maybe Tile -- tile under the mouse, if any
+    , frameReadout : FrameReadout -- the HUD's frame-time readout
     }
 ```
 
-Initial state: a fresh `Game.init`, a running clock with nothing carried
-over, `Footman` selected, nothing hovered.
+Initial state: `Game.init Level.level (Random.initialSeed 2026)`, a running
+clock with nothing carried over, `Footman` selected, nothing hovered, and the
+frame-time readout hidden.
+
+- `FrameReadout` (in `src/FrameReadout.elm`) is
+  `ReadoutHidden | ReadoutShown (List Float)`. While shown, it keeps the last
+  60 frame deltas (ms), newest first. While hidden, it keeps nothing, so a
+  hidden readout can't hold stale samples. It is plain HUD text: average,
+  fps, and worst of the recorded frames.
 
 - `Clock` (in `Game.Clock`) is `Running Float | Paused`. `Running` carries the
   milliseconds left over from the last frame, which are not yet a whole tick.
@@ -35,8 +43,10 @@ over, `Footman` selected, nothing hovered.
 | `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane` (pays and orders the unit, if affordable and the game isn't over). The buttons are disabled when `Game.canDeploy` is false |
 | `StartAssault` | "Start assault" is clicked (only shown while planning) | `Game.startAssault` |
 | `ResumeGame` | "Resume" is clicked (only shown while paused) | `Clock.resume`: running again, with nothing carried over |
+| `RestartGame` | "Restart" is clicked (always shown) | `Game.restart`: a fresh game on the same level, seeded from the old game's seed. The clock, selection and readout are kept |
+| `ToggleFrameTimeReadout` | the F key is pressed (either case), or the "Show/Hide frame time (F)" button is clicked | `FrameReadout.toggle` |
 | `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`) | sets `hoveredTile` |
-| `FrameElapsed ms` | every browser animation frame, unless paused | `Clock.advance` decides how many fixed ticks to run (0–5), then `Game.steps n` runs them |
+| `FrameElapsed ms` | every browser animation frame, unless paused | `Clock.advance` decides how many fixed ticks to run (0–5), then `Game.steps n` runs them. The raw delta is also recorded in the readout (if shown) |
 | `TabVisibilityChanged v` | the tab is hidden or shown | `Hidden` pauses the clock. `Visible` does nothing: the player resumes with the button |
 
 Board clicks: a click on a lane tile becomes `DeployToLane lane`. A click
@@ -49,7 +59,8 @@ behind the camera. The listeners sit on the wrapper `div.board`. The canvas
 fills it exactly, and `offsetX`/`offsetY` are measured from the canvas (the
 event target).
 
-Subscriptions: always the tab-visibility event. Animation frames only while
+Subscriptions: always the tab-visibility event and key presses
+(`Main.keyDecoder`: only F produces a message). Animation frames only while
 the clock is running, so a paused game does no per-frame work.
 
 No commands (side effects) are ever produced.
@@ -113,7 +124,7 @@ type Outcome
   `Game.unitPosition` turns it into a world point.
 
 Operations, all pure: `deploy`, `startAssault`, `canAfford`, `canDeploy`
-(affordable and not over), and `steps n`.
+(affordable and not over), `restart`, and `steps n`.
 `steps n` runs n fixed ticks of 1/60 s. Each tick does this:
 
 1. Move every unit. A unit that reaches the end of its lane hits the keep

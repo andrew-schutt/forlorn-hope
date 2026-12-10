@@ -1,10 +1,11 @@
-module Main exposing (Model, Msg(..), init, main, update, view)
+module Main exposing (Model, Msg(..), init, keyDecoder, main, update, view)
 
 import Angle
 import Browser
 import Browser.Events exposing (Visibility(..))
 import Color
 import Direction3d
+import FrameReadout exposing (FrameReadout)
 import Game exposing (Game, Outcome(..), Phase(..))
 import Game.Board exposing (Tile)
 import Game.Clock as Clock exposing (Clock)
@@ -36,6 +37,7 @@ type alias Model =
     , clock : Clock
     , selectedUnit : UnitKind
     , hoveredTile : Maybe Tile
+    , frameReadout : FrameReadout
     }
 
 
@@ -44,6 +46,8 @@ type Msg
     | DeployToLane Lane
     | StartAssault
     | ResumeGame
+    | RestartGame
+    | ToggleFrameTimeReadout
     | PointAtTile (Maybe Tile)
     | FrameElapsed Float
     | TabVisibilityChanged Visibility
@@ -55,6 +59,7 @@ init _ =
       , clock = Clock.start
       , selectedUnit = Footman
       , hoveredTile = Nothing
+      , frameReadout = FrameReadout.hidden
       }
     , Cmd.none
     )
@@ -79,6 +84,12 @@ update msg model =
         ResumeGame ->
             ( { model | clock = Clock.resume model.clock }, Cmd.none )
 
+        RestartGame ->
+            ( { model | game = Game.restart model.game }, Cmd.none )
+
+        ToggleFrameTimeReadout ->
+            ( { model | frameReadout = FrameReadout.toggle model.frameReadout }, Cmd.none )
+
         PointAtTile tile ->
             ( { model | hoveredTile = tile }, Cmd.none )
 
@@ -87,7 +98,13 @@ update msg model =
                 ( ticks, clock ) =
                     Clock.advance deltaMs model.clock
             in
-            ( { model | clock = clock, game = Game.steps ticks model.game }, Cmd.none )
+            ( { model
+                | clock = clock
+                , game = Game.steps ticks model.game
+                , frameReadout = FrameReadout.record deltaMs model.frameReadout
+              }
+            , Cmd.none
+            )
 
         TabVisibilityChanged Hidden ->
             ( { model | clock = Clock.pause model.clock }, Cmd.none )
@@ -104,12 +121,29 @@ subscriptions : Model -> Sub Msg
 subscriptions model =
     Sub.batch
         [ Browser.Events.onVisibilityChange TabVisibilityChanged
+        , Browser.Events.onKeyDown keyDecoder
         , if Clock.isPaused model.clock then
             Sub.none
 
           else
             Browser.Events.onAnimationFrameDelta FrameElapsed
         ]
+
+
+{-| Keyboard shortcuts: F toggles the frame-time readout. Other keys produce
+no message.
+-}
+keyDecoder : Decoder Msg
+keyDecoder =
+    Decode.field "key" Decode.string
+        |> Decode.andThen
+            (\key ->
+                if String.toLower key == "f" then
+                    Decode.succeed ToggleFrameTimeReadout
+
+                else
+                    Decode.fail "not a shortcut"
+            )
 
 
 
@@ -135,29 +169,55 @@ viewHud : Model -> Html Msg
 viewHud model =
     Html.section [ Html.Attributes.class "hud" ]
         [ Html.p [ Html.Attributes.class "status" ] [ Html.text (statusText model) ]
-        , Html.p [] [ Html.text ("Budget: " ++ String.fromInt model.game.budget) ]
-        , Html.p [] [ Html.text ("Keep HP: " ++ String.fromInt (keepHp model.game)) ]
-        , if Clock.isPaused model.clock then
-            Html.button [ Html.Events.onClick ResumeGame ] [ Html.text "Resume" ]
+        , Html.div [ Html.Attributes.class "row" ]
+            [ Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Budget: " ++ String.fromInt model.game.budget) ]
+            , Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Keep HP: " ++ String.fromInt (keepHp model.game)) ]
+            , case model.game.phase of
+                Planning orders ->
+                    Html.p [] [ Html.text (String.fromInt (List.length orders) ++ " ordered") ]
 
-          else
-            Html.text ""
-        , Html.div [ Html.Attributes.class "group" ]
-            (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton model.selectedUnit) Unit.all)
-        , Html.div [ Html.Attributes.class "group" ]
-            (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton model) Level.level.lanes)
-        , case model.game.phase of
-            Planning orders ->
-                Html.div [ Html.Attributes.class "group" ]
-                    [ Html.button [ Html.Events.onClick StartAssault ] [ Html.text "Start assault" ]
-                    , Html.span [] [ Html.text (String.fromInt (List.length orders) ++ " ordered") ]
-                    ]
+                Assault battle ->
+                    viewBattleCounts battle
 
-            Assault battle ->
-                viewBattleCounts battle
+                Over _ battle ->
+                    viewBattleCounts battle
+            ]
+        , Html.div [ Html.Attributes.class "row" ]
+            [ Html.div [ Html.Attributes.class "group" ]
+                (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton model.selectedUnit) Unit.all)
+            , Html.div [ Html.Attributes.class "group" ]
+                (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton model) Level.level.lanes)
+            ]
+        , Html.div [ Html.Attributes.class "row" ]
+            [ case model.game.phase of
+                Planning _ ->
+                    Html.button [ Html.Attributes.class "primary", Html.Events.onClick StartAssault ] [ Html.text "Start assault" ]
 
-            Over _ battle ->
-                viewBattleCounts battle
+                _ ->
+                    Html.text ""
+            , if Clock.isPaused model.clock then
+                Html.button [ Html.Attributes.class "primary", Html.Events.onClick ResumeGame ] [ Html.text "Resume" ]
+
+              else
+                Html.text ""
+            , Html.button [ Html.Events.onClick RestartGame ] [ Html.text "Restart" ]
+            , Html.button [ Html.Events.onClick ToggleFrameTimeReadout ]
+                [ Html.text
+                    (case FrameReadout.summary model.frameReadout of
+                        Just _ ->
+                            "Hide frame time (F)"
+
+                        Nothing ->
+                            "Show frame time (F)"
+                    )
+                ]
+            , case FrameReadout.summary model.frameReadout of
+                Just text ->
+                    Html.p [ Html.Attributes.class "readout" ] [ Html.text text ]
+
+                Nothing ->
+                    Html.text ""
+            ]
         ]
 
 
