@@ -18,6 +18,20 @@ maxSamples =
     60
 
 
+{-| Shortest and longest frame times recorded, in ms. Deltas outside this
+range are recorded as the nearest bound, so the arithmetic in `summary` (sums,
+`* 10`, `1000 /`) can never overflow to Infinity.
+-}
+minDeltaMs : Float
+minDeltaMs =
+    0.01
+
+
+maxDeltaMs : Float
+maxDeltaMs =
+    60000
+
+
 hidden : FrameReadout
 hidden =
     ReadoutHidden
@@ -34,8 +48,9 @@ toggle readout =
 
 
 {-| Record one frame's delta in milliseconds (newest first). Values that
-aren't a real frame time (zero, negative, NaN, infinite) are ignored, so the
-summary can never show "Infinity" or "NaN".
+aren't a real frame time (zero, negative, NaN, infinite) are ignored, and
+real ones are clamped to 0.01 ms – one minute, so the summary can never
+show "Infinity" or "NaN".
 -}
 record : Float -> FrameReadout -> FrameReadout
 record deltaMs readout =
@@ -45,7 +60,7 @@ record deltaMs readout =
 
         ReadoutShown samples ->
             if deltaMs > 0 && not (isInfinite deltaMs) then
-                ReadoutShown (List.take maxSamples (deltaMs :: samples))
+                ReadoutShown (List.take maxSamples (clamp minDeltaMs maxDeltaMs deltaMs :: samples))
 
             else
                 readout

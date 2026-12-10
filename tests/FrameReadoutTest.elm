@@ -37,6 +37,20 @@ suite =
                     |> Maybe.withDefault ""
                     |> (\text -> String.contains "Infinity" text || String.contains "NaN" text)
                     |> Expect.equal False
+        , Test.test "a huge but finite delta (found by the fuzzer) is capped at one minute, not shown as Infinity" <|
+            \_ ->
+                FrameReadout.hidden
+                    |> FrameReadout.toggle
+                    |> FrameReadout.record 1.797693134862316e307
+                    |> FrameReadout.summary
+                    |> Expect.equal (Just "Frame time: 60000.0 ms average (0 fps), worst 60000.0 ms, last 1 frames")
+        , Test.test "a tiny positive delta (found by the fuzzer) is raised to 0.01 ms, so fps stays finite" <|
+            \_ ->
+                FrameReadout.hidden
+                    |> FrameReadout.toggle
+                    |> FrameReadout.record 2.848094538889218e-306
+                    |> FrameReadout.summary
+                    |> Expect.equal (Just "Frame time: 0.0 ms average (100000 fps), worst 0.0 ms, last 1 frames")
         , Test.fuzz (Fuzz.list (Fuzz.floatRange 1 100)) "keeps at most the last 60 frames" <|
             \deltas ->
                 List.foldl FrameReadout.record (FrameReadout.toggle FrameReadout.hidden) deltas

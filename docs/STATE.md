@@ -31,7 +31,8 @@ frame-time readout hidden.
 - `FrameReadout` (in `src/FrameReadout.elm`) is
   `ReadoutHidden | ReadoutShown (List Float)`. While shown, it keeps the last
   60 frame deltas (ms), newest first. Values that aren't a real frame time
-  (0, negative, NaN, infinite) are ignored. While hidden, it keeps nothing,
+  (0, negative, NaN, infinite) are ignored, and the rest are clamped to
+  0.01 ms – 60 s so the average and fps can't overflow. While hidden, it keeps nothing,
   so a hidden readout can't hold stale samples. It is plain HUD text:
   average, fps, and worst of the recorded frames.
 
