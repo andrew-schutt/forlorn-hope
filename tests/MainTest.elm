@@ -23,8 +23,8 @@ suite =
                     model =
                         Main.newGameOn otherLevel (Random.initialSeed 4)
                 in
-                ( Game.level model.game, Render.Board.builtFor model.board )
-                    |> Expect.equal ( otherLevel, otherLevel )
+                ( ( Game.level model.game, Render.Board.builtFor model.board ), Level.size otherLevel )
+                    |> Expect.equal ( ( otherLevel, otherLevel ), { columns = 17, rows = 11 } )
         , Test.test "a 10-second frame runs only the capped number of ticks" <|
             \_ ->
                 let
@@ -153,11 +153,19 @@ suite =
         ]
 
 
-{-| The default level with no towers and a different budget.
+{-| The default level on a bigger board (17 x 11), so its board meshes
+differ from the default level's. If the definition were ever rejected, this
+falls back to the default level and the test below fails.
 -}
 otherLevel : Level.Level
 otherLevel =
-    Level.level |> Level.keepTowers (always False) |> Level.withBudget 77
+    let
+        base : Level.Definition
+        base =
+            Level.definition Level.level
+    in
+    Level.fromDefinition { base | size = { columns = 17, rows = 11 } }
+        |> Result.withDefault Level.level
 
 
 north : Level.Lane

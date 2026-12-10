@@ -99,6 +99,12 @@ entry says what was chosen for now and why.
 
 ## Engineering items deferred from the final review
 
+- **The model holds the level twice** (Phase 1 review, 2.2): in `game` and
+  in `board`, the meshes built for it. Only `Main.newGameOn` sets them, and
+  it sets both, so they always match today; a test checks it with a level
+  on a different board size. When Phase 2 adds choosing a level, bundle the
+  two into one opaque value that can only be replaced together.
+
 - **The keep and the towers are about 20 separate draw calls.** elm-3d-scene
   reuses one shared mesh per primitive, so it's cheap. The worst case is
   about 80 draw calls, and the 200-unit stress test held 60 fps. Merging
