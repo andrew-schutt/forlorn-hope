@@ -95,6 +95,8 @@ unit. Press F (or the button) for the frame-time readout.
   are not removed, narrowed, or suppressed without the owner's approval.
 - One project rule, `NoRenderingInGame` (`review/src/`), was added after the
   Step 0 review with the owner's approval. It rejects any import of
-  `Scene3d`, `WebGL`, `Browser`, `Html`, `Render` or `Main` (or their
-  submodules) from `Game` / `Game.*`, so the pure simulation can't
-  accidentally depend on rendering.
+  `Scene3d`, `WebGL`, `Browser`, `Html`, `Svg`, `VirtualDom`, `Math`
+  (linear-algebra), `Render` or `Main` (or their submodules) from `Game` /
+  `Game.*`, so the pure simulation can't accidentally depend on rendering.
+  The `Svg`, `VirtualDom` and `Math` prefixes were added after the final
+  review, also with the owner's approval.

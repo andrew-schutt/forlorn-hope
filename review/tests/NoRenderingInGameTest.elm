@@ -38,6 +38,22 @@ a = 1
                         , forbidden "WebGL"
                         , forbidden "Render.Board"
                         ]
+        , Test.test "reports Svg, VirtualDom and linear-algebra (Math.*) imports" <|
+            \_ ->
+                """module Game.Units exposing (a)
+import Svg.Attributes
+import VirtualDom
+import Math.Vector3
+import Math.Matrix4
+a = 1
+"""
+                    |> Review.Test.run rule
+                    |> Review.Test.expectErrors
+                        [ forbidden "Svg.Attributes"
+                        , forbidden "VirtualDom"
+                        , forbidden "Math.Vector3"
+                        , forbidden "Math.Matrix4"
+                        ]
         , Test.test "allows geometry and units in Game modules" <|
             \_ ->
                 """module Game.Units exposing (a)

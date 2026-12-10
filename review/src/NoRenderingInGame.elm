@@ -1,10 +1,12 @@
 module NoRenderingInGame exposing (rule)
 
 {-| Keeps the simulation pure: forbids `Game` and `Game.*` modules from
-importing rendering, browser, HTML or app-wiring modules.
+importing rendering, browser, HTML/SVG/virtual-DOM, GPU vector-math or
+app-wiring modules.
 
-Forbidden import prefixes: `Scene3d`, `WebGL`, `Browser`, `Html`, `Render`,
-`Main`. A prefix matches the module itself and every submodule
+Forbidden import prefixes: `Scene3d`, `WebGL`, `Browser`, `Html`, `Svg`,
+`VirtualDom`, `Math` (elm-explorations/linear-algebra, WebGL's vector math),
+`Render`, `Main`. A prefix matches the module itself and every submodule
 (`Html` also covers `Html.Events`, `Scene3d` covers `Scene3d.Mesh`, ...).
 
 -}
@@ -37,7 +39,7 @@ contextCreator =
 
 forbiddenPrefixes : List String
 forbiddenPrefixes =
-    [ "Scene3d", "WebGL", "Browser", "Html", "Render", "Main" ]
+    [ "Scene3d", "WebGL", "Browser", "Html", "Svg", "VirtualDom", "Math", "Render", "Main" ]
 
 
 importVisitor : Node Import -> Context -> ( List (Rule.Error {}), Context )
