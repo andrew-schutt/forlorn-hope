@@ -222,6 +222,9 @@ budget (Game game) =
 
 
 {-| The simulation's current random state.
+
+@test-helper: only tests use this so far.
+
 -}
 seed : Game -> Random.Seed
 seed (Game game) =
@@ -268,6 +271,9 @@ waiting (Game game) =
 
 
 {-| The defenders' towers with their cooldowns. None until the assault starts.
+
+@test-helper: only tests use this so far.
+
 -}
 towers : Game -> List Tower
 towers =
@@ -469,6 +475,8 @@ exactly at the end of its lane (the next tick it hits the keep), and units
 and bolts may be anywhere along their lanes, unlike a real battle where
 spawn spacing keeps units apart. Whether the game is won or lost is decided
 by the next tick, as always.
+
+@test-helper: only tests use this so far.
 
 -}
 assaultUnderWay : Setup -> Game

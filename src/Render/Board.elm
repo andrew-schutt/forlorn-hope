@@ -63,6 +63,8 @@ meshes level =
         }
 
 
+{-| @test-helper: only tests use this so far.
+-}
 builtFor : Meshes -> Level
 builtFor (Meshes board) =
     board.level

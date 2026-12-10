@@ -34,7 +34,12 @@ config =
       NoUnused.CustomTypeConstructors.rule []
     , NoUnused.CustomTypeConstructorArgs.rule
     , NoUnused.Dependencies.rule
-    , NoUnused.Exports.rule
+    , NoUnused.Exports.defaults
+        |> NoUnused.Exports.reportUnusedProductionExports
+            { isProductionFile = .isInSourceDirectories
+            , exceptionsAre = [ NoUnused.Exports.annotatedBy "@test-helper" ]
+            }
+        |> NoUnused.Exports.toRule
     , NoUnused.Modules.rule
     , NoUnused.Parameters.rule
     , NoUnused.Patterns.rule

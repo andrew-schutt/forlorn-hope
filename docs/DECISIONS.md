@@ -20,6 +20,7 @@ here. All of them tighten; none removes, narrows or skips anything.
 | 2026-12-09 | Deleted `tests/SmokeTest.elm` (2 + 2 == 4) | A toolchain placeholder from Step 0. You chose to delete it once real game tests existed | `d748cf3` |
 | 2026-12-10 | Widened `NoRenderingInGame` to `Svg`, `VirtualDom` and `Math` (linear-algebra) | Other ways to reach rendering from `Game.*`. Step 2 review | `65aec3a` |
 | 2026-12-10 | `npm run check` also runs `tools/check.sh` | Keeps `tools/` from rotting: the balance report must compile and run, and the browser scripts must parse. The browser scripts aren't run, because they need Chrome and a dev server | `c6419f8` |
+| 2026-12-10 | The unused-code check (`NoUnused.Exports`) also flags public functions in `src/` that only tests call. Functions that exist for tests on purpose carry `@test-helper` in their doc comment and are allowed | Code that only tests use is either dead or a test hook, and a reader should be able to tell which. 13 functions were flagged; all were deliberate test hooks and were tagged. Phase 1 review | "Flag public functions that only tests use" |
 
 ## Where the project departs from the seed
 

@@ -66,6 +66,10 @@ what was verified and how.
 - A failing event decoder is an error in elm-program-test, so off-lane
   clicks are tested in `LevelTest` and `PickingTest` instead.
 - Write phantom types as `type X = X Never`; `NoUnused` flags `type X = X`.
+- A public function in `src/` that only tests call fails elm-review. If it
+  is meant for tests, put `@test-helper` in its doc comment; otherwise make
+  it private or delete it. The tag only silences the check: it doesn't stop
+  game code from calling the function, so don't.
 - elm-format reformats code, so scripted string replacements can silently
   miss afterwards. Prefer direct edits, and assert that each replacement
   matched.

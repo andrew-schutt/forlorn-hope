@@ -10,6 +10,8 @@ type TowerKind
     = Archer
 
 
+{-| @test-helper: only tests use this so far.
+-}
 all : List TowerKind
 all =
     [ Archer ]

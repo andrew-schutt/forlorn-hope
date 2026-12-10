@@ -130,6 +130,9 @@ type Problem
 {-| Every level built into the game. Built-in levels are written with the
 `Level` constructor directly, not through `fromDefinition`, so a test checks
 that each one in this list would pass it. Add new built-in levels here.
+
+@test-helper: only tests use this so far.
+
 -}
 all : List Level
 all =
@@ -179,6 +182,8 @@ valid level has:
   - keep HP of at least 1 and a budget of at least 0;
   - towers on the board, off every lane, off the keep, one per tile.
 
+@test-helper: only tests use this so far.
+
 -}
 fromDefinition : Definition -> Result (List Problem) Level
 fromDefinition given =
@@ -191,6 +196,9 @@ fromDefinition given =
 
 
 {-| A problem as a sentence, for a person fixing the level.
+
+@test-helper: only tests use this so far.
+
 -}
 describeProblem : Problem -> String
 describeProblem problem =
@@ -399,6 +407,8 @@ rectangle corners =
 -- READING A LEVEL
 
 
+{-| @test-helper: only tests use this so far.
+-}
 definition : Level -> Definition
 definition (Level given) =
     given
@@ -437,6 +447,9 @@ towers (Level given) =
 
 
 {-| Every tile the keep covers.
+
+@test-helper: only tests use this so far.
+
 -}
 keepTiles : Level -> List Tile
 keepTiles (Level given) =
@@ -448,6 +461,9 @@ keepTiles (Level given) =
 
 
 {-| The same level with a different starting budget (negative becomes 0).
+
+@test-helper: only tests use this so far.
+
 -}
 withBudget : Int -> Level -> Level
 withBudget amount (Level given) =
@@ -456,6 +472,9 @@ withBudget amount (Level given) =
 
 {-| The same level with only the towers that pass the test. Removing towers
 can't make a level invalid.
+
+@test-helper: only tests use this so far.
+
 -}
 keepTowers : (TowerSite -> Bool) -> Level -> Level
 keepTowers keepIt (Level given) =

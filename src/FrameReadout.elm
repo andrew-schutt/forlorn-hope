@@ -71,6 +71,8 @@ isShown readout =
     readout /= ReadoutHidden
 
 
+{-| @test-helper: only tests use this so far.
+-}
 sampleCount : FrameReadout -> Int
 sampleCount readout =
     case readout of
