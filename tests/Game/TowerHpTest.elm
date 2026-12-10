@@ -46,9 +46,8 @@ suite =
                     |> Game.setTowerHp towerTile 1
                     |> Game.steps 1
                     |> Game.units
-                    |> List.map .hp
-                    |> List.all (\hp -> hp < (Unit.stats Ram).maxHp)
-                    |> Expect.equal True
+                    |> List.map (\unit -> unit.hp < (Unit.stats Ram).maxHp)
+                    |> Expect.equal [ True ]
         , Test.test "HP of 0 or less means destroyed; HP above the maximum is kept at the maximum" <|
             \_ ->
                 [ -5, 0, 1, 10000 ]

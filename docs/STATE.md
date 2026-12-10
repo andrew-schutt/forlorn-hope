@@ -74,9 +74,10 @@ unit selected.
   `Paused` carries nothing, so a pause can't keep stale time around. In TS
   terms: `{ kind: "running", carriedMs: number } | { kind: "paused" }`.
 - `UnitKind` (in `Game.Unit`) is `Footman | Ram`, like `"footman" | "ram"`.
-  Its numbers come from `Unit.stats`. Towers work the same way:
-  `TowerKind` (in `Game.Tower`) is `Archer` for now, and `Tower.stats`
-  gives its range, cooldown and damage range.
+  Its numbers come from `Unit.stats` (cost, HP, speed, keep damage, and
+  gate damage with the ticks between gate hits). Towers work the same
+  way: `TowerKind` (in `Game.Tower`) is `Archer` for now, and
+  `Tower.stats` gives its range, cooldown, damage range and `maxHp`.
 - `Tile` is `( column, row )`, like `[number, number]`.
 - `FrameReadout` (in `src/FrameReadout.elm`) is
   `ReadoutHidden | ReadoutShown (List Float)`. While shown, it keeps the last
@@ -93,9 +94,14 @@ lanes, units and keep HP from there, and the renderer draws it:
   Building meshes is expensive, so they are built once, when the level is
   chosen, never in `view` (elm-3d-scene's advice). A test checks that the
   board is built for the chosen level, using a level that isn't the default.
-- The keep and towers (`Render.Structures`) are drawn straight from
-  the game's level each frame. They use elm-3d-scene's shared
-  primitives, which cost nothing to build.
+- The keep, towers and gates (`Render.Structures.entity`) are drawn each
+  frame from the level together with the game's towers and gates: a tower
+  site whose tower the game says is `Destroyed` is drawn as rubble, and
+  each standing gate is drawn lower as it loses HP (a fallen gate isn't
+  drawn). While planning, `Game.towers` is empty and every tower is drawn
+  standing; `Game.gates` gives the level's gates at full HP. They use
+  elm-3d-scene's shared primitives, which cost nothing to build, though
+  each block is still its own draw call (about 25 for The Gatehouse).
 
 ## `Main.Msg`: what can happen
 
@@ -319,8 +325,9 @@ unexported `step`) does this:
 1. Move every walking unit (and every unit whose gate has fallen), never
    past the next standing gate on its lane; a unit that reaches a gate
    stops and starts attacking it.
-2. Units at a standing gate count down and hit it when ready (footman 2,
-   ram 30, once a second). A gate at 0 HP is removed.
+2. Units at a standing gate hit it when ready (footman 2, ram 30): the
+   first hit lands on the tick the unit arrives, then one every
+   `attackCooldownTicks` (60, once a second). A gate at 0 HP is removed.
 3. A unit that reaches the end of its lane hits the keep for its
    `keepDamage` (footman 10, ram 40) and leaves the field.
 4. Age the bolts and drop expired ones.
@@ -389,8 +396,9 @@ would pass it.
 
 Reading a level: `definition`, `name`, `briefing`, `units`, `size`, `lanes`, `keep`, `keepHp`, `budget`, `gates`,
 `towers`, `keepTiles`, `laneAt`. Lane geometry: `laneTiles` (the tiles a lane
-covers, in walking order), `laneLength`, and `pointOnLane` (the point a
-given distance along it). `describeProblem` turns a `Problem` into a
+covers, in walking order), `laneLength`, `pointOnLane` (the point a
+given distance along it), and `gateStop` (where a unit on the lane stops
+in front of a gate tile). `describeProblem` turns a `Problem` into a
 sentence. Two changes can't make a level invalid, so they're
 offered for tests and later for level variants: `withBudget` (a negative
 amount becomes 0) and `keepTowers` (keep only the towers that pass a test).

@@ -67,6 +67,39 @@ suite =
                     |> Game.steps 1
                     |> Game.gates
                     |> Expect.equal []
+        , Test.test "with two gates on one lane, units stop at the nearer one first, then at the next" <|
+            \_ ->
+                let
+                    twoGates : Level
+                    twoGates =
+                        Level.fromDefinition { towerless | gates = [ { tile = ( 7, 7 ), hp = 1000 }, { tile = gateTile, hp = 60 } ] }
+                            |> Result.withDefault Level.level
+
+                    start : Game
+                    start =
+                        Game.assaultUnderWay
+                            { level = twoGates
+                            , seed = Random.initialSeed 3
+                            , budget = 0
+                            , keepHp = 120
+                            , units = [ ramAt 0 ]
+                            , waiting = []
+                            , shots = []
+                            }
+
+                    stoppedAt : Game -> List ( Float, Bool )
+                    stoppedAt game =
+                        List.map (\unit -> ( Length.inMeters unit.progress, isAttacking unit )) (Game.units game)
+                in
+                ( Level.gates twoGates |> List.length
+                , stoppedAt (Game.steps 300 start)
+                , stoppedAt (Game.steps 900 start)
+                )
+                    -- (4, 7) is 4 tiles along the lane, (7, 7) is 7. The ram
+                    -- (0.8 m/s) reaches 3.5 m at tick 263 and hits at once; the
+                    -- 60 HP gate falls to the second hit at tick 323. It then
+                    -- walks to 6.5 m and stops at the 1000 HP gate.
+                    |> Expect.equal ( 2, [ ( 3.5, True ) ], [ ( 6.5, True ) ] )
         , Test.test "while planning, the level's gates stand at full HP" <|
             \_ ->
                 Game.init (gated 300) (Random.initialSeed 1)
@@ -85,28 +118,31 @@ suite =
                     |> Game.units
                     |> List.map (.progress >> Quantity.greaterThan (Length.meters 3.5))
                     |> Expect.equal [ True ]
-        , Test.fuzz2 armyFuzzer (Fuzz.intRange 0 900) "no unit is ever past a standing gate, and every standing gate has HP left" <|
+        , Test.fuzz2 armyFuzzer (Fuzz.intRange 0 900) "on every tick, no unit is past a standing gate and every standing gate has HP left" <|
             \army ticks ->
                 let
-                    game : Game
-                    game =
-                        army
+                    broken : Game -> Bool
+                    broken game =
+                        List.any (\unit -> List.any (\gate -> isPast gate.tile unit) (Game.gates game)) (Game.units game)
+                            || List.any (\gate -> gate.hp < 1 || gate.hp > gate.maxHp) (Game.gates game)
+                in
+                List.range 1 ticks
+                    |> List.foldl
+                        (\_ ( game, bad ) ->
+                            let
+                                next : Game
+                                next =
+                                    Game.steps 1 game
+                            in
+                            ( next, bad || broken next )
+                        )
+                        ( army
                             |> List.foldl (\( kind, lane ) current -> Game.deploy kind lane current) (Game.init (gated 400) (Random.initialSeed 7))
                             |> Game.startAssault
-                            |> Game.steps ticks
-                in
-                Expect.all
-                    [ \_ ->
-                        Game.units game
-                            |> List.filter (\unit -> List.any (\gate -> isPast gate.tile unit) (Game.gates game))
-                            |> List.map .id
-                            |> Expect.equal []
-                    , \_ ->
-                        Game.gates game
-                            |> List.filter (\gate -> gate.hp < 1 || gate.hp > gate.maxHp)
-                            |> Expect.equal []
-                    ]
-                    ()
+                        , False
+                        )
+                    |> Tuple.second
+                    |> Expect.equal False
         , Test.fuzz2 armyFuzzer (Fuzz.intRange 1 600) "on a gated level, no unit's progress ever goes down from one tick to the next" <|
             \army ticks ->
                 let
@@ -157,13 +193,13 @@ which the first test catches.
 -}
 gated : Int -> Level
 gated hp =
-    let
-        base : Level.Definition
-        base =
-            Level.definition (Level.keepTowers (always False) Level.level)
-    in
-    Level.fromDefinition { base | gates = [ { tile = gateTile, hp = hp } ] }
+    Level.fromDefinition { towerless | gates = [ { tile = gateTile, hp = hp } ] }
         |> Result.withDefault Level.level
+
+
+towerless : Level.Definition
+towerless =
+    Level.definition (Level.keepTowers (always False) Level.level)
 
 
 battle : Int -> List UnitSetup -> Game

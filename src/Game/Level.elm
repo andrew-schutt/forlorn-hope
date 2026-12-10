@@ -285,15 +285,17 @@ killZone =
         }
 
 
-{-| Level 5. The Open lane runs past five towers; the Gated lane past only
-one, but a 500 HP gate bars it. Footmen alone die at the gate (2 damage a
-second each); a single ram (30 a second) opens it for everyone behind.
+{-| Level 5. A 500 HP gate bars the Gated lane, with two towers covering it,
+(6, 4) and (8, 2); (10, 4) covers the stretch after the gate and the Open
+lane. The Open lane runs past five towers. Footmen (2 damage a second
+each) die at the gate before it falls; rams (30 a second) break it, and
+6 rams with 2 footmen take the keep.
 -}
 gatehouse : Level
 gatehouse =
     Level
         { name = "The Gatehouse"
-        , briefing = "The south road is lightly guarded, but a gate bars it. Footmen alone won't break it."
+        , briefing = "A gate bars the south road. Footmen alone won't break it; rams will."
         , units = [ Footman, Ram ]
         , size = { columns = 15, rows = 9 }
         , lanes =
@@ -310,6 +312,7 @@ gatehouse =
             , { tile = ( 10, 4 ), kind = Archer }
             , { tile = ( 12, 6 ), kind = Archer }
             , { tile = ( 8, 2 ), kind = Archer }
+            , { tile = ( 6, 4 ), kind = Archer }
             ]
         , gates = [ { tile = ( 7, 3 ), hp = 500 } ]
         }

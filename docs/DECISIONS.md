@@ -203,10 +203,15 @@ here. All of them tighten; none removes, narrows or skips anything.
   that is 0.5 m along the lane, inside the 0.75 m spawn spacing, so the
   next unit could never enter. Found while designing the stop rule; it's
   a level rule now, with its own test.
-- **The Gatehouse is level 5,** the level that needs a ram: a lightly
-  guarded lane barred by a 500 HP gate, beside an open lane past five
-  towers. The gate's HP was chosen with the balance tool so that one ram
-  is enough and no number of footmen is.
+- **The Gatehouse is level 5,** the level that needs a ram: a lane barred
+  by a 500 HP gate under two towers, beside an open lane past five
+  towers. The first version had one tower at the gate, and the Phase 3
+  review found that 20 footmen broke the gate every time and lost only at
+  the keep, so the briefing ("Footmen alone won't break it") was untrue.
+  A second tower at (6, 4) was added. Footmen now die before the gate
+  falls, a par-army test checks the gate still stands after 20 footmen,
+  and the par army became 6 rams and 2 footmen (2 rams and 14 footmen no
+  longer win).
 - **A gate is drawn shorter as it loses HP.** Only the drawing changes;
   the HUD also lists every standing gate's HP.
 

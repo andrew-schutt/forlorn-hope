@@ -6,7 +6,8 @@ HP, and not at all once it has fallen.
 
 `Scene3d.block` and `Scene3d.cylinder` reuse one shared mesh per primitive
 inside elm-3d-scene and only place it with a transform, so drawing many of
-them does not build new meshes.
+them does not build new meshes. Each block or cylinder is still its own
+draw call (a tower is 3, rubble 4, a gate 3).
 
 -}
 

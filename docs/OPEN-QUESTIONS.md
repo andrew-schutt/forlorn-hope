@@ -72,6 +72,18 @@ entry says what was chosen for now and why.
 
   Gate damage is a Phase 3 placeholder: rams were meant to break gates
   "much harder", and a test requires at least five times a footman's rate.
+- **Notes for later, from the Phase 3 review.** (1) While planning,
+  `Game.towers` is empty but `Game.gates` returns the level's gates, so
+  the renderer joins the level's tower sites to the game's towers by
+  tile. They can't disagree today; making `towers` return standing towers
+  while planning would simplify this. (2) `Game.setTowerHp` can bring a
+  destroyed tower back, which the real rules never do: Phase 4's tower
+  damage must have its own function, not reuse the test fixture. (3) The
+  HUD lists gate HP without saying which gate is which; a level with two
+  gates will need labels. (4) A high-HP gate out of every tower's range
+  would leave units hitting it for a long time with nothing else
+  happening; no built-in level does this. (5) Units at a gate stand on
+  one spot, so the player can't see how many are there.
 - **Gates stop every unit, and everyone at a gate attacks it.** Units stop
   at the near edge of the gate's tile, stand in a clump (no collision),
   and keep getting shot. A fallen gate disappears. Gates can't be
@@ -130,13 +142,16 @@ entry says what was chosen for now and why.
     three towers): 8 rams split across both lanes win 50, 7 rams plus 3
     footmen 49. 8 rams on one lane, 6 rams plus 6 footmen, and any
     footman swarm almost never win (0–3).
-  - *The Gatehouse* (budget 200, keep 120; five towers on the Open lane,
-    one on the Gated lane, which has a 500 HP gate): every army with at
-    least one ram on the Gated lane wins 49–50, and every footman-only
-    army wins none, whichever lane. 6 rams plus 2 footmen on the Open lane
-    win none. In prototyping, a 300 HP gate let 20 footmen through two
-    times in three, and an 800 HP gate made the order of rams and footmen
-    matter in odd ways.
+  - *The Gatehouse* (budget 200, keep 120; a 500 HP gate on the Gated
+    lane covered by two towers, (6, 4) and (8, 2), a third at (10, 4)
+    over the stretch after it and the Open lane, and five along the Open
+    lane): 6 rams plus 2 footmen on the Gated lane win 50. Footman-only
+    armies never break the gate (a test checks it holds against 20) and
+    never win. Mixed armies with only 1 or 2 rams win none: the rams
+    break the gate but too little reaches the keep. Before the Phase 3
+    review the gate had one tower, and 20 footmen broke it every time,
+    which contradicted the level's briefing; the tower at (6, 4) was
+    added to fix that.
   With towers at 8–12 damage every 0.67 s. On Two Roads, weaker towers
   let every army win and stronger towers made every army lose. Real
   balance is open.

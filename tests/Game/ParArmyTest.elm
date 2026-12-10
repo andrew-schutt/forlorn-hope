@@ -8,7 +8,6 @@ change on purpose, these expectations may change too; say so in the commit.
 import Expect
 import Game exposing (Outcome(..), Status(..))
 import Game.Level as Level exposing (Level)
-import Game.Tower as Tower
 import Game.Unit as Unit exposing (UnitKind(..))
 import Random
 import Support.Siege as Siege exposing (Army)
@@ -19,6 +18,16 @@ suite : Test
 suite =
     Test.describe "par armies"
         [ Test.describe "each level" (List.map parArmyTests parArmies)
+        , Test.test "The Gatehouse: 20 footmen never break the gate (it still stands at the end on all 20 seeds)" <|
+            \_ ->
+                seeds
+                    |> List.filter
+                        (\seed ->
+                            Siege.playOut Level.gatehouse (List.repeat 20 ( Footman, "Gated" )) (Random.initialSeed seed)
+                                |> Game.gates
+                                |> List.isEmpty
+                        )
+                    |> Expect.equal []
         , Test.test "every built-in level has par armies, in campaign order" <|
             \_ ->
                 List.map .level parArmies
@@ -41,7 +50,7 @@ suite =
                 -- cooling down (a bolt lives 8 ticks, a cooldown is 40).
                 -- Running on to the tick limit would leave every tower ready.
                 Siege.playOut Level.approach (List.repeat 5 ( Footman, "Road" )) (Random.initialSeed 3)
-                    |> (\game -> ( Game.status game, Game.isStalled game, List.any (\tower -> tower.condition /= Game.Standing { hp = (Tower.stats tower.kind).maxHp, cooldown = 0 }) (Game.towers game) ))
+                    |> (\game -> ( Game.status game, Game.isStalled game, List.any isCoolingDown (Game.towers game) ))
                     |> Expect.equal ( Assault, True, True )
         , Test.test "orders for a lane the level doesn't have are skipped, not paid for" <|
             \_ ->
@@ -49,6 +58,16 @@ suite =
                     |> Game.budget
                     |> Expect.equal (Level.budget Level.level)
         ]
+
+
+isCoolingDown : Game.Tower -> Bool
+isCoolingDown tower =
+    case tower.condition of
+        Game.Standing standing ->
+            standing.cooldown > 0
+
+        Game.Destroyed ->
+            False
 
 
 type alias ParArmies =
@@ -86,7 +105,7 @@ parArmies =
       }
     , { description = "The Gatehouse (teaches that a gate needs a ram)"
       , level = Level.gatehouse
-      , wins = ( "2 rams then 14 footmen on the Gated lane", List.repeat 2 ( Ram, "Gated" ) ++ List.repeat 14 ( Footman, "Gated" ) )
+      , wins = ( "6 rams and 2 footmen on the Gated lane", List.repeat 6 ( Ram, "Gated" ) ++ List.repeat 2 ( Footman, "Gated" ) )
       , loses = ( "20 footmen on the Gated lane", List.repeat 20 ( Footman, "Gated" ) )
       }
     ]
