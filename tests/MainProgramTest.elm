@@ -8,7 +8,7 @@ import Test.Html.Selector as Selector
 
 suite : Test
 suite =
-    Test.test "clicking Say hello shows a greeting" <|
+    Test.test "the page shows the title and the board container" <|
         \_ ->
             ProgramTest.createElement
                 { init = Main.init
@@ -16,5 +16,7 @@ suite =
                 , view = Main.view
                 }
                 |> ProgramTest.start ()
-                |> ProgramTest.clickButton "Say hello"
-                |> ProgramTest.expectViewHas [ Selector.text "Hello, siege!" ]
+                |> ProgramTest.expectViewHas
+                    [ Selector.text "Forlorn Hope"
+                    , Selector.class "board"
+                    ]
