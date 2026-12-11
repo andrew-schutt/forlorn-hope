@@ -7,7 +7,7 @@ is drawn lower as it loses HP, and not at all once it has fallen.
 `Scene3d.block` and `Scene3d.cylinder` reuse one shared mesh per primitive
 inside elm-3d-scene and only place it with a transform, so drawing many of
 them does not build new meshes. Each block or cylinder is still its own
-draw call (an archer tower, a ballista or a cauldron is 3, rubble 4, a gate 3).
+draw call (every tower kind is 3, rubble 4, a gate 3).
 
 -}
 
@@ -158,6 +158,9 @@ tower kind tile health =
         Cauldron ->
             cauldron tile health
 
+        Lookout ->
+            lookout tile health
+
 
 {-| A squat stone platform with a giant crossbow on top: a wooden stock
 along the road's direction (east-west) and a red bow across it. Lower and
@@ -216,6 +219,31 @@ cauldron tile health =
                 Direction3d.positiveZ
                 { radius = Length.meters 0.24, length = Length.meters 0.03 }
             )
+        ]
+
+
+{-| A slim wooden watchtower on a small stone base, with a yellow beacon on
+top: the tallest tower, thin where the archer tower is stout, so it reads
+as the one that watches rather than shoots. The post is 1.6 m tall at full
+HP and shrinks with damage, down to 0.4 m.
+-}
+lookout : Tile -> Float -> Entity WorldCoordinates
+lookout tile health =
+    let
+        { x, y } =
+            Point2d.toMeters (Board.tileCenter tile)
+
+        post : Float
+        post =
+            0.4 + 1.2 * clamp 0 1 health
+    in
+    Scene3d.group
+        [ Scene3d.block (Material.matte (Color.rgb255 96 92 100))
+            (Block3d.from (Point3d.meters (x - 0.3) (y - 0.3) 0) (Point3d.meters (x + 0.3) (y + 0.3) 0.2))
+        , Scene3d.block (Material.matte (Color.rgb255 128 92 56))
+            (Block3d.from (Point3d.meters (x - 0.1) (y - 0.1) 0.2) (Point3d.meters (x + 0.1) (y + 0.1) (0.2 + post)))
+        , Scene3d.block (Material.matte (Color.rgb255 240 200 60))
+            (Block3d.from (Point3d.meters (x - 0.2) (y - 0.2) (0.2 + post)) (Point3d.meters (x + 0.2) (y + 0.2) (0.45 + post)))
         ]
 
 

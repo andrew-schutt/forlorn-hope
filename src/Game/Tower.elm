@@ -10,13 +10,14 @@ type TowerKind
     = Archer
     | Ballista
     | Cauldron
+    | Lookout
 
 
 {-| @test-helper: only tests use this so far.
 -}
 all : List TowerKind
 all =
-    [ Archer, Ballista, Cauldron ]
+    [ Archer, Ballista, Cauldron, Lookout ]
 
 
 {-| `cooldownTicks` is the wait between shots, in simulation ticks (60 per
@@ -55,6 +56,11 @@ type Damage
   - `Everyone`: every living unit in range at once, each for the tower's
     damage. The taunt changes nothing.
 
+  - `Spotter`: nobody. Instead, every other tower within this one's range
+    fires `fasterPercent` faster while this one stands: it waits
+    100 / (100 + `fasterPercent`) of its usual cooldown, rounded up.
+    Spotters don't stack; the biggest speed-up in reach applies.
+
 `Nearest` and `MostHp` shoot one unit at a time, so a unit in range whose
 kind taunts (the shieldbearer) must be shot first: the rule then picks
 among taunting units only.
@@ -64,6 +70,7 @@ type Targeting
     = Nearest
     | MostHp
     | Everyone
+    | Spotter { fasterPercent : Int }
 
 
 stats : TowerKind -> Stats
@@ -77,3 +84,7 @@ stats kind =
 
         Cauldron ->
             { name = "Oil cauldron", range = Length.meters 1.5, cooldownTicks = 150, damage = Roll { min = 15, max = 15 }, maxHp = 100, targeting = Everyone }
+
+        Lookout ->
+            -- It never fires, so its cooldown and damage are never used.
+            { name = "Lookout tower", range = Length.meters 2, cooldownTicks = 60, damage = Roll { min = 0, max = 0 }, maxHp = 100, targeting = Spotter { fasterPercent = 25 } }

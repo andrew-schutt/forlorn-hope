@@ -435,6 +435,18 @@ here. All of them tighten; none removes, narrows or skips anything.
   first: two equal roads with tar on one (every army won, or the lesson
   was only "pick the other road", Two Roads again), and keep 40, 50 (45
   gave the cleanest zeros).
+- **The lookout tower (the owner's name for the roadmap's signal
+  tower) never shoots; other towers within 2 m of it, while it stands,
+  wait 4/5 of their usual time between shots, rounded up** (archer 40 to
+  32 ticks, ballista 120 to 96, cauldron 150 to 120). "25% faster" is read
+  as 25% more shots, not a 25% shorter wait. The wait is set when a tower
+  fires, so a lookout destroyed mid-wait shortens only the wait already
+  under way. Lookouts don't stack: the biggest speed-up in reach applies.
+  Its rule is a fourth targeting rule, `Spotter { fasterPercent }`, since
+  "whom it shoots" is the question every other kind answers there. Sappers
+  and catapults attack it like any tower (they still choose by position,
+  the owner's choice). 100 HP, a placeholder. Drawn as a slim wooden post
+  on a small stone base with a yellow beacon on top, the tallest tower.
 - **The cauldron is drawn as a low round stone wall with a black pot and
   glowing orange oil on top,** short and dark next to the tall archer
   tower and the red-bowed ballista.

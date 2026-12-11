@@ -94,7 +94,7 @@ unit selected.
   the others have none. `Unit.taunts`, `Unit.saps`, `Unit.towerDamage` and
   `Unit.ranged` read it, and the game rules use only those, never a
   check on the kind's name. Towers work the same way: `TowerKind` (in
-  `Game.Tower`) is `Archer | Ballista | Cauldron`, and `Tower.stats` gives its
+  `Game.Tower`) is `Archer | Ballista | Cauldron | Lookout`, and `Tower.stats` gives its
   range, cooldown, `maxHp`, `damage` and `targeting`:
 
   ```elm
@@ -106,6 +106,7 @@ unit selected.
       = Nearest -- archer
       | MostHp -- ballista: most HP left, ties to the nearer, then the lowest id
       | Everyone -- cauldron: every living unit in range, 15 each
+      | Spotter { fasterPercent : Int } -- lookout: shoots nobody; other towers in its range fire 25% faster
   ```
 
   For `Nearest` and `MostHp`, a unit in range whose kind taunts (the
@@ -407,7 +408,9 @@ unexported `step`) does this:
    them (`Everyone`). It does its kind's `damage` to each (a roll uses
    the seed, once per unit hit; a share of max HP doesn't), adds one
    bolt, to the first target, however many it hit, and resets its
-   cooldown to its kind's `cooldownTicks`. A ready tower with nobody in
+   cooldown to its kind's `cooldownTicks`, or 4/5 of it (rounded up) if a
+   standing lookout tower has it within 2 m (`Game.cooldownAfterShot`;
+   lookouts don't stack). A ready tower with nobody in
    range stays ready. Archer tower: 2.5 m, 8–12, 40 ticks. Ballista:
    3.5 m, half the struck kind's max HP rounded up, 120 ticks. Cauldron:
    1.5 m, 15 to each, 150 ticks.

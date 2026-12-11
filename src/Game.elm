@@ -1165,7 +1165,7 @@ fireTowers startSeed battle =
                                 , shots = addShot { from = Board.tileCenter tower.tile, to = unitPosition first, ticksLeft = shotLifetimeTicks } current.shots
                               }
                             , nextSeed
-                            , handled ++ [ { tower | condition = Standing { standing | cooldown = (Tower.stats tower.kind).cooldownTicks } } ]
+                            , handled ++ [ { tower | condition = Standing { standing | cooldown = cooldownAfterShot battle.towers tower } } ]
                             )
 
                         _ ->
@@ -1225,6 +1225,42 @@ chooseTargets tower candidates =
         Tower.Everyone ->
             inRange
                 |> List.sortBy (\unit -> ( Length.inMeters (distanceFromTower tower unit), unit.id ))
+
+        Tower.Spotter _ ->
+            []
+
+
+{-| How long a tower waits after a shot: its kind's `cooldownTicks`, cut
+by the biggest speed-up of any other standing spotter (the lookout tower)
+that has it in range. 25% faster means 100/125 of the wait, rounded up, so
+an archer tower's 40 ticks become 32. Speed-ups don't stack.
+-}
+cooldownAfterShot : List Tower -> Tower -> Int
+cooldownAfterShot allTowers tower =
+    let
+        usual : Int
+        usual =
+            (Tower.stats tower.kind).cooldownTicks
+
+        speedUp : Tower -> Maybe Int
+        speedUp other =
+            case ( (Tower.stats other.kind).targeting, other.condition ) of
+                ( Tower.Spotter spotter, Standing _ ) ->
+                    if other.tile /= tower.tile && (Point2d.distanceFrom (Board.tileCenter other.tile) (Board.tileCenter tower.tile) |> Quantity.lessThanOrEqualTo (Tower.stats other.kind).range) then
+                        Just spotter.fasterPercent
+
+                    else
+                        Nothing
+
+                _ ->
+                    Nothing
+    in
+    case List.maximum (List.filterMap speedUp allTowers) of
+        Just percent ->
+            max 1 ((usual * 100 + (100 + percent) - 1) // (100 + percent))
+
+        Nothing ->
+            usual
 
 
 isInRange : Tower -> Unit -> Bool
