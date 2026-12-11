@@ -2,7 +2,8 @@ module Render.Board exposing (Meshes, builtFor, entity, hoverHighlight, meshes)
 
 {-| Static board geometry, plus the hover highlight.
 
-Tiles are merged into a few meshes, one per color (grass, lane, spawn), so
+Tiles are merged into a few meshes, one per color (grass, lane, tar,
+spawn), so
 the whole board is a handful of draw calls no matter how many tiles it has.
 Building them is expensive, so `meshes` is called once when a level starts
 and the result is kept in the model, never rebuilt in `view`. Gaps between tiles let the darker ground plane
@@ -31,6 +32,7 @@ type Meshes
         , ground : Mesh.Uniform WorldCoordinates
         , grass : Mesh.Uniform WorldCoordinates
         , lane : Mesh.Uniform WorldCoordinates
+        , tar : Mesh.Uniform WorldCoordinates
         , spawn : Mesh.Uniform WorldCoordinates
         }
 
@@ -47,6 +49,12 @@ meshes level =
         spawnTiles : List Tile
         spawnTiles =
             List.map .start (Level.lanes level)
+
+        -- A tar pit on a spawn tile is still drawn as the spawn, so the
+        -- player can see where units enter.
+        tarTiles : List Tile
+        tarTiles =
+            List.filter (\tile -> not (List.member tile spawnTiles)) (Level.tarPits level)
     in
     Meshes
         { level = level
@@ -57,8 +65,9 @@ meshes level =
                 |> tilesMesh
         , lane =
             laneTiles
-                |> List.filter (\tile -> not (List.member tile spawnTiles))
+                |> List.filter (\tile -> not (List.member tile spawnTiles || List.member tile tarTiles))
                 |> tilesMesh
+        , tar = tilesMesh tarTiles
         , spawn = tilesMesh spawnTiles
         }
 
@@ -76,6 +85,7 @@ entity (Meshes board) =
         [ Scene3d.mesh (Material.matte (Color.rgb255 52 58 48)) board.ground
         , Scene3d.mesh (Material.matte (Color.rgb255 112 142 86)) board.grass
         , Scene3d.mesh (Material.matte (Color.rgb255 176 150 104)) board.lane
+        , Scene3d.mesh (Material.matte (Color.rgb255 34 28 26)) board.tar
         , Scene3d.mesh (Material.matte (Color.rgb255 170 84 70)) board.spawn
         ]
 

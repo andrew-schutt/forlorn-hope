@@ -170,6 +170,17 @@ checkingDefinitions =
             { base | gates = [ { tile = ( 4, 7 ), hp = 100 }, { tile = ( 4, 7 ), hp = 50 } ] }
         , rejects "a gate with no HP" (GateHpBelowOne ( 4, 7 )) <|
             { base | gates = [ { tile = ( 4, 7 ), hp = 0 } ] }
+        , Test.test "accepts tar pits on lane tiles, including a spawn tile" <|
+            \_ ->
+                Level.fromDefinition { base | tarPits = [ ( 0, 7 ), ( 4, 7 ), ( 8, 6 ) ] }
+                    |> Result.map Level.tarPits
+                    |> Expect.equal (Ok [ ( 0, 7 ), ( 4, 7 ), ( 8, 6 ) ])
+        , rejects "a tar pit off every lane" (TarPitOffLane ( 5, 5 )) <|
+            { base | tarPits = [ ( 5, 5 ) ] }
+        , rejects "two tar pits on one tile" (TarPitsShareTile ( 4, 7 )) <|
+            { base | tarPits = [ ( 4, 7 ), ( 4, 7 ) ] }
+        , rejects "a tar pit on a gate's tile" (TarPitOnGate ( 4, 7 )) <|
+            { base | gates = [ { tile = ( 4, 7 ), hp = 100 } ], tarPits = [ ( 4, 7 ) ] }
         , rejects "a level with no lanes" NoLanes <|
             { base | lanes = [] }
         , rejects "two lanes with the same name" (DuplicateLaneName "North") <|
@@ -212,7 +223,7 @@ checkingDefinitions =
             { base | towers = base.towers ++ [ { tile = ( 3, 6 ), kind = Archer } ] }
         , Test.test "describes problems in plain English, naming the lane or tile" <|
             \_ ->
-                [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName, BlankLevelName, NoUnits, UnitListedTwice Ram, GateOffLane ( 5, 5 ), GateTooCloseToSpawn ( 1, 7 ), GatesShareTile ( 4, 7 ), GateHpBelowOne ( 4, 7 ) ]
+                [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName, BlankLevelName, NoUnits, UnitListedTwice Ram, GateOffLane ( 5, 5 ), GateTooCloseToSpawn ( 1, 7 ), GatesShareTile ( 4, 7 ), GateHpBelowOne ( 4, 7 ), TarPitOffLane ( 5, 5 ), TarPitsShareTile ( 4, 7 ), TarPitOnGate ( 4, 7 ) ]
                     |> List.map Level.describeProblem
                     |> Expect.equal
                         [ "A tower at (4, 7) stands on a lane."
@@ -227,6 +238,9 @@ checkingDefinitions =
                         , "A gate at (1, 7) is less than two tiles from its lane's spawn."
                         , "More than one gate stands at (4, 7)."
                         , "A gate at (4, 7) needs at least 1 HP."
+                        , "A tar pit at (5, 5) isn't on a lane."
+                        , "More than one tar pit lies at (4, 7)."
+                        , "A tar pit at (4, 7) lies under a gate."
                         ]
         , Test.fuzz2 Fuzz.int (Fuzz.listOfLength 6 Fuzz.bool) "withBudget and keepTowers always give a valid level" <|
             \amount keeps ->
@@ -406,6 +420,8 @@ followsTheRules definition =
         && (List.length (unique towerTiles) == List.length towerTiles)
         && List.all (\gate -> gate.hp >= 1 && List.any (\lane -> List.member gate.tile (List.drop 2 (walk lane))) definition.lanes) definition.gates
         && (List.length (unique (List.map .tile definition.gates)) == List.length definition.gates)
+        && List.all (\tile -> List.member tile laneArea && not (List.member tile (List.map .tile definition.gates))) definition.tarPits
+        && (List.length (unique definition.tarPits) == List.length definition.tarPits)
 
 
 {-| The tiles a lane covers, worked out one step at a time (on purpose not
@@ -478,7 +494,7 @@ acceptedAndRejected =
 
 {-| The fixed level with one or two random changes: a tower moved or
 added, the keep moved, a lane redrawn or renamed, new keep HP or budget, a
-new level name, a new list of units, or new gates.
+new level name, a new list of units, new gates, or new tar pits.
 Many results are still valid and many aren't.
 -}
 definitionFuzzer : Fuzzer Definition
@@ -564,6 +580,15 @@ changeFuzzer =
                         (Fuzz.frequency [ ( 3, Fuzz.oneOfValues (List.concatMap walk base.lanes) ), ( 1, towerTile ) ])
                         (Fuzz.intRange -1 200)
                     )
+                )
+          )
+        , ( 3
+          , Fuzz.map (\pits d -> { d | tarPits = pits })
+                (Fuzz.listOfLengthBetween 0
+                    3
+                    -- Mostly lane tiles, sometimes anywhere; one change can
+                    -- also add gates on the same tiles.
+                    (Fuzz.frequency [ ( 4, Fuzz.oneOfValues (List.concatMap walk base.lanes) ), ( 1, towerTile ) ])
                 )
           )
         ]

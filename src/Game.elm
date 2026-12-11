@@ -490,7 +490,7 @@ step (Game game) =
             let
                 ( afterFiring, nextSeed ) =
                     battle
-                        |> moveUnits
+                        |> moveUnits (Level.tarPits game.level)
                         |> attackGates
                         |> sapTowers
                         |> unitsReachKeep
@@ -689,9 +689,9 @@ tickDuration =
     Duration.milliseconds Clock.tickMs
 
 
-moveUnits : Battle -> Battle
-moveUnits battle =
-    { battle | units = List.map (moveUnit battle) battle.units }
+moveUnits : List Tile -> Battle -> Battle
+moveUnits tarPits battle =
+    { battle | units = List.map (moveUnit tarPits battle) battle.units }
 
 
 {-| A walking unit moves on, but never past the next place it must stop: a
@@ -699,25 +699,25 @@ standing gate on its lane, or, for a sapper, a standing tower beside it.
 On reaching one, the unit stops and starts attacking it. A unit whose gate
 or tower has fallen walks on.
 -}
-moveUnit : Battle -> Unit -> Unit
-moveUnit battle unit =
+moveUnit : List Tile -> Battle -> Unit -> Unit
+moveUnit tarPits battle unit =
     case unit.action of
         Attacking attack ->
             if List.any (\gate -> gate.tile == attack.gate) battle.gates then
                 unit
 
             else
-                walk battle { unit | action = Walking }
+                walk tarPits battle { unit | action = Walking }
 
         Sapping sap ->
             if isStandingAt sap.tower battle.towers then
                 unit
 
             else
-                walk battle { unit | action = Walking }
+                walk tarPits battle { unit | action = Walking }
 
         Walking ->
-            walk battle unit
+            walk tarPits battle unit
 
 
 isStandingAt : Tile -> List Tower -> Bool
@@ -725,12 +725,29 @@ isStandingAt tile towerList =
     List.any (\tower -> tower.tile == tile && tower.condition /= Destroyed) towerList
 
 
-walk : Battle -> Unit -> Unit
-walk battle unit =
+{-| One tick's walk: the kind's speed for one tick, or half of it for a
+unit standing on a tar pit at the start of the tick (`Level.tileAt`).
+Always more than nothing, so tar never stops a unit or turns it back.
+-}
+walk : List Tile -> Battle -> Unit -> Unit
+walk tarPits battle unit =
     let
+        fullStep : Length
+        fullStep =
+            (Unit.stats unit.kind).speed |> Quantity.for tickDuration
+
         walked : Length
         walked =
-            (Unit.stats unit.kind).speed |> Quantity.for tickDuration
+            case Level.tileAt unit.lane unit.progress of
+                Just tile ->
+                    if List.member tile tarPits then
+                        Quantity.half fullStep
+
+                    else
+                        fullStep
+
+                Nothing ->
+                    fullStep
 
         moved : Length
         moved =

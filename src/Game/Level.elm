@@ -38,6 +38,8 @@ module Game.Level exposing
     , sappersRoad
     , shieldWall
     , size
+    , tarPits
+    , tileAt
     , towers
     , units
     , withBudget
@@ -84,6 +86,7 @@ type alias Definition =
     , budget : Int
     , towers : List TowerSite
     , gates : List GateSite
+    , tarPits : List Tile
     }
 
 
@@ -161,6 +164,9 @@ type Problem
     | GateTooCloseToSpawn Tile
     | GatesShareTile Tile
     | GateHpBelowOne Tile
+    | TarPitOffLane Tile
+    | TarPitsShareTile Tile
+    | TarPitOnGate Tile
 
 
 
@@ -196,6 +202,7 @@ approach =
             , { tile = ( 7, 1 ), kind = Archer }
             ]
         , gates = []
+        , tarPits = []
         }
 
 
@@ -225,6 +232,7 @@ level =
             , { tile = ( 11, 2 ), kind = Archer }
             ]
         , gates = []
+        , tarPits = []
         }
 
 
@@ -259,6 +267,7 @@ longWay =
             , { tile = ( 12, 2 ), kind = Archer }
             ]
         , gates = []
+        , tarPits = []
         }
 
 
@@ -289,6 +298,7 @@ killZone =
             , { tile = ( 12, 3 ), kind = Archer }
             ]
         , gates = []
+        , tarPits = []
         }
 
 
@@ -322,6 +332,7 @@ gatehouse =
             , { tile = ( 6, 4 ), kind = Archer }
             ]
         , gates = [ { tile = ( 7, 3 ), hp = 500 } ]
+        , tarPits = []
         }
 
 
@@ -350,6 +361,7 @@ drawingFire =
             , { tile = ( 12, 5 ), kind = Archer }
             ]
         , gates = []
+        , tarPits = []
         }
 
 
@@ -381,6 +393,7 @@ shieldWall =
             , { tile = ( 8, 5 ), kind = Archer }
             ]
         , gates = [ { tile = ( 7, 4 ), hp = 500 } ]
+        , tarPits = []
         }
 
 
@@ -412,6 +425,7 @@ sappersRoad =
             , { tile = ( 12, 3 ), kind = Archer }
             ]
         , gates = []
+        , tarPits = []
         }
 
 
@@ -442,6 +456,7 @@ outOfReach =
             , { tile = ( 11, 2 ), kind = Archer }
             ]
         , gates = []
+        , tarPits = []
         }
 
 
@@ -471,6 +486,7 @@ heavyBolts =
             , { tile = ( 10, 6 ), kind = Ballista }
             ]
         , gates = []
+        , tarPits = []
         }
 
 
@@ -502,6 +518,7 @@ boilingOil =
             , { tile = ( 7, 5 ), kind = Cauldron }
             ]
         , gates = [ { tile = ( 7, 4 ), hp = 300 } ]
+        , tarPits = []
         }
 
 
@@ -527,7 +544,9 @@ valid level has:
   - gates on lane tiles, at least two tiles from their lane's spawn (a unit
     stopped at a gate on the next tile would stand within the spawn
     spacing and block the lane's spawn for good), one per tile, each with
-    at least 1 HP.
+    at least 1 HP;
+  - tar pits on lane tiles (a spawn tile is fine: it slows units but never
+    stops them), one per tile, never under a gate.
 
 @test-helper: only tests use this so far.
 
@@ -633,6 +652,15 @@ describeProblem problem =
         GateHpBelowOne tile ->
             "A gate at " ++ tileText tile ++ " needs at least 1 HP."
 
+        TarPitOffLane tile ->
+            "A tar pit at " ++ tileText tile ++ " isn't on a lane."
+
+        TarPitsShareTile tile ->
+            "More than one tar pit lies at " ++ tileText tile ++ "."
+
+        TarPitOnGate tile ->
+            "A tar pit at " ++ tileText tile ++ " lies under a gate."
+
 
 problems : Definition -> List Problem
 problems given =
@@ -698,6 +726,15 @@ problems given =
                         ]
                 )
         , List.map GatesShareTile (duplicates (List.map .tile given.gates))
+        , given.tarPits
+            |> List.concatMap
+                (\tile ->
+                    List.concat
+                        [ when (not (List.member tile laneArea)) (TarPitOffLane tile)
+                        , when (List.member tile (List.map .tile given.gates)) (TarPitOnGate tile)
+                        ]
+                )
+        , List.map TarPitsShareTile (duplicates given.tarPits)
         ]
 
 
@@ -861,6 +898,13 @@ gates (Level given) =
     given.gates
 
 
+{-| The lane tiles covered in tar: units on them walk at half speed.
+-}
+tarPits : Level -> List Tile
+tarPits (Level given) =
+    given.tarPits
+
+
 {-| Every tile the keep covers.
 
 @test-helper: only tests use this so far.
@@ -932,6 +976,25 @@ move heading distance ( column, row ) =
 
         West ->
             ( column - distance, row )
+
+
+{-| The lane tile a unit stands on at this distance along its lane: tile
+k's center is k meters along, so it is the tile from half a meter before
+its center up to just short of half a meter after. Distances before the
+start or past the end give the first or last tile.
+-}
+tileAt : Lane -> Length -> Maybe Tile
+tileAt lane distance =
+    let
+        tiles : List Tile
+        tiles =
+            laneTiles lane
+
+        index : Int
+        index =
+            clamp 0 (List.length tiles - 1) (floor (Length.inMeters distance + 0.5))
+    in
+    List.head (List.drop index tiles)
 
 
 {-| The lane of the given level covering a tile, if any.

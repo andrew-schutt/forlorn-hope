@@ -220,10 +220,10 @@ walking =
 invariants : Test
 invariants =
     Test.describe "invariants under any sequence of player actions and ticks"
-        [ Test.test "the fuzzed level offers every unit (the fallback isn't used)" <|
+        [ Test.test "the fuzzed level offers every unit and has its two tar pits (the fallback isn't used)" <|
             \_ ->
-                Level.units fuzzLevel
-                    |> Expect.equal Unit.all
+                ( Level.units fuzzLevel, Level.tarPits fuzzLevel )
+                    |> Expect.equal ( Unit.all, [ ( 4, 7 ), ( 5, 2 ) ] )
         , Test.fuzz actionsFuzzer "the budget never goes negative" <|
             \actions ->
                 history actions
@@ -494,12 +494,14 @@ isOver game =
 
 {-| The level the fuzzers play: Two Roads, offering every unit in the game,
 so random orders are never refused for their kind and every unit's rules
-are fuzzed.
+are fuzzed, with a tar pit on each lane (North at (4, 7), within the first
+tower's range; South at (5, 2), on its first corner) so the invariants
+cover slowed units too.
 -}
 fuzzLevel : Level
 fuzzLevel =
     Level.definition Level.level
-        |> (\definition -> Level.fromDefinition { definition | units = Unit.all })
+        |> (\definition -> Level.fromDefinition { definition | units = Unit.all, tarPits = [ ( 4, 7 ), ( 5, 2 ) ] })
         |> Result.withDefault Level.level
 
 

@@ -376,7 +376,10 @@ up the situation and runs a tick, so the real rules decide the outcome.
 unexported `step`) does this:
 
 1. Move every walking unit (and every unit whose gate or tower has
-   fallen), never past its next stop: the next standing gate on its lane,
+   fallen) one tick at its kind's speed, or half that if it stands on a
+   tar pit at the start of the tick (`Level.tileAt`: tile k of a lane runs
+   from k − 0.5 m to just short of k + 0.5 m along it), never past its
+   next stop: the next standing gate on its lane,
    or, for a sapper, the next standing tower beside it (`Level.sapStop`).
    A unit that reaches a gate stops and attacks it; a sapper that reaches
    a tower stops and saps it.
@@ -434,6 +437,7 @@ type alias Definition =
     , budget : Int               -- what the player starts with
     , towers : List TowerSite    -- { tile : Tile, kind : TowerKind }
     , gates : List GateSite      -- { tile : Tile, hp : Int }
+    , tarPits : List Tile        -- lane tiles where units walk at half speed
     }
 ```
 
@@ -451,7 +455,9 @@ A valid level has:
 - towers on the board, off every lane, off the keep, one per tile;
 - gates on lane tiles, at least two tiles from their lane's spawn (a unit
   stopped at a gate on the next tile would stand within the 0.75 m spawn
-  spacing and block that lane for good), one per tile, with at least 1 HP.
+  spacing and block that lane for good), one per tile, with at least 1 HP;
+- tar pits on lane tiles (a spawn tile is allowed), one per tile, never
+  under a gate. A tar pit has no HP: nothing attacks it or destroys it.
 
 Each broken rule is reported as a `Problem`, naming the lane or tile, for
 example `TowerOnLane ( 4, 7 )` or `LaneDoesNotReachKeep "North"`. `Level.describeProblem` turns one into a sentence, such as "A tower

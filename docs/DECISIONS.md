@@ -407,6 +407,17 @@ here. All of them tighten; none removes, narrows or skips anything.
   rams, or 2 catapults with 3 rams, won every game, which says nothing
   about the cauldron. One oddity: 8 footmen sent *before* 5 rams win here
   (50 of 50) but lose against archers.
+- **A tar pit slows a unit by where it stands at the start of a tick:**
+  on a tar tile, that tick's step is half the kind's usual step. So a unit
+  entering the pit mid-tick finishes that tick at full speed, and one
+  leaving it finishes at half: an error of at most one tick's walk, in
+  exchange for a rule that is simple to state and test. The step is never
+  zero or negative, so tar can't stop a unit or turn it back (fuzzed on a
+  lane that is tar end to end, and the game-wide fuzzers' level now has a
+  tar pit on each lane). Tar pits are a list of lane tiles on the level
+  (`tarPits`), allowed on a spawn tile (they slow, never block), never
+  under a gate, one per tile. Drawn as near-black lane tiles; on a spawn
+  tile the spawn's red wins.
 - **The cauldron is drawn as a low round stone wall with a black pot and
   glowing orange oil on top,** short and dark next to the tall archer
   tower and the red-bowed ballista.
