@@ -1,0 +1,223 @@
+module Game.PriestTest exposing (suite)
+
+{-| The war priest heals every other living unit within its reach, as it
+walks, whenever its ability cooldown is ready and someone near is hurt.
+It never heals itself, two priests' heals stack, and nobody is healed
+above their kind's maximum HP.
+-}
+
+import Expect
+import Game exposing (Game, UnitSetup)
+import Game.Level as Level exposing (Lane, Level)
+import Game.Unit as Unit exposing (UnitKind(..))
+import Length
+import Quantity
+import Random
+import Test exposing (Test)
+
+
+suite : Test
+suite =
+    Test.describe "the war priest"
+        [ Test.test "the test levels offer every unit and have the towers they say (the fallback isn't used)" <|
+            \_ ->
+                [ quietLevel, archerLevel ]
+                    |> List.map (\level -> ( Level.units level, List.map .tile (Level.towers level) ))
+                    |> Expect.equal [ ( Unit.all, [] ), ( Unit.all, [ ( 3, 6 ) ] ) ]
+        , Test.test "the starting numbers: cost 30, 50 HP, 1.2 m/s, 5 to the keep, heals within 1 m" <|
+            \_ ->
+                let
+                    stats : Unit.Stats
+                    stats =
+                        Unit.stats Priest
+                in
+                ( ( stats.name, stats.cost, stats.maxHp )
+                , ( stats.speed, stats.keepDamage )
+                , Maybe.map .range (Unit.healing Priest)
+                )
+                    |> Expect.equal
+                        ( ( "War priest", 30, 50 )
+                        , ( (Unit.stats Shieldbearer).speed, 5 )
+                        , Just (Length.meters 1)
+                        )
+        , Test.test "the heal is sensible: at least 1 HP, a cooldown of at least one tick, and less than a footman's HP" <|
+            \_ ->
+                Unit.healing Priest
+                    |> Maybe.map (\numbers -> numbers.amount >= 1 && numbers.cooldownTicks >= 1 && numbers.amount < (Unit.stats Footman).maxHp)
+                    |> Expect.equal (Just True)
+        , Test.test "only the priest heals" <|
+            \_ ->
+                Unit.all
+                    |> List.filter (\kind -> Unit.healing kind /= Nothing)
+                    |> Expect.equal [ Priest ]
+        , Test.test "a hurt footman beside a priest gains the heal amount on the first tick" <|
+            \_ ->
+                quiet [ priestAt 2, footmanAt 2.5 10 ]
+                    |> Game.steps 1
+                    |> hps
+                    |> Expect.equal [ 50, 10 + heal.amount ]
+        , Test.test "nobody is healed above their kind's max HP" <|
+            \_ ->
+                quiet [ priestAt 2, footmanAt 2.5 (footmanMax - 1) ]
+                    |> Game.steps 1
+                    |> hps
+                    |> Expect.equal [ 50, footmanMax ]
+        , Test.test "a priest never heals itself" <|
+            \_ ->
+                quiet [ { kind = Priest, lane = north, progress = Length.meters 2, hp = 20 } ]
+                    |> Game.steps (heal.cooldownTicks * 3)
+                    |> hps
+                    |> Expect.equal [ 20 ]
+        , Test.test "a unit more than 1 m away isn't healed" <|
+            \_ ->
+                quiet [ priestAt 2, footmanAt 3.3 10 ]
+                    |> Game.steps 1
+                    |> hps
+                    |> Expect.equal [ 50, 10 ]
+        , Test.test "a unit on another lane, far away, isn't healed" <|
+            \_ ->
+                quiet [ priestAt 2, { kind = Footman, lane = south, progress = Length.meters 2, hp = 10 } ]
+                    |> Game.steps 1
+                    |> hps
+                    |> Expect.equal [ 50, 10 ]
+        , Test.test "one heal reaches every hurt unit in range at once, behind and ahead" <|
+            \_ ->
+                quiet [ footmanAt 1.5 10, priestAt 2, footmanAt 2.5 12, { kind = Ram, lane = north, progress = Length.meters 2.8, hp = 40 } ]
+                    |> Game.steps 1
+                    |> hps
+                    |> Expect.equal [ 10 + heal.amount, 50, 12 + heal.amount, 40 + heal.amount ]
+        , Test.test "two priests' heals stack, and they heal each other" <|
+            \_ ->
+                quiet
+                    [ { kind = Priest, lane = north, progress = Length.meters 2, hp = 20 }
+                    , { kind = Priest, lane = north, progress = Length.meters 2.4, hp = 20 }
+                    , footmanAt 2.2 5
+                    ]
+                    |> Game.steps 1
+                    |> hps
+                    |> Expect.equal [ 20 + heal.amount, 20 + heal.amount, 5 + 2 * heal.amount ]
+        , Test.test "it heals again only after its cooldown: twice in cooldown + 1 ticks, once in cooldown ticks" <|
+            \_ ->
+                ( quiet [ priestAt 2, footmanAt 2.3 2 ] |> Game.steps heal.cooldownTicks |> hps
+                , quiet [ priestAt 2, footmanAt 2.3 2 ] |> Game.steps (heal.cooldownTicks + 1) |> hps
+                )
+                    |> Expect.equal ( [ 50, 2 + heal.amount ], [ 50, 2 + 2 * heal.amount ] )
+        , Test.test "with nobody hurt it doesn't spend its heal: it stays ready" <|
+            \_ ->
+                quiet [ priestAt 2, footmanAt 2.3 footmanMax ]
+                    |> Game.steps 10
+                    |> Game.units
+                    |> List.map .abilityCooldown
+                    |> Expect.equal [ 0, 0 ]
+        , Test.test "it keeps walking while it heals" <|
+            \_ ->
+                quiet [ priestAt 2, footmanAt 2.2 5 ]
+                    |> Game.steps 30
+                    |> Game.units
+                    |> List.map (.progress >> Quantity.greaterThan (Length.meters 2.4))
+                    |> Expect.equal [ True, True ]
+        , Test.test "a heal comes before the towers fire: a footman at 8 HP beside a priest survives an archer's hit (8-12) that kills it alone" <|
+            \_ ->
+                -- The archer shoots the nearest unit, the footman. Healed
+                -- first, it has 8 + amount (more than 12, for any heal of
+                -- 5 or more) when the hit lands.
+                ( heal.amount >= 5
+                , onArcherLevel [ priestAt 2.8, footmanAt 3 8 ] |> Game.steps 1 |> Game.units |> List.map .kind
+                , onArcherLevel [ footmanAt 3 8 ] |> Game.steps 1 |> Game.units |> List.map .kind
+                )
+                    |> Expect.equal ( True, [ Priest, Footman ], [] )
+        ]
+
+
+
+-- HELPERS
+
+
+heal : { range : Length.Length, amount : Int, cooldownTicks : Int }
+heal =
+    Unit.healing Priest
+        |> Maybe.withDefault { range = Length.meters 0, amount = 0, cooldownTicks = 1 }
+
+
+footmanMax : Int
+footmanMax =
+    (Unit.stats Footman).maxHp
+
+
+setup : Game.Setup
+setup =
+    { level = quietLevel
+    , seed = Random.initialSeed 42
+    , budget = 0
+    , keepHp = 100
+    , units = []
+    , waiting = []
+    , shots = []
+    }
+
+
+offeringEveryUnit : Level.Definition -> Level
+offeringEveryUnit definition =
+    Level.fromDefinition { definition | units = Unit.all }
+        |> Result.withDefault Level.approach
+
+
+{-| Two Roads with no towers, so only healing changes HP.
+-}
+quietLevel : Level
+quietLevel =
+    Level.keepTowers (\_ -> False) Level.level
+        |> Level.definition
+        |> offeringEveryUnit
+
+
+{-| Two Roads with only the archer tower at (3, 6), beside the North lane.
+-}
+archerLevel : Level
+archerLevel =
+    Level.keepTowers (\site -> site.tile == ( 3, 6 )) Level.level
+        |> Level.definition
+        |> offeringEveryUnit
+
+
+quiet : List UnitSetup -> Game
+quiet units =
+    Game.assaultUnderWay { setup | units = units }
+
+
+onArcherLevel : List UnitSetup -> Game
+onArcherLevel units =
+    Game.assaultUnderWay { setup | level = archerLevel, units = units }
+
+
+north : Lane
+north =
+    laneNamed "North"
+
+
+south : Lane
+south =
+    laneNamed "South"
+
+
+laneNamed : String -> Lane
+laneNamed name =
+    Level.lanes Level.level
+        |> List.filter (\lane -> lane.name == name)
+        |> List.head
+        |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
+
+
+priestAt : Float -> UnitSetup
+priestAt meters =
+    { kind = Priest, lane = north, progress = Length.meters meters, hp = (Unit.stats Priest).maxHp }
+
+
+footmanAt : Float -> Int -> UnitSetup
+footmanAt meters hp =
+    { kind = Footman, lane = north, progress = Length.meters meters, hp = hp }
+
+
+hps : Game -> List Int
+hps =
+    Game.units >> List.map .hp

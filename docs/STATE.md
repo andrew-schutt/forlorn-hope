@@ -84,8 +84,8 @@ unit selected.
   kind: "running", carriedMs: number } | { kind: "paused", reason:
   "tabHidden" | "playerPaused" } }`.
 - `UnitKind` (in `Game.Unit`) is `Footman | Ram | Scout | Shieldbearer |
-  Sapper | Catapult`, like `"footman" | "ram" | "scout" | "shieldbearer" |
-  "sapper" | "catapult"`. Its numbers come from `Unit.stats` (cost,
+  Sapper | Catapult | Priest`, like `"footman" | "ram" | "scout" |
+  "shieldbearer" | "sapper" | "catapult" | "priest"`. Its numbers come from `Unit.stats` (cost,
   HP, speed, keep damage, gate damage with the ticks between hits), along
   with its name, a one-line `description` the HUD shows under the unit
   buttons for the selected unit, and its `ability`:
@@ -96,12 +96,14 @@ unit selected.
       | Taunt
       | Sap { towerDamage : Int }
       | Shell Ranged -- Ranged = { range, damage, cooldownTicks }
+      | Heal Healing -- Healing = { range, amount, cooldownTicks }
   ```
 
   Like `{ kind: "none" } | { kind: "taunt" } | { kind: "sap", towerDamage:
-  number } | { kind: "shell", range, damage, cooldownTicks }`. One ability
-  per kind: the shieldbearer taunts, the sapper saps, the catapult shells;
-  the others have none. `Unit.taunts`, `Unit.saps`, `Unit.towerDamage` and
+  number } | { kind: "shell", range, damage, cooldownTicks } | { kind:
+  "heal", range, amount, cooldownTicks }`. One ability per kind: the
+  shieldbearer taunts, the sapper saps, the catapult shells, the war
+  priest heals (`Unit.healing`); the others have none. `Unit.taunts`, `Unit.saps`, `Unit.towerDamage` and
   `Unit.ranged` read it, and the game rules use only those, never a
   check on the kind's name. Towers work the same way: `TowerKind` (in
   `Game.Tower`) is `Archer | Ballista | Cauldron | Lookout`, and
@@ -318,8 +320,8 @@ type Phase                     -- internal, not exported
     The Lookout) and never goes below 0.
 - `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction, abilityCooldown : Int }`.
   `abilityCooldown` is the ticks until the unit's ability may be used
-  again (0 = ready). Only the catapult's `Shell` uses it today; it stays
-  0 for other units. A catapult fires at the nearest standing tower or
+  again (0 = ready). The catapult's `Shell` and the priest's `Heal` use
+  it; it stays 0 for other units. A catapult fires at the nearest standing tower or
   gate within its range whether it is walking or stopped, and each shot
   shows a bolt, like a tower's.
   `progress` is the distance walked along the lane, in meters (an
@@ -431,6 +433,14 @@ unexported `step`) does this:
    and gates take the damage through the same `damageTowers` and
    `damageGates` as above. This comes before the towers fire, so a tower
    a catapult destroys doesn't fire this tick.
+6b. Heal (`Game.healUnits`): each war priest counts down its
+   `abilityCooldown`. A ready one with some other living unit within
+   1 m hurt heals every other living unit within 1 m by its amount
+   (6 HP, then 60 ticks), never above that unit's max HP. Never itself;
+   several priests' heals add up; reach is measured from where everyone
+   stands before any heal lands. With nobody near hurt it stays ready.
+   This comes before the towers fire, so a heal can save a unit from
+   this tick's arrow.
 7. Fire the towers, in level order. Destroyed towers and spotters (the
    lookout) do nothing here. Each standing shooter counts down its
    cooldown. A ready tower hits its target

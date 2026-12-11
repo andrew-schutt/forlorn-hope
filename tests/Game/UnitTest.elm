@@ -41,7 +41,7 @@ suite =
                     (Unit.stats Shieldbearer).cost
                         |> Expect.lessThan (Unit.stats Ram).cost
             ]
-        , Test.test "each kind's special ability is data on its stats: the shieldbearer taunts, the sapper saps, the catapult shells" <|
+        , Test.test "each kind's special ability is data on its stats: the shieldbearer taunts, the sapper saps, the catapult shells, the priest heals" <|
             \_ ->
                 Unit.all
                     |> List.map (\kind -> ( kind, abilityName (Unit.stats kind).ability ))
@@ -52,6 +52,7 @@ suite =
                         , ( Shieldbearer, "taunt" )
                         , ( Sapper, "sap" )
                         , ( Catapult, "shell" )
+                        , ( Priest, "heal" )
                         ]
         , Test.test "every unit has a one-line description for the HUD" <|
             \_ ->
@@ -93,3 +94,6 @@ abilityName ability =
 
         Shell _ ->
             "shell"
+
+        Heal _ ->
+            "heal"

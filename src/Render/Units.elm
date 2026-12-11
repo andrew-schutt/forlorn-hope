@@ -46,6 +46,9 @@ unitEntity unit =
                 Catapult ->
                     ( 0.28, 0.32, ( 96, 100, 116 ) )
 
+                Priest ->
+                    ( 0.12, 0.6, ( 236, 230, 210 ) )
+
         -- Wounded units fade towards dark grey.
         health : Float
         health =

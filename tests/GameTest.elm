@@ -235,6 +235,12 @@ invariants =
                     |> List.concatMap units
                     |> List.all (\unit -> unit.hp >= 0)
                     |> Expect.equal True
+        , Test.fuzz actionsFuzzer "unit health never goes above its kind's maximum (the priest's heal is capped)" <|
+            \actions ->
+                history actions
+                    |> List.concatMap units
+                    |> List.filter (\unit -> unit.hp > (Unit.stats unit.kind).maxHp)
+                    |> Expect.equal []
         , Test.fuzz actionsFuzzer "a unit's progress along its lane never decreases" <|
             \actions ->
                 let
@@ -308,9 +314,14 @@ type alias Campaign =
 campaignFuzzer : Fuzzer Campaign
 campaignFuzzer =
     let
+        -- 230, not the level's 200: since the priest joined the fuzzed
+        -- units (slow, 5 keep damage), random armies at 200 won only about
+        -- 19% of games, under the 20% victory floor of
+        -- `endingDistribution`. The owner approved this (DECISIONS,
+        -- Phase 6); it restores the old mix (about 34% victory).
         level : Level
         level =
-            fuzzLevel
+            Level.withBudget 230 fuzzLevel
 
         everyOther : List a -> List a
         everyOther items =

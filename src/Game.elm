@@ -167,8 +167,8 @@ type alias Shot =
 
 
 {-| `abilityCooldown` is the ticks until the unit's ability may be used
-again; 0 means ready. Only the catapult's ranged attack (`Unit.Shell`)
-uses it today; it stays 0 for other units.
+again; 0 means ready. The catapult's ranged attack (`Unit.Shell`) and the
+priest's heal (`Unit.Heal`) use it; it stays 0 for other units.
 -}
 type alias Unit =
     { id : Int
@@ -513,6 +513,7 @@ step (Game game) =
                         |> unitsReachKeep
                         |> ageShots
                         |> fireCatapults
+                        |> healUnits
                         |> fireTowers game.seed
 
                 next : Battle
@@ -1117,6 +1118,71 @@ spawnWaiting battle =
 isLaneClear : Lane -> List Unit -> Bool
 isLaneClear lane onField =
     List.all (\unit -> unit.lane /= lane || (unit.progress |> Quantity.greaterThanOrEqualTo spawnSpacing)) onField
+
+
+{-| Every unit that heals (the war priest) counts down its cooldown and,
+when it is ready and some other living unit within its reach is hurt,
+heals every other living unit within reach by its amount, walking or
+stopped. A priest never heals itself, heals from several priests add up,
+and nobody goes above their kind's max HP. Who is in reach is worked out
+from where everyone stands before any heal lands. With nobody near hurt,
+a ready priest stays ready.
+-}
+healUnits : Battle -> Battle
+healUnits battle =
+    let
+        reaches : Unit -> Unit.Healing -> Unit -> Bool
+        reaches healer heal other =
+            other.id /= healer.id && other.hp > 0 && (Point2d.distanceFrom (unitPosition healer) (unitPosition other) |> Quantity.lessThanOrEqualTo heal.range)
+
+        isHurt : Unit -> Bool
+        isHurt unit =
+            unit.hp < (Unit.stats unit.kind).maxHp
+
+        ( counted, heals ) =
+            List.foldl
+                (\unit ( done, given ) ->
+                    case Unit.healing unit.kind of
+                        Just heal ->
+                            let
+                                ready : Int
+                                ready =
+                                    max 0 (unit.abilityCooldown - 1)
+                            in
+                            if ready == 0 && List.any (\other -> reaches unit heal other && isHurt other) battle.units then
+                                ( done ++ [ { unit | abilityCooldown = heal.cooldownTicks } ], ( unit, heal ) :: given )
+
+                            else
+                                ( done ++ [ { unit | abilityCooldown = ready } ], given )
+
+                        Nothing ->
+                            ( done ++ [ unit ], given )
+                )
+                ( [], [] )
+                battle.units
+
+        healed : Unit -> Unit
+        healed unit =
+            case
+                List.sum
+                    (List.map
+                        (\( healer, heal ) ->
+                            if reaches healer heal unit then
+                                heal.amount
+
+                            else
+                                0
+                        )
+                        heals
+                    )
+            of
+                0 ->
+                    unit
+
+                gained ->
+                    { unit | hp = min (Unit.stats unit.kind).maxHp (unit.hp + gained) }
+    in
+    { battle | units = List.map healed counted }
 
 
 newUnit : Int -> Order -> Unit

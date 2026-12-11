@@ -587,6 +587,26 @@ here. All of them tighten; none removes, narrows or skips anything.
   from the list starts at 1x. If the tab is hidden while the player has
   paused, the pause stays the player's.
 
+- **The owner's answers on the war priest (2026-12-11).** Each heal
+  reaches every other living unit within its range, not the priest
+  itself (towers can still focus it down; two priests heal each other).
+  Two priests' heals stack. The priest keeps walking while it heals, on
+  its ability cooldown, like the catapult shelling. The roadmap's
+  numbers (cost 30, HP 50, 1.2 m/s, keep damage 5, reach 1 m) are a
+  starting point: the heal amount and cooldown are picked by prototyping
+  the teaching level, and any change to the roadmap numbers goes to the
+  owner before the level is written.
+
+- **Check change approved by the owner (2026-12-11): the campaign
+  fuzzer's budget.** Adding the priest to the fuzzed units made
+  GameTest's "in games played to the end" stall: its distribution needs
+  at least 20% victories, and random armies (a seventh of their orders
+  now priests) won 19% of 400 games, against 34% before. The owner chose
+  to give that one fuzzer's level a budget of 230 instead of 200, keeping
+  every assertion and all three floors (20% victory, 20% defeat, 10% a
+  tower destroyed). Measured over 400 games at 230: 34% victory, 59%
+  defeat, 64% a tower destroyed, the same mix as before the priest.
+
 - **Tower descriptions (the owner chose "list and hover").** Each tower
   kind's stats carry a one-line `description`, and `Level` has one for
   gates and one for tar. The HUD lists the level's tower kinds (in

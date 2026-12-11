@@ -1,4 +1,4 @@
-module Game.Unit exposing (Ability(..), Ranged, Stats, UnitKind(..), all, ranged, saps, stats, taunts, towerDamage)
+module Game.Unit exposing (Ability(..), Healing, Ranged, Stats, UnitKind(..), all, healing, ranged, saps, stats, taunts, towerDamage)
 
 {-| The kinds of attacking unit the player can deploy, and their numbers.
 -}
@@ -14,6 +14,7 @@ type UnitKind
     | Shieldbearer
     | Sapper
     | Catapult
+    | Priest
 
 
 {-| Every kind of unit in the game. Levels choose which of them to offer
@@ -24,7 +25,7 @@ type UnitKind
 -}
 all : List UnitKind
 all =
-    [ Footman, Ram, Scout, Shieldbearer, Sapper, Catapult ]
+    [ Footman, Ram, Scout, Shieldbearer, Sapper, Catapult, Priest ]
 
 
 {-| `description` is one line for the HUD saying what the unit is for.
@@ -53,6 +54,8 @@ type alias Stats =
     it for `towerDamage` every `attackCooldownTicks` until it falls.
   - `Shell`: a ranged attack on towers and gates, fired while walking or
     stopped.
+  - `Heal`: heals every other living unit within reach, walking or
+    stopped, whenever one of them is hurt (`Game.healUnits`).
 
 -}
 type Ability
@@ -60,6 +63,7 @@ type Ability
     | Taunt
     | Sap { towerDamage : Int }
     | Shell Ranged
+    | Heal Healing
 
 
 {-| A ranged attack: `damage` to the nearest standing tower or gate within
@@ -68,6 +72,16 @@ type Ability
 type alias Ranged =
     { range : Length
     , damage : Int
+    , cooldownTicks : Int
+    }
+
+
+{-| A heal: `amount` HP to every other living unit within `range`, never
+above its kind's max HP, then `cooldownTicks` until the next.
+-}
+type alias Healing =
+    { range : Length
+    , amount : Int
     , cooldownTicks : Int
     }
 
@@ -116,6 +130,18 @@ ranged kind =
             Nothing
 
 
+{-| This kind's heal, if it has one.
+-}
+healing : UnitKind -> Maybe Healing
+healing kind =
+    case (stats kind).ability of
+        Heal heal ->
+            Just heal
+
+        _ ->
+            Nothing
+
+
 stats : UnitKind -> Stats
 stats kind =
     case kind of
@@ -136,3 +162,6 @@ stats kind =
 
         Catapult ->
             { name = "Catapult", description = "Slow and costly. Shells towers and gates from beyond an archer's reach as it walks.", cost = 45, maxHp = 80, speed = Speed.metersPerSecond 0.6, keepDamage = 20, gateDamage = 5, attackCooldownTicks = 60, ability = Shell { range = Length.meters 3.5, damage = 25, cooldownTicks = 90 } }
+
+        Priest ->
+            { name = "War priest", description = "Heals the units around it as it walks, but never itself.", cost = 30, maxHp = 50, speed = Speed.metersPerSecond 1.2, keepDamage = 5, gateDamage = 1, attackCooldownTicks = 60, ability = Heal { range = Length.meters 1, amount = 6, cooldownTicks = 60 } }
