@@ -442,6 +442,10 @@ These come from running the real game, with the scripts in `tools/`.
   the field after 4 s, each choosing a target every tick): 16.7 ms
   average, 19 ms worst. (The stress level has no
   gates; each gate is three more blocks, so even a few would not matter.)
+  After the ballista (Phase 5): 16.7 ms average, 19 ms worst. The stress
+  level has no towers, and a ballista is three shared blocks like an
+  archer tower, with the same per-tick targeting work (one sort of the
+  units in range), so no one-off run with ballistas was made.
 - **A full game can be won through the UI** (`tools/browser/scenarios/victory.js`).
   Since Phase 2 the scenario plays the campaign from the start: it wins
   The Approach, follows "Next level", and wins Two Roads.
