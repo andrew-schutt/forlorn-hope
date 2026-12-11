@@ -910,9 +910,10 @@ gateStop lane tile =
 {-| Where a sapper on this lane stops to attack a tower at this tile: at
 the center of the first lane tile (in walking order) that shares an edge
 with the tower. Towers that only touch the lane at a corner don't count,
-and neither does the spawn tile: a sapper stopped there would block the
+and neither do the spawn tile (a sapper stopped there would block the
 lane, since the next unit can't enter until the last has walked
-`Game.spawnSpacing`. `Nothing` if no other lane tile touches the tower.
+`Game.spawnSpacing`) or the last tile (a sapper there has reached the
+keep). `Nothing` if no other lane tile touches the tower.
 -}
 sapStop : Lane -> Tile -> Maybe Length
 sapStop lane ( column, row ) =
@@ -920,10 +921,15 @@ sapStop lane ( column, row ) =
         touches : Tile -> Bool
         touches ( laneColumn, laneRow ) =
             abs (laneColumn - column) + abs (laneRow - row) == 1
+
+        tiles : List Tile
+        tiles =
+            laneTiles lane
     in
-    laneTiles lane
+    tiles
         |> List.indexedMap Tuple.pair
         |> List.drop 1
+        |> List.take (List.length tiles - 2)
         |> List.filter (\( _, tile ) -> touches tile)
         |> List.head
         |> Maybe.map (\( index, _ ) -> Length.meters (toFloat index))

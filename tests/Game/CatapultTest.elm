@@ -20,7 +20,17 @@ import Test exposing (Test)
 suite : Test
 suite =
     Test.describe "the catapult"
-        [ Test.test "only the catapult has a ranged attack" <|
+        [ Test.test "the test levels offer every unit and have their gate and towers (the fallback isn't used)" <|
+            \_ ->
+                [ towerLevel, gateLevel [], gateLevel [ ( 3, 5 ) ], gateLevelWithHp 7 [] ]
+                    |> List.map (\level -> ( Level.units level, List.map .tile (Level.towers level), List.map .hp (Level.gates level) ))
+                    |> Expect.equal
+                        [ ( Unit.all, [ ( 3, 6 ) ], [] )
+                        , ( Unit.all, [], [ gateStartHp ] )
+                        , ( Unit.all, [ ( 3, 5 ) ], [ gateStartHp ] )
+                        , ( Unit.all, [], [ 7 ] )
+                        ]
+        , Test.test "only the catapult has a ranged attack" <|
             \_ ->
                 Unit.all
                     |> List.filter (\kind -> kind /= Catapult && (Unit.stats kind).ranged /= Nothing)
@@ -45,8 +55,10 @@ suite =
                 -- The South lane runs along row 1, more than 5 m from (3, 6).
                 onTowerLevel [ catapultAt south 1 ]
                     |> Game.steps 1
-                    |> towerHp ( 3, 6 )
-                    |> Expect.equal (Just archer.maxHp)
+                    |> Expect.all
+                        [ towerHp ( 3, 6 ) >> Expect.equal (Just archer.maxHp)
+                        , Game.units >> List.map .kind >> Expect.equal [ Catapult ] >> Expect.onFail "the catapult isn't on the field"
+                        ]
         , Test.test "it keeps walking while it fires" <|
             \_ ->
                 onTowerLevel [ catapultAt north 0.2 ]
@@ -150,14 +162,14 @@ offeringEveryUnit definition =
 -}
 onTowerLevel : List UnitSetup -> Game
 onTowerLevel units =
-    Game.assaultUnderWay
-        { setup
-            | level =
-                Level.keepTowers (\site -> site.tile == ( 3, 6 )) Level.level
-                    |> Level.definition
-                    |> offeringEveryUnit
-            , units = units
-        }
+    Game.assaultUnderWay { setup | level = towerLevel, units = units }
+
+
+towerLevel : Level
+towerLevel =
+    Level.keepTowers (\site -> site.tile == ( 3, 6 )) Level.level
+        |> Level.definition
+        |> offeringEveryUnit
 
 
 gateStartHp : Int

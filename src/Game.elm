@@ -150,8 +150,9 @@ type TowerCondition
     | Destroyed
 
 
-{-| A purely visual bolt from a tower to the unit it hit. The hit itself is
-instant; the bolt just shows it for `ticksLeft` more ticks.
+{-| A purely visual bolt from a tower to the unit it hit, or from a
+catapult to the tower or gate it hit. The hit itself is instant; the bolt
+just shows it for `ticksLeft` more ticks.
 -}
 type alias Shot =
     { from : Point2d Meters WorldCoordinates

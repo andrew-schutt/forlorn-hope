@@ -241,6 +241,25 @@ area), so targeting policies are tested in isolation.
 New invariants: slowing never makes a unit walk backwards or stop
 forever; area damage is still capped by the shot/effect cap.
 
+### Before starting Phase 5
+
+Carried from the Phase 4 review (`reviews/2026-12-10-phase4-attackers.md`):
+
+- **Describe unit abilities one way.** The catapult's ranged attack is
+  data on its stats (`ranged : Maybe Ranged`), but sapping and the taunt
+  are checks on the unit's kind in `Game.nextStop` and
+  `Game.chooseTarget`, and every unit carries a `reload` only catapults
+  use. Pick one shape (for example an `abilities` record, or a custom
+  type) before Phase 5 adds per-kind tower rules and the priest arrives.
+- **Make `Game.towers` return the level's towers, standing at full HP,
+  while planning** (as `Game.gates` already does), so the renderer can
+  draw `Game.towers` directly instead of joining tower sites to game
+  towers twice (`isRubble`, `towerHealth`).
+- **Targeting rules:** tower targeting becomes per tower kind in Phase 5.
+  Decide at the same time whether a catapult should prefer targets ahead
+  of it (OPEN-QUESTIONS, Towers).
+- Optional: a distinct catapult shot (OPEN-QUESTIONS, Towers).
+
 ## Phase 6: Ideas menu
 
 Independent, smallish items. Pick in any order; each is a few steps.

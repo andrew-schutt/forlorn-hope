@@ -101,7 +101,8 @@ lanes, units and keep HP from there, and the renderer draws it:
   board is built for the chosen level, using a level that isn't the default.
 - The keep, towers and gates (`Render.Structures.entity`) are drawn each
   frame from the level together with the game's towers and gates: a tower
-  site whose tower the game says is `Destroyed` is drawn as rubble, and
+  site whose tower the game says is `Destroyed` is drawn as rubble, a
+  damaged tower is drawn shorter (`Render.Structures.towerHealth`), and
   each standing gate is drawn lower as it loses HP (a fallen gate isn't
   drawn). While planning, `Game.towers` is empty and every tower is drawn
   standing; `Game.gates` gives the level's gates at full HP. They use
@@ -202,7 +203,7 @@ type Phase                     -- internal, not exported
   same seed and the same inputs always give the same game.
 - `budget` is how much the player can still spend. Each deploy pays the
   unit's cost up front. The starting budget comes from the level
-  (`Level.budget`, from 100 on The Approach to 240 on Kill Zone).
+  (`Level.budget`, from 100 on The Approach to 250 on Out of Reach).
 - `Phase` is a three-case union (a TS discriminated union with three
   variants):
   - `PlanningPhase orders`: before the attack. `orders` are units paid for
@@ -245,17 +246,19 @@ type Phase                     -- internal, not exported
     `cooldown` counts down the ticks until it can fire again (0 means
     ready). A destroyed tower is rubble: it has no HP or cooldown, so it
     can't fire and its HP can't go below zero. Sappers damage towers
-    (Phase 4), through `damageTowers` in `Game`: HP only goes down, and a
+    and catapults (Phase 4), through `damageTowers` in `Game`: HP only goes down, and a
     destroyed tower stays destroyed (fuzz-tested). Tests can also set HP
     with the fixture `Game.setTowerHp tile hp`, which play never uses. It
     works during the assault only; 0 or less destroys the tower, and more
     than the maximum is kept at the maximum.
   - `shots : List Shot`: `Shot` is `{ from, to, ticksLeft }`, a purely visual
-    bolt from a tower to the unit it hit. The hit itself is instant. There
+    bolt from a tower to the unit it hit, or from a catapult to the tower
+    or gate it hit. Both are drawn the same way. The hit itself is instant. There
     are never more than `maxShots` (32); when a new one would exceed that,
     the oldest is dropped.
-  - `keepHp` starts at the level's keep HP (50 on The Approach, 120 on the
-    others) and never goes below 0.
+  - `keepHp` starts at the level's keep HP (50 on The Approach, 120 on
+    the next four levels, 40 on Drawing Fire, 60 on the other Phase 4
+    levels) and never goes below 0.
 - `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction, reload : Int }`.
   `reload` is the ticks until a catapult may fire again (0 = ready; always
   0 for other units). A catapult fires at the nearest standing tower or
@@ -321,7 +324,9 @@ trusting them:
 - units are numbered 1, 2, 3, ... in the order given;
 - unit HP is kept between 1 and the unit's maximum, and progress on the
   lane and not past any gate (all of the level's gates stand, at full HP);
-  units start walking;
+  units start walking, with `reload` 0 (a catapult is ready to fire); a
+  unit placed exactly at a gate, or a sapper exactly beside a tower,
+  starts attacking it on the next tick;
 - keep HP is kept between 1 and the level's keep HP;
 - the budget is kept between 0 and the level's starting budget;
 - units and orders on lanes that aren't in the level, or of kinds the level
@@ -340,24 +345,37 @@ up the situation and runs a tick, so the real rules decide the outcome.
 `steps n` runs n fixed ticks of 1/60 s. Each tick (internally, the
 unexported `step`) does this:
 
-1. Move every walking unit (and every unit whose gate has fallen), never
-   past the next standing gate on its lane; a unit that reaches a gate
-   stops and starts attacking it.
-2. Units at a standing gate hit it when ready (footman 2, ram 30): the
-   first hit lands on the tick the unit arrives, then one every
-   `attackCooldownTicks` (60, once a second). A gate at 0 HP is removed.
-3. A unit that reaches the end of its lane hits the keep for its
-   `keepDamage` (footman 10, ram 40) and leaves the field.
-4. Age the bolts and drop expired ones.
-5. Fire the towers, in level order. Destroyed towers do nothing. Each
-   standing tower counts down its cooldown. A
-   ready tower hits the nearest living unit within its kind's range (ties
-   go to the lowest id) for a random amount in its kind's damage range,
-   adds a bolt, and resets its cooldown to its kind's `cooldownTicks`. For
-   the archer tower that's 2.5 m, 8–12 damage and 40 ticks.
-6. Remove units at 0 HP. HP is clamped at 0, never negative.
-7. Let waiting units enter (one per clear lane, while the field has room).
-8. Decide the phase. Keep HP 0 means `Over Victory`. If no units are on the
+1. Move every walking unit (and every unit whose gate or tower has
+   fallen), never past its next stop: the next standing gate on its lane,
+   or, for a sapper, the next standing tower beside it (`Level.sapStop`).
+   A unit that reaches a gate stops and attacks it; a sapper that reaches
+   a tower stops and saps it.
+2. Units at a standing gate hit it when ready (`gateDamage`, e.g. footman
+   2, ram 30): the first hit lands on the tick the unit arrives, then one
+   every `attackCooldownTicks` (60 for most units, once a second). A gate
+   at 0 HP is removed.
+3. Sappers at a standing tower hit it the same way, for `towerDamage`
+   (25, every 30 ticks). A tower at 0 HP is destroyed (`damageTowers`).
+4. A unit that reaches the end of its lane hits the keep for its
+   `keepDamage` (e.g. footman 10, ram 40) and leaves the field.
+5. Age the bolts and drop expired ones.
+6. Fire the catapults: each counts down its `reload`, and a ready one hits
+   the nearest standing tower or gate within its range (3.5 m; ties go to
+   towers), walking or not, adds a bolt, and reloads (90 ticks). Towers
+   and gates take the damage through the same `damageTowers` and
+   `damageGates` as above. This comes before the towers fire, so a tower
+   a catapult destroys doesn't fire this tick.
+7. Fire the towers, in level order. Destroyed towers do nothing. Each
+   standing tower counts down its cooldown. A ready tower hits its target
+   (`Game.chooseTarget`): the nearest shieldbearer within its kind's range
+   if there is one (the taunt), otherwise the nearest living unit in range
+   (ties go to the lowest id), for a random amount in its kind's damage
+   range, adds a bolt, and resets its cooldown to its kind's
+   `cooldownTicks`. For the archer tower that's 2.5 m, 8–12 damage and 40
+   ticks.
+8. Remove units at 0 HP. HP is clamped at 0, never negative.
+9. Let waiting units enter (one per clear lane, while the field has room).
+10. Decide the phase. Keep HP 0 means `Over Victory`. If no units are on the
    field, none are waiting, and the budget can't buy the cheapest unit the
    level offers, it is `Over Defeat`. Otherwise the assault goes on.
 
@@ -406,17 +424,22 @@ at (4, 7) stands on a lane."
 
 `Level.all` lists the built-in levels in campaign order: `Level.approach`
 ("The Approach"), `Level.level` ("Two Roads", the original level; tests
-use it as their default), `Level.longWay` ("The Long Way") and
-`Level.killZone` ("Kill Zone") and `Level.gatehouse` ("The Gatehouse",
-the first level with a gate). Built-in levels are written with the private constructor directly,
+use it as their default), `Level.longWay` ("The Long Way"),
+`Level.killZone` ("Kill Zone"), `Level.gatehouse` ("The Gatehouse",
+the first level with a gate), and the Phase 4 levels, one per new unit:
+`Level.drawingFire` ("Drawing Fire", scouts), `Level.shieldWall` ("Shield
+Wall", shieldbearers), `Level.sappersRoad` ("Sappers' Road", sappers) and
+`Level.outOfReach` ("Out of Reach", catapults). Built-in levels are written with the private constructor directly,
 not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.
 
 Reading a level: `definition`, `name`, `briefing`, `units`, `size`, `lanes`, `keep`, `keepHp`, `budget`, `gates`,
 `towers`, `keepTiles`, `laneAt`. Lane geometry: `laneTiles` (the tiles a lane
 covers, in walking order), `laneLength`, `pointOnLane` (the point a
-given distance along it), and `gateStop` (where a unit on the lane stops
-in front of a gate tile). `describeProblem` turns a `Problem` into a
+given distance along it), `gateStop` (where a unit on the lane stops
+in front of a gate tile) and `sapStop` (where a sapper stops beside a
+tower: the center of the first lane tile sharing an edge with it, not
+counting the spawn tile or the last tile). `describeProblem` turns a `Problem` into a
 sentence. Two changes can't make a level invalid, so they're
 offered for tests and later for level variants: `withBudget` (a negative
 amount becomes 0) and `keepTowers` (keep only the towers that pass a test).

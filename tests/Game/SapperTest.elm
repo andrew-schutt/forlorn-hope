@@ -21,7 +21,12 @@ import Test exposing (Test)
 suite : Test
 suite =
     Test.describe "the sapper"
-        [ stopsBesideTowers
+        [ Test.test "the test levels offer every unit and have their one tower (the fallback isn't used)" <|
+            \_ ->
+                [ oneTower, towerOnly ( 13, 6 ) ]
+                    |> List.map (\level -> ( Level.units level, List.map .tile (Level.towers level) ))
+                    |> Expect.equal [ ( Unit.all, [ towerTile ] ), ( Unit.all, [ ( 13, 6 ) ] ) ]
+        , stopsBesideTowers
         , sapping
         , Test.test "only sappers damage towers: every other kind has no tower damage" <|
             \_ ->
@@ -59,6 +64,11 @@ stopsBesideTowers =
         , Test.test "not for a tower two tiles from the lane" <|
             \_ ->
                 Level.sapStop north ( 3, 2 )
+                    |> Expect.equal Nothing
+        , Test.test "not beside the last tile, where a sapper has already reached the keep" <|
+            \_ ->
+                -- (13, 6) touches only the North lane's last tile, (13, 5).
+                Level.sapStop north ( 13, 6 )
                     |> Expect.equal Nothing
         , Test.test "not beside the spawn tile, where a stopped sapper would block the lane" <|
             \_ ->
@@ -115,9 +125,27 @@ sapping =
                 duel (List.map (\kind -> at kind 2.9) (List.filter (\kind -> kind /= Sapper) Unit.all))
                     |> Game.steps 30
                     |> Game.units
-                    |> List.map (\unit -> ( unit.action, unit.progress |> Quantity.greaterThan (Length.meters 3) ))
-                    |> List.filter (\result -> result /= ( Walking, True ))
-                    |> Expect.equal []
+                    |> List.filter (\unit -> unit.action == Walking && (unit.progress |> Quantity.greaterThan (Length.meters 3)))
+                    |> List.map .kind
+                    |> Expect.equal (List.filter (\kind -> kind /= Sapper) Unit.all)
+        , Test.test "a sapper passing a tower beside the last tile walks into the keep and leaves the tower whole" <|
+            \_ ->
+                Game.assaultUnderWay
+                    { level = towerOnly ( 13, 6 )
+                    , seed = Random.initialSeed 42
+                    , budget = 0
+                    , keepHp = 100
+                    , units = [ sapperAt 14.9 ]
+                    , waiting = []
+                    , shots = []
+                    }
+                    |> Game.steps 10
+                    |> Expect.all
+                        [ Game.units >> Expect.equal []
+                        , Game.keepHp >> Expect.equal (100 - sapper.keepDamage)
+                        , -- The tower may have fired at the sapper; only its HP matters.
+                          towerHpAt ( 13, 6 ) >> Expect.equal (Just archer.maxHp)
+                        ]
         , Test.test "two sappers at one tower both hit it" <|
             \_ ->
                 duel [ sapperAt 3, sapperAt 3 ]
@@ -150,9 +178,17 @@ leg, offering every unit.
 -}
 oneTower : Level
 oneTower =
-    Level.keepTowers (\site -> site.tile == towerTile) Level.level
-        |> Level.definition
-        |> (\definition -> Level.fromDefinition { definition | units = Unit.all })
+    towerOnly towerTile
+
+
+{-| Two Roads with a single tower at the given tile, offering every unit.
+Falls back to plain Two Roads if the definition were rejected; a test
+checks it isn't.
+-}
+towerOnly : Tile -> Level
+towerOnly tile =
+    Level.definition Level.level
+        |> (\definition -> Level.fromDefinition { definition | units = Unit.all, towers = [ { tile = tile, kind = Archer } ] })
         |> Result.withDefault Level.level
 
 
@@ -210,8 +246,13 @@ conditionAt tile game =
 
 
 towerHp : Game -> Maybe Int
-towerHp game =
-    case conditionAt towerTile game of
+towerHp =
+    towerHpAt towerTile
+
+
+towerHpAt : Tile -> Game -> Maybe Int
+towerHpAt tile game =
+    case conditionAt tile game of
         Just (Standing standing) ->
             Just standing.hp
 

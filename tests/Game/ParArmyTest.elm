@@ -7,9 +7,13 @@ change on purpose, these expectations may change too; say so in the commit.
 
 import Expect
 import Game exposing (Outcome(..), Status(..))
+import Game.Clock
 import Game.Level as Level exposing (Level)
 import Game.Unit as Unit exposing (UnitKind(..))
+import Length
+import Quantity
 import Random
+import Speed
 import Support.Siege as Siege exposing (Army)
 import Test exposing (Test)
 
@@ -41,6 +45,14 @@ suite =
                 \_ ->
                     Siege.winsOver seeds Level.drawingFire (scouts 30)
                         |> Expect.equal 0
+            , Test.test "the par army gets at least 3 footmen to the keep on every one of 20 seeds; 10 footmen alone get none there" <|
+                \_ ->
+                    -- The decoy measured directly: the scouts get footmen
+                    -- through who would otherwise all die.
+                    ( seeds |> List.filter (\seed -> footmenAtKeep Level.drawingFire (footmen 10 ++ scouts 10) (Random.initialSeed seed) < 3)
+                    , seeds |> List.filter (\seed -> footmenAtKeep Level.drawingFire (footmen 10) (Random.initialSeed seed) > 0)
+                    )
+                        |> Expect.equal ( [], [] )
             , Test.test "the par army's win needs footmen at the keep: its 10 scouts alone can't do the keep's damage" <|
                 \_ ->
                     -- So when 10 footmen then 10 scouts win, footmen reached
@@ -276,6 +288,61 @@ sappersRoadPar =
 shieldWallPar : Army
 shieldWallPar =
     gateRams 4 ++ gateShields 4 ++ gateFootmen 4
+
+
+{-| Play an army tick by tick (as `Siege.playOut` does) and count the
+footmen that reach the keep. A footman that leaves the field from within
+one tick's walk of its lane's end has reached the keep: units reach the
+keep before towers fire in a tick, so it can't have died there instead.
+-}
+footmenAtKeep : Level -> Army -> Random.Seed -> Int
+footmenAtKeep level army seed =
+    let
+        oneTick : Float
+        oneTick =
+            Speed.inMetersPerSecond (Unit.stats Footman).speed * Game.Clock.tickMs / 1000
+
+        start : Game.Game
+        start =
+            List.foldl
+                (\( kind, laneName ) game ->
+                    case List.filter (\lane -> lane.name == laneName) (Level.lanes level) of
+                        lane :: _ ->
+                            Game.deploy kind lane game
+
+                        [] ->
+                            game
+                )
+                (Game.init level seed)
+                army
+                |> Game.startAssault
+
+        arrived : Game.Game -> Game.Game -> Int
+        arrived before after =
+            Game.units before
+                |> List.filter
+                    (\unit ->
+                        unit.kind
+                            == Footman
+                            && not (List.any (\later -> later.id == unit.id) (Game.units after))
+                            && (unit.progress |> Quantity.plus (Length.meters oneTick) |> Quantity.greaterThanOrEqualTo (Level.laneLength unit.lane))
+                    )
+                |> List.length
+
+        count : Int -> Game.Game -> Int -> Int
+        count ticksLeft game total =
+            if ticksLeft <= 0 || Game.isStalled game || Game.status game /= Assault then
+                total
+
+            else
+                let
+                    next : Game.Game
+                    next =
+                        Game.steps 1 game
+                in
+                count (ticksLeft - 1) next (total + arrived game next)
+    in
+    count 20000 start 0
 
 
 {-| Play Shield Wall's par army one tick at a time until the gate falls.

@@ -220,7 +220,11 @@ walking =
 invariants : Test
 invariants =
     Test.describe "invariants under any sequence of player actions and ticks"
-        [ Test.fuzz actionsFuzzer "the budget never goes negative" <|
+        [ Test.test "the fuzzed level offers every unit (the fallback isn't used)" <|
+            \_ ->
+                Level.units fuzzLevel
+                    |> Expect.equal Unit.all
+        , Test.fuzz actionsFuzzer "the budget never goes negative" <|
             \actions ->
                 history actions
                     |> List.all (\game -> Game.budget game >= 0)
@@ -268,6 +272,18 @@ invariants =
                 history actions
                     |> List.all (\game -> List.length (units game) <= Level.budget fuzzLevel // cheapestCost)
                     |> Expect.equal True
+        , Test.fuzz actionsFuzzer "money is never made: what's left plus the cost of every unit on the field or waiting never exceeds the starting budget" <|
+            \actions ->
+                history actions
+                    |> List.filter
+                        (\game ->
+                            Game.budget game
+                                + List.sum (List.map (\unit -> (Unit.stats unit.kind).cost) (units game))
+                                + List.sum (List.map (\order -> (Unit.stats order.kind).cost) (Game.waiting game))
+                                > Level.budget fuzzLevel
+                        )
+                    |> List.length
+                    |> Expect.equal 0
         , Test.fuzz2 Fuzz.int actionsFuzzer "the simulation is deterministic: same seed and same actions, same state" <|
             \seed actions ->
                 run (Random.initialSeed seed) actions

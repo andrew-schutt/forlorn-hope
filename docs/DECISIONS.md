@@ -269,6 +269,10 @@ here. All of them tighten; none removes, narrows or skips anything.
   block the lane, for the same reason gates must be two tiles from the
   spawn. A gate earlier on the lane stops a sapper first; at a gate it
   attacks like everyone else (the owner's answer).
+  The last tile doesn't count either (found by the Phase 4 review): a
+  sapper there has reached the keep, and used to hit the tower once and
+  then walk into the keep in the same tick. No built-in level had such a
+  tower; now a sapper simply walks past it into the keep.
 - **Towers take damage only through `Game.damageTowers`,** which can only
   lower HP and never brings a destroyed tower back. The `setTowerHp`
   fixture stays test-only. A campaign fuzz test checks that towers never

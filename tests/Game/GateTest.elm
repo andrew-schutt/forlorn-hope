@@ -118,6 +118,10 @@ suite =
                     |> Game.units
                     |> List.map (.progress >> Quantity.greaterThan (Length.meters 3.5))
                     |> Expect.equal [ True ]
+        , Test.test "the fuzz level offers every unit, keeps its towers and has its gate (the fallback isn't used)" <|
+            \_ ->
+                ( Level.units (fuzzLevel 150), List.length (Level.towers (fuzzLevel 150)), List.map .tile (Level.gates (fuzzLevel 150)) )
+                    |> Expect.equal ( Unit.all, List.length (Level.towers Level.level), [ gateTile ] )
         , Test.fuzz2 armyFuzzer (Fuzz.intRange 0 900) "on every tick, no unit is past a standing gate and every standing gate has HP left" <|
             \army ticks ->
                 let
@@ -137,7 +141,7 @@ suite =
                             ( next, bad || broken next )
                         )
                         ( army
-                            |> List.foldl (\( kind, lane ) current -> Game.deploy kind lane current) (Game.init (gated 400) (Random.initialSeed 7))
+                            |> List.foldl (\( kind, lane ) current -> Game.deploy kind lane current) (Game.init (fuzzLevel 400) (Random.initialSeed 7))
                             |> Game.startAssault
                         , False
                         )
@@ -149,7 +153,7 @@ suite =
                     start : Game
                     start =
                         army
-                            |> List.foldl (\( kind, lane ) current -> Game.deploy kind lane current) (Game.init (gated 150) (Random.initialSeed 7))
+                            |> List.foldl (\( kind, lane ) current -> Game.deploy kind lane current) (Game.init (fuzzLevel 150) (Random.initialSeed 7))
                             |> Game.startAssault
 
                     progressById : Game -> List ( Int, Float )
@@ -246,9 +250,24 @@ isPast tile unit =
             False
 
 
+{-| Up to 12 units of any kind, on either lane.
+-}
 armyFuzzer : Fuzzer (List ( UnitKind, Lane ))
 armyFuzzer =
-    Fuzz.listOfLengthBetween 0 12 (Fuzz.pair (Fuzz.oneOfValues [ Footman, Ram ]) (Fuzz.oneOfValues [ north, south ]))
+    Fuzz.listOfLengthBetween 0 12 (Fuzz.pair (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues [ north, south ]))
+
+
+{-| The level the gate fuzz tests play: Two Roads with all its towers (so
+sappers choose between the tower at (3, 6), before the gate, and the gate,
+and catapults can shell both), the gate on the North lane, every unit
+offered, and budget for any army the fuzzer makes. Falls back to the plain
+level if rejected, which a test catches.
+-}
+fuzzLevel : Int -> Level
+fuzzLevel hp =
+    Level.definition Level.level
+        |> (\definition -> Level.fromDefinition { definition | units = Unit.all, budget = 1000, gates = [ { tile = gateTile, hp = hp } ] })
+        |> Result.withDefault Level.level
 
 
 footmanAt : Float -> UnitSetup

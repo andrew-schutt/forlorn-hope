@@ -19,7 +19,11 @@ import Test exposing (Test)
 suite : Test
 suite =
     Test.describe "the shieldbearer's taunt"
-        [ Test.test "a tower shoots a shieldbearer in range even when a footman is nearer" <|
+        [ Test.test "the test level offers shieldbearers and has its one tower (the fallback isn't used)" <|
+            \_ ->
+                ( Level.units oneTower, List.map .tile (Level.towers oneTower) )
+                    |> Expect.equal ( [ Footman, Ram, Shieldbearer ], [ ( 3, 6 ) ] )
+        , Test.test "a tower shoots a shieldbearer in range even when a footman is nearer" <|
             \_ ->
                 -- Tower at (3.5, 6.5). Progress 3 m is (3.5, 7.5), 1 m away;
                 -- progress 1.5 m is (2.0, 7.5), about 1.8 m away.

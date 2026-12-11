@@ -1,7 +1,9 @@
 module Render.Shots exposing (entities)
 
-{-| Tower bolts: a small glowing sphere travelling from the tower to the unit
-it hit, over the bolt's lifetime. The number of bolts is capped by the
+{-| Bolts: a small glowing sphere travelling from whoever fired (a tower, or
+a catapult) to what it hit, over the bolt's lifetime. Every bolt is drawn
+the same way, falling from tower height to unit height, so a catapult's
+shot looks like an arrow (see OPEN-QUESTIONS). The number of bolts is capped by the
 simulation (`Game.maxShots`).
 -}
 

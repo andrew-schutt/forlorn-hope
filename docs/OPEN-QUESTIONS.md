@@ -65,21 +65,31 @@ entry says what was chosen for now and why.
 
 - **Budget: 200 (set per level), paid when a unit is ordered.** There is no refund, income,
   or way to cancel an order.
-- **Two unit types**, with numbers picked by feel:
-  | Unit | Cost | HP | Speed | Keep damage | Gate damage |
-  | --- | --- | --- | --- | --- | --- |
-  | Footman | 10 | 30 | 1.6 m/s | 10 | 2 per second |
-  | Ram | 30 | 120 | 0.8 m/s | 40 | 30 per second |
+- **Six unit types**, with numbers picked by feel and then tuned with the
+  balance tool:
+  | Unit | Cost | HP | Speed | Keep damage | Gate damage | Special |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Footman | 10 | 30 | 1.6 m/s | 10 | 2 per second | |
+  | Ram | 30 | 120 | 0.8 m/s | 40 | 30 per second | |
+  | Scout | 5 | 15 | 2.4 m/s | 3 | 1 per second | |
+  | Shieldbearer | 20 | 70 | 1.2 m/s | 10 | 3 per second | Towers in range must shoot it first |
+  | Sapper | 25 | 60 | 1.4 m/s | 5 | 2 per second | Saps the first tower beside its lane: 25 twice a second (50 per second) |
+  | Catapult | 45 | 80 | 0.6 m/s | 20 | 5 per second | Shoots the nearest tower or gate within 3.5 m while walking: 25 every 1.5 s |
 
-  Gate damage is a Phase 3 placeholder: rams were meant to break gates
-  "much harder", and a test requires at least five times a footman's rate.
+  Gate damage is per hit times hits per second: the sapper's 1 per hit
+  comes twice a second, because it hits gates and towers on the same
+  half-second cooldown. Gate damage was a Phase 3 placeholder: rams were
+  meant to break gates "much harder", and a test requires at least five
+  times a footman's rate.
 - **Notes for later, from the Phase 3 review.** (1) While planning,
   `Game.towers` is empty but `Game.gates` returns the level's gates, so
   the renderer joins the level's tower sites to the game's towers by
   tile. They can't disagree today; making `towers` return standing towers
-  while planning would simplify this. (2) `Game.setTowerHp` can bring a
-  destroyed tower back, which the real rules never do: Phase 4's tower
-  damage must have its own function, not reuse the test fixture. (3) The
+  while planning would simplify this; since Phase 4 the join happens
+  twice (`isRubble` and `towerHealth`). Planned for before Phase 5 (see
+  ROADMAP). (2) *Done in Phase 4:* tower damage has its own function,
+  `damageTowers`, which never brings a tower back; `setTowerHp` stays a
+  test fixture. (3) The
   HUD lists gate HP without saying which gate is which; a level with two
   gates will need labels. (4) A high-HP gate out of every tower's range
   would leave units hitting it for a long time with nothing else
@@ -92,7 +102,7 @@ entry says what was chosen for now and why.
 - **Gates stop every unit, and everyone at a gate attacks it.** Units stop
   at the near edge of the gate's tile, stand in a clump (no collision),
   and keep getting shot. A fallen gate disappears. Gates can't be
-  repaired, and there is no way to attack a gate from range yet.
+  repaired. Catapults (Phase 4) can hit a gate from up to 3.5 m.
 - **Deploying is allowed both before and during the assault.** Orders queue
   up and enter their lane one by one, 0.75 m apart.
 - **Units on a lane don't collide.** Faster footmen walk through a slower ram.
@@ -114,14 +124,25 @@ entry says what was chosen for now and why.
   range taunts: the tower must shoot the nearest shieldbearer instead
   (`Game.chooseTarget`). Ties go to the lowest unit id.
   "First along the path", "lowest HP" and similar rules are open.
+- **Catapult targeting: the nearest standing tower or gate within 3.5 m,
+  in any direction.** It keeps shelling towers it has walked past, and on
+  a level with two lanes it could spend shots on a gate on the other
+  lane. No level shows either today. Ties go to towers; a walking
+  catapult moves before it fires, so an exact tie only happens by
+  floating-point coincidence and isn't tested. Worth revisiting with
+  Phase 5's per-kind targeting rules.
+- **A catapult's shot is drawn like an arrow:** every bolt falls from
+  tower height to unit height, so a catapult's shell starts 1.5 m above
+  the catapult and lands at the tower's foot. A `Shot` that says who
+  fired would let the renderer draw an arc. Low priority.
 - **The seed is fixed at 2026**, so every game rolls the same way when
   played the same way. A random seed per game would need a seed from JS
   (flags) or a `Random.generate` command in `Main`.
-- **Towers have HP (archer tower: 100) and can be destroyed, but nothing
-  damages them yet.** The owner chose to build tower HP in Phase 3 and let
-  Phase 4's sappers and catapults be the first attackers. A destroyed
-  tower never fires and is drawn as rubble. The number 100 is a
-  placeholder until something can hit towers.
+- **Towers have HP (archer tower: 100) and can be destroyed** by sappers
+  and catapults (Phase 4), through `Game.damageTowers`. A damaged tower
+  is drawn shorter; a destroyed one never fires and is drawn as rubble.
+  100 HP was a Phase 3 placeholder and is now what the Phase 4 levels
+  were balanced against.
 
 ## Winning and losing
 
