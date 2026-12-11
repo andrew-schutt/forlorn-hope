@@ -96,8 +96,9 @@ the JavaScript side stays a one-line `Elm.Main.init` (see `main.js`).
 
 ## How to play
 
-Pick a unit (Footman or Ram), then send it to a lane with the "Deploy to …"
-buttons or by clicking a lane tile. When ready, press "Start assault". You
+Pick a unit (each level offers some of: footman, ram, scout, shieldbearer,
+sapper, catapult; the HUD says what the selected one does), then send it
+to a lane with the "Deploy to …" buttons or by clicking a lane tile. When ready, press "Start assault". You
 can keep deploying during the assault. You win when the keep's HP reaches 0,
 and lose when you have nothing left on the field and can't afford another
 unit. Press F (or the button) for the frame-time readout.
