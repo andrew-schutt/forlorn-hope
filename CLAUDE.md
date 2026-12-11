@@ -9,8 +9,8 @@ merged and pushed. Phase 5 (new defenders: ballista, oil cauldron, tar
 pit, lookout tower, with levels 10–13) is done, reviewed, merged and
 pushed, and so are two owner requests made after it: per-level unit
 limits (which stop ram spam) and a parallel level runner for test runs.
-Phase 6 (the ideas menu) is built, reviewed and its review fixed on
-branch `phase6-ideas`, not yet merged: the owner picked pause and 2×
+Phase 6's first round (the ideas menu) is done, reviewed, merged and
+pushed: the owner picked pause and 2×
 speed, tower descriptions in the HUD, the war priest (level 14, The
 Gauntlet) and waves (level 15, Reinforcements). The review
 (`docs/reviews/2026-12-11-phase6-ideas.md`) also covered the ram limits
