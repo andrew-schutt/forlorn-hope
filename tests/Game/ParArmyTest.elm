@@ -245,6 +245,28 @@ suite =
                     Siege.winsOver seeds Level.lookout (footmen 12 ++ sappers 3)
                         |> Expect.equal 0
             ]
+        , Test.test "the comparison levels are what they say (the fallback isn't used): each defender swapped for archers, or the tar or the lookout taken away" <|
+            \_ ->
+                let
+                    kinds : Level -> List ( ( Int, Int ), TowerKind )
+                    kinds level =
+                        Level.towers level |> List.map (\site -> ( site.tile, site.kind ))
+
+                    asArchers : Level -> List ( ( Int, Int ), TowerKind )
+                    asArchers level =
+                        Level.towers level |> List.map (\site -> ( site.tile, Archer ))
+                in
+                [ ( Level.name heavyBoltsWithArchers, kinds heavyBoltsWithArchers == asArchers Level.heavyBolts )
+                , ( Level.name boilingOilWithArchers, kinds boilingOilWithArchers == asArchers Level.boilingOil )
+                , ( Level.name tarRoadWithoutTar, List.isEmpty (Level.tarPits tarRoadWithoutTar) && kinds tarRoadWithoutTar == kinds Level.tarRoad )
+                , ( Level.name lookoutRemoved, kinds lookoutRemoved == List.filter (\( _, kind ) -> kind /= Lookout) (kinds Level.lookout) )
+                ]
+                    |> Expect.equal
+                        [ ( "Heavy Bolts", True )
+                        , ( "Boiling Oil", True )
+                        , ( "Tar Road", True )
+                        , ( "The Lookout", True )
+                        ]
         , Test.test "every built-in level has par armies, in campaign order" <|
             \_ ->
                 List.map .level parArmies

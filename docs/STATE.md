@@ -94,24 +94,34 @@ unit selected.
   the others have none. `Unit.taunts`, `Unit.saps`, `Unit.towerDamage` and
   `Unit.ranged` read it, and the game rules use only those, never a
   check on the kind's name. Towers work the same way: `TowerKind` (in
-  `Game.Tower`) is `Archer | Ballista | Cauldron | Lookout`, and `Tower.stats` gives its
-  range, cooldown, `maxHp`, `damage` and `targeting`:
+  `Game.Tower`) is `Archer | Ballista | Cauldron | Lookout`, and
+  `Tower.stats` gives its `name`, `range`, `maxHp` and `role`. A shooter
+  has shooting numbers; a spotter (the lookout) has only its speed-up, so
+  a lookout with damage or a cooldown can't be written. `range` is how far
+  a shooter shoots, or how far a spotter's speed-up reaches.
 
   ```elm
+  type Role
+      = Shoots { cooldownTicks : Int, damage : Damage, targeting : Targeting }
+      | Spots { fasterPercent : Int } -- lookout: 25; other towers in its range fire 25% faster
+
   type Damage
-      = Roll { min : Int, max : Int } -- archer: 8-12, random
-      | ShareOfMaxHp { percent : Int } -- ballista: 50% of the struck kind's max HP, rounded up
+      = Roll { min : Int, max : Int } -- archer: 8-12, random, drawn from the seed
+      | Fixed Int -- cauldron: 15 to each unit hit; no seed
+      | ShareOfMaxHp { percent : Int } -- ballista: 50% of the struck kind's max HP, rounded up; no seed
 
   type Targeting
       = Nearest -- archer
       | MostHp -- ballista: most HP left, ties to the nearer, then the lowest id
-      | Everyone -- cauldron: every living unit in range, 15 each
-      | Spotter { fasterPercent : Int } -- lookout: shoots nobody; other towers in its range fire 25% faster
+      | Everyone -- cauldron: every living unit in range
   ```
 
-  For `Nearest` and `MostHp`, a unit in range whose kind taunts (the
-  shieldbearer) overrides the rule: the tower picks among taunting units
-  only. `Everyone` ignores the taunt.
+  Like `{ kind: "shoots", cooldownTicks, damage, targeting } | { kind:
+  "spots", fasterPercent }`. `Tower.shooting kind` gives a shooter's
+  numbers, or `Nothing` for a spotter. For `Nearest` and `MostHp`, a
+  unit in range whose kind taunts (the shieldbearer) overrides the rule:
+  the tower picks among taunting units only. `Everyone` ignores the
+  taunt.
 - `Tile` is `( column, row )`, like `[number, number]`.
 - `FrameReadout` (in `src/FrameReadout.elm`) is
   `ReadoutHidden | ReadoutShown (List Float)`. While shown, it keeps the last
@@ -124,7 +134,9 @@ unit selected.
 While playing, the level lives inside the game (`Game.level`). `Main` reads
 lanes, units and keep HP from there, and the renderer draws it:
 
-- The `LevelInPlay`'s board holds the merged tile meshes for the level.
+- The `LevelInPlay`'s board holds the merged tile meshes for the level,
+  one per color: grass, lane, tar and spawn (a tar pit on a spawn tile is
+  drawn as spawn, so it can't be seen; no built-in level puts one there).
   Building meshes is expensive, so they are built once, when the level is
   chosen, never in `view` (elm-3d-scene's advice). A test checks that the
   board is built for the chosen level, using a level that isn't the default.
@@ -133,8 +145,9 @@ lanes, units and keep HP from there, and the renderer draws it:
   site whose tower the game says is `Destroyed` is drawn as rubble, a
   damaged tower is drawn shorter (`Render.Structures.towerHealth`), and
   each standing gate is drawn lower as it loses HP (a fallen gate isn't
-  drawn). While planning, `Game.towers` is empty and every tower is drawn
-  standing; `Game.gates` gives the level's gates at full HP. They use
+  drawn). The towers drawn are exactly `Game.towers`, which while
+  planning is the level's towers, all standing at full HP; `Game.gates`
+  likewise gives the level's gates at full HP. They use
   elm-3d-scene's shared primitives, which cost nothing to build, though
   each block is still its own draw call (about 25 for The Gatehouse).
 
@@ -400,14 +413,16 @@ unexported `step`) does this:
    and gates take the damage through the same `damageTowers` and
    `damageGates` as above. This comes before the towers fire, so a tower
    a catapult destroys doesn't fire this tick.
-7. Fire the towers, in level order. Destroyed towers do nothing. Each
-   standing tower counts down its cooldown. A ready tower hits its target
+7. Fire the towers, in level order. Destroyed towers and spotters (the
+   lookout) do nothing here. Each standing shooter counts down its
+   cooldown. A ready tower hits its target
    (`Game.chooseTargets`): among the living units within its kind's
    range, what its kind's `targeting` picks: the nearest (`Nearest`, ties
    to the lowest id), the one with the most HP left (`MostHp`), both
    among taunting units only if a shieldbearer is in range, or all of
    them (`Everyone`). It does its kind's `damage` to each (a roll uses
-   the seed, once per unit hit; a share of max HP doesn't), adds one
+   the seed, once per unit hit; a fixed amount or a share of max HP
+   doesn't), adds one
    bolt, to the first target, however many it hit, and resets its
    cooldown to its kind's `cooldownTicks`, or 4/5 of it (rounded up) if a
    standing lookout tower has it within 2 m (`Game.cooldownAfterShot`;
@@ -483,12 +498,14 @@ not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.
 
 Reading a level: `definition`, `name`, `briefing`, `units`, `size`, `lanes`, `keep`, `keepHp`, `budget`, `gates`,
-`towers`, `keepTiles`, `laneAt`. Lane geometry: `laneTiles` (the tiles a lane
+`towers`, `tarPits`, `keepTiles`, `laneAt`. Lane geometry: `laneTiles` (the tiles a lane
 covers, in walking order), `laneLength`, `pointOnLane` (the point a
 given distance along it), `gateStop` (where a unit on the lane stops
 in front of a gate tile) and `sapStop` (where a sapper stops beside a
 tower: the center of the first lane tile sharing an edge with it, not
-counting the spawn tile or the last tile). `describeProblem` turns a `Problem` into a
+counting the spawn tile or the last tile) and `tileAt` (the lane tile a
+unit stands on at a given distance along it: tile k runs from k − 0.5 m
+to just short of k + 0.5 m). `describeProblem` turns a `Problem` into a
 sentence. Two changes can't make a level invalid, so they're
 offered for tests and later for level variants: `withBudget` (a negative
 amount becomes 0) and `keepTowers` (keep only the towers that pass a test).

@@ -36,13 +36,13 @@ suite =
                     ballista.range |> Quantity.greaterThan archer.range |> Expect.equal True
             , Test.test "each bolt takes half the target's maximum HP" <|
                 \_ ->
-                    ballista.damage |> Expect.equal (ShareOfMaxHp { percent = 50 })
+                    (shootingOf Ballista).damage |> Expect.equal (ShareOfMaxHp { percent = 50 })
             , Test.test "it fires more slowly than the archer tower" <|
                 \_ ->
-                    ballista.cooldownTicks |> Expect.greaterThan archer.cooldownTicks
+                    (shootingOf Ballista).cooldownTicks |> Expect.greaterThan (shootingOf Archer).cooldownTicks
             , Test.test "it targets the unit with the most HP" <|
                 \_ ->
-                    ballista.targeting |> Expect.equal MostHp
+                    (shootingOf Ballista).targeting |> Expect.equal MostHp
             ]
         , Test.describe "it is anti-ram: a bolt takes half a unit's maximum HP, rounded up, so the costliest units lose the most"
             (Unit.all
@@ -67,7 +67,7 @@ suite =
                 -- Two seconds of walking keeps both in range: the ram to
                 -- 4.6 m, the footman (from 1 m) to 4.2 m.
                 ( duel [ at Ram 3 120 ], duel [ at Footman 1 30 ] )
-                    |> Tuple.mapBoth (Game.steps (ballista.cooldownTicks + 1) >> Game.units) (Game.steps (ballista.cooldownTicks + 1) >> Game.units)
+                    |> Tuple.mapBoth (Game.steps ((shootingOf Ballista).cooldownTicks + 1) >> Game.units) (Game.steps ((shootingOf Ballista).cooldownTicks + 1) >> Game.units)
                     |> Expect.equal ( [], [] )
         , Test.test "it shoots a ram in range even when a footman is nearer" <|
             \_ ->
@@ -133,6 +133,15 @@ ballista =
 archer : Tower.Stats
 archer =
     Tower.stats Archer
+
+
+{-| A tower kind's shooting numbers. The fallback (cooldown 0, an
+impossible roll, nearest first) makes every test that reads it fail.
+-}
+shootingOf : TowerKind -> Tower.Shooting
+shootingOf kind =
+    Tower.shooting kind
+        |> Maybe.withDefault { cooldownTicks = 0, damage = Roll { min = 1, max = 0 }, targeting = Nearest }
 
 
 {-| Two Roads with only the tower at (3, 6), next to the North lane's

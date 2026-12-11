@@ -736,18 +736,23 @@ walk tarPits battle unit =
         fullStep =
             (Unit.stats unit.kind).speed |> Quantity.for tickDuration
 
+        -- Levels without tar skip the tile lookup.
         walked : Length
         walked =
-            case Level.tileAt unit.lane unit.progress of
-                Just tile ->
-                    if List.member tile tarPits then
-                        Quantity.half fullStep
+            if List.isEmpty tarPits then
+                fullStep
 
-                    else
+            else
+                case Level.tileAt unit.lane unit.progress of
+                    Just tile ->
+                        if List.member tile tarPits then
+                            Quantity.half fullStep
+
+                        else
+                            fullStep
+
+                    Nothing ->
                         fullStep
-
-                Nothing ->
-                    fullStep
 
         moved : Length
         moved =
@@ -1125,11 +1130,12 @@ ageShots battle =
     }
 
 
-{-| Every standing tower counts down its cooldown; a ready one hits its
-targets (see `chooseTargets`), each for its kind's damage, and shows one
-bolt, to the first target, however many it hits. A ready tower with no
-target stays ready. Towers act in level order, each seeing the damage
-dealt by the ones before. Destroyed towers do nothing.
+{-| Every standing tower that shoots counts down its cooldown; a ready
+one hits its targets (see `chooseTargets`), each for its kind's damage,
+and shows one bolt, to the first target, however many it hits. A ready
+tower with no target stays ready. Towers act in level order, each seeing
+the damage dealt by the ones before. Destroyed towers and spotters (the
+lookout) do nothing here.
 -}
 fireTowers : Random.Seed -> Battle -> ( Battle, Random.Seed )
 fireTowers startSeed battle =
@@ -1140,36 +1146,41 @@ fireTowers startSeed battle =
                     ( current, currentSeed, handled ++ [ tower ] )
 
                 Standing standing ->
-                    let
-                        cooldown : Int
-                        cooldown =
-                            max 0 (standing.cooldown - 1)
-                    in
-                    case ( cooldown, chooseTargets tower current.units ) of
-                        ( 0, (first :: _) as targets ) ->
-                            let
-                                ( hitUnits, nextSeed ) =
-                                    List.foldl
-                                        (\target ( fieldUnits, seedSoFar ) ->
-                                            let
-                                                ( damage, seedAfter ) =
-                                                    hitDamage (Tower.stats tower.kind).damage target seedSoFar
-                                            in
-                                            ( List.map (damageIf target.id damage) fieldUnits, seedAfter )
-                                        )
-                                        ( current.units, currentSeed )
-                                        targets
-                            in
-                            ( { current
-                                | units = hitUnits
-                                , shots = addShot { from = Board.tileCenter tower.tile, to = unitPosition first, ticksLeft = shotLifetimeTicks } current.shots
-                              }
-                            , nextSeed
-                            , handled ++ [ { tower | condition = Standing { standing | cooldown = cooldownAfterShot battle.towers tower } } ]
-                            )
+                    case Tower.shooting tower.kind of
+                        Nothing ->
+                            ( current, currentSeed, handled ++ [ tower ] )
 
-                        _ ->
-                            ( current, currentSeed, handled ++ [ { tower | condition = Standing { standing | cooldown = cooldown } } ] )
+                        Just shooting ->
+                            let
+                                cooldown : Int
+                                cooldown =
+                                    max 0 (standing.cooldown - 1)
+                            in
+                            case ( cooldown, chooseTargets tower shooting.targeting current.units ) of
+                                ( 0, (first :: _) as targets ) ->
+                                    let
+                                        ( hitUnits, nextSeed ) =
+                                            List.foldl
+                                                (\target ( fieldUnits, seedSoFar ) ->
+                                                    let
+                                                        ( damage, seedAfter ) =
+                                                            hitDamage shooting.damage target seedSoFar
+                                                    in
+                                                    ( List.map (damageIf target.id damage) fieldUnits, seedAfter )
+                                                )
+                                                ( current.units, currentSeed )
+                                                targets
+                                    in
+                                    ( { current
+                                        | units = hitUnits
+                                        , shots = addShot { from = Board.tileCenter tower.tile, to = unitPosition first, ticksLeft = shotLifetimeTicks } current.shots
+                                      }
+                                    , nextSeed
+                                    , handled ++ [ { tower | condition = Standing { standing | cooldown = cooldownAfterShot battle.towers tower shooting.cooldownTicks } } ]
+                                    )
+
+                                _ ->
+                                    ( current, currentSeed, handled ++ [ { tower | condition = Standing { standing | cooldown = cooldown } } ] )
         )
         ( battle, startSeed, [] )
         battle.towers
@@ -1185,6 +1196,9 @@ hitDamage damage target currentSeed =
         Tower.Roll roll ->
             Random.step (Random.int roll.min roll.max) currentSeed
 
+        Tower.Fixed amount ->
+            ( amount, currentSeed )
+
         Tower.ShareOfMaxHp share ->
             ( ((Unit.stats target.kind).maxHp * share.percent + 99) // 100, currentSeed )
 
@@ -1197,8 +1211,8 @@ For the single-target rules, a unit in range whose kind taunts (the
 shieldbearer) must be shot first: if there are any, the rule picks among
 them only.
 -}
-chooseTargets : Tower -> List Unit -> List Unit
-chooseTargets tower candidates =
+chooseTargets : Tower -> Tower.Targeting -> List Unit -> List Unit
+chooseTargets tower targeting candidates =
     let
         inRange : List Unit
         inRange =
@@ -1213,7 +1227,7 @@ chooseTargets tower candidates =
                 taunting ->
                     taunting
     in
-    case (Tower.stats tower.kind).targeting of
+    case targeting of
         Tower.Nearest ->
             nearestTo tower choices |> Maybe.map List.singleton |> Maybe.withDefault []
 
@@ -1226,26 +1240,19 @@ chooseTargets tower candidates =
             inRange
                 |> List.sortBy (\unit -> ( Length.inMeters (distanceFromTower tower unit), unit.id ))
 
-        Tower.Spotter _ ->
-            []
 
-
-{-| How long a tower waits after a shot: its kind's `cooldownTicks`, cut
-by the biggest speed-up of any other standing spotter (the lookout tower)
-that has it in range. 25% faster means 100/125 of the wait, rounded up, so
+{-| How long a tower waits after a shot: its `usual` cooldown, cut by the
+biggest speed-up of any other standing spotter (the lookout tower) that
+has it in range. 25% faster means 100/125 of the wait, rounded up, so
 an archer tower's 40 ticks become 32. Speed-ups don't stack.
 -}
-cooldownAfterShot : List Tower -> Tower -> Int
-cooldownAfterShot allTowers tower =
+cooldownAfterShot : List Tower -> Tower -> Int -> Int
+cooldownAfterShot allTowers tower usual =
     let
-        usual : Int
-        usual =
-            (Tower.stats tower.kind).cooldownTicks
-
         speedUp : Tower -> Maybe Int
         speedUp other =
-            case ( (Tower.stats other.kind).targeting, other.condition ) of
-                ( Tower.Spotter spotter, Standing _ ) ->
+            case ( (Tower.stats other.kind).role, other.condition ) of
+                ( Tower.Spots spotter, Standing _ ) ->
                     if other.tile /= tower.tile && (Point2d.distanceFrom (Board.tileCenter other.tile) (Board.tileCenter tower.tile) |> Quantity.lessThanOrEqualTo (Tower.stats other.kind).range) then
                         Just spotter.fasterPercent
 

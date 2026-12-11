@@ -48,7 +48,7 @@ type alias Stats =
 {-| A unit kind's special ability; at most one per kind.
 
   - `Taunt`: towers that shoot one unit at a time must shoot this unit
-    when it is in range (`Game.chooseTarget`).
+    when it is in range (`Game.chooseTargets`).
   - `Sap`: stops beside the first standing tower next to its lane and hits
     it for `towerDamage` every `attackCooldownTicks` until it falls.
   - `Shell`: a ranged attack on towers and gates, fired while walking or
@@ -83,7 +83,12 @@ taunts kind =
 -}
 saps : UnitKind -> Bool
 saps kind =
-    towerDamage kind > 0
+    case (stats kind).ability of
+        Sap _ ->
+            True
+
+        _ ->
+            False
 
 
 {-| Damage per hit to a tower this kind is sapping; 0 for kinds that don't

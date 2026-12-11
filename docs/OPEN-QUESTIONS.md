@@ -243,6 +243,14 @@ entry says what was chosen for now and why.
 
 ## HUD and controls
 
+- **The HUD doesn't describe tower kinds or tar** (Phase 5 review). Units
+  have a one-line description under their buttons; towers don't, and
+  nothing on screen shows which towers a lookout is speeding up. Each
+  level's briefing explains its new defender. Worth judging by playing.
+- **A tar pit on a spawn tile is drawn as spawn,** so it can't be seen.
+  The level rules allow it and no built-in level does it; a level that
+  wants it needs a visual cue first.
+
 - **Restart is always available**, with no confirmation. It keeps the
   selected unit and the frame-time readout, clears any pause, and gives the
   new game the old game's current seed, so each replay rolls differently.

@@ -1,4 +1,4 @@
-module Game.Tower exposing (Damage(..), Stats, Targeting(..), TowerKind(..), all, stats)
+module Game.Tower exposing (Damage(..), Role(..), Shooting, Stats, Targeting(..), TowerKind(..), all, shooting, stats)
 
 {-| The kinds of defending tower a level can place, and their numbers.
 -}
@@ -20,33 +20,62 @@ all =
     [ Archer, Ballista, Cauldron, Lookout ]
 
 
-{-| `cooldownTicks` is the wait between shots, in simulation ticks (60 per
-second). `damage` is what one hit does (see `Damage`).
+{-| Every tower has a `range` and HP; what it does is its `role`. For a
+shooter, `range` is how far it shoots; for a spotter, how far its
+speed-up reaches.
 -}
 type alias Stats =
     { name : String
     , range : Length
-    , cooldownTicks : Int
-    , damage : Damage
     , maxHp : Int
+    , role : Role
+    }
+
+
+{-| What a tower does.
+
+  - `Shoots`: it fires at units in range (see `Shooting`).
+  - `Spots`: it never fires. Instead, every other tower within its range
+    fires `fasterPercent` faster while it stands: the other tower waits
+    100 / (100 + `fasterPercent`) of its usual cooldown, rounded up.
+    Spotters don't stack; the biggest speed-up in reach applies
+    (`Game.cooldownAfterShot`).
+
+-}
+type Role
+    = Shoots Shooting
+    | Spots { fasterPercent : Int }
+
+
+{-| A shooter's numbers. `cooldownTicks` is the wait between shots, in
+simulation ticks (60 per second). `damage` is what one hit does to each
+unit hit, and `targeting` which units are hit.
+-}
+type alias Shooting =
+    { cooldownTicks : Int
+    , damage : Damage
     , targeting : Targeting
     }
 
 
 {-| What one hit does to the unit it strikes.
 
-  - `Roll`: a random whole number from `min` to `max`, both included.
+  - `Roll`: a random whole number from `min` to `max`, both included,
+    drawn from the game's seed.
+  - `Fixed`: always that amount; the seed isn't used.
   - `ShareOfMaxHp`: that percentage of the struck unit's kind's maximum
     HP, rounded up, whatever HP it has left. At 50%, any unit falls to two
-    hits, and the costliest units lose the most to each.
+    hits, and the costliest units lose the most to each. The seed isn't
+    used.
 
 -}
 type Damage
     = Roll { min : Int, max : Int }
+    | Fixed Int
     | ShareOfMaxHp { percent : Int }
 
 
-{-| Which unit in range a tower shoots (`Game.chooseTarget`).
+{-| Which units in range a shooter hits (`Game.chooseTargets`).
 
   - `Nearest`: the nearest unit, ties to the lowest id.
 
@@ -55,11 +84,6 @@ type Damage
 
   - `Everyone`: every living unit in range at once, each for the tower's
     damage. The taunt changes nothing.
-
-  - `Spotter`: nobody. Instead, every other tower within this one's range
-    fires `fasterPercent` faster while this one stands: it waits
-    100 / (100 + `fasterPercent`) of its usual cooldown, rounded up.
-    Spotters don't stack; the biggest speed-up in reach applies.
 
 `Nearest` and `MostHp` shoot one unit at a time, so a unit in range whose
 kind taunts (the shieldbearer) must be shot first: the rule then picks
@@ -70,21 +94,31 @@ type Targeting
     = Nearest
     | MostHp
     | Everyone
-    | Spotter { fasterPercent : Int }
 
 
 stats : TowerKind -> Stats
 stats kind =
     case kind of
         Archer ->
-            { name = "Archer tower", range = Length.meters 2.5, cooldownTicks = 40, damage = Roll { min = 8, max = 12 }, maxHp = 100, targeting = Nearest }
+            { name = "Archer tower", range = Length.meters 2.5, maxHp = 100, role = Shoots { cooldownTicks = 40, damage = Roll { min = 8, max = 12 }, targeting = Nearest } }
 
         Ballista ->
-            { name = "Ballista", range = Length.meters 3.5, cooldownTicks = 120, damage = ShareOfMaxHp { percent = 50 }, maxHp = 100, targeting = MostHp }
+            { name = "Ballista", range = Length.meters 3.5, maxHp = 100, role = Shoots { cooldownTicks = 120, damage = ShareOfMaxHp { percent = 50 }, targeting = MostHp } }
 
         Cauldron ->
-            { name = "Oil cauldron", range = Length.meters 1.5, cooldownTicks = 150, damage = Roll { min = 15, max = 15 }, maxHp = 100, targeting = Everyone }
+            { name = "Oil cauldron", range = Length.meters 1.5, maxHp = 100, role = Shoots { cooldownTicks = 150, damage = Fixed 15, targeting = Everyone } }
 
         Lookout ->
-            -- It never fires, so its cooldown and damage are never used.
-            { name = "Lookout tower", range = Length.meters 2, cooldownTicks = 60, damage = Roll { min = 0, max = 0 }, maxHp = 100, targeting = Spotter { fasterPercent = 25 } }
+            { name = "Lookout tower", range = Length.meters 2, maxHp = 100, role = Spots { fasterPercent = 25 } }
+
+
+{-| A kind's shooting numbers, or nothing if it doesn't shoot.
+-}
+shooting : TowerKind -> Maybe Shooting
+shooting kind =
+    case (stats kind).role of
+        Shoots numbers ->
+            Just numbers
+
+        Spots _ ->
+            Nothing

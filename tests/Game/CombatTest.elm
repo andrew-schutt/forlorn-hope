@@ -46,8 +46,8 @@ suite =
             \_ ->
                 duel [ ramAt 3 ]
                     |> Expect.all
-                        [ hitsOver archer.cooldownTicks >> Expect.equal 1
-                        , hitsOver (archer.cooldownTicks + 1) >> Expect.equal 2
+                        [ hitsOver archerShooting.cooldownTicks >> Expect.equal 1
+                        , hitsOver (archerShooting.cooldownTicks + 1) >> Expect.equal 2
                         ]
         , Test.test "a unit whose health drops to zero is removed from the field" <|
             \_ ->
@@ -124,17 +124,21 @@ impossible range from 1 to 0 makes the roll test fail.)
 -}
 archerRoll : { min : Int, max : Int }
 archerRoll =
-    case archer.damage of
+    case archerShooting.damage of
         Tower.Roll roll ->
             roll
 
-        Tower.ShareOfMaxHp _ ->
+        _ ->
             { min = 1, max = 0 }
 
 
-archer : Tower.Stats
-archer =
-    Tower.stats Archer
+{-| The archer tower's shooting numbers. (The fallback, cooldown 0 and an
+impossible roll, fails every test that reads it.)
+-}
+archerShooting : Tower.Shooting
+archerShooting =
+    Tower.shooting Archer
+        |> Maybe.withDefault { cooldownTicks = 0, damage = Tower.Roll { min = 1, max = 0 }, targeting = Tower.Nearest }
 
 
 {-| The given units on the North lane, facing the one tower (ready to fire),

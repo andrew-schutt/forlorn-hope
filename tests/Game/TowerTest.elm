@@ -3,7 +3,7 @@ module Game.TowerTest exposing (suite)
 import Expect
 import Game
 import Game.Level as Level
-import Game.Tower as Tower exposing (Damage(..), Targeting(..), TowerKind(..))
+import Game.Tower as Tower exposing (Damage(..), Role(..), Targeting(..), TowerKind(..))
 import Length
 import Random
 import Test exposing (Test)
@@ -18,12 +18,10 @@ suite =
                     |> Expect.equal
                         { name = "Archer tower"
                         , range = Length.meters 2.5
-                        , cooldownTicks = 40
-                        , damage = Roll { min = 8, max = 12 }
                         , maxHp = 100
-                        , targeting = Nearest
+                        , role = Shoots { cooldownTicks = 40, damage = Roll { min = 8, max = 12 }, targeting = Nearest }
                         }
-        , Test.test "every kind's damage is sensible (a roll the right way round and not negative, or a share of max HP from 1% to 100%) and its cooldown positive" <|
+        , Test.test "every kind's numbers are sensible: a shooter's damage (a roll the right way round and not negative, a fixed amount of at least 1, or a share of max HP from 1% to 100%) and a positive cooldown; a spotter's speed-up at least 1%" <|
             \_ ->
                 let
                     sensible : Tower.Damage -> Bool
@@ -32,14 +30,31 @@ suite =
                             Roll roll ->
                                 roll.min <= roll.max && roll.min >= 0
 
+                            Fixed amount ->
+                                amount >= 1
+
                             ShareOfMaxHp share ->
                                 share.percent >= 1 && share.percent <= 100
+
+                    ok : Tower.Stats -> Bool
+                    ok stats =
+                        case stats.role of
+                            Shoots shooting ->
+                                sensible shooting.damage && shooting.cooldownTicks >= 1
+
+                            Spots spotting ->
+                                spotting.fasterPercent >= 1
                 in
                 Tower.all
                     |> List.map Tower.stats
-                    |> List.filter (\stats -> not (sensible stats.damage) || stats.cooldownTicks < 1)
+                    |> List.filter (not << ok)
                     |> List.map .name
                     |> Expect.equal []
+        , Test.test "Tower.shooting gives a shooter's numbers and nothing for a spotter" <|
+            \_ ->
+                Tower.all
+                    |> List.map (\kind -> ( kind, Tower.shooting kind == Nothing ))
+                    |> Expect.equal [ ( Archer, False ), ( Ballista, False ), ( Cauldron, False ), ( Lookout, True ) ]
         , Test.test "while planning, the towers are the level's, every one standing at full HP and ready" <|
             \_ ->
                 Game.init Level.level (Random.initialSeed 0)

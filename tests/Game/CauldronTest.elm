@@ -34,18 +34,18 @@ suite =
                     cauldron.range |> Quantity.lessThan archer.range |> Expect.equal True
             , Test.test "it pours more slowly than the archer tower shoots" <|
                 \_ ->
-                    cauldron.cooldownTicks |> Expect.greaterThan archer.cooldownTicks
+                    (shootingOf Cauldron).cooldownTicks |> Expect.greaterThan (shootingOf Archer).cooldownTicks
             , Test.test "it hits every unit in range" <|
                 \_ ->
-                    cauldron.targeting |> Expect.equal Everyone
-            , Test.test "each pour does a fixed amount to each unit" <|
+                    (shootingOf Cauldron).targeting |> Expect.equal Everyone
+            , Test.test "each pour does a fixed amount to each unit, without drawing on the seed" <|
                 \_ ->
-                    case cauldron.damage of
-                        Roll roll ->
-                            roll.min |> Expect.equal roll.max
+                    case (shootingOf Cauldron).damage of
+                        Fixed _ ->
+                            Expect.pass
 
-                        ShareOfMaxHp _ ->
-                            Expect.fail "expected a fixed roll"
+                        _ ->
+                            Expect.fail "expected a fixed amount"
             ]
         , Test.test "one pour hits every unit in range, each for the pour's damage, and none out of range" <|
             \_ ->
@@ -82,8 +82,8 @@ suite =
         , Test.test "after a pour it waits its cooldown before the next" <|
             \_ ->
                 -- A ram at 2 m walks 0.8 m/s: still in range after 3 s.
-                ( duel [ at Ram 2 ] |> Game.steps cauldron.cooldownTicks |> Game.units |> List.map .hp
-                , duel [ at Ram 2 ] |> Game.steps (cauldron.cooldownTicks + 1) |> Game.units |> List.map .hp
+                ( duel [ at Ram 2 ] |> Game.steps (shootingOf Cauldron).cooldownTicks |> Game.units |> List.map .hp
+                , duel [ at Ram 2 ] |> Game.steps ((shootingOf Cauldron).cooldownTicks + 1) |> Game.units |> List.map .hp
                 )
                     |> Expect.equal ( [ 120 - pour ], [ 120 - 2 * pour ] )
         , Test.test "a pour on six units shows one bolt" <|
@@ -119,13 +119,28 @@ suite =
                 Game.units before
                     |> List.map (\unit -> ( unit.id, hpAfter unit ))
                     |> Expect.equal (Game.units before |> List.map (\unit -> ( unit.id, expected unit )))
-        , Test.fuzz (Fuzz.intRange 0 60) "however many units a pour hits, bolts never pass the cap" <|
+        , Test.fuzz (Fuzz.intRange 1 60) "however many units a pour hits, it adds exactly one bolt" <|
             \count ->
                 duel (List.map (\i -> at Footman (2 + toFloat (modBy 20 i) / 10)) (List.range 1 count))
                     |> Game.steps 1
                     |> Game.shots
                     |> List.length
-                    |> Expect.atMost Game.maxShots
+                    |> Expect.equal 1
+        , Test.fuzz (Fuzz.intRange 1 60) "with the bolt cap already full, a pour on any number of units keeps it full: the oldest bolt makes way for the pour's one" <|
+            \count ->
+                Game.assaultUnderWay
+                    { level = oneCauldron
+                    , seed = Random.initialSeed 42
+                    , budget = Level.budget oneCauldron
+                    , keepHp = 100
+                    , units = List.map (\i -> at Footman (2 + toFloat (modBy 20 i) / 10)) (List.range 1 count)
+                    , waiting = []
+                    , shots = List.repeat Game.maxShots { from = Point2d.meters 0 0, to = Point2d.meters 1 1, ticksLeft = 8 }
+                    }
+                    |> Game.steps 1
+                    |> Game.shots
+                    |> (\shots -> ( List.length shots, List.filter (\shot -> shot.from == Point2d.meters 3.5 6.5) shots |> List.length ))
+                    |> Expect.equal ( Game.maxShots, 1 )
         ]
 
 
@@ -143,15 +158,24 @@ archer =
     Tower.stats Archer
 
 
+{-| A tower kind's shooting numbers. The fallback (cooldown 0, an
+impossible roll, nearest first) makes every test that reads it fail.
+-}
+shootingOf : TowerKind -> Tower.Shooting
+shootingOf kind =
+    Tower.shooting kind
+        |> Maybe.withDefault { cooldownTicks = 0, damage = Roll { min = 1, max = 0 }, targeting = Nearest }
+
+
 {-| What one pour does to each unit it hits.
 -}
 pour : Int
 pour =
-    case cauldron.damage of
-        Roll roll ->
-            roll.min
+    case (shootingOf Cauldron).damage of
+        Fixed amount ->
+            amount
 
-        ShareOfMaxHp _ ->
+        _ ->
             0
 
 

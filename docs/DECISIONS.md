@@ -383,9 +383,13 @@ here. All of them tighten; none removes, narrows or skips anything.
   choice). **A pour shows one bolt,** to the nearest unit hit, however
   many it hits, so area damage can't push other towers' bolts out of the
   32-bolt cap (the roadmap's "area damage is still capped by the
-  shot/effect cap"; a fuzz test checks the cap with up to 60 units in
-  reach). A third targeting rule, `Everyone`, and `Game.chooseTargets`,
-  which now returns a list, carry it. 100 HP is again a placeholder.
+  shot/effect cap"). Fuzz tests check that a pour on 1 to 60 units adds
+  exactly one bolt, and that with the cap already full it stays full,
+  the oldest bolt making way (the first version of this test couldn't
+  fail; the Phase 5 review caught it). A third targeting rule,
+  `Everyone`, and `Game.chooseTargets`, which now returns a list, carry
+  it. Its 15 is `Fixed` damage, which doesn't draw on the seed (at first
+  a roll from 15 to 15, which did). 100 HP is again a placeholder.
 - **On an open road, cauldrons are no deadlier to footmen than archer
   towers,** so a road-only level couldn't show what they add: swapping
   cauldrons for archers changed little. Their strength is crowds at a
@@ -442,8 +446,10 @@ here. All of them tighten; none removes, narrows or skips anything.
   as 25% more shots, not a 25% shorter wait. The wait is set when a tower
   fires, so a lookout destroyed mid-wait shortens only the wait already
   under way. Lookouts don't stack: the biggest speed-up in reach applies.
-  Its rule is a fourth targeting rule, `Spotter { fasterPercent }`, since
-  "whom it shoots" is the question every other kind answers there. Sappers
+  A tower kind's `role` is `Shoots { cooldownTicks, damage, targeting }`
+  or `Spots { fasterPercent }`, so the lookout carries no shooting
+  numbers. (At first it was a targeting rule that targeted nobody, with
+  placeholder damage and cooldown; changed after the Phase 5 review.) Sappers
   and catapults attack it like any tower (they still choose by position,
   the owner's choice). 100 HP, a placeholder. Drawn as a slim wooden post
   on a small stone base with a yellow beacon on top, the tallest tower.
@@ -468,6 +474,34 @@ here. All of them tighten; none removes, narrows or skips anything.
 - **The ballista is drawn as a squat stone platform with a wooden stock
   and a red bow,** lower than the archer tower and red instead of blue,
   so the two read apart at a glance. The platform shrinks with damage.
+
+## Phase 5 review fixes
+
+- **The independent review (`reviews/2026-12-11-phase5-defenders.md`)
+  found no bugs in play and no weakened checks.** Its action items were
+  all addressed (2026-12-11):
+  1. STATE.md: `Game.towers` while planning, the tower shapes, the
+     cauldron's damage and the seed, `tarPits` and `tileAt`, the tar mesh,
+     and the stale `Game.chooseTarget` in two doc comments.
+  2. ParArmyTest: a test that the four comparison levels (each defender
+     swapped for archers, or the tar or lookout taken away) are what they
+     say, not the fallback level. LookoutTest's own fallback check
+     compared only tower counts, which the fallback level also matched;
+     it now compares tiles and kinds.
+  3. The campaign wait time: 4.5 minutes (235 s for thirteen levels) in
+     `campaign.js` and `tools/README.md`.
+  4. The cauldron's bolt fuzz test was replaced by two that fail when a
+     pour adds a bolt per unit hit (checked by breaking it).
+  5. Tower stats split into `Shoots` and `Spots` roles; a `Fixed` damage
+     case for the cauldron; `Unit.saps` reads the `Sap` ability itself.
+     Levels 1-13 play exactly as before (balance report unchanged).
+  6. Units skip the tile lookup on levels without tar, and LookoutTest
+     checks the reach at exactly 2 m (sped up) and at 2.24 m (not).
+- **Not changed, on purpose:** the HUD still says nothing about tower
+  kinds (the briefings do; noted in OPEN-QUESTIONS for the owner); a tar
+  pit on a spawn tile is still drawn as spawn (no level does it; noted);
+  The Lookout's flip tests keep their "at most 1 or 2 of 20" thresholds,
+  which are the real counts.
 
 ## Simulation numbers
 

@@ -10,7 +10,7 @@ import Expect
 import Game exposing (Game, TowerCondition(..), UnitSetup)
 import Game.Board exposing (Tile)
 import Game.Level as Level exposing (Lane, Level)
-import Game.Tower as Tower exposing (Targeting(..), TowerKind(..))
+import Game.Tower as Tower exposing (Role(..), TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Random
@@ -22,16 +22,18 @@ suite =
     Test.describe "the lookout tower"
         [ Test.test "the test levels have the towers they say (the fallback isn't used)" <|
             \_ ->
-                [ withTowers [ ( shooter, Archer ), ( near, Lookout ) ]
-                , withTowers [ ( shooter, Archer ), ( far, Lookout ) ]
-                , withTowers [ ( shooter, Archer ), ( near, Lookout ), ( alsoNear, Lookout ) ]
+                [ [ ( shooter, Archer ), ( near, Lookout ) ]
+                , [ ( shooter, Archer ), ( far, Lookout ) ]
+                , [ ( shooter, Archer ), ( near, Lookout ), ( alsoNear, Lookout ) ]
+                , [ ( shooter, Archer ), ( twoAway, Lookout ) ]
+                , [ ( shooter, Archer ), ( knightsMove, Lookout ) ]
                 ]
-                    |> List.map (Level.towers >> List.length)
-                    |> Expect.equal [ 2, 2, 3 ]
+                    |> List.filter (\towers -> (withTowers towers |> Level.towers |> List.map (\site -> ( site.tile, site.kind ))) /= towers)
+                    |> Expect.equal []
         , Test.test "its numbers: range 2 m, and towers near it fire 25% faster" <|
             \_ ->
-                ( Tower.stats Lookout |> .range, Tower.stats Lookout |> .targeting )
-                    |> Expect.equal ( Length.meters 2, Spotter { fasterPercent = 25 } )
+                ( Tower.stats Lookout |> .range, Tower.stats Lookout |> .role )
+                    |> Expect.equal ( Length.meters 2, Spots { fasterPercent = 25 } )
         , Test.test "it never shoots: units right beside it lose no HP and no bolt appears" <|
             \_ ->
                 duel [ ( near, Lookout ) ] [ ramAt 2.5, ramAt 3, ramAt 3.5 ]
@@ -45,6 +47,14 @@ suite =
         , Test.test "an archer tower out of its range waits the usual 40" <|
             \_ ->
                 cooldownAfterFirstShot [ ( shooter, Archer ), ( far, Lookout ) ]
+                    |> Expect.equal (Just 40)
+        , Test.test "its reach includes exactly 2 m: an archer two tiles straight away waits 32" <|
+            \_ ->
+                cooldownAfterFirstShot [ ( shooter, Archer ), ( twoAway, Lookout ) ]
+                    |> Expect.equal (Just 32)
+        , Test.test "a knight's move away (about 2.24 m) is out of reach: the archer waits 40" <|
+            \_ ->
+                cooldownAfterFirstShot [ ( shooter, Archer ), ( knightsMove, Lookout ) ]
                     |> Expect.equal (Just 40)
         , Test.test "a destroyed lookout helps nobody: the archer waits 40" <|
             \_ ->
@@ -105,6 +115,20 @@ near =
 alsoNear : Tile
 alsoNear =
     ( 4, 5 )
+
+
+{-| Exactly 2 m from the shooter (two tiles straight), off every lane.
+-}
+twoAway : Tile
+twoAway =
+    ( 3, 4 )
+
+
+{-| About 2.24 m from the shooter (one across, two along), off every lane.
+-}
+knightsMove : Tile
+knightsMove =
+    ( 4, 4 )
 
 
 {-| 3 m from the shooter, off every lane.
