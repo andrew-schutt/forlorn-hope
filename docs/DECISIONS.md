@@ -521,6 +521,20 @@ here. All of them tighten; none removes, narrows or skips anything.
   HUD shows "Ram (cost 30, 2 left)" and disables the deploy buttons at the
   cap. Defeat now means no unit left that is both affordable and under its
   limit; an empty field with a unit still buyable is a stall, as before.
+- **Ram limits per level:** Two Roads 4, The Long Way 4, Kill Zone 5, The
+  Gatehouse 4, Shield Wall 4, Boiling Oil 4; no other level needed one
+  (Heavy Bolts' ballistas already beat rams, and the others don't offer
+  them). Each is the highest cap at which rams alone, down any lane or
+  split, win none of 20 seeds (`SpamTest`). New par armies where the old
+  ones used more rams: Two Roads 4 rams and 8 footmen on North (the old
+  par was 6 rams and 2 footmen); Kill Zone 5 rams and 9 footmen on South
+  (was 8 rams split); The Gatehouse 4 rams and 8 footmen (was 6 and 2);
+  Boiling Oil 4 rams, 4 shieldbearers, 4 footmen (was 5 rams and 5
+  footmen). All win 50 of 50. Shield Wall and The Long Way keep theirs.
+  **Two Roads' lesson shifts:** 4 rams with 8 footmen win down either
+  lane, so it now teaches "pick one lane and commit" (the same army split
+  across both loses, which a test checks) rather than "North is the right
+  lane". Making one lane clearly better would mean moving its towers.
 
 ## Simulation numbers
 

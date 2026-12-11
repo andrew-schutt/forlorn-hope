@@ -23,7 +23,7 @@ suite =
                     |> Expect.equal ( [ Footman, Ram ], Just 2, Just 1 )
         , Test.test "how many are left starts at the limit; a unit without a limit has none" <|
             \_ ->
-                ( Game.remaining Ram fresh, Game.remaining Ram (Game.init Level.level (Random.initialSeed 1)) )
+                ( Game.remaining Ram fresh, Game.remaining Footman (Game.init Level.level (Random.initialSeed 1)) )
                     |> Expect.equal ( Just 2, Nothing )
         , Test.test "each unit bought counts down, and at the limit no more can be bought" <|
             \_ ->

@@ -215,7 +215,9 @@ approach =
 
 
 {-| Level 2, the first level ever built: two lanes, North and South, six
-towers. Teaches choosing a lane.
+towers. Teaches picking one lane and committing to it: 4 rams (the limit)
+with 8 footmen win down either lane; the same army split across both
+loses, and so do footmen alone.
 -}
 level : Level
 level =
@@ -241,13 +243,14 @@ level =
             ]
         , gates = []
         , tarPits = []
-        , unitLimits = []
+        , unitLimits = [ ( Ram, 4 ) ]
         }
 
 
 {-| Level 3. The Short lane runs straight past five towers; the Long lane
-zig-zags past only two. Everything sent down the Long lane wins; anything
-sent down the Short lane, or split between them, dies.
+zig-zags past only two. 20 footmen down the Long lane win; anything sent
+down the Short lane, or split between them, dies. Rams are limited to 4,
+which alone can't take the keep.
 -}
 longWay : Level
 longWay =
@@ -277,13 +280,14 @@ longWay =
             ]
         , gates = []
         , tarPits = []
-        , unitLimits = []
+        , unitLimits = [ ( Ram, 4 ) ]
         }
 
 
 {-| Level 4. Both lanes run side by side between two rows of three towers.
-Footmen are shot to pieces there; rams can take it, if they're split so the
-towers' fire is split too. (Eight rams on one lane lose.)
+Footmen are shot to pieces there; rams can take it. Rams are limited to 5:
+5 rams with 9 footmen down the South lane win; rams alone, footmen alone,
+and armies split across both lanes lose.
 -}
 killZone : Level
 killZone =
@@ -309,15 +313,16 @@ killZone =
             ]
         , gates = []
         , tarPits = []
-        , unitLimits = []
+        , unitLimits = [ ( Ram, 5 ) ]
         }
 
 
 {-| Level 5. A 500 HP gate bars the Gated lane, with two towers covering it,
 (6, 4) and (8, 2); (10, 4) covers the stretch after the gate and the Open
 lane. The Open lane runs past five towers. Footmen (2 damage a second
-each) die at the gate before it falls; rams (30 a second) break it, and
-6 rams with 2 footmen take the keep.
+each) die at the gate before it falls; rams (30 a second) break it. Rams
+are limited to 4, too few to take the keep alone: 4 rams with 8 footmen
+win.
 -}
 gatehouse : Level
 gatehouse =
@@ -344,7 +349,7 @@ gatehouse =
             ]
         , gates = [ { tile = ( 7, 3 ), hp = 500 } ]
         , tarPits = []
-        , unitLimits = []
+        , unitLimits = [ ( Ram, 4 ) ]
         }
 
 
@@ -384,9 +389,8 @@ A tower must shoot a shieldbearer in range, so shieldbearers at the gate
 take every arrow while the rams break it. Shieldbearers are faster than
 rams, so sent after them they arrive together. 4 rams, then 4
 shieldbearers, then 4 footmen win; the same units with the shieldbearers
-first lose (they reach the gate alone), and so do footmen alone. Rams
-alone also win: the level shows a strong option, not the only one (the
-owner's choice; see DECISIONS).
+first lose (they reach the gate alone), and so do footmen alone. Rams are
+limited to 4, which alone can't win (8 rams used to).
 -}
 shieldWall : Level
 shieldWall =
@@ -407,7 +411,7 @@ shieldWall =
             ]
         , gates = [ { tile = ( 7, 4 ), hp = 500 } ]
         , tarPits = []
-        , unitLimits = []
+        , unitLimits = [ ( Ram, 4 ) ]
         }
 
 
@@ -510,8 +514,9 @@ heavyBolts =
 {-| Level 11, the cauldron's level. One road barred by a 300 HP gate, with
 four oil cauldrons around it, every one covering the spot where units stop
 at the gate. A pour hits everyone within reach, so a crowd waiting at the
-gate is boiled together. Rams break it with few footmen in the way: 5 rams
-then 5 footmen win. Ram-light crowds (4 rams then 12 footmen; 3 rams, 5
+gate is boiled together. Rams break it with few footmen in the way; rams
+are limited to 4, so they need tough company: 4 rams, 4 shieldbearers and
+4 footmen win, and so do 4 rams with 6 shieldbearers. Ram-light crowds (4 rams then 12 footmen; 3 rams, 5
 shieldbearers and 5 footmen, since the taunt doesn't stop oil) lose; with
 archer towers in the same places, both win. Sappers and catapults aren't offered: cauldrons
 are short-ranged and beside the road, so either beats them easily, which
@@ -536,7 +541,7 @@ boilingOil =
             ]
         , gates = [ { tile = ( 7, 4 ), hp = 300 } ]
         , tarPits = []
-        , unitLimits = []
+        , unitLimits = [ ( Ram, 4 ) ]
         }
 
 

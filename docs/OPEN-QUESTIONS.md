@@ -167,22 +167,25 @@ entry says what was chosen for now and why.
   seeds:
   - *The Approach* (footmen only, budget 100, keep 50, two towers): 10
     footmen win 50; 7 win 35; 5 win none.
-  - *Two Roads* (budget 200, keep 120, six towers): 6 rams plus 2 footmen
-    on one lane win on either lane (49–50). Footmen-only and split armies
-    never win. 3 rams plus 11 footmen is a coin flip on the North lane
-    (22) and almost never wins on the South lane (1).
+  - *Two Roads* (budget 200, keep 120, six towers; at most 4 rams): 4
+    rams plus 8 footmen on one lane win on either lane (50). The same army
+    split, footmen-only armies and 4 rams alone never win. 3 rams plus 11
+    footmen is a coin flip on the North lane (22) and almost never wins on
+    the South lane (1).
   - *The Long Way* (budget 200, keep 120; five towers on the Short lane,
-    two on the Long): 20 footmen or 6 rams plus 2 footmen on the Long lane
-    win 50. The same armies on the Short lane, or split, never win. 10
-    footmen on the Long lane never win.
+    two on the Long; at most 4 rams): 20 footmen or 4 rams plus 8 footmen
+    on the Long lane win 50. The same armies on the Short lane, or split,
+    never win; nor do 10 footmen, or 4 rams alone, on the Long lane.
   - *Kill Zone* (budget 240, keep 120; both lanes between two rows of
-    three towers): 8 rams split across both lanes win 50, 7 rams plus 3
-    footmen 49. 8 rams on one lane, 6 rams plus 6 footmen, and any
-    footman swarm almost never win (0–3).
+    three towers; at most 5 rams): 5 rams plus 9 footmen on the South lane
+    win 50, on the North lane 16; 4 rams plus 12 footmen on the North lane
+    37. Rams alone, armies split across both lanes, and footman swarms
+    never win.
   - *The Gatehouse* (budget 200, keep 120; a 500 HP gate on the Gated
     lane covered by two towers, (6, 4) and (8, 2), a third at (10, 4)
     over the stretch after it and the Open lane, and five along the Open
-    lane): 6 rams plus 2 footmen on the Gated lane win 50. Footman-only
+    lane; at most 4 rams): 4 rams plus 8 footmen on the Gated lane win 50;
+    4 rams alone never win. Footman-only
     armies never break the gate (a test checks it holds against 20) and
     never win. Mixed armies with only 1 or 2 rams win none: the rams
     break the gate but too little reaches the keep. Before the Phase 3
@@ -198,9 +201,9 @@ entry says what was chosen for now and why.
     a 500 HP gate under four towers): rams followed by shieldbearers win
     50 in every mix tried (4/4/4 with footmen, 3/4/7, 5/3/3, and ram and
     shieldbearer alternating with 9 footmen behind). The same
-    units with the shieldbearers first, 12 shieldbearers, or 24 footmen
-    win none. 8 rams, or 6 rams and 6 footmen, also win 50: the level
-    doesn't force shieldbearers (see DECISIONS).
+    units with the shieldbearers first, 12 shieldbearers, 24 footmen, or 4
+    rams alone (the limit) win none. Before the ram limit, 8 rams also
+    won 50.
   - *Sappers' Road* (footmen, scouts, shieldbearers and sappers, budget
     200, keep 60; six towers beside one road): 3, 4 or 5 sappers followed
     by footmen win 50, also with a shieldbearer in front. 10 footmen then
@@ -218,9 +221,9 @@ entry says what was chosen for now and why.
     50. 4 rams then 8 footmen, 6 rams then 2 footmen, 10 shieldbearers,
     3 catapults with 6 footmen, and 8 sappers win none.
   - *Boiling Oil* (footmen, rams, scouts, shieldbearers, budget 240, keep
-    60; a 300 HP gate with four cauldrons around it): 6 rams, 6 rams then
-    2 footmen, 5 rams then 5 footmen, 4 rams then 6 shieldbearers, and 4
-    rams, 4 shieldbearers, 4 footmen win 50. 4 rams then 12 footmen, 3
+    60; a 300 HP gate with four cauldrons around it; at most 4 rams): 4
+    rams then 6 shieldbearers, and 4 rams, 4 shieldbearers, 4 footmen win
+    50. 4 rams alone never win. 4 rams then 12 footmen, 3
     rams then 15 footmen, 3 rams, 5 shieldbearers, 5 footmen, 24
     footmen, 48 scouts and 12 shieldbearers win none.
   - *Tar Road* (footmen, scouts, shieldbearers, sappers, catapults,

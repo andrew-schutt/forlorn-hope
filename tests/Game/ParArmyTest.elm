@@ -35,6 +35,12 @@ suite =
                                 |> List.isEmpty
                         )
                     |> Expect.equal []
+        , Test.test "Two Roads: the par army (4 rams, 8 footmen) split across both lanes wins on none of 20 seeds" <|
+            \_ ->
+                -- Pick one road and commit: either road wins with the whole
+                -- army (the ram limit stops rams winning alone).
+                Siege.winsOver seeds Level.level (List.concat (List.repeat 2 [ ( Ram, "North" ), ( Ram, "South" ) ]) ++ List.concat (List.repeat 4 [ ( Footman, "North" ), ( Footman, "South" ) ]))
+                    |> Expect.equal 0
         , Test.describe "Drawing Fire: scouts win by drawing fire, and only when they follow the footmen"
             [ Test.test "10 footmen alone win on none of 20 seeds" <|
                 \_ ->
@@ -329,7 +335,7 @@ parArmies =
       }
     , { description = "Two Roads (teaches choosing a lane)"
       , level = Level.level
-      , wins = ( "6 rams and 2 footmen on the North lane", List.repeat 6 ( Ram, "North" ) ++ List.repeat 2 ( Footman, "North" ) )
+      , wins = ( "4 rams (the level's limit) and 8 footmen on the North lane", List.repeat 4 ( Ram, "North" ) ++ List.repeat 8 ( Footman, "North" ) )
       , loses = ( "20 footmen split across both lanes", List.concat (List.repeat 10 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
       }
     , { description = "The Long Way (teaches that the short road isn't always best)"
@@ -339,12 +345,12 @@ parArmies =
       }
     , { description = "Kill Zone (teaches sending rams to soak fire)"
       , level = Level.killZone
-      , wins = ( "8 rams split across both lanes", List.concat (List.repeat 4 [ ( Ram, "North" ), ( Ram, "South" ) ]) )
+      , wins = ( "5 rams (the level's limit) and 9 footmen on the South lane", List.repeat 5 ( Ram, "South" ) ++ List.repeat 9 ( Footman, "South" ) )
       , loses = ( "24 footmen split across both lanes", List.concat (List.repeat 12 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
       }
     , { description = "The Gatehouse (teaches that a gate needs a ram)"
       , level = Level.gatehouse
-      , wins = ( "6 rams and 2 footmen on the Gated lane", List.repeat 6 ( Ram, "Gated" ) ++ List.repeat 2 ( Footman, "Gated" ) )
+      , wins = ( "4 rams (the level's limit) and 8 footmen on the Gated lane", List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 8 ( Footman, "Gated" ) )
       , loses = ( "20 footmen on the Gated lane", List.repeat 20 ( Footman, "Gated" ) )
       }
     , { description = "Drawing Fire (teaches that scouts sent behind footmen catch up and draw fire)"
@@ -374,7 +380,7 @@ parArmies =
       }
     , { description = "Boiling Oil (teaches that cauldrons punish crowds: a pour hits everyone near it)"
       , level = Level.boilingOil
-      , wins = ( "5 rams, then 5 footmen", oilRams 5 ++ oilFootmen 5 )
+      , wins = ( "4 rams (the level's limit), 4 shieldbearers, 4 footmen", oilRams 4 ++ List.repeat 4 ( Shieldbearer, "Gated" ) ++ oilFootmen 4 )
       , loses = ( "3 rams, then 15 footmen, the whole budget", oilRams 3 ++ oilFootmen 15 )
       }
     , { description = "Tar Road (teaches that tar holds walkers under the arrows, so the towers must come down first)"

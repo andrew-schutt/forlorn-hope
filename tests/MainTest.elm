@@ -174,8 +174,10 @@ suite =
         ]
 
 
-{-| The default level offering only rams. If the definition were ever
-rejected, this falls back to the default level and the test above fails.
+{-| The default level offering only rams, without its ram limit (this
+test is about which unit starts selected, not limits). If the definition
+were ever rejected, this falls back to the default level and the test
+above fails.
 -}
 ramsOnly : Level.Level
 ramsOnly =
@@ -184,7 +186,7 @@ ramsOnly =
         base =
             Level.definition Level.level
     in
-    Level.fromDefinition { base | units = [ Ram ] }
+    Level.fromDefinition { base | units = [ Ram ], unitLimits = [] }
         |> Result.withDefault Level.level
 
 

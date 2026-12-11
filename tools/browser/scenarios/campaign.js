@@ -10,16 +10,16 @@
 (() => {
   const levels = [
     { name: "The Approach", orders: [["Footman", "Road", 10]] },
-    { name: "Two Roads", orders: [["Ram", "North", 6], ["Footman", "North", 2]] },
+    { name: "Two Roads", orders: [["Ram", "North", 4], ["Footman", "North", 8]] },
     { name: "The Long Way", orders: [["Footman", "Long", 20]] },
-    { name: "Kill Zone", orders: [["Ram", "North", 1], ["Ram", "South", 1], ["Ram", "North", 1], ["Ram", "South", 1], ["Ram", "North", 1], ["Ram", "South", 1], ["Ram", "North", 1], ["Ram", "South", 1]] },
-    { name: "The Gatehouse", orders: [["Ram", "Gated", 6], ["Footman", "Gated", 2]] },
+    { name: "Kill Zone", orders: [["Ram", "South", 5], ["Footman", "South", 9]] },
+    { name: "The Gatehouse", orders: [["Ram", "Gated", 4], ["Footman", "Gated", 8]] },
     { name: "Drawing Fire", orders: [["Footman", "Road", 10], ["Scout", "Road", 10]] },
     { name: "Shield Wall", orders: [["Ram", "Gated", 4], ["Shieldbearer", "Gated", 4], ["Footman", "Gated", 4]] },
     { name: "Sappers' Road", orders: [["Sapper", "Road", 4], ["Footman", "Road", 10]] },
     { name: "Out of Reach", orders: [["Catapult", "Road", 3], ["Footman", "Road", 11]] },
     { name: "Heavy Bolts", orders: [["Footman", "Road", 20]] },
-    { name: "Boiling Oil", orders: [["Ram", "Gated", 5], ["Footman", "Gated", 5]] },
+    { name: "Boiling Oil", orders: [["Ram", "Gated", 4], ["Shieldbearer", "Gated", 4], ["Footman", "Gated", 4]] },
     { name: "Tar Road", orders: [["Sapper", "Road", 4], ["Footman", "Road", 10]] },
     { name: "The Lookout", orders: [["Sapper", "Road", 3], ["Footman", "Road", 12]] },
   ];
@@ -31,7 +31,8 @@
 
   const play = (level) => {
     for (const [unit, lane, count] of level.orders) {
-      // Unit buttons read "Footman (cost 10)".
+      // Unit buttons read "Footman (cost 10)", or "Ram (cost 30, 4 left)"
+      // for a unit the level limits.
       startingWith(`${unit} (cost`).click();
       for (let i = 0; i < count; i++) exact(`Deploy to ${lane} lane`).click();
     }

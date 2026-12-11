@@ -1,6 +1,6 @@
 // Plays the campaign from the start: wins The Approach with 10 footmen, then
-// follows "Next level: Two Roads" and plays its known winning army (6 rams
-// and 2 footmen, all on the South lane). Returns at once; a timer in the
+// follows "Next level: Two Roads" and plays its known winning army (4 rams,
+// the level's limit, and 8 footmen, all on the North lane). Returns at once; a timer in the
 // page moves on to Two Roads when The Approach is won. Let drive.mjs wait
 // about 75 s; the HUD should then show Two Roads won.
 (async () => {
@@ -26,11 +26,11 @@
     clearInterval(waitForNextLevel);
     click("Next level: Two Roads");
     await nextFrame();
-    click("Ram (cost 30)");
-    for (let i = 0; i < 6; i++) click("Deploy to South lane");
+    // A limited unit's button reads "Ram (cost 30, 4 left)".
+    click("Ram (cost 30, 4 left)");
+    for (let i = 0; i < 4; i++) click("Deploy to North lane");
     click("Footman (cost 10)");
-    click("Deploy to South lane");
-    click("Deploy to South lane");
+    for (let i = 0; i < 8; i++) click("Deploy to North lane");
     click("Start assault");
   }, 250);
   return "The Approach started; Two Roads follows when it is won";

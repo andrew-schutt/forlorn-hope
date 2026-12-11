@@ -288,12 +288,24 @@ start =
     startWith identity
 
 
-{-| Start the app already playing today's level, after applying some change
-to that model.
+{-| Start the app already playing today's level (without its unit limits,
+so the HUD flows tested here don't depend on them), after applying some
+change to that model.
 -}
 startWith : (Main.Model -> Main.Model) -> Program
 startWith prepare =
-    onCampaign [ Level.level ] (Main.update (ChooseLevel Level.level) >> Tuple.first >> prepare)
+    onCampaign [ uncapped ] (Main.update (ChooseLevel uncapped) >> Tuple.first >> prepare)
+
+
+{-| Today's level with no unit limits. Falls back to the level itself if
+rejected; then the ram buttons would read "... left" and the HUD tests
+that click "Ram (cost 30)" would fail.
+-}
+uncapped : Level.Level
+uncapped =
+    Level.definition Level.level
+        |> (\definition -> Level.fromDefinition { definition | unitLimits = [] })
+        |> Result.withDefault Level.level
 
 
 {-| Start the app on a campaign of the given levels, after applying some
@@ -371,7 +383,7 @@ gatedLevel =
         base =
             Level.definition Level.level
     in
-    Level.fromDefinition { base | name = "Gated", gates = [ { tile = ( 4, 7 ), hp = 300 } ] }
+    Level.fromDefinition { base | name = "Gated", gates = [ { tile = ( 4, 7 ), hp = 300 } ], unitLimits = [] }
         |> Result.withDefault Level.level
 
 
