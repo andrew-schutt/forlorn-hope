@@ -14,5 +14,10 @@
   for (let i = 0; i < 200; i++) startingWith("Deploy to Road").click();
   startingWith("Start assault").click();
   startingWith("Show frame time (F)").click();
+  if (window.speedUp) {
+    // SPEED=2 (drive.mjs): the speed button appears once the assault runs.
+    await frame();
+    startingWith("Speed up (2×)").click();
+  }
   return "200 priests ordered";
 })()

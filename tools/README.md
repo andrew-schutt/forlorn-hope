@@ -160,5 +160,11 @@ GL=--use-angle=metal tools/browser/stress.sh stress.png priests
 ```
 
 The priest mode plays 200 war priests on The Gauntlet (budget 7000, one
-archer left so some are hurt) with `scenarios/stress-priests.js`. It
-guards the heal step, which once took frames to 39 ms here.
+archer left so some are hurt, and a keep of 1,000,000 HP so the game
+can't end mid-measurement) with `scenarios/stress-priests.js`. It guards
+the heal step, which once took frames to 39 ms here.
+
+`SPEED=2` presses "Speed up (2×)" once the assault starts, and waits half
+as long so the field is the same as at 1×. In every mode the check fails
+if the assault isn't still running when the frames are read (a finished
+game measures no simulation).

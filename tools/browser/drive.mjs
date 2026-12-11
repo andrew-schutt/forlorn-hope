@@ -9,6 +9,9 @@
 //
 // env: URL     page to load        (default http://localhost:5173/)
 //      PORT    DevTools port       (default 9334)
+//      SPEED   2 sets window.speedUp = true before the scenario runs; the
+//              stress scenarios then press "Speed up (2×)" once the
+//              assault has started
 //      GL, CHROME: see cdp.mjs
 import { readFileSync, writeFileSync } from "node:fs";
 import { openBrowser, rendererExpression, sleep } from "./cdp.mjs";
@@ -25,7 +28,7 @@ const browser = await openBrowser(process.env.PORT || "9334");
 try {
   await browser.send("Page.navigate", { url: process.env.URL || "http://localhost:5173/" });
   await sleep(2500);
-  await browser.evaluate(`window.parArmies = ${parArmies}; true`);
+  await browser.evaluate(`window.parArmies = ${parArmies}; window.speedUp = ${process.env.SPEED === "2"}; true`);
   console.log("scenario:", await browser.evaluate(scenario));
   // Wait passively: a long-running promise inside the page can stall the
   // protocol, so scenarios should start things and return quickly.

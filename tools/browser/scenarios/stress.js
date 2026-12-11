@@ -14,5 +14,10 @@
   }
   click("Start assault");
   click("Show frame time (F)");
+  if (window.speedUp) {
+    // SPEED=2 (drive.mjs): the speed button appears once the assault runs.
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+    click("Speed up (2×)");
+  }
   return "200 units ordered";
 })()

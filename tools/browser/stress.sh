@@ -13,6 +13,8 @@
 # 7000, one archer left so the heal step has hurt units to heal), the case
 # that once took frames to 39 ms.
 #
+# SPEED=2 runs the assault at 2× speed (twice the simulation work a frame).
+#
 # Exits 1 if the frames sampled average more than 18 ms (60 fps is 16.7 ms).
 # Use the GPU: software rendering alone can be slower than that.
 #
@@ -41,9 +43,13 @@ trap 'git checkout -- src/Game.elm src/Main.elm; echo "src/ restored."' EXIT
 MODE="$mode" python3 - <<'PY'
 import os
 import re
+# The priests' level keeps one archer (so some priests are hurt and the
+# heal step does its full work) and gets a keep that can't fall: with The
+# Gauntlet's 60 HP, a dozen priests reaching it would end the game before
+# the frames are read.
 campaign = {
     "units": "startCampaign [ Level.withBudget 5000 (Level.keepTowers (always False) Level.level) ] ",
-    "priests": "startCampaign [ Level.withBudget 7000 (Level.keepTowers (\\\\site -> site.tile == ( 2, 6 )) Level.gauntlet) ] ",
+    "priests": "startCampaign [ Level.definition Level.gauntlet |> (\\definition -> Level.fromDefinition { definition | budget = 7000, keepHp = 1000000, towers = List.take 1 definition.towers }) |> Result.withDefault Level.gauntlet ] ",
 }[os.environ["MODE"]]
 p = "src/Game.elm"
 s = open(p).read()
@@ -51,9 +57,11 @@ s, n2 = re.subn(r"Length\.meters 0\.75", "Length.meters 0.05", s)
 open(p, "w").write(s)
 p = "src/Main.elm"
 s = open(p).read()
+# A function as the replacement, so the backslash in the Elm lambda is
+# taken literally.
 s, n1 = re.subn(
     r"startCampaign Level\.all ",
-    campaign,
+    lambda _: campaign,
     s,
 )
 open(p, "w").write(s)
@@ -62,14 +70,25 @@ if (n1, n2) != (1, 1):
 PY
 
 sleep 3 # let Vite recompile
+# At 2× the game gets as far in half the time, so wait half as long: the
+# field is then the same as at 1× (and the assault hasn't ended).
+speed=${SPEED:-1}
 if [ "$mode" = priests ]; then
-  # Priests walk slower: wait 12 s so nearly all 200 are on the field.
-  report=$(node tools/browser/drive.mjs tools/browser/scenarios/stress-priests.js 12000 "$out")
+  # Priests walk slower: 12 s of game time puts nearly all 200 on the field.
+  report=$(SPEED=$speed node tools/browser/drive.mjs tools/browser/scenarios/stress-priests.js $((12000 / speed)) "$out")
 else
-  # Wait 4 s so units have spread out and 60 frames have been sampled.
-  report=$(node tools/browser/drive.mjs tools/browser/scenarios/stress.js 4000 "$out")
+  # 4 s of game time: units have spread out and 60 frames have been sampled.
+  report=$(SPEED=$speed node tools/browser/drive.mjs tools/browser/scenarios/stress.js $((4000 / speed)) "$out")
 fi
 echo "$report"
+if ! grep -q "Assault in progress" <<<"$report"; then
+  echo "FAIL: the assault wasn't running when the frames were read (over, stalled or paused), so they don't measure the simulation" >&2
+  exit 1
+fi
+if [ "$speed" = 2 ] && ! grep -q "Slow down (1×)" <<<"$report"; then
+  echo "FAIL: SPEED=2 was asked for but the game isn't at 2× speed" >&2
+  exit 1
+fi
 average=$(grep -o 'Frame time: [0-9.]* ms average' <<<"$report" | grep -o '[0-9.]*' | head -1)
 if [ -z "$average" ]; then
   echo "FAIL: no frame-time reading" >&2

@@ -305,6 +305,15 @@ entry says what was chosen for now and why.
 
 ## Engineering items deferred from the final review
 
+- **Hot spots in a tick (Phase 6 review, 7.4).** Tower targeting finds
+  each unit's position (which rebuilds its lane's path) for every unit,
+  for every tower, twice a tick; catapults and the keep check do similar
+  per-unit lane work; `attackGates`, `sapTowers` and `fireCatapults`
+  rebuild the unit list by appending, which grows with the square of the
+  units. None has failed a measurement: `stress.sh` holds 16.6–16.7 ms
+  at 1× and 2× with 200 units or 177 priests. The heal step shows the
+  fix if it's ever needed (positions once per tick, `::` then one
+  `List.reverse`).
 - **The keep and the towers are about 20 separate draw calls.** elm-3d-scene
   reuses one shared mesh per primitive, so it's cheap. The worst case is
   about 80 draw calls, and the 200-unit stress test held 60 fps. Merging

@@ -638,9 +638,17 @@ input (both marked).
     after each move) printed "the board moved" (349 to 374 px) and
     exited 1; with the fix it exits 0.
   - *The heal step slowed 188 priests to 26 fps:* `stress.sh` now has a
-    priests mode and exits 1 over an 18 ms average. With the fix
-    reverted in a temporary commit, it failed at 32.3 ms; with the fix,
-    16.7 ms, and the usual 200-unit mode 16.7 ms.
+    priests mode and exits 1 over an 18 ms average. **Correction (from
+    the Phase 6 review fixes):** the first priests runs were invalid.
+    With The Gauntlet's 60 HP keep, the priests won before the frames
+    were read, so part of the readout came from a finished game. The
+    first readings (32.3 ms with the fix reverted, 16.7 ms with it) don't
+    prove what they were said to. The priests mode now gives the keep
+    1,000,000 HP, and `stress.sh` fails if the assault isn't running
+    when it reads the frames. Re-measured on the GPU: with the fix
+    reverted in a temporary commit, 45.5 ms at 1× and 47.2 ms at 2×
+    (both fail, with the assault running); with the fix, 16.7 ms at 1×
+    and 16.6 ms at 2×.
   - *The WaveTest rubble check damaged a tile with no tower:* fixed
     earlier; a trial build that rebuilt rubble now fails it.
   `stress.sh` gaining a pass/fail line and `hover.mjs` a moved-board
@@ -795,8 +803,16 @@ These come from running the real game, with the scripts in `tools/`.
   left, budget 7000) first measured 39 ms average, 86 ms worst (26
   fps): the heal step looked up every unit's position again for every
   priest. With positions worked out once per tick it measured 16.7 ms
-  average, 19 ms worst. The priest is a box like every unit, so no new
-  draw path.
+  average, 19 ms worst. (That run let the priests win before the frames
+  were read; see the correction under "Every bug found in Phase 6". The
+  valid re-measurement is below.) The priest is a box like every unit,
+  so no new draw path. **At 2× speed (Phase 6 review fixes)**, with
+  `stress.sh` now checking that the assault is still running: 200 units
+  16.7 ms at 1× and 2×; 177 priests (keep made unbreakable) 16.7 ms at
+  1× and 16.6 ms at 2×; worst frames 18–19 ms. The review's tick hot
+  spots (tower targeting rebuilding lane paths, list appends) haven't
+  failed a measurement, so they were left as they are; they're noted
+  in OPEN-QUESTIONS.
 - **A full game can be won through the UI** (`tools/browser/scenarios/victory.js`).
   Since Phase 2 the scenario plays the campaign from the start: it wins
   The Approach, follows "Next level", and wins Two Roads.
