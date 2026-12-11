@@ -93,6 +93,33 @@ suite =
                     Siege.winsOver seeds Level.sappersRoad (List.repeat 2 ( Shieldbearer, "Road" ) ++ footmen 16)
                         |> Expect.equal 0
             ]
+        , Test.describe "Out of Reach: catapults outrange towers that sappers can't reach"
+            [ Test.test "the par army's catapults destroy at least 3 of the 6 towers on every one of 20 seeds" <|
+                \_ ->
+                    seeds
+                        |> List.filter
+                            (\seed ->
+                                Siege.playOut Level.outOfReach outOfReachPar (Random.initialSeed seed)
+                                    |> Game.towers
+                                    |> List.filter (\tower -> tower.condition == Game.Destroyed)
+                                    |> List.length
+                                    |> (\destroyed -> destroyed < 3)
+                            )
+                        |> Expect.equal []
+            , Test.test "no tower stands beside the road, so sappers can't reach any" <|
+                \_ ->
+                    Level.towers Level.outOfReach
+                        |> List.filterMap (\site -> List.head (Level.lanes Level.outOfReach) |> Maybe.andThen (\lane -> Level.sapStop lane site.tile))
+                        |> Expect.equal []
+            , Test.test "the par army's units with the footmen sent first win on none of 20 seeds" <|
+                \_ ->
+                    Siege.winsOver seeds Level.outOfReach (footmen 11 ++ catapults 3)
+                        |> Expect.equal 0
+            , Test.test "Sappers' Road's idea, 4 sappers then 15 footmen, wins on none of 20 seeds" <|
+                \_ ->
+                    Siege.winsOver seeds Level.outOfReach (sappers 4 ++ footmen 15)
+                        |> Expect.equal 0
+            ]
         , Test.test "every built-in level has par armies, in campaign order" <|
             \_ ->
                 List.map .level parArmies
@@ -188,10 +215,16 @@ parArmies =
       , wins = ( "4 sappers, then 10 footmen", sappersRoadPar )
       , loses = ( "20 footmen, the whole budget", footmen 20 )
       }
+    , { description = "Out of Reach (teaches that catapults outrange towers set back from the road)"
+      , level = Level.outOfReach
+      , wins = ( "3 catapults, then 11 footmen", outOfReachPar )
+      , loses = ( "25 footmen, the whole budget", footmen 25 )
+      }
     ]
 
 
-{-| On the one lane, "Road", of Drawing Fire and Sappers' Road.
+{-| On the one lane, "Road", of Drawing Fire, Sappers' Road and Out of
+Reach.
 -}
 footmen : Int -> Army
 footmen n =
@@ -223,6 +256,16 @@ gateFootmen n =
 sappers : Int -> Army
 sappers n =
     List.repeat n ( Sapper, "Road" )
+
+
+catapults : Int -> Army
+catapults n =
+    List.repeat n ( Catapult, "Road" )
+
+
+outOfReachPar : Army
+outOfReachPar =
+    catapults 3 ++ footmen 11
 
 
 sappersRoadPar : Army

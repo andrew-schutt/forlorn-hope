@@ -288,6 +288,25 @@ here. All of them tighten; none removes, narrows or skips anything.
   footmen, the scout trick, and 20 footmen win none. A test checks the
   par army's sappers destroy at least 3 towers on every seed; with sappers
   that never stop, it and the par army fail.
+- **The catapult fires while it walks, and also while stopped at a
+  gate.** It hits the nearest standing tower or gate within 3.5 m (ties
+  go to towers) for 25 every 1.5 s, using the same `damageTowers` and a
+  new `damageGates` that units at a gate also use now. The roadmap's
+  numbers (cost 45, 80 HP, 0.6 m/s, keep 20) are kept. Units carry a
+  `reload` counter for it, always 0 for units without a ranged attack;
+  a ranged attack is a `Maybe` on the unit's stats, set only for the
+  catapult. Its shots reuse the tower bolt (and the bolt cap).
+- **Out of Reach is level 9:** one road with three pairs of towers, each
+  two tiles back from the road: inside an archer's reach of the road,
+  out of a sapper's (a test checks no tower is beside the road).
+  Footmen, scouts, shieldbearers, sappers and catapults; budget 250, keep
+  60. 2 to 5 catapults sent first win 50 of 50, with or without footmen
+  behind; the same units with the footmen first, sappers leading,
+  shieldbearers leading, the scout trick, and 25 footmen win none. Rams
+  aren't offered: they won here by toughness alone. A test checks the
+  par army's catapults destroy at least 3 towers on every seed; without
+  catapult fire, it and the par army fail. The level has no gate; a trial
+  with one made every army stronger and taught nothing new.
 - **Each unit has a one-line description,** shown in the HUD under the
   unit buttons for the selected unit. The roadmap noted the HUD had a
   cost but no description; new units need one to be learnable.

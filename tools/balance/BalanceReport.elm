@@ -128,6 +128,21 @@ levels =
             , ( "20 footmen", List.repeat 20 ( Footman, "Road" ) )
             ]
       }
+    , { name = "Out of Reach"
+      , level = Level.outOfReach
+      , armies =
+            [ ( "3 catapults, 11 footmen", List.repeat 3 ( Catapult, "Road" ) ++ List.repeat 11 ( Footman, "Road" ) )
+            , ( "2 catapults, 16 footmen", List.repeat 2 ( Catapult, "Road" ) ++ List.repeat 16 ( Footman, "Road" ) )
+            , ( "4 catapults, 7 footmen", List.repeat 4 ( Catapult, "Road" ) ++ List.repeat 7 ( Footman, "Road" ) )
+            , ( "5 catapults", List.repeat 5 ( Catapult, "Road" ) )
+            , ( "3 catapults, shield, 9 ftm", List.repeat 3 ( Catapult, "Road" ) ++ [ ( Shieldbearer, "Road" ) ] ++ List.repeat 9 ( Footman, "Road" ) )
+            , ( "11 footmen, 3 catapults", List.repeat 11 ( Footman, "Road" ) ++ List.repeat 3 ( Catapult, "Road" ) )
+            , ( "4 sappers, then 15 footmen", List.repeat 4 ( Sapper, "Road" ) ++ List.repeat 15 ( Footman, "Road" ) )
+            , ( "2 shields, then 21 footmen", List.repeat 2 ( Shieldbearer, "Road" ) ++ List.repeat 21 ( Footman, "Road" ) )
+            , ( "12 footmen, then 26 scouts", List.repeat 12 ( Footman, "Road" ) ++ List.repeat 26 ( Scout, "Road" ) )
+            , ( "25 footmen", List.repeat 25 ( Footman, "Road" ) )
+            ]
+      }
     ]
 
 

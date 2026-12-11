@@ -30,6 +30,7 @@ module Game.Level exposing
     , level
     , longWay
     , name
+    , outOfReach
     , pointOnLane
     , sapStop
     , sappersRoad
@@ -171,7 +172,7 @@ levels here.
 -}
 all : List Level
 all =
-    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad ]
+    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach ]
 
 
 {-| Level 1. One straight road and two towers, footmen only: the player
@@ -407,6 +408,36 @@ sappersRoad =
             , { tile = ( 9, 3 ), kind = Archer }
             , { tile = ( 11, 5 ), kind = Archer }
             , { tile = ( 12, 3 ), kind = Archer }
+            ]
+        , gates = []
+        }
+
+
+{-| Level 9, the catapult's level. One road with three pairs of towers,
+each two tiles back from the road on either side: close enough for an
+archer (2.5 m) to cover the road, too far for a sapper to reach. A
+catapult (3.5 m) hits them from further out than they hit back, and fires
+as it walks. 3 catapults then 11 footmen win; the same units with the
+footmen first lose, and so do footmen alone and sappers leading footmen.
+-}
+outOfReach : Level
+outOfReach =
+    Level
+        { name = "Out of Reach"
+        , briefing = "The towers stand back from the road, where sappers can't get at them. Catapults outrange them: send catapults first."
+        , units = [ Footman, Scout, Shieldbearer, Sapper, Catapult ]
+        , size = { columns = 15, rows = 9 }
+        , lanes = [ { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , keepHp = 60
+        , budget = 250
+        , towers =
+            [ { tile = ( 4, 6 ), kind = Archer }
+            , { tile = ( 4, 2 ), kind = Archer }
+            , { tile = ( 8, 6 ), kind = Archer }
+            , { tile = ( 8, 2 ), kind = Archer }
+            , { tile = ( 11, 6 ), kind = Archer }
+            , { tile = ( 11, 2 ), kind = Archer }
             ]
         , gates = []
         }

@@ -11,9 +11,9 @@ entry says what was chosen for now and why.
   makes picking easy to test. No other reason. There is no upper limit on
   board size yet; a very large board would be slow to build and too small
   on screen to play.
-- **Eight built-in levels** (`Game.Level.all`), in campaign order: The
+- **Nine built-in levels** (`Game.Level.all`), in campaign order: The
   Approach, Two Roads, The Long Way, Kill Zone, The Gatehouse, Drawing
-  Fire, Shield Wall and Sappers' Road. Each has its lanes
+  Fire, Shield Wall, Sappers' Road and Out of Reach. Each has its lanes
   starting on the west edge (red spawn tiles) and a keep covering a 1 × 3
   rectangle on the east edge. Layouts were sketched by hand and then tuned
   with the balance tool (see "Balance" below). Open: level loading, more
@@ -176,6 +176,12 @@ entry says what was chosen for now and why.
     by footmen win 50, also with a shieldbearer in front. 10 footmen then
     4 sappers, 8 sappers, 2 shieldbearers then 16 footmen, 10 footmen then
     20 scouts, and 20 footmen win none.
+  - *Out of Reach* (footmen, scouts, shieldbearers, sappers and
+    catapults, budget 250, keep 60; three pairs of towers two tiles back
+    from one road): 2, 3, 4 or 5 catapults sent first win 50, with or
+    without footmen and a shieldbearer behind. 11 footmen then 3
+    catapults, 4 sappers then 15 footmen, 2 shieldbearers then 21
+    footmen, 12 footmen then 26 scouts, and 25 footmen win none.
   With towers at 8–12 damage every 0.67 s. On Two Roads, weaker towers
   let every army win and stronger towers made every army lose. Real
   balance is open.
