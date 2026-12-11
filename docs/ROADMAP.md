@@ -235,7 +235,8 @@ Design questions to put to the owner at the start of Phase 4:
 
 ## Phase 5: New defenders
 
-*In progress on branch `phase5-defenders`. The owner chose all four, in
+*Done 2026-12-11 and reviewed (fixes in `6053e5d`), on branch
+`phase5-defenders`, not yet merged. The owner chose all four, in
 the roadmap's order, with the signal tower renamed **lookout tower**
 (DECISIONS, Phase 5). Step 0 (abilities and targeting as data, towers
 while planning): done. Ballista: done, with level 10, Heavy Bolts; each
@@ -245,7 +246,7 @@ made it anti-footman. Oil cauldron: done, with level 11, Boiling Oil
 pit: done, with level 12, Tar Road (tar under archers; take the towers
 down first). Lookout tower: done, with level 13, The Lookout (towers
 within 2 m fire 25% faster; sappers knock it down first). All four
-defenders are in; next is the phase's independent review.*
+defenders are in.*
 
 Same shape as Phase 4: one kind per step.
 

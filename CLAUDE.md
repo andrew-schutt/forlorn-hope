@@ -5,8 +5,10 @@ elm-3d-scene. The player commands the siege; the computer holds the towers.
 The first vertical slice (Steps 0–6 of the seed) and roadmap Phases 1–4
 (foundations, a five-level campaign, siege mechanics, and new attackers:
 scout, shieldbearer, sapper, catapult with levels 6–9) are done, reviewed,
-merged and pushed. Phase 5 (new defenders) comes next:
-start with "Before starting Phase 5" in `docs/ROADMAP.md`.
+merged and pushed. Phase 5 (new defenders: ballista, oil cauldron, tar
+pit, lookout tower, with levels 10–13) is done and reviewed on branch
+`phase5-defenders`, not yet merged. Phase 6 (the ideas menu in
+`docs/ROADMAP.md`) comes next; the owner picks what to build.
 
 ## Read first
 
