@@ -207,6 +207,11 @@ suite =
                 Siege.playOutWaves waveLevel [ [ ( Footman, "North" ) ], [ ( Ram, "South" ), ( Ram, "South" ) ] ] seed
                     |> (\game -> ( Game.wave game, Game.budget game ))
                     |> Expect.equal ( 2, Level.budget waveLevel - 10 + 60 - 60 )
+        , Test.test "Siege.playOutWaves with nothing in wave 1 still reaches wave 2 and buys its army (it used to stop at the empty start)" <|
+            \_ ->
+                Siege.playOutWaves waveLevel [ [], [ ( Footman, "North" ) ] ] seed
+                    |> (\game -> ( Game.wave game, Game.budget game ))
+                    |> Expect.equal ( 2, Level.budget waveLevel + 60 - 10 )
         , Test.test "Siege.playOut on a wave level starts wave 2 with nothing and stops when it stalls" <|
             \_ ->
                 Siege.playOut waveLevel [ ( Footman, "North" ) ] seed

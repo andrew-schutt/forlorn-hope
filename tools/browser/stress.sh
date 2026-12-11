@@ -6,14 +6,26 @@
 # once, lets the running dev server reload,
 # runs the stress scenario, and always restores src/ from git afterwards.
 #
-# usage: tools/browser/stress.sh [out.png]
+# usage: tools/browser/stress.sh [out.png] [priests]
 #        GL=--use-angle=metal tools/browser/stress.sh   # GPU instead of software
+#
+# With "priests", it plays 200 war priests on The Gauntlet instead (budget
+# 7000, one archer left so the heal step has hurt units to heal), the case
+# that once took frames to 39 ms.
+#
+# Exits 1 if the frames sampled average more than 18 ms (60 fps is 16.7 ms).
+# Use the GPU: software rendering alone can be slower than that.
 #
 # Refuses to run if src/ has uncommitted changes, because it restores src/
 # with `git checkout`.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 out=${1:-stress.png}
+mode=${2:-units}
+if [ "$mode" != units ] && [ "$mode" != priests ]; then
+  echo "the second argument must be \"priests\" or nothing" >&2
+  exit 2
+fi
 
 if ! git diff --quiet -- src || ! git diff --cached --quiet -- src; then
   echo "src/ has uncommitted changes; commit or stash them first." >&2
@@ -26,8 +38,13 @@ fi
 
 trap 'git checkout -- src/Game.elm src/Main.elm; echo "src/ restored."' EXIT
 
-python3 - <<'PY'
+MODE="$mode" python3 - <<'PY'
+import os
 import re
+campaign = {
+    "units": "startCampaign [ Level.withBudget 5000 (Level.keepTowers (always False) Level.level) ] ",
+    "priests": "startCampaign [ Level.withBudget 7000 (Level.keepTowers (\\\\site -> site.tile == ( 2, 6 )) Level.gauntlet) ] ",
+}[os.environ["MODE"]]
 p = "src/Game.elm"
 s = open(p).read()
 s, n2 = re.subn(r"Length\.meters 0\.75", "Length.meters 0.05", s)
@@ -36,7 +53,7 @@ p = "src/Main.elm"
 s = open(p).read()
 s, n1 = re.subn(
     r"startCampaign Level\.all ",
-    "startCampaign [ Level.withBudget 5000 (Level.keepTowers (always False) Level.level) ] ",
+    campaign,
     s,
 )
 open(p, "w").write(s)
@@ -45,5 +62,21 @@ if (n1, n2) != (1, 1):
 PY
 
 sleep 3 # let Vite recompile
-# Wait 4 s so units have spread out and 60 frames have been sampled.
-node tools/browser/drive.mjs tools/browser/scenarios/stress.js 4000 "$out"
+if [ "$mode" = priests ]; then
+  # Priests walk slower: wait 12 s so nearly all 200 are on the field.
+  report=$(node tools/browser/drive.mjs tools/browser/scenarios/stress-priests.js 12000 "$out")
+else
+  # Wait 4 s so units have spread out and 60 frames have been sampled.
+  report=$(node tools/browser/drive.mjs tools/browser/scenarios/stress.js 4000 "$out")
+fi
+echo "$report"
+average=$(grep -o 'Frame time: [0-9.]* ms average' <<<"$report" | grep -o '[0-9.]*' | head -1)
+if [ -z "$average" ]; then
+  echo "FAIL: no frame-time reading" >&2
+  exit 1
+fi
+if awk -v a="$average" 'BEGIN { exit !(a > 18) }'; then
+  echo "FAIL: frames average $average ms, over 18 ms" >&2
+  exit 1
+fi
+echo "ok: frames average $average ms"

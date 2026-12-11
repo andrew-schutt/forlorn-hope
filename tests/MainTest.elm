@@ -325,6 +325,15 @@ defenders =
                 playing Level.gatehouse
                     |> updates [ PointAtTile (Level.gates Level.gatehouse |> List.head |> Maybe.map .tile) ]
                     |> viewHas [ Selector.text ("Gate (500/500 HP): " ++ Level.gateDescription) ] []
+        , Test.test "the hover line keeps its place when nothing is hovered, so the board below doesn't jump as the mouse moves onto a tower" <|
+            \_ ->
+                ( playing Level.lookout |> updates [ PointAtTile Nothing ]
+                , playing Level.lookout |> updates [ PointAtTile (Just ( 5, 5 )) ]
+                )
+                    |> Expect.all
+                        [ Tuple.first >> viewHas [ Selector.class "hover-line" ] []
+                        , Tuple.second >> viewHas [ Selector.class "hover-line" ] []
+                        ]
         , Test.test "hovering an empty tile, or nothing, shows no hover line" <|
             \_ ->
                 ( playing Level.lookout |> updates [ PointAtTile (Just ( 0, 0 )) ]

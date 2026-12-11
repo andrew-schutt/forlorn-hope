@@ -74,6 +74,8 @@ printed "hud" is the whole page's text.
   "campaign won"; it says "stuck on <level>" if a level was lost. It
   plays the armies in `par-armies.json` (see below).
 - `scenarios/stress.js`: orders 200 units. Use it through `stress.sh`.
+- `scenarios/stress-priests.js`: orders 200 war priests. Use it through
+  `stress.sh ... priests`.
 
 ### Play every level at once: `levels.mjs`
 
@@ -133,7 +135,11 @@ node tools/browser/hover.mjs hover 480,300 5,5 955,595
 
 Moves the mouse to each point (CSS pixels from the canvas's top-left corner)
 and saves `hover-0.png`, `hover-1.png`, and so on. The yellow highlight should
-sit under each point.
+sit under each point. It prints what the HUD's hover line says at each
+point, and exits 1 if the board moved between points (a hover line that
+appears only while hovering once pushed the board down). To check that,
+hover a tower then empty ground:
+`URL="http://localhost:5173/?level=The%20Lookout" node tools/browser/hover.mjs h 390,250 200,100`.
 
 ### 200-unit performance check
 
@@ -144,6 +150,15 @@ GL=--use-angle=metal tools/browser/stress.sh stress.png
 Temporarily starts the app on a campaign of just Two Roads with a budget
 of 5000 and no towers, and sets the spawn spacing to 0.05 m, so 200 units
 can be on the field. Then it runs the stress
-scenario and prints the frame-time readout. It restores `src/` with
-`git checkout` afterwards, even on failure, so it refuses to run while
-`src/` has uncommitted changes.
+scenario and prints the frame-time readout. It exits 1 if the frames
+average more than 18 ms (60 fps is 16.7 ms), so use the GPU. It restores
+`src/` with `git checkout` afterwards, even on failure, so it refuses to
+run while `src/` has uncommitted changes.
+
+```sh
+GL=--use-angle=metal tools/browser/stress.sh stress.png priests
+```
+
+The priest mode plays 200 war priests on The Gauntlet (budget 7000, one
+archer left so some are hurt) with `scenarios/stress-priests.js`. It
+guards the heal step, which once took frames to 39 ms here.

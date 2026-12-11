@@ -617,6 +617,28 @@ here. All of them tighten; none removes, narrows or skips anything.
   is now true only in the last wave. A test written in the same step
   ("nothing in wave 1 wins none") had passed only because of the bug;
   it now states what really happens (see above).
+- **Every bug found in Phase 6 has a test that fails with the bug put
+  back** (the owner asked for this, 2026-12-11). Each was checked by
+  reintroducing the bug:
+  - *Starting wave 1 with nothing ordered froze the game:* with the
+    `isStalled` fix removed, WaveTest "starting wave 1 with nothing
+    ordered isn't a stall", WaveTest "Siege.playOutWaves with nothing in
+    wave 1 still reaches wave 2" (the balance tool's symptom) and
+    MainTest "starting wave 1 with nothing ordered still asks for
+    frames" all fail.
+  - *The hover line pushed the board down:* with the line rendered only
+    while hovering, MainTest "the hover line keeps its place when nothing
+    is hovered" fails, and `hover.mjs` (which now measures the canvas
+    after each move) printed "the board moved" (349 to 374 px) and
+    exited 1; with the fix it exits 0.
+  - *The heal step slowed 188 priests to 26 fps:* `stress.sh` now has a
+    priests mode and exits 1 over an 18 ms average. With the fix
+    reverted in a temporary commit, it failed at 32.3 ms; with the fix,
+    16.7 ms, and the usual 200-unit mode 16.7 ms.
+  - *The WaveTest rubble check damaged a tile with no tower:* fixed
+    earlier; a trial build that rebuilt rubble now fails it.
+  `stress.sh` gaining a pass/fail line and `hover.mjs` a moved-board
+  check add checks; none was removed or loosened.
 - **How waves are built.** A level's `waves` list the assaults after the
   first, each with a budget top-up and tower sites; the level rules
   treat every wave's towers as one set of sites, so a later tower can

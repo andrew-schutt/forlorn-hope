@@ -5,6 +5,12 @@
 //
 // Points are CSS pixels relative to the canvas's top-left corner. Writes
 // <outPrefix>-0.png, <outPrefix>-1.png, ... and prints the hovered state.
+//
+// It also checks that the board stays put: after each move it measures the
+// canvas again, and exits 1 if it moved (Phase 6: a hover line that only
+// appeared while hovering pushed the board down under the cursor). Hover a
+// tower and then empty ground to test that, e.g. on The Lookout:
+//   URL="http://localhost:5173/?level=The%20Lookout" node tools/browser/hover.mjs h 390,250 200,100
 // Needs `npm run dev` running. Same env vars as drive.mjs (URL, GL, CHROME,
 // PORT; default port 9333).
 import { spawn } from "node:child_process";
@@ -64,15 +70,18 @@ try {
   await send("Page.enable");
   await send("Page.navigate", { url: process.env.URL || "http://localhost:5173/" });
   await sleep(3000);
-  const rect = JSON.parse(
-    (
-      await send("Runtime.evaluate", {
-        expression: "JSON.stringify(document.querySelector('canvas').getBoundingClientRect())",
-        returnByValue: true,
-      })
-    ).result.value,
-  );
+  const canvasRect = async () =>
+    JSON.parse(
+      (
+        await send("Runtime.evaluate", {
+          expression: "JSON.stringify(document.querySelector('canvas').getBoundingClientRect())",
+          returnByValue: true,
+        })
+      ).result.value,
+    );
+  const rect = await canvasRect();
   console.log("canvas at", rect.x, rect.y, "size", rect.width, "x", rect.height);
+  let moved = false;
   let n = 0;
   for (const p of points) {
     const [x, y] = p.split(",").map(Number);
@@ -81,9 +90,18 @@ try {
     const shot = await send("Page.captureScreenshot", { format: "png" });
     const file = `${out}-${n++}.png`;
     writeFileSync(file, Buffer.from(shot.data, "base64"));
-    console.log(`${x},${y} ->`, file);
+    const now = await canvasRect();
+    const hud = (
+      await send("Runtime.evaluate", { expression: "document.querySelector('.hover-info')?.textContent || ''", returnByValue: true })
+    ).result.value;
+    console.log(`${x},${y} ->`, file, hud ? `(hover: ${hud})` : "(nothing described)");
+    if (now.x !== rect.x || now.y !== rect.y) {
+      console.log(`  the board moved: canvas now at ${now.x} ${now.y}`);
+      moved = true;
+    }
   }
   ws.close();
+  if (moved) process.exitCode = 1;
 } finally {
   chrome.kill();
   await sleep(300);
