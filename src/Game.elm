@@ -38,6 +38,8 @@ module Game exposing
     , unitPosition
     , units
     , waiting
+    , wave
+    , waveCount
     )
 
 {-| The siege simulation: pure, deterministic, advanced one fixed tick at a
@@ -66,7 +68,8 @@ module can build a state the rules can't reach.
 state; it is stepped explicitly, so the same seed and the same inputs always
 give the same game. `bought` is the kind of every unit bought this game, in
 order, including units since killed or gone into the keep; it is what the
-level's unit limits count (`remaining`).
+level's unit limits count (`remaining`), across every wave. `wave` is the
+wave being planned or fought, from 1.
 
 -}
 type Game
@@ -76,6 +79,7 @@ type Game
         , seed : Random.Seed
         , phase : Phase
         , bought : List UnitKind
+        , wave : Int
         }
 
 
@@ -84,6 +88,11 @@ type Game
   - `PlanningPhase orders`: the player is choosing units; `orders` are
     deployments paid for but not yet on the field. Nothing moves.
   - `AssaultPhase battle`: the attack is under way and the simulation runs.
+  - `RegroupPhase orders battle`: the break before a later wave. The last
+    wave's field cleared; `battle` holds what carries over (towers, with
+    the new wave's added, gates and the keep's HP) with nobody on the
+    field, and `orders` are the next wave's units, paid for. Nothing
+    moves. It reads as `Planning`.
   - `OverPhase outcome battle`: the game has ended; `battle` is frozen as it
     was on the last tick so it can still be shown.
 
@@ -91,6 +100,7 @@ type Game
 type Phase
     = PlanningPhase (List Order)
     | AssaultPhase Battle
+    | RegroupPhase (List Order) Battle
     | OverPhase Outcome Battle
 
 
@@ -235,6 +245,7 @@ init givenLevel givenSeed =
         , seed = givenSeed
         , phase = PlanningPhase []
         , bought = []
+        , wave = 1
         }
 
 
@@ -256,6 +267,9 @@ status (Game game) =
         PlanningPhase _ ->
             Planning
 
+        RegroupPhase _ _ ->
+            Planning
+
         AssaultPhase _ ->
             Assault
 
@@ -266,6 +280,20 @@ status (Game game) =
 level : Game -> Level
 level (Game game) =
     game.level
+
+
+{-| The wave being planned or fought, from 1.
+-}
+wave : Game -> Int
+wave (Game game) =
+    game.wave
+
+
+{-| How many waves the level has: 1 for a single assault.
+-}
+waveCount : Game -> Int
+waveCount (Game game) =
+    1 + List.length (Level.waves game.level)
 
 
 {-| How much the player can still spend.
@@ -292,6 +320,9 @@ keepHp (Game game) =
         PlanningPhase _ ->
             Level.keepHp game.level
 
+        RegroupPhase _ battle ->
+            battle.keepHp
+
         AssaultPhase battle ->
             battle.keepHp
 
@@ -315,6 +346,9 @@ waiting (Game game) =
         PlanningPhase orders ->
             orders
 
+        RegroupPhase orders _ ->
+            orders
+
         AssaultPhase battle ->
             battle.waiting
 
@@ -332,6 +366,9 @@ towers (Game game) =
         PlanningPhase _ ->
             readyTowers game.level
 
+        RegroupPhase _ battle ->
+            battle.towers
+
         AssaultPhase battle ->
             battle.towers
 
@@ -347,6 +384,9 @@ gates (Game game) =
     case game.phase of
         PlanningPhase _ ->
             levelGates game.level
+
+        RegroupPhase _ battle ->
+            battle.gates
 
         AssaultPhase battle ->
             battle.gates
@@ -369,6 +409,9 @@ battleField field (Game game) =
         PlanningPhase _ ->
             []
 
+        RegroupPhase _ _ ->
+            []
+
         AssaultPhase battle ->
             field battle
 
@@ -389,6 +432,9 @@ isStalled (Game game) =
             List.isEmpty battle.units && List.isEmpty battle.waiting && List.isEmpty battle.shots
 
         PlanningPhase _ ->
+            False
+
+        RegroupPhase _ _ ->
             False
 
         OverPhase _ _ ->
@@ -448,6 +494,9 @@ deploy kind lane (Game game) =
             PlanningPhase orders ->
                 Game { game | budget = paid, phase = PlanningPhase (orders ++ [ order ]), bought = game.bought ++ [ kind ] }
 
+            RegroupPhase orders battle ->
+                Game { game | budget = paid, phase = RegroupPhase (orders ++ [ order ]) battle, bought = game.bought ++ [ kind ] }
+
             AssaultPhase battle ->
                 Game { game | budget = paid, phase = AssaultPhase { battle | waiting = battle.waiting ++ [ order ] }, bought = game.bought ++ [ kind ] }
 
@@ -476,6 +525,9 @@ startAssault (Game game) =
                             }
                 }
 
+        RegroupPhase orders battle ->
+            Game { game | phase = AssaultPhase { battle | waiting = orders } }
+
         AssaultPhase _ ->
             Game game
 
@@ -490,9 +542,12 @@ levelGates givenLevel =
 
 readyTowers : Level -> List Tower
 readyTowers givenLevel =
-    List.map
-        (\site -> { tile = site.tile, kind = site.kind, condition = Standing { hp = (Tower.stats site.kind).maxHp, cooldown = 0 } })
-        (Level.towers givenLevel)
+    List.map readyTower (Level.towers givenLevel)
+
+
+readyTower : Level.TowerSite -> Tower
+readyTower site =
+    { tile = site.tile, kind = site.kind, condition = Standing { hp = (Tower.stats site.kind).maxHp, cooldown = 0 } }
 
 
 {-| Advance the simulation by one fixed tick (`Game.Clock.tickMs`).
@@ -519,15 +574,60 @@ step (Game game) =
                 next : Battle
                 next =
                     afterFiring |> removeDead |> spawnWaiting
+
+                fieldIsClear : Bool
+                fieldIsClear =
+                    List.isEmpty next.units && List.isEmpty next.waiting
             in
-            Game
-                { game
-                    | seed = nextSeed
-                    , phase = decidePhase (List.any (\kind -> canDeploy kind (Game game)) (Level.units game.level)) next
-                }
+            case ( next.keepHp <= 0, fieldIsClear, List.head (List.drop (game.wave - 1) (Level.waves game.level)) ) of
+                ( True, _, _ ) ->
+                    Game { game | seed = nextSeed, phase = OverPhase Victory next }
+
+                ( False, True, Just nextWave ) ->
+                    Game
+                        { game
+                            | seed = nextSeed
+                            , budget = game.budget + nextWave.budget
+                            , wave = game.wave + 1
+                            , phase = RegroupPhase [] (regroup nextWave next)
+                        }
+
+                _ ->
+                    Game
+                        { game
+                            | seed = nextSeed
+                            , phase = decidePhase (List.any (\kind -> canDeploy kind (Game game)) (Level.units game.level)) next
+                        }
+
+        RegroupPhase _ _ ->
+            Game game
 
         OverPhase _ _ ->
             Game game
+
+
+{-| The field between waves: nothing on it, waiting or in the air; every
+standing tower keeps its HP and is ready to fire; rubble stays rubble;
+and the wave's new towers join, standing at full HP and ready.
+-}
+regroup : Level.Wave -> Battle -> Battle
+regroup nextWave battle =
+    let
+        ready : Tower -> Tower
+        ready tower =
+            case tower.condition of
+                Standing standing ->
+                    { tower | condition = Standing { standing | cooldown = 0 } }
+
+                Destroyed ->
+                    tower
+    in
+    { battle
+        | units = []
+        , waiting = []
+        , shots = []
+        , towers = List.map ready battle.towers ++ List.map readyTower nextWave.towers
+    }
 
 
 {-| Run `step` n times (n fixed ticks).
@@ -682,6 +782,7 @@ assaultUnderWay given =
                 , keepHp = clamp 1 (Level.keepHp given.level) given.keepHp
                 }
         , bought = List.map .kind keptUnits ++ List.map .kind keptWaiting
+        , wave = 1
         }
 
 
@@ -726,6 +827,9 @@ setTowerHp tile hp (Game game) =
             Game { game | phase = AssaultPhase { battle | towers = List.map setOn battle.towers } }
 
         PlanningPhase _ ->
+            Game game
+
+        RegroupPhase _ _ ->
             Game game
 
         OverPhase _ _ ->

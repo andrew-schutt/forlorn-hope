@@ -172,7 +172,7 @@ lanes, units and keep HP from there, and the renderer draws it:
 | `ReturnToLevelSelect` | "Back to levels" is clicked (always shown while playing) | Leaves the level, even mid-assault, with no confirmation, like Restart: `ChoosingLevel` with the game's random state. The session (clock, pause, hover, selection) is dropped with it |
 | `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)", or "Ram (cost 30, 2 left)" on a level that limits rams) is clicked. Only the units the level offers get a button | sets the session's `selectedUnit`; the HUD shows that unit's description |
 | `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane`. It pays and orders the unit if the level offers it, it's affordable, it's under the level's limit, the lane is one of the level's, and the game isn't over. The buttons are disabled when `Game.canDeploy` is false |
-| `StartAssault` | "Start assault" is clicked (only shown while planning) | `Game.startAssault` |
+| `StartAssault` | "Start assault" (or "Start wave 2" in a break between waves) is clicked (only shown while planning) | `Game.startAssault` |
 | `PauseGame` | "Pause" is clicked (shown during the assault when not paused) | `Clock.pause PlayerPaused`, **only during the assault**; otherwise nothing. The status line reads "Paused." |
 | `ResumeGame` | "Resume" is clicked (only shown while paused, for either reason) | `Clock.resume`: running again, with nothing carried over |
 | `ChangeSpeed speed` | "Speed up (2×)" or "Slow down (1×)" is clicked (shown during the assault, paused or not) | `Clock.setSpeed`, **only during the assault**; otherwise nothing. A paused clock stays paused. At 2× the status line reads "Assault in progress (2× speed)." |
@@ -244,12 +244,14 @@ type Game
         , budget : Int
         , seed : Random.Seed   -- the simulation's own random state
         , phase : Phase
-        , bought : List UnitKind -- every unit bought this game, dead or alive
+        , bought : List UnitKind -- every unit bought this game, dead or alive, every wave
+        , wave : Int           -- the wave being planned or fought, from 1
         }
 
 type Phase                     -- internal, not exported
     = PlanningPhase (List Order)
     | AssaultPhase Battle
+    | RegroupPhase (List Order) Battle
     | OverPhase Outcome Battle
 ```
 
@@ -262,13 +264,25 @@ type Phase                     -- internal, not exported
 - `budget` is how much the player can still spend. Each deploy pays the
   unit's cost up front. The starting budget comes from the level
   (`Level.budget`, from 100 on The Approach to 250 on Out of Reach).
-- `Phase` is a three-case union (a TS discriminated union with three
+- `wave` starts at 1 and goes up by one at each break between waves.
+  `Game.wave` reads it and `Game.waveCount` says how many the level has
+  (1 + the level's `waves`).
+- `Phase` is a four-case union (a TS discriminated union with four
   variants):
   - `PlanningPhase orders`: before the attack. `orders` are units paid for
     and assigned to a lane. Nothing moves; ticks do nothing.
   - `AssaultPhase battle`: the attack is running. Units exist **only** here
     and in `OverPhase`, so "units walking during planning" can't be
     represented.
+  - `RegroupPhase orders battle`: the break before a later wave (Phase
+    6). Reached only when a wave's field clears (nothing on it or
+    waiting) and the level has another wave. `battle` is what carries
+    over: towers (damage and rubble kept, every standing tower ready to
+    fire, the new wave's towers added at full HP), gates still standing,
+    and the keep's HP; no units, waiting orders or bolts. `orders` are
+    the next wave's units, paid for. Nothing moves; ticks do nothing.
+    `status` reads it as `Planning`, and `startAssault` turns it into
+    `AssaultPhase` with `orders` waiting.
   - `OverPhase outcome battle`: the game ended in `Victory` or `Defeat`.
     `battle` is frozen as it was on the last tick, so the board can still
     show it (its units, but not its bolts). Ticks, deploys and
@@ -462,9 +476,12 @@ unexported `step`) does this:
    1.5 m, 15 to each, 150 ticks.
 8. Remove units at 0 HP. HP is clamped at 0, never negative.
 9. Let waiting units enter (one per clear lane, while the field has room).
-10. Decide the phase. Keep HP 0 means `Over Victory`. If no units are on the
-   field, none are waiting, and the player can't buy any unit the level
-   offers (each is too dear or at its limit), it is `Over Defeat`. Otherwise the assault goes on.
+10. Decide the phase. Keep HP 0 means `Over Victory`, in any wave. If no
+   units are on the field and none are waiting, and the level has another
+   wave, the break begins (`RegroupPhase`): the wave's budget is added and
+   `wave` goes up. Otherwise, with the field clear and the player unable
+   to buy any unit the level offers (each is too dear or at its limit),
+   it is `Over Defeat`. Otherwise the assault goes on.
 
 ## `Game.Level`: levels
 
@@ -488,6 +505,7 @@ type alias Definition =
     , gates : List GateSite      -- { tile : Tile, hp : Int }
     , tarPits : List Tile        -- lane tiles where units walk at half speed
     , unitLimits : List ( UnitKind, Int ) -- most of a kind per game; unlisted kinds: budget only
+    , waves : List Wave          -- assaults after the first: { budget : Int, towers : List TowerSite }
     }
 ```
 
@@ -502,7 +520,11 @@ A valid level has:
   it, with at least one leg and every leg at least one tile long;
 - a keep that covers at least one tile, all on the board;
 - keep HP of at least 1 and a budget of at least 0;
-- towers on the board, off every lane, off the keep, one per tile;
+- towers on the board, off every lane, off the keep, one per tile, counting
+  every later wave's towers too (so a wave's tower never lands on an
+  earlier tower's site, rubble or not);
+- each later wave's budget at least 0 (`NegativeWaveBudget wave`, with the
+  wave numbered from 2);
 - gates on lane tiles, at least two tiles from their lane's spawn (a unit
   stopped at a gate on the next tile would stand within the 0.75 m spawn
   spacing and block that lane for good), one per tile, with at least 1 HP;

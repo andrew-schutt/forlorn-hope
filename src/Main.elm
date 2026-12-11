@@ -442,6 +442,11 @@ viewHud model session =
         , Html.div [ Html.Attributes.class "row" ]
             [ Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Budget: " ++ String.fromInt (Game.budget game)) ]
             , Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Keep HP: " ++ String.fromInt (Game.keepHp game)) ]
+            , if Game.waveCount game > 1 then
+                Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Wave " ++ String.fromInt (Game.wave game) ++ " of " ++ String.fromInt (Game.waveCount game)) ]
+
+              else
+                Html.text ""
             , viewGates game
             , case Game.status game of
                 Planning ->
@@ -471,7 +476,15 @@ viewHud model session =
         , Html.div [ Html.Attributes.class "row" ]
             [ case Game.status game of
                 Planning ->
-                    Html.button [ Html.Attributes.class "primary", Html.Events.onClick StartAssault ] [ Html.text "Start assault" ]
+                    Html.button [ Html.Attributes.class "primary", Html.Events.onClick StartAssault ]
+                        [ Html.text
+                            (if Game.wave game == 1 then
+                                "Start assault"
+
+                             else
+                                "Start wave " ++ String.fromInt (Game.wave game)
+                            )
+                        ]
 
                 Over Victory ->
                     case Campaign.next (Game.level game) model.campaign of
@@ -541,7 +554,11 @@ runningStatusText : Clock -> Game -> String
 runningStatusText clock game =
     case Game.status game of
         Planning ->
-            "Planning: pick a unit, send it to a lane (button or click the lane), then start the assault."
+            if Game.wave game == 1 then
+                "Planning: pick a unit, send it to a lane (button or click the lane), then start the assault."
+
+            else
+                "Wave " ++ String.fromInt (Game.wave game - 1) ++ " is over and new towers stand. Send units for wave " ++ String.fromInt (Game.wave game) ++ ", then start it."
 
         Assault ->
             if Game.isStalled game then
@@ -568,9 +585,36 @@ has any, saying what each does.
 viewDefenders : Level -> Html Msg
 viewDefenders level =
     let
-        kinds : List Tower.TowerKind
-        kinds =
-            List.filter (\kind -> List.any (\site -> site.kind == kind) (Level.towers level)) Tower.all
+        -- Each wave's tower sites, wave 1 first.
+        sitesByWave : List (List Level.TowerSite)
+        sitesByWave =
+            Level.towers level :: List.map .towers (Level.waves level)
+
+        -- The first wave a kind's tower appears in, if any.
+        firstWave : Tower.TowerKind -> Maybe Int
+        firstWave kind =
+            sitesByWave
+                |> List.indexedMap (\index sites -> ( index + 1, List.any (\site -> site.kind == kind) sites ))
+                |> List.filter Tuple.second
+                |> List.head
+                |> Maybe.map Tuple.first
+
+        towerLine : Tower.TowerKind -> Maybe (Html Msg)
+        towerLine kind =
+            firstWave kind
+                |> Maybe.map
+                    (\waveNumber ->
+                        line
+                            ((Tower.stats kind).name
+                                ++ (if waveNumber > 1 then
+                                        " (from wave " ++ String.fromInt waveNumber ++ ")"
+
+                                    else
+                                        ""
+                                   )
+                            )
+                            (Tower.stats kind).description
+                    )
 
         line : String -> String -> Html Msg
         line name description =
@@ -579,7 +623,7 @@ viewDefenders level =
     Html.div [ Html.Attributes.class "defenders" ]
         [ Html.span [] [ Html.text "Defenders:" ]
         , Html.ul []
-            (List.map (\kind -> line (Tower.stats kind).name (Tower.stats kind).description) kinds
+            (List.filterMap towerLine Tower.all
                 ++ (if List.isEmpty (Level.gates level) then
                         []
 

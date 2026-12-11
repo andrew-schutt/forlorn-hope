@@ -587,6 +587,29 @@ here. All of them tighten; none removes, narrows or skips anything.
   from the list starts at 1x. If the tab is hidden while the player has
   paused, the pause stays the player's.
 
+- **The owner's answers on waves (2026-12-11).** Wave 1 ends when the
+  field clears: nothing the player sent is on the field or waiting. So
+  no units carry over (this replaces the earlier "survivors stay"); only
+  unspent budget does. Then a break between waves: the level's scripted
+  towers for the next wave appear, on empty sites only (wave 1's damage
+  and rubble stay, so towers torn down in wave 1 stay down), the level
+  adds budget, and the player plans and starts the next wave. The keep
+  falling is victory at once, in any wave; defeat needs the last wave
+  spent.
+
+- **How waves are built.** A level's `waves` list the assaults after the
+  first, each with a budget top-up and tower sites; the level rules
+  treat every wave's towers as one set of sites, so a later tower can
+  never land on an earlier one's tile (rubble included). The game gains
+  a `wave` counter and a break phase (`RegroupPhase`), which reads as
+  `Planning` to the HUD, so the start button and the "pause and speed
+  only during the assault" rules carry over unchanged. At the break,
+  every standing tower is ready to fire again (cooldown 0), like towers
+  at the start of a game. The HUD shows "Wave 1 of 2", the button reads
+  "Start wave 2", and the defenders list marks kinds that arrive later
+  ("Ballista (from wave 2)"). `Support.Siege.playOutWaves` plays one
+  army per wave for the par-army tests and the balance tool.
+
 - **The owner's answers on the war priest (2026-12-11).** Each heal
   reaches every other living unit within its range, not the priest
   itself (towers can still focus it down; two priests heal each other).

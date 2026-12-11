@@ -1,4 +1,4 @@
-module Support.Siege exposing (Army, playOut, winsOver)
+module Support.Siege exposing (Army, playOut, playOutWaves, winsOver)
 
 {-| Play whole games with a fixed army, for the par-army tests and the
 balance report (`tools/balance`).
@@ -24,10 +24,43 @@ of game time).
 -}
 playOut : Level -> Army -> Random.Seed -> Game
 playOut level army seed =
-    army
-        |> List.foldl (\( kind, laneName ) game -> deployTo kind laneName game) (Game.init level seed)
-        |> Game.startAssault
-        |> runUntilOver 20000
+    playOutWaves level [ army ] seed
+
+
+{-| Like `playOut`, with one army per wave: the first is bought while
+planning; each later one is bought in the break before its wave (from
+the budget left plus the wave's), and that wave is started. A wave the
+list has no army for starts with nothing ordered. Each wave runs for at
+most 20 000 ticks.
+-}
+playOutWaves : Level -> List Army -> Random.Seed -> Game
+playOutWaves level armies seed =
+    let
+        fight : List Army -> Game -> Game
+        fight left game =
+            let
+                ( army, later ) =
+                    case left of
+                        first :: rest ->
+                            ( first, rest )
+
+                        [] ->
+                            ( [], [] )
+
+                afterWave : Game
+                afterWave =
+                    army
+                        |> List.foldl (\( kind, laneName ) current -> deployTo kind laneName current) game
+                        |> Game.startAssault
+                        |> runUntilOver 20000
+            in
+            if Game.status afterWave == Planning && Game.wave afterWave > Game.wave game then
+                fight later afterWave
+
+            else
+                afterWave
+    in
+    fight armies (Game.init level seed)
 
 
 {-| On how many of the given seeds the army wins.
@@ -49,7 +82,8 @@ deployTo kind laneName game =
             game
 
 
-{-| Run one tick at a time, stopping as soon as the game is over or stalled.
+{-| Run one tick at a time, stopping as soon as the game is over or
+stalled, or a break between waves begins.
 -}
 runUntilOver : Int -> Game -> Game
 runUntilOver ticksLeft game =
@@ -57,7 +91,10 @@ runUntilOver ticksLeft game =
         Over _ ->
             game
 
-        _ ->
+        Planning ->
+            game
+
+        Assault ->
             if ticksLeft <= 0 || Game.isStalled game then
                 game
 

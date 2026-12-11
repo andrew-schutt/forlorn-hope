@@ -7,6 +7,7 @@ module Game.Level exposing
     , Level
     , Problem(..)
     , TowerSite
+    , Wave
     , all
     , approach
     , boilingOil
@@ -48,6 +49,7 @@ module Game.Level exposing
     , towers
     , unitLimit
     , units
+    , waves
     , withBudget
     )
 
@@ -80,6 +82,8 @@ type Level
 {-| A level written out as plain data. `name` and `briefing` (one line on
 what the level teaches) are shown to the player. `units` are the kinds the
 player may deploy on this level, in the order the HUD shows them.
+`waves` are the assaults after the first, in order; most levels have none
+(a single assault).
 -}
 type alias Definition =
     { name : String
@@ -94,6 +98,17 @@ type alias Definition =
     , gates : List GateSite
     , tarPits : List Tile
     , unitLimits : List ( UnitKind, Int )
+    , waves : List Wave
+    }
+
+
+{-| An assault after the first. Before it starts, `towers` join the
+defenders (on tiles no earlier tower used) and `budget` is added to what
+the player has left.
+-}
+type alias Wave =
+    { budget : Int
+    , towers : List TowerSite
     }
 
 
@@ -191,6 +206,7 @@ type Problem
     | LimitForUnitNotOffered UnitKind
     | UnitLimitBelowOne UnitKind
     | UnitLimitedTwice UnitKind
+    | NegativeWaveBudget Int
 
 
 
@@ -228,6 +244,7 @@ approach =
         , gates = []
         , tarPits = []
         , unitLimits = []
+        , waves = []
         }
 
 
@@ -261,6 +278,7 @@ level =
         , gates = []
         , tarPits = []
         , unitLimits = [ ( Ram, 4 ) ]
+        , waves = []
         }
 
 
@@ -298,6 +316,7 @@ longWay =
         , gates = []
         , tarPits = []
         , unitLimits = [ ( Ram, 4 ) ]
+        , waves = []
         }
 
 
@@ -331,6 +350,7 @@ killZone =
         , gates = []
         , tarPits = []
         , unitLimits = [ ( Ram, 5 ) ]
+        , waves = []
         }
 
 
@@ -367,6 +387,7 @@ gatehouse =
         , gates = [ { tile = ( 7, 3 ), hp = 500 } ]
         , tarPits = []
         , unitLimits = [ ( Ram, 4 ) ]
+        , waves = []
         }
 
 
@@ -397,6 +418,7 @@ drawingFire =
         , gates = []
         , tarPits = []
         , unitLimits = []
+        , waves = []
         }
 
 
@@ -429,6 +451,7 @@ shieldWall =
         , gates = [ { tile = ( 7, 4 ), hp = 500 } ]
         , tarPits = []
         , unitLimits = [ ( Ram, 4 ) ]
+        , waves = []
         }
 
 
@@ -462,6 +485,7 @@ sappersRoad =
         , gates = []
         , tarPits = []
         , unitLimits = []
+        , waves = []
         }
 
 
@@ -494,6 +518,7 @@ outOfReach =
         , gates = []
         , tarPits = []
         , unitLimits = []
+        , waves = []
         }
 
 
@@ -525,6 +550,7 @@ heavyBolts =
         , gates = []
         , tarPits = []
         , unitLimits = []
+        , waves = []
         }
 
 
@@ -559,6 +585,7 @@ boilingOil =
         , gates = [ { tile = ( 7, 4 ), hp = 300 } ]
         , tarPits = []
         , unitLimits = [ ( Ram, 4 ) ]
+        , waves = []
         }
 
 
@@ -593,6 +620,7 @@ tarRoad =
         , gates = []
         , tarPits = [ ( 5, 4 ), ( 6, 4 ), ( 7, 4 ), ( 8, 4 ), ( 9, 4 ) ]
         , unitLimits = []
+        , waves = []
         }
 
 
@@ -626,6 +654,7 @@ lookout =
         , gates = []
         , tarPits = []
         , unitLimits = []
+        , waves = []
         }
 
 
@@ -664,6 +693,7 @@ gauntlet =
         , gates = []
         , tarPits = []
         , unitLimits = []
+        , waves = []
         }
 
 
@@ -817,6 +847,9 @@ describeProblem problem =
         UnitLimitedTwice kind ->
             "The level limits " ++ (Game.Unit.stats kind).name ++ " more than once."
 
+        NegativeWaveBudget wave ->
+            "Wave " ++ String.fromInt wave ++ "'s budget can't be negative."
+
 
 problems : Definition -> List Problem
 problems given =
@@ -828,6 +861,12 @@ problems given =
         laneArea : List Tile
         laneArea =
             List.concatMap laneTiles given.lanes
+
+        -- The first wave's towers and every later wave's: one set of
+        -- sites, so no tower can ever arrive on another's tile.
+        allTowerSites : List TowerSite
+        allTowerSites =
+            given.towers ++ List.concatMap .towers given.waves
 
         isOnBoard : Tile -> Bool
         isOnBoard =
@@ -853,7 +892,9 @@ problems given =
         , when (not (List.all isOnBoard keepArea)) KeepLeavesBoard
         , when (given.keepHp < 1) KeepHpBelowOne
         , when (given.budget < 0) NegativeBudget
-        , given.towers
+        , List.indexedMap (\index wave -> when (wave.budget < 0) (NegativeWaveBudget (index + 2))) given.waves
+            |> List.concat
+        , allTowerSites
             |> List.concatMap
                 (\site ->
                     List.concat
@@ -862,7 +903,7 @@ problems given =
                         , when (List.member site.tile keepArea) (TowerOnKeep site.tile)
                         ]
                 )
-        , List.map TowersShareTile (duplicates (List.map .tile given.towers))
+        , List.map TowersShareTile (duplicates (List.map .tile allTowerSites))
         , given.gates
             |> List.concatMap
                 (\gate ->
@@ -1056,6 +1097,13 @@ budget (Level given) =
 towers : Level -> List TowerSite
 towers (Level given) =
     given.towers
+
+
+{-| The assaults after the first; empty for a single assault.
+-}
+waves : Level -> List Wave
+waves (Level given) =
+    given.waves
 
 
 gates : Level -> List GateSite

@@ -7,6 +7,7 @@ import Game exposing (Game)
 import Game.Campaign as Campaign exposing (Standing(..))
 import Game.Clock as Clock
 import Game.Level as Level
+import Game.Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
 import Json.Decode as Decode
 import Length
@@ -163,6 +164,7 @@ suite =
                     |> Expect.equal ( Just False, False )
         , pauseAndSpeed
         , defenders
+        , waves
         , Test.test "while the tab is hidden, frames don't advance the game" <|
             \_ ->
                 let
@@ -333,6 +335,58 @@ defenders =
                         , Tuple.second >> viewHas [] [ Selector.class "hover-info" ]
                         ]
         ]
+
+
+waves : Test
+waves =
+    Test.describe "waves in the HUD"
+        [ Test.test "a wave level says which wave it is; a single-assault level doesn't" <|
+            \_ ->
+                ( playing waveLevel, initial )
+                    |> Expect.all
+                        [ Tuple.first >> viewHas [ Selector.text "Wave 1 of 2" ] []
+                        , Tuple.second >> viewHas [] [ Selector.text "Wave 1 of" ]
+                        ]
+        , Test.test "the first wave's start button reads Start assault" <|
+            \_ ->
+                playing waveLevel
+                    |> viewHas [ Selector.tag "button", Selector.containing [ Selector.text "Start assault" ] ] []
+        , Test.test "once wave 1's field clears: wave 2 of 2, a line saying new towers stand, and no Start assault, Pause or speed buttons" <|
+            \_ ->
+                playing waveLevel
+                    |> updates [ StartAssault, FrameElapsed 50 ]
+                    |> viewHas
+                        [ Selector.text "Wave 2 of 2"
+                        , Selector.text "Wave 1 is over and new towers stand. Send units for wave 2, then start it."
+                        ]
+                        [ Selector.text "Start assault", Selector.text "Pause", Selector.text "Speed up (2×)" ]
+        , Test.test "the break's start button reads Start wave 2" <|
+            \_ ->
+                playing waveLevel
+                    |> updates [ StartAssault, FrameElapsed 50 ]
+                    |> viewHas [ Selector.tag "button", Selector.containing [ Selector.text "Start wave 2" ] ] []
+        , Test.test "the defenders list marks a kind that only arrives in a later wave" <|
+            \_ ->
+                playing waveLevel
+                    |> viewHas [ Selector.text "Ballista (from wave 2): Long reach" ] [ Selector.text "Archer tower (from" ]
+        ]
+
+
+{-| Two Roads with a second wave adding a ballista at (1, 4) and 60
+budget, without its ram limit.
+-}
+waveLevel : Level.Level
+waveLevel =
+    Level.definition Level.level
+        |> (\definition ->
+                Level.fromDefinition
+                    { definition
+                        | name = "Two Waves"
+                        , unitLimits = []
+                        , waves = [ { budget = 60, towers = [ { tile = ( 1, 4 ), kind = Ballista } ] } ]
+                    }
+           )
+        |> Result.withDefault Level.level
 
 
 {-| The view has all of the first selectors, and none of the second.

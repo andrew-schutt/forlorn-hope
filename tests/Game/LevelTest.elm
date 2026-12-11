@@ -232,9 +232,37 @@ checkingDefinitions =
             { base | towers = base.towers ++ [ { tile = ( 14, 4 ), kind = Archer } ] }
         , rejects "two towers on one tile" (TowersShareTile ( 3, 6 )) <|
             { base | towers = base.towers ++ [ { tile = ( 3, 6 ), kind = Archer } ] }
+        , rejects "a later wave's tower on a lane" (TowerOnLane ( 4, 7 )) <|
+            { base | waves = [ { budget = 50, towers = [ { tile = ( 4, 7 ), kind = Archer } ] } ] }
+        , rejects "a later wave's tower off the board" (TowerOffBoard ( 20, 0 )) <|
+            { base | waves = [ { budget = 50, towers = [ { tile = ( 20, 0 ), kind = Archer } ] } ] }
+        , rejects "a later wave's tower on the keep" (TowerOnKeep ( 14, 4 )) <|
+            { base | waves = [ { budget = 50, towers = [ { tile = ( 14, 4 ), kind = Archer } ] } ] }
+        , rejects "a later wave's tower on a first-wave tower's tile" (TowersShareTile ( 3, 6 )) <|
+            { base | waves = [ { budget = 50, towers = [ { tile = ( 3, 6 ), kind = Ballista } ] } ] }
+        , rejects "two later waves' towers on one tile" (TowersShareTile ( 1, 4 )) <|
+            { base
+                | waves =
+                    [ { budget = 50, towers = [ { tile = ( 1, 4 ), kind = Archer } ] }
+                    , { budget = 50, towers = [ { tile = ( 1, 4 ), kind = Archer } ] }
+                    ]
+            }
+        , rejects "a negative budget for a later wave, naming the wave" (NegativeWaveBudget 3) <|
+            { base | waves = [ { budget = 0, towers = [] }, { budget = -1, towers = [] } ] }
+        , Test.test "accepts a level with a later wave, and gives its waves back" <|
+            \_ ->
+                Level.fromDefinition { base | waves = [ { budget = 60, towers = [ { tile = ( 1, 4 ), kind = Archer } ] } ] }
+                    |> Result.map Level.waves
+                    |> Expect.equal (Ok [ { budget = 60, towers = [ { tile = ( 1, 4 ), kind = Archer } ] } ])
+        , Test.test "every built-in level but the wave level has a single assault" <|
+            \_ ->
+                Level.all
+                    |> List.filter (\level -> not (List.isEmpty (Level.waves level)))
+                    |> List.map Level.name
+                    |> Expect.equal []
         , Test.test "describes problems in plain English, naming the lane or tile" <|
             \_ ->
-                [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName, BlankLevelName, NoUnits, UnitListedTwice Ram, GateOffLane ( 5, 5 ), GateTooCloseToSpawn ( 1, 7 ), GatesShareTile ( 4, 7 ), GateHpBelowOne ( 4, 7 ), TarPitOffLane ( 5, 5 ), TarPitsShareTile ( 4, 7 ), TarPitOnGate ( 4, 7 ), LimitForUnitNotOffered Scout, UnitLimitBelowOne Ram, UnitLimitedTwice Ram ]
+                [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName, BlankLevelName, NoUnits, UnitListedTwice Ram, GateOffLane ( 5, 5 ), GateTooCloseToSpawn ( 1, 7 ), GatesShareTile ( 4, 7 ), GateHpBelowOne ( 4, 7 ), TarPitOffLane ( 5, 5 ), TarPitsShareTile ( 4, 7 ), TarPitOnGate ( 4, 7 ), LimitForUnitNotOffered Scout, UnitLimitBelowOne Ram, UnitLimitedTwice Ram, NegativeWaveBudget 2 ]
                     |> List.map Level.describeProblem
                     |> Expect.equal
                         [ "A tower at (4, 7) stands on a lane."
@@ -255,6 +283,7 @@ checkingDefinitions =
                         , "The level limits Scout, which it doesn't offer."
                         , "The level limits Ram to fewer than 1; leave Ram out of the units instead."
                         , "The level limits Ram more than once."
+                        , "Wave 2's budget can't be negative."
                         ]
         , Test.fuzz2 Fuzz.int (Fuzz.listOfLength 6 Fuzz.bool) "withBudget and keepTowers always give a valid level" <|
             \amount keeps ->
@@ -394,7 +423,7 @@ followsTheRules definition =
 
         towerTiles : List Tile
         towerTiles =
-            List.map .tile definition.towers
+            List.map .tile (definition.towers ++ List.concatMap .towers definition.waves)
 
         laneIsGood : Lane -> Bool
         laneIsGood lane =
@@ -430,6 +459,7 @@ followsTheRules definition =
         && List.all onThisBoard keepArea
         && (definition.keepHp >= 1)
         && (definition.budget >= 0)
+        && List.all (\wave -> wave.budget >= 0) definition.waves
         && List.all (\tile -> onThisBoard tile && not (List.member tile laneArea) && not (List.member tile keepArea)) towerTiles
         && (List.length (unique towerTiles) == List.length towerTiles)
         && List.all (\gate -> gate.hp >= 1 && List.any (\lane -> List.member gate.tile (List.drop 2 (walk lane))) definition.lanes) definition.gates
@@ -602,6 +632,16 @@ changeFuzzer =
         , ( 3
           , Fuzz.map (\limits d -> { d | unitLimits = limits })
                 (Fuzz.listOfLengthBetween 0 2 (Fuzz.pair (Fuzz.oneOfValues [ Footman, Ram, Scout ]) (Fuzz.intRange -1 5)))
+          )
+        , ( 3
+          , Fuzz.map (\waves d -> { d | waves = waves })
+                (Fuzz.listOfLengthBetween 0
+                    2
+                    (Fuzz.map2 (\amount tiles -> { budget = amount, towers = List.map (\tile -> { tile = tile, kind = Archer }) tiles })
+                        (Fuzz.intRange -2 100)
+                        (Fuzz.listOfLengthBetween 0 2 towerTile)
+                    )
+                )
           )
         , ( 3
           , Fuzz.map (\pits d -> { d | tarPits = pits })
