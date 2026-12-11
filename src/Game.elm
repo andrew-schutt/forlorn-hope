@@ -1109,8 +1109,10 @@ ageShots battle =
 
 
 {-| Every standing tower counts down its cooldown; a ready one hits its
-target (see `chooseTarget`) for a random amount of damage. Towers act in level order, each seeing the damage dealt by the ones
-before. Destroyed towers do nothing.
+targets (see `chooseTargets`), each for its kind's damage, and shows one
+bolt, to the first target, however many it hits. A ready tower with no
+target stays ready. Towers act in level order, each seeing the damage
+dealt by the ones before. Destroyed towers do nothing.
 -}
 fireTowers : Random.Seed -> Battle -> ( Battle, Random.Seed )
 fireTowers startSeed battle =
@@ -1126,15 +1128,24 @@ fireTowers startSeed battle =
                         cooldown =
                             max 0 (standing.cooldown - 1)
                     in
-                    case ( cooldown, chooseTarget tower current.units ) of
-                        ( 0, Just target ) ->
+                    case ( cooldown, chooseTargets tower current.units ) of
+                        ( 0, (first :: _) as targets ) ->
                             let
-                                ( damage, nextSeed ) =
-                                    hitDamage (Tower.stats tower.kind).damage target currentSeed
+                                ( hitUnits, nextSeed ) =
+                                    List.foldl
+                                        (\target ( fieldUnits, seedSoFar ) ->
+                                            let
+                                                ( damage, seedAfter ) =
+                                                    hitDamage (Tower.stats tower.kind).damage target seedSoFar
+                                            in
+                                            ( List.map (damageIf target.id damage) fieldUnits, seedAfter )
+                                        )
+                                        ( current.units, currentSeed )
+                                        targets
                             in
                             ( { current
-                                | units = List.map (damageIf target.id damage) current.units
-                                , shots = addShot { from = Board.tileCenter tower.tile, to = unitPosition target, ticksLeft = shotLifetimeTicks } current.shots
+                                | units = hitUnits
+                                , shots = addShot { from = Board.tileCenter tower.tile, to = unitPosition first, ticksLeft = shotLifetimeTicks } current.shots
                               }
                             , nextSeed
                             , handled ++ [ { tower | condition = Standing { standing | cooldown = (Tower.stats tower.kind).cooldownTicks } } ]
@@ -1161,14 +1172,16 @@ hitDamage damage target currentSeed =
             ( ((Unit.stats target.kind).maxHp * share.percent + 99) // 100, currentSeed )
 
 
-{-| A tower's target, by its kind's `targeting` rule (see `Tower.Targeting`):
-the nearest unit in range (`Nearest`, ties to the lowest id) or the one
-with the most HP left (`MostHp`, ties to the nearer, then the lowest id).
-A unit in range whose kind taunts (the shieldbearer) must be shot first:
-if there are any, the rule picks among them only.
+{-| A tower's targets, by its kind's `targeting` rule (see
+`Tower.Targeting`): the nearest unit in range (`Nearest`, ties to the
+lowest id), the one with the most HP left (`MostHp`, ties to the nearer,
+then the lowest id), or every unit in range (`Everyone`, nearest first).
+For the single-target rules, a unit in range whose kind taunts (the
+shieldbearer) must be shot first: if there are any, the rule picks among
+them only.
 -}
-chooseTarget : Tower -> List Unit -> Maybe Unit
-chooseTarget tower candidates =
+chooseTargets : Tower -> List Unit -> List Unit
+chooseTargets tower candidates =
     let
         inRange : List Unit
         inRange =
@@ -1185,12 +1198,16 @@ chooseTarget tower candidates =
     in
     case (Tower.stats tower.kind).targeting of
         Tower.Nearest ->
-            nearestTo tower choices
+            nearestTo tower choices |> Maybe.map List.singleton |> Maybe.withDefault []
 
         Tower.MostHp ->
             choices
                 |> List.sortBy (\unit -> ( negate unit.hp, Length.inMeters (distanceFromTower tower unit), unit.id ))
-                |> List.head
+                |> List.take 1
+
+        Tower.Everyone ->
+            inRange
+                |> List.sortBy (\unit -> ( Length.inMeters (distanceFromTower tower unit), unit.id ))
 
 
 isInRange : Tower -> Unit -> Bool

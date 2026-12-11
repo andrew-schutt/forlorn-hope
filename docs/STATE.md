@@ -94,7 +94,7 @@ unit selected.
   the others have none. `Unit.taunts`, `Unit.saps`, `Unit.towerDamage` and
   `Unit.ranged` read it, and the game rules use only those, never a
   check on the kind's name. Towers work the same way: `TowerKind` (in
-  `Game.Tower`) is `Archer | Ballista`, and `Tower.stats` gives its
+  `Game.Tower`) is `Archer | Ballista | Cauldron`, and `Tower.stats` gives its
   range, cooldown, `maxHp`, `damage` and `targeting`:
 
   ```elm
@@ -105,10 +105,12 @@ unit selected.
   type Targeting
       = Nearest -- archer
       | MostHp -- ballista: most HP left, ties to the nearer, then the lowest id
+      | Everyone -- cauldron: every living unit in range, 15 each
   ```
 
-  A unit in range whose kind taunts (the shieldbearer) overrides both
-  rules: the tower picks among taunting units only.
+  For `Nearest` and `MostHp`, a unit in range whose kind taunts (the
+  shieldbearer) overrides the rule: the tower picks among taunting units
+  only. `Everyone` ignores the taunt.
 - `Tile` is `( column, row )`, like `[number, number]`.
 - `FrameReadout` (in `src/FrameReadout.elm`) is
   `ReadoutHidden | ReadoutShown (List Float)`. While shown, it keeps the last
@@ -284,7 +286,7 @@ type Phase                     -- internal, not exported
     the oldest is dropped.
   - `keepHp` starts at the level's keep HP (50 on The Approach, 120 on
     the next four levels, 40 on Drawing Fire, 60 on the other Phase 4
-    levels, 80 on Heavy Bolts) and never goes below 0.
+    levels, 80 on Heavy Bolts, 60 on Boiling Oil) and never goes below 0.
 - `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction, abilityCooldown : Int }`.
   `abilityCooldown` is the ticks until the unit's ability may be used
   again (0 = ready). Only the catapult's `Shell` uses it today; it stays
@@ -395,14 +397,17 @@ unexported `step`) does this:
    a catapult destroys doesn't fire this tick.
 7. Fire the towers, in level order. Destroyed towers do nothing. Each
    standing tower counts down its cooldown. A ready tower hits its target
-   (`Game.chooseTarget`): among the living units within its kind's range
-   (only the taunting ones, if a shieldbearer is among them), the one its
-   kind's `targeting` picks: the nearest (`Nearest`, ties to the lowest
-   id) or the one with the most HP left (`MostHp`). It does its kind's
-   `damage` (a roll uses the seed; a share of max HP doesn't), adds a
-   bolt, and resets its cooldown to its kind's `cooldownTicks`. Archer
-   tower: 2.5 m, 8–12, 40 ticks. Ballista: 3.5 m, half the struck kind's
-   max HP rounded up, 120 ticks.
+   (`Game.chooseTargets`): among the living units within its kind's
+   range, what its kind's `targeting` picks: the nearest (`Nearest`, ties
+   to the lowest id), the one with the most HP left (`MostHp`), both
+   among taunting units only if a shieldbearer is in range, or all of
+   them (`Everyone`). It does its kind's `damage` to each (a roll uses
+   the seed, once per unit hit; a share of max HP doesn't), adds one
+   bolt, to the first target, however many it hit, and resets its
+   cooldown to its kind's `cooldownTicks`. A ready tower with nobody in
+   range stays ready. Archer tower: 2.5 m, 8–12, 40 ticks. Ballista:
+   3.5 m, half the struck kind's max HP rounded up, 120 ticks. Cauldron:
+   1.5 m, 15 to each, 150 ticks.
 8. Remove units at 0 HP. HP is clamped at 0, never negative.
 9. Let waiting units enter (one per clear lane, while the field has room).
 10. Decide the phase. Keep HP 0 means `Over Victory`. If no units are on the
@@ -460,7 +465,8 @@ the first level with a gate), and the Phase 4 levels, one per new unit:
 `Level.drawingFire` ("Drawing Fire", scouts), `Level.shieldWall` ("Shield
 Wall", shieldbearers), `Level.sappersRoad` ("Sappers' Road", sappers) and
 `Level.outOfReach` ("Out of Reach", catapults), then the Phase 5 levels,
-one per new defender: `Level.heavyBolts` ("Heavy Bolts", ballistas).
+one per new defender: `Level.heavyBolts` ("Heavy Bolts", ballistas) and
+`Level.boilingOil` ("Boiling Oil", cauldrons).
 Built-in levels are written with the private constructor directly,
 not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.

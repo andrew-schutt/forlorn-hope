@@ -373,6 +373,43 @@ here. All of them tighten; none removes, narrows or skips anything.
   mixed with archers, ballistas near the keep, and two lanes (ballistas
   on one, archers on the other). The two-lane layout only re-taught
   Two Roads: the whole army down the archer lane won.
+- **The oil cauldron keeps the roadmap's numbers** (range 1.5 m, a pour
+  every 2.5 s, 15 to each unit hit) and its role held up in prototypes,
+  unlike the ballista's. **A pour hits every living unit within 1.5 m,**
+  not "every unit on the lane tile next to it": the roadmap gave both a
+  range and a tile, and a radius avoids deciding which tile a unit on the
+  line between two tiles is on. From a tower one tile off the road it
+  covers about 2.2 m of road. The taunt changes nothing (the owner's
+  choice). **A pour shows one bolt,** to the nearest unit hit, however
+  many it hits, so area damage can't push other towers' bolts out of the
+  32-bolt cap (the roadmap's "area damage is still capped by the
+  shot/effect cap"; a fuzz test checks the cap with up to 60 units in
+  reach). A third targeting rule, `Everyone`, and `Game.chooseTargets`,
+  which now returns a list, carry it. 100 HP is again a placeholder.
+- **On an open road, cauldrons are no deadlier to footmen than archer
+  towers,** so a road-only level couldn't show what they add: swapping
+  cauldrons for archers changed little. Their strength is crowds at a
+  gate, where units stand on one spot.
+- **Boiling Oil is level 11:** one road barred by a 300 HP gate, four
+  cauldrons around it (each covers the spot where units stop), footmen,
+  rams, scouts and shieldbearers, budget 240, keep 60. 6 rams, 6 rams then
+  2 footmen, 5 rams then 5 footmen, 4 rams then 6 shieldbearers, and
+  Shield Wall's 4 rams, 4 shieldbearers, 4 footmen win 50 of 50. With the
+  whole budget spent, 4 rams then 12 footmen, 3 rams then 15 footmen,
+  and 3 rams, 5 shieldbearers, 5 footmen win none, and so do 24 footmen,
+  48 scouts and 12 shieldbearers. With archer towers in the same places,
+  those three ram-light mixes win 20 of 20: the cauldrons are what
+  punishes the crowd (tests check both directions, and with
+  single-target cauldrons the level's tests fail). The lesson is "enough
+  rams, a small crowd": shieldbearers don't stop oil, but 4 rams with 6
+  shieldbearers still win on toughness. Sappers and catapults aren't offered: cauldrons are
+  short-ranged and beside the road, and in prototypes 4 sappers with 3
+  rams, or 2 catapults with 3 rams, won every game, which says nothing
+  about the cauldron. One oddity: 8 footmen sent *before* 5 rams win here
+  (50 of 50) but lose against archers.
+- **The cauldron is drawn as a low round stone wall with a black pot and
+  glowing orange oil on top,** short and dark next to the tall archer
+  tower and the red-bowed ballista.
 - **The ballista is drawn as a squat stone platform with a wooden stock
   and a red bow,** lower than the archer tower and red instead of blue,
   so the two read apart at a glance. The platform shrinks with damage.
@@ -454,13 +491,17 @@ These come from running the real game, with the scripts in `tools/`.
   in through the HUD, won all six levels in 112 s on the GPU (2026-12-10,
   after Drawing Fire was added), all seven in 135 s after Shield Wall,
   all eight in 149 s after Sappers' Road, all nine in 171 s after
-  Out of Reach, and all ten in 185 s after Heavy Bolts.
+  Out of Reach, all ten in 185 s after Heavy Bolts, and all eleven in
+  205 s after Boiling Oil.
 - **Phase 5 step 0 was checked by eye:** The Approach while planning and
   Two Roads mid-assault draw their towers as before, now from
   `Game.towers`.
 - **Heavy Bolts was checked by eye** at the end of the campaign run: the
   four ballistas (squat platforms, red bows) stand apart from the road
   and read clearly as a different kind from the archer towers.
+- **Boiling Oil was checked by eye** at the end of the campaign run: the
+  four cauldrons (low walls, black pots, orange oil) sit in a square
+  around where the gate stood.
 - **Drawing Fire was checked by eye** mid-assault: the yellow scouts close
   on the red footmen as the column reaches the towers.
 - **Shield Wall was checked by eye** mid-assault: rams and a blue

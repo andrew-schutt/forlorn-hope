@@ -7,7 +7,7 @@ is drawn lower as it loses HP, and not at all once it has fallen.
 `Scene3d.block` and `Scene3d.cylinder` reuse one shared mesh per primitive
 inside elm-3d-scene and only place it with a transform, so drawing many of
 them does not build new meshes. Each block or cylinder is still its own
-draw call (an archer tower or a ballista is 3, rubble 4, a gate 3).
+draw call (an archer tower, a ballista or a cauldron is 3, rubble 4, a gate 3).
 
 -}
 
@@ -155,6 +155,9 @@ tower kind tile health =
         Ballista ->
             ballista tile health
 
+        Cauldron ->
+            cauldron tile health
+
 
 {-| A squat stone platform with a giant crossbow on top: a wooden stock
 along the road's direction (east-west) and a red bow across it. Lower and
@@ -179,6 +182,40 @@ ballista tile health =
             (Block3d.from (Point3d.meters (x - 0.4) (y - 0.07) top) (Point3d.meters (x + 0.35) (y + 0.07) (top + 0.14)))
         , Scene3d.block (Material.matte (Color.rgb255 160 52 40))
             (Block3d.from (Point3d.meters (x - 0.3) (y - 0.4) (top + 0.04)) (Point3d.meters (x - 0.18) (y + 0.4) (top + 0.18)))
+        ]
+
+
+{-| A low round stone wall with a black iron pot on it and glowing orange
+oil on top: short and dark, unlike the tall archer tower and the
+red-bowed ballista. The wall is 0.5 m tall at full HP and shrinks with
+damage, down to 0.15 m.
+-}
+cauldron : Tile -> Float -> Entity WorldCoordinates
+cauldron tile health =
+    let
+        { x, y } =
+            Point2d.toMeters (Board.tileCenter tile)
+
+        wall : Float
+        wall =
+            0.15 + 0.35 * clamp 0 1 health
+    in
+    Scene3d.group
+        [ Scene3d.cylinder (Material.matte (Color.rgb255 100 96 102))
+            (Cylinder3d.startingAt (Point3d.meters x y 0)
+                Direction3d.positiveZ
+                { radius = Length.meters 0.4, length = Length.meters wall }
+            )
+        , Scene3d.cylinder (Material.matte (Color.rgb255 40 38 44))
+            (Cylinder3d.startingAt (Point3d.meters x y wall)
+                Direction3d.positiveZ
+                { radius = Length.meters 0.3, length = Length.meters 0.3 }
+            )
+        , Scene3d.cylinder (Material.matte (Color.rgb255 240 140 40))
+            (Cylinder3d.startingAt (Point3d.meters x y (wall + 0.3))
+                Direction3d.positiveZ
+                { radius = Length.meters 0.24, length = Length.meters 0.03 }
+            )
         ]
 
 

@@ -105,8 +105,10 @@ unit. Press F (or the button) for the frame-time readout.
 
 The defenders: archer towers (tall, blue cap) shoot the nearest unit;
 ballistas (squat, red bow) reach further, shoot the unit with the most HP
-left, and every bolt takes half of a unit's maximum HP. A shieldbearer
-in range must be shot first by either.
+left, and every bolt takes half of a unit's maximum HP; oil cauldrons
+(low, black pot, orange oil) reach only a short way but pour on every
+unit near them at once. A shieldbearer in range must be shot first by
+archers and ballistas; oil doesn't care.
 
 ## Rules of the road
 

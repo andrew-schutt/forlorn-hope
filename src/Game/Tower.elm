@@ -9,13 +9,14 @@ import Length exposing (Length)
 type TowerKind
     = Archer
     | Ballista
+    | Cauldron
 
 
 {-| @test-helper: only tests use this so far.
 -}
 all : List TowerKind
 all =
-    [ Archer, Ballista ]
+    [ Archer, Ballista, Cauldron ]
 
 
 {-| `cooldownTicks` is the wait between shots, in simulation ticks (60 per
@@ -47,17 +48,22 @@ type Damage
 {-| Which unit in range a tower shoots (`Game.chooseTarget`).
 
   - `Nearest`: the nearest unit, ties to the lowest id.
+
   - `MostHp`: the unit with the most HP left, ties to the nearer unit,
     then the lowest id.
 
-Both shoot one unit at a time, so a unit in range whose kind taunts (the
-shieldbearer) must be shot first: the rule then picks among taunting units
-only.
+  - `Everyone`: every living unit in range at once, each for the tower's
+    damage. The taunt changes nothing.
+
+`Nearest` and `MostHp` shoot one unit at a time, so a unit in range whose
+kind taunts (the shieldbearer) must be shot first: the rule then picks
+among taunting units only.
 
 -}
 type Targeting
     = Nearest
     | MostHp
+    | Everyone
 
 
 stats : TowerKind -> Stats
@@ -68,3 +74,6 @@ stats kind =
 
         Ballista ->
             { name = "Ballista", range = Length.meters 3.5, cooldownTicks = 120, damage = ShareOfMaxHp { percent = 50 }, maxHp = 100, targeting = MostHp }
+
+        Cauldron ->
+            { name = "Oil cauldron", range = Length.meters 1.5, cooldownTicks = 150, damage = Roll { min = 15, max = 15 }, maxHp = 100, targeting = Everyone }

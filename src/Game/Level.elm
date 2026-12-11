@@ -9,6 +9,7 @@ module Game.Level exposing
     , TowerSite
     , all
     , approach
+    , boilingOil
     , briefing
     , budget
     , definition
@@ -173,7 +174,7 @@ levels here.
 -}
 all : List Level
 all =
-    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts ]
+    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil ]
 
 
 {-| Level 1. One straight road and two towers, footmen only: the player
@@ -470,6 +471,37 @@ heavyBolts =
             , { tile = ( 10, 6 ), kind = Ballista }
             ]
         , gates = []
+        }
+
+
+{-| Level 11, the cauldron's level. One road barred by a 300 HP gate, with
+four oil cauldrons around it, every one covering the spot where units stop
+at the gate. A pour hits everyone within reach, so a crowd waiting at the
+gate is boiled together. Rams break it with few footmen in the way: 5 rams
+then 5 footmen win. Ram-light crowds (4 rams then 12 footmen; 3 rams, 5
+shieldbearers and 5 footmen, since the taunt doesn't stop oil) lose; with
+archer towers in the same places, both win. Sappers and catapults aren't offered: cauldrons
+are short-ranged and beside the road, so either beats them easily, which
+would teach nothing about the cauldron.
+-}
+boilingOil : Level
+boilingOil =
+    Level
+        { name = "Boiling Oil"
+        , briefing = "Cauldrons pour on everyone near them at once. Footmen crowding at the gate get boiled: let rams break it, and keep the crowd small."
+        , units = [ Footman, Ram, Scout, Shieldbearer ]
+        , size = { columns = 15, rows = 9 }
+        , lanes = [ { name = "Gated", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , keepHp = 60
+        , budget = 240
+        , towers =
+            [ { tile = ( 6, 3 ), kind = Cauldron }
+            , { tile = ( 6, 5 ), kind = Cauldron }
+            , { tile = ( 7, 3 ), kind = Cauldron }
+            , { tile = ( 7, 5 ), kind = Cauldron }
+            ]
+        , gates = [ { tile = ( 7, 4 ), hp = 300 } ]
         }
 
 

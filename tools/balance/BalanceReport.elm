@@ -158,6 +158,22 @@ levels =
             , ( "8 sappers", List.repeat 8 ( Sapper, "Road" ) )
             ]
       }
+    , { name = "Boiling Oil"
+      , level = Level.boilingOil
+      , armies =
+            [ ( "5 rams, then 5 footmen", List.repeat 5 ( Ram, "Gated" ) ++ List.repeat 5 ( Footman, "Gated" ) )
+            , ( "6 rams, then 2 footmen", List.repeat 6 ( Ram, "Gated" ) ++ List.repeat 2 ( Footman, "Gated" ) )
+            , ( "6 rams", List.repeat 6 ( Ram, "Gated" ) )
+            , ( "4 rams/4 shields/4 ftm", List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 4 ( Shieldbearer, "Gated" ) ++ List.repeat 4 ( Footman, "Gated" ) )
+            , ( "4 rams, then 6 shields", List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 6 ( Shieldbearer, "Gated" ) )
+            , ( "4 rams, then 12 footmen", List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 12 ( Footman, "Gated" ) )
+            , ( "3 rams, then 15 footmen", List.repeat 3 ( Ram, "Gated" ) ++ List.repeat 15 ( Footman, "Gated" ) )
+            , ( "3 rams/5 shields/5 ftm", List.repeat 3 ( Ram, "Gated" ) ++ List.repeat 5 ( Shieldbearer, "Gated" ) ++ List.repeat 5 ( Footman, "Gated" ) )
+            , ( "24 footmen", List.repeat 24 ( Footman, "Gated" ) )
+            , ( "48 scouts", List.repeat 48 ( Scout, "Gated" ) )
+            , ( "12 shieldbearers", List.repeat 12 ( Shieldbearer, "Gated" ) )
+            ]
+      }
     ]
 
 

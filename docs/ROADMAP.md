@@ -240,7 +240,9 @@ the roadmap's order, with the signal tower renamed **lookout tower**
 (DECISIONS, Phase 5). Step 0 (abilities and targeting as data, towers
 while planning): done. Ballista: done, with level 10, Heavy Bolts; each
 bolt takes half the target's max HP instead of the numbers below, which
-made it anti-footman. Next: the oil cauldron.*
+made it anti-footman. Oil cauldron: done, with level 11, Boiling Oil
+(a gate under four cauldrons; a pour hits everyone within 1.5 m). Next:
+the tar pit.*
 
 Same shape as Phase 4: one kind per step.
 

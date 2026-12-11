@@ -7,11 +7,13 @@ change on purpose, these expectations may change too; say so in the commit.
 
 import Expect
 import Game exposing (Outcome(..), Status(..))
+import Game.Board as Board
 import Game.Clock
 import Game.Level as Level exposing (Level)
 import Game.Tower exposing (TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
+import Point2d
 import Quantity
 import Random
 import Speed
@@ -156,6 +158,30 @@ suite =
                     Siege.winsOver seeds Level.heavyBolts (List.repeat 10 ( Shieldbearer, "Road" ))
                         |> Expect.equal 0
             ]
+        , Test.describe "Boiling Oil: cauldrons over the gate boil everyone crowding there, so rams do the work; with archers the crowd wins"
+            [ Test.test "every tower on the level is a cauldron, and every one covers the spot where units stop at the gate" <|
+                \_ ->
+                    -- Units stop half a tile before the gate's center.
+                    Level.towers Level.boilingOil
+                        |> List.filter (\site -> site.kind /= Cauldron || not (coversGateStop site.tile))
+                        |> Expect.equal []
+            , Test.test "4 rams then 12 footmen (the whole budget) win on none of 20 seeds, and on at least 18 with archers in place of the cauldrons" <|
+                \_ ->
+                    ( Siege.winsOver seeds Level.boilingOil (oilRams 4 ++ oilFootmen 12)
+                    , Siege.winsOver seeds boilingOilWithArchers (oilRams 4 ++ oilFootmen 12) >= 18
+                    )
+                        |> Expect.equal ( 0, True )
+            , Test.test "the par army's losing mix, 3 rams then 15 footmen, wins on at least 18 of 20 seeds with archers" <|
+                \_ ->
+                    Siege.winsOver seeds boilingOilWithArchers (oilRams 3 ++ oilFootmen 15)
+                        |> Expect.atLeast 18
+            , Test.test "the taunt doesn't stop oil: 3 rams, 5 shieldbearers, 5 footmen (the whole budget) win on none of 20 seeds, and on at least 18 with archers" <|
+                \_ ->
+                    ( Siege.winsOver seeds Level.boilingOil (oilRams 3 ++ List.repeat 5 ( Shieldbearer, "Gated" ) ++ oilFootmen 5)
+                    , Siege.winsOver seeds boilingOilWithArchers (oilRams 3 ++ List.repeat 5 ( Shieldbearer, "Gated" ) ++ oilFootmen 5) >= 18
+                    )
+                        |> Expect.equal ( 0, True )
+            ]
         , Test.test "every built-in level has par armies, in campaign order" <|
             \_ ->
                 List.map .level parArmies
@@ -261,6 +287,11 @@ parArmies =
       , wins = ( "20 footmen, the whole budget", footmen 20 )
       , loses = ( "6 rams and 2 footmen (Two Roads' winning army)", rams 6 ++ footmen 2 )
       }
+    , { description = "Boiling Oil (teaches that cauldrons punish crowds: a pour hits everyone near it)"
+      , level = Level.boilingOil
+      , wins = ( "5 rams, then 5 footmen", oilRams 5 ++ oilFootmen 5 )
+      , loses = ( "3 rams, then 15 footmen, the whole budget", oilRams 3 ++ oilFootmen 15 )
+      }
     ]
 
 
@@ -308,6 +339,48 @@ heavyBoltsWithArchers =
         |> (\definition -> { definition | towers = List.map (\site -> { site | kind = Archer }) definition.towers })
         |> Level.fromDefinition
         |> Result.withDefault Level.approach
+
+
+{-| On Boiling Oil's one lane, "Gated".
+-}
+oilRams : Int -> Army
+oilRams n =
+    List.repeat n ( Ram, "Gated" )
+
+
+oilFootmen : Int -> Army
+oilFootmen n =
+    List.repeat n ( Footman, "Gated" )
+
+
+{-| Boiling Oil with every cauldron made an archer tower, to show the
+cauldrons are what the level's lesson depends on.
+-}
+boilingOilWithArchers : Level
+boilingOilWithArchers =
+    Level.definition Level.boilingOil
+        |> (\definition -> { definition | towers = List.map (\site -> { site | kind = Archer }) definition.towers })
+        |> Level.fromDefinition
+        |> Result.withDefault Level.approach
+
+
+{-| Whether a cauldron at this tile reaches the spot on Boiling Oil's
+lane where units stop for its gate.
+-}
+coversGateStop : ( Int, Int ) -> Bool
+coversGateStop tile =
+    case ( List.head (Level.lanes Level.boilingOil), List.head (Level.gates Level.boilingOil) ) of
+        ( Just lane, Just gate ) ->
+            Level.gateStop lane gate.tile
+                |> Maybe.map
+                    (\stop ->
+                        Point2d.distanceFrom (Board.tileCenter tile) (Level.pointOnLane lane stop)
+                            |> Quantity.lessThanOrEqualTo (Game.Tower.stats Cauldron).range
+                    )
+                |> Maybe.withDefault False
+
+        _ ->
+            False
 
 
 sappers : Int -> Army
