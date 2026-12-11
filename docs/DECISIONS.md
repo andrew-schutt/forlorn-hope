@@ -718,7 +718,14 @@ These come from running the real game, with the scripts in `tools/`.
   lookout tower: 16.7 ms average, 19 ms worst. Its extra work runs only
   when a tower fires (one pass over the towers to find a standing
   lookout in reach), and its mesh is three shared blocks like every
-  tower, so no one-off run was made.
+  tower, so no one-off run was made. After the war priest (Phase 6): the
+  usual run (footmen and rams, no priests) 16.7 ms average, 19 ms worst.
+  A one-off run with 188 priests on The Gauntlet's road (one archer
+  left, budget 7000) first measured 39 ms average, 86 ms worst (26
+  fps): the heal step looked up every unit's position again for every
+  priest. With positions worked out once per tick it measured 16.7 ms
+  average, 19 ms worst. The priest is a box like every unit, so no new
+  draw path.
 - **A full game can be won through the UI** (`tools/browser/scenarios/victory.js`).
   Since Phase 2 the scenario plays the campaign from the start: it wins
   The Approach, follows "Next level", and wins Two Roads.
