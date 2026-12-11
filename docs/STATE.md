@@ -74,9 +74,12 @@ unit selected.
   `Paused` carries nothing, so a pause can't keep stale time around. In TS
   terms: `{ kind: "running", carriedMs: number } | { kind: "paused" }`.
 - `UnitKind` (in `Game.Unit`) is `Footman | Ram | Scout | Shieldbearer |
-  Sapper`, like `"footman" | "ram" | "scout" | "shieldbearer" | "sapper"`. Its numbers come from `Unit.stats` (cost,
+  Sapper | Catapult`, like `"footman" | "ram" | "scout" | "shieldbearer" |
+  "sapper" | "catapult"`. Its numbers come from `Unit.stats` (cost,
   HP, speed, keep damage, gate and tower damage with the ticks between
-  hits; only sappers have tower damage), along with its name and a one-line `description` the HUD shows
+  hits; only sappers have tower damage; and `ranged : Maybe Ranged`,
+  where `Ranged` is `{ range, damage, cooldownTicks }`, which only the
+  catapult has), along with its name and a one-line `description` the HUD shows
   under the unit buttons for the selected unit. Towers work the same
   way: `TowerKind` (in `Game.Tower`) is `Archer` for now, and
   `Tower.stats` gives its range, cooldown, damage range and `maxHp`.
@@ -253,7 +256,11 @@ type Phase                     -- internal, not exported
     the oldest is dropped.
   - `keepHp` starts at the level's keep HP (50 on The Approach, 120 on the
     others) and never goes below 0.
-- `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction }`.
+- `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction, reload : Int }`.
+  `reload` is the ticks until a catapult may fire again (0 = ready; always
+  0 for other units). A catapult fires at the nearest standing tower or
+  gate within its range whether it is walking or stopped, and each shot
+  shows a bolt, like a tower's.
   `progress` is the distance walked along the lane, in meters (an
   `elm-units` `Length`). It never decreases. When it reaches the lane's
   end, the unit hits the keep and leaves the field. `Game.unitPosition`

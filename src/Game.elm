@@ -160,6 +160,9 @@ type alias Shot =
     }
 
 
+{-| `reload` is the ticks until a unit with a ranged attack (the
+catapult) may fire again; 0 means ready. Always 0 for other units.
+-}
 type alias Unit =
     { id : Int
     , kind : UnitKind
@@ -167,6 +170,7 @@ type alias Unit =
     , progress : Length
     , hp : Int
     , action : UnitAction
+    , reload : Int
     }
 
 
@@ -480,6 +484,7 @@ step (Game game) =
                         |> sapTowers
                         |> unitsReachKeep
                         |> ageShots
+                        |> fireCatapults
                         |> fireTowers game.seed
 
                 next : Battle
@@ -594,6 +599,7 @@ assaultUnderWay given =
                         , progress = unit.progress |> Quantity.clamp Quantity.zero (furthestAllowed unit.lane)
                         , hp = clamp 1 (Unit.stats unit.kind).maxHp unit.hp
                         , action = Walking
+                        , reload = 0
                         }
                     )
     in
@@ -793,18 +799,23 @@ attackGates battle =
                 )
                 ( [], [] )
                 battle.units
+    in
+    { battle | units = attackers, gates = damageGates hits battle.gates }
 
+
+{-| Deal damage to gates: each `( tile, damage )` hits the gate at that
+tile. A gate whose HP reaches 0 falls and is removed.
+-}
+damageGates : List ( Tile, Int ) -> List Gate -> List Gate
+damageGates hits standing =
+    let
         damageTo : Tile -> Int
         damageTo tile =
             hits |> List.filter (\( hitTile, _ ) -> hitTile == tile) |> List.map Tuple.second |> List.sum
     in
-    { battle
-        | units = attackers
-        , gates =
-            battle.gates
-                |> List.map (\gate -> { gate | hp = max 0 (gate.hp - damageTo gate.tile) })
-                |> List.filter (\gate -> gate.hp > 0)
-    }
+    standing
+        |> List.map (\gate -> { gate | hp = max 0 (gate.hp - max 0 (damageTo gate.tile)) })
+        |> List.filter (\gate -> gate.hp > 0)
 
 
 {-| Every sapper at a standing tower counts down its cooldown and, when
@@ -843,6 +854,120 @@ sapTowers battle =
                 battle.units
     in
     { battle | units = sappers, towers = damageTowers hits battle.towers }
+
+
+{-| What a catapult's shot can hit.
+-}
+type SiegeTarget
+    = TowerAt Tile
+    | GateAt Tile
+
+
+{-| Every unit with a ranged attack (the catapult) counts down its reload
+and, when ready, hits the nearest standing tower or gate within range,
+whether it is walking or stopped. Each hit shows a bolt. Hits are dealt
+after every catapult has chosen its target.
+-}
+fireCatapults : Battle -> Battle
+fireCatapults battle =
+    let
+        ( fired, hits ) =
+            List.foldl
+                (\unit ( done, dealt ) ->
+                    case (Unit.stats unit.kind).ranged of
+                        Just ranged ->
+                            let
+                                reload : Int
+                                reload =
+                                    max 0 (unit.reload - 1)
+                            in
+                            case ( reload, siegeTarget ranged.range battle unit ) of
+                                ( 0, Just ( target, point ) ) ->
+                                    ( done ++ [ { unit | reload = ranged.cooldownTicks } ]
+                                    , { target = target, damage = ranged.damage, from = unitPosition unit, to = point } :: dealt
+                                    )
+
+                                _ ->
+                                    ( done ++ [ { unit | reload = reload } ], dealt )
+
+                        Nothing ->
+                            ( done ++ [ unit ], dealt )
+                )
+                ( [], [] )
+                battle.units
+
+        towerHits : List ( Tile, Int )
+        towerHits =
+            List.filterMap
+                (\hit ->
+                    case hit.target of
+                        TowerAt tile ->
+                            Just ( tile, hit.damage )
+
+                        GateAt _ ->
+                            Nothing
+                )
+                hits
+
+        gateHits : List ( Tile, Int )
+        gateHits =
+            List.filterMap
+                (\hit ->
+                    case hit.target of
+                        GateAt tile ->
+                            Just ( tile, hit.damage )
+
+                        TowerAt _ ->
+                            Nothing
+                )
+                hits
+    in
+    { battle
+        | units = fired
+        , towers = damageTowers towerHits battle.towers
+        , gates = damageGates gateHits battle.gates
+        , shots =
+            -- `hits` is newest first; add the oldest first.
+            List.foldr (\hit live -> addShot { from = hit.from, to = hit.to, ticksLeft = shotLifetimeTicks } live)
+                battle.shots
+                hits
+    }
+
+
+{-| The nearest standing tower or gate within `range` of a unit, and the
+point it is aimed at (the tile's center). Ties go to towers, then to the
+lower tile.
+-}
+siegeTarget : Length -> Battle -> Unit -> Maybe ( SiegeTarget, Point2d Meters WorldCoordinates )
+siegeTarget range battle unit =
+    let
+        from : Point2d Meters WorldCoordinates
+        from =
+            unitPosition unit
+
+        candidate : Int -> SiegeTarget -> Tile -> Maybe ( ( Float, Int, Tile ), ( SiegeTarget, Point2d Meters WorldCoordinates ) )
+        candidate order target tile =
+            let
+                point : Point2d Meters WorldCoordinates
+                point =
+                    Board.tileCenter tile
+
+                distance : Length
+                distance =
+                    Point2d.distanceFrom from point
+            in
+            if distance |> Quantity.lessThanOrEqualTo range then
+                Just ( ( Length.inMeters distance, order, tile ), ( target, point ) )
+
+            else
+                Nothing
+    in
+    (List.filterMap (\tower -> candidate 0 (TowerAt tower.tile) tower.tile) (List.filter (\tower -> tower.condition /= Destroyed) battle.towers)
+        ++ List.filterMap (\gate -> candidate 1 (GateAt gate.tile) gate.tile) battle.gates
+    )
+        |> List.sortBy Tuple.first
+        |> List.head
+        |> Maybe.map Tuple.second
 
 
 {-| Deal damage to towers: each `( tile, damage )` hits the tower at that
@@ -918,6 +1043,7 @@ newUnit id order =
     , progress = Quantity.zero
     , hp = (Unit.stats order.kind).maxHp
     , action = Walking
+    , reload = 0
     }
 
 

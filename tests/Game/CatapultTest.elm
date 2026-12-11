@@ -1,0 +1,237 @@
+module Game.CatapultTest exposing (suite)
+
+{-| The catapult fires at the nearest standing tower or gate within its
+range while it walks. It outranges the archer tower, so it can hit a tower
+that can't hit back yet.
+-}
+
+import Expect
+import Game exposing (Game, TowerCondition(..), UnitSetup)
+import Game.Board exposing (Tile)
+import Game.Level as Level exposing (Lane, Level)
+import Game.Tower as Tower exposing (TowerKind(..))
+import Game.Unit as Unit exposing (UnitKind(..))
+import Length
+import Quantity
+import Random
+import Test exposing (Test)
+
+
+suite : Test
+suite =
+    Test.describe "the catapult"
+        [ Test.test "only the catapult has a ranged attack" <|
+            \_ ->
+                Unit.all
+                    |> List.filter (\kind -> kind /= Catapult && (Unit.stats kind).ranged /= Nothing)
+                    |> Expect.equal []
+        , Test.test "it outranges the archer tower" <|
+            \_ ->
+                Maybe.map .range (Unit.stats Catapult).ranged
+                    |> Maybe.map (Quantity.greaterThan (Tower.stats Archer).range)
+                    |> Expect.equal (Just True)
+        , Test.test "it hits a tower in its range but out of the archer's, and takes no damage back" <|
+            \_ ->
+                -- Progress 0.2 m on the North lane is (0.7, 7.5); the tower
+                -- at (3, 6) has its center at (3.5, 6.5), about 3.0 m away.
+                onTowerLevel [ catapultAt north 0.2 ]
+                    |> Game.steps 1
+                    |> Expect.all
+                        [ towerHp ( 3, 6 ) >> Expect.equal (Just (archer.maxHp - catapult.damage))
+                        , Game.units >> List.map .hp >> Expect.equal [ (Unit.stats Catapult).maxHp ]
+                        ]
+        , Test.test "it doesn't fire at a tower out of its range" <|
+            \_ ->
+                -- The South lane runs along row 1, more than 5 m from (3, 6).
+                onTowerLevel [ catapultAt south 1 ]
+                    |> Game.steps 1
+                    |> towerHp ( 3, 6 )
+                    |> Expect.equal (Just archer.maxHp)
+        , Test.test "it keeps walking while it fires" <|
+            \_ ->
+                onTowerLevel [ catapultAt north 0.2 ]
+                    |> Game.steps 30
+                    |> Game.units
+                    |> List.map (\unit -> unit.progress |> Quantity.greaterThan (Length.meters 0.4))
+                    |> Expect.equal [ True ]
+        , Test.test "it fires again once it has reloaded, not before" <|
+            \_ ->
+                onTowerLevel [ catapultAt north 0.2 ]
+                    |> Expect.all
+                        [ Game.steps catapult.cooldownTicks >> towerHp ( 3, 6 ) >> Expect.equal (Just (archer.maxHp - catapult.damage))
+                        , Game.steps (catapult.cooldownTicks + 1) >> towerHp ( 3, 6 ) >> Expect.equal (Just (archer.maxHp - 2 * catapult.damage))
+                        ]
+        , Test.test "each shot shows a bolt from the catapult to its target" <|
+            \_ ->
+                onTowerLevel [ catapultAt north 0.2 ]
+                    |> Game.steps 1
+                    |> Game.shots
+                    |> List.length
+                    |> Expect.equal 1
+        , Test.test "it brings a tower down, and a destroyed tower is not fired at" <|
+            \_ ->
+                onTowerLevel [ catapultAt north 0.2 ]
+                    |> Game.setTowerHp ( 3, 6 ) catapult.damage
+                    |> Game.steps 1
+                    |> Expect.all
+                        [ conditionAt ( 3, 6 ) >> Expect.equal (Just Destroyed)
+                        , Game.steps (catapult.cooldownTicks + 1) >> Game.shots >> List.length >> Expect.equal 0
+                        ]
+        , Test.test "it hits a gate in range" <|
+            \_ ->
+                -- Progress 2 m is (2.5, 7.5); the gate at (5, 7) is 3 m away.
+                onGateLevel [ catapultAt north 2 ]
+                    |> Game.steps 1
+                    |> gateHp
+                    |> Expect.equal (Just (gateStartHp - catapult.damage))
+        , Test.test "it shoots the nearer of a tower and a gate" <|
+            \_ ->
+                -- From (2.5, 7.5): the tower at (3, 5) is about 2.2 m away,
+                -- the gate at (5, 7) 3 m.
+                onGateLevelWithTower ( 3, 5 ) [ catapultAt north 2 ]
+                    |> Game.steps 1
+                    |> Expect.all
+                        [ gateHp >> Expect.equal (Just gateStartHp)
+                        , towerHp ( 3, 5 ) >> Expect.equal (Just (archer.maxHp - catapult.damage))
+                        ]
+        , Test.test "a gate its shots bring down falls, and units walk on" <|
+            \_ ->
+                -- A footman stopped at the gate (4.5 m along) and a catapult
+                -- whose first shot finishes the gate.
+                Game.assaultUnderWay
+                    { setup
+                        | level = gateLevelWithHp catapult.damage []
+                        , units = [ catapultAt north 2, { kind = Footman, lane = north, progress = Length.meters 4.5, hp = 30 } ]
+                    }
+                    |> Game.steps 1
+                    |> Expect.all
+                        [ Game.gates >> Expect.equal []
+                        , Game.steps 5 >> Game.units >> List.map (\unit -> unit.progress |> Quantity.greaterThan (Length.meters 4.5)) >> Expect.equal [ False, True ]
+                        ]
+        ]
+
+
+
+-- HELPERS
+
+
+archer : Tower.Stats
+archer =
+    Tower.stats Archer
+
+
+{-| The catapult's ranged attack.
+-}
+catapult : { range : Length.Length, damage : Int, cooldownTicks : Int }
+catapult =
+    (Unit.stats Catapult).ranged
+        |> Maybe.withDefault { range = Length.meters 0, damage = 0, cooldownTicks = 0 }
+
+
+setup : Game.Setup
+setup =
+    { level = Level.level
+    , seed = Random.initialSeed 42
+    , budget = 0
+    , keepHp = 100
+    , units = []
+    , waiting = []
+    , shots = []
+    }
+
+
+offeringEveryUnit : Level.Definition -> Level
+offeringEveryUnit definition =
+    Level.fromDefinition { definition | units = Unit.all }
+        |> Result.withDefault Level.level
+
+
+{-| Two Roads with only the tower at (3, 6), next to the North lane.
+-}
+onTowerLevel : List UnitSetup -> Game
+onTowerLevel units =
+    Game.assaultUnderWay
+        { setup
+            | level =
+                Level.keepTowers (\site -> site.tile == ( 3, 6 )) Level.level
+                    |> Level.definition
+                    |> offeringEveryUnit
+            , units = units
+        }
+
+
+gateStartHp : Int
+gateStartHp =
+    200
+
+
+{-| Two Roads with a gate on the North lane at (5, 7) and the given towers.
+-}
+gateLevel : List Tile -> Level
+gateLevel =
+    gateLevelWithHp gateStartHp
+
+
+gateLevelWithHp : Int -> List Tile -> Level
+gateLevelWithHp hp towerTiles =
+    Level.definition Level.level
+        |> (\definition ->
+                { definition
+                    | towers = List.map (\tile -> { tile = tile, kind = Archer }) towerTiles
+                    , gates = [ { tile = ( 5, 7 ), hp = hp } ]
+                }
+           )
+        |> offeringEveryUnit
+
+
+onGateLevel : List UnitSetup -> Game
+onGateLevel units =
+    Game.assaultUnderWay { setup | level = gateLevel [], units = units }
+
+
+onGateLevelWithTower : Tile -> List UnitSetup -> Game
+onGateLevelWithTower tile units =
+    Game.assaultUnderWay { setup | level = gateLevel [ tile ], units = units }
+
+
+north : Lane
+north =
+    laneNamed "North"
+
+
+south : Lane
+south =
+    laneNamed "South"
+
+
+laneNamed : String -> Lane
+laneNamed name =
+    Level.lanes Level.level
+        |> List.filter (\lane -> lane.name == name)
+        |> List.head
+        |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
+
+
+catapultAt : Lane -> Float -> UnitSetup
+catapultAt lane meters =
+    { kind = Catapult, lane = lane, progress = Length.meters meters, hp = (Unit.stats Catapult).maxHp }
+
+
+conditionAt : Tile -> Game -> Maybe TowerCondition
+conditionAt tile game =
+    Game.towers game |> List.filter (\tower -> tower.tile == tile) |> List.head |> Maybe.map .condition
+
+
+towerHp : Tile -> Game -> Maybe Int
+towerHp tile game =
+    case conditionAt tile game of
+        Just (Standing standing) ->
+            Just standing.hp
+
+        _ ->
+            Nothing
+
+
+gateHp : Game -> Maybe Int
+gateHp =
+    Game.gates >> List.head >> Maybe.map .hp

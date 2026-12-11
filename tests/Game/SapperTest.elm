@@ -111,8 +111,9 @@ sapping =
                     |> Expect.equal [ ( Walking, True ) ]
         , Test.test "other units walk past towers without stopping" <|
             \_ ->
+                -- 30 ticks: even the catapult (0.6 m/s) gets past 3 m.
                 duel (List.map (\kind -> at kind 2.9) (List.filter (\kind -> kind /= Sapper) Unit.all))
-                    |> Game.steps 10
+                    |> Game.steps 30
                     |> Game.units
                     |> List.map (\unit -> ( unit.action, unit.progress |> Quantity.greaterThan (Length.meters 3) ))
                     |> List.filter (\result -> result /= ( Walking, True ))
