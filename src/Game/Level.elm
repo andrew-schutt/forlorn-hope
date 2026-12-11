@@ -43,6 +43,7 @@ module Game.Level exposing
     , tarRoad
     , tileAt
     , towers
+    , unitLimit
     , units
     , withBudget
     )
@@ -89,6 +90,7 @@ type alias Definition =
     , towers : List TowerSite
     , gates : List GateSite
     , tarPits : List Tile
+    , unitLimits : List ( UnitKind, Int )
     }
 
 
@@ -169,6 +171,9 @@ type Problem
     | TarPitOffLane Tile
     | TarPitsShareTile Tile
     | TarPitOnGate Tile
+    | LimitForUnitNotOffered UnitKind
+    | UnitLimitBelowOne UnitKind
+    | UnitLimitedTwice UnitKind
 
 
 
@@ -205,6 +210,7 @@ approach =
             ]
         , gates = []
         , tarPits = []
+        , unitLimits = []
         }
 
 
@@ -235,6 +241,7 @@ level =
             ]
         , gates = []
         , tarPits = []
+        , unitLimits = []
         }
 
 
@@ -270,6 +277,7 @@ longWay =
             ]
         , gates = []
         , tarPits = []
+        , unitLimits = []
         }
 
 
@@ -301,6 +309,7 @@ killZone =
             ]
         , gates = []
         , tarPits = []
+        , unitLimits = []
         }
 
 
@@ -335,6 +344,7 @@ gatehouse =
             ]
         , gates = [ { tile = ( 7, 3 ), hp = 500 } ]
         , tarPits = []
+        , unitLimits = []
         }
 
 
@@ -364,6 +374,7 @@ drawingFire =
             ]
         , gates = []
         , tarPits = []
+        , unitLimits = []
         }
 
 
@@ -396,6 +407,7 @@ shieldWall =
             ]
         , gates = [ { tile = ( 7, 4 ), hp = 500 } ]
         , tarPits = []
+        , unitLimits = []
         }
 
 
@@ -428,6 +440,7 @@ sappersRoad =
             ]
         , gates = []
         , tarPits = []
+        , unitLimits = []
         }
 
 
@@ -459,6 +472,7 @@ outOfReach =
             ]
         , gates = []
         , tarPits = []
+        , unitLimits = []
         }
 
 
@@ -489,6 +503,7 @@ heavyBolts =
             ]
         , gates = []
         , tarPits = []
+        , unitLimits = []
         }
 
 
@@ -521,6 +536,7 @@ boilingOil =
             ]
         , gates = [ { tile = ( 7, 4 ), hp = 300 } ]
         , tarPits = []
+        , unitLimits = []
         }
 
 
@@ -554,6 +570,7 @@ tarRoad =
             ]
         , gates = []
         , tarPits = [ ( 5, 4 ), ( 6, 4 ), ( 7, 4 ), ( 8, 4 ), ( 9, 4 ) ]
+        , unitLimits = []
         }
 
 
@@ -586,6 +603,7 @@ lookout =
             ]
         , gates = []
         , tarPits = []
+        , unitLimits = []
         }
 
 
@@ -613,7 +631,9 @@ valid level has:
     spacing and block the lane's spawn for good), one per tile, each with
     at least 1 HP;
   - tar pits on lane tiles (a spawn tile is fine: it slows units but never
-    stops them), one per tile, never under a gate.
+    stops them), one per tile, never under a gate;
+  - unit limits only for units the level offers, each at least 1, at most
+    one limit per unit.
 
 @test-helper: only tests use this so far.
 
@@ -728,6 +748,15 @@ describeProblem problem =
         TarPitOnGate tile ->
             "A tar pit at " ++ tileText tile ++ " lies under a gate."
 
+        LimitForUnitNotOffered kind ->
+            "The level limits " ++ (Game.Unit.stats kind).name ++ ", which it doesn't offer."
+
+        UnitLimitBelowOne kind ->
+            "The level limits " ++ (Game.Unit.stats kind).name ++ " to fewer than 1; leave " ++ (Game.Unit.stats kind).name ++ " out of the units instead."
+
+        UnitLimitedTwice kind ->
+            "The level limits " ++ (Game.Unit.stats kind).name ++ " more than once."
+
 
 problems : Definition -> List Problem
 problems given =
@@ -802,6 +831,15 @@ problems given =
                         ]
                 )
         , List.map TarPitsShareTile (duplicates given.tarPits)
+        , given.unitLimits
+            |> List.concatMap
+                (\( kind, most ) ->
+                    List.concat
+                        [ when (not (List.member kind given.units)) (LimitForUnitNotOffered kind)
+                        , when (most < 1) (UnitLimitBelowOne kind)
+                        ]
+                )
+        , List.map UnitLimitedTwice (duplicates (List.map Tuple.first given.unitLimits))
         ]
 
 
@@ -963,6 +1001,17 @@ towers (Level given) =
 gates : Level -> List GateSite
 gates (Level given) =
     given.gates
+
+
+{-| The most units of a kind the player may use in one game on this level,
+or `Nothing` if only the budget limits it.
+-}
+unitLimit : UnitKind -> Level -> Maybe Int
+unitLimit kind (Level given) =
+    given.unitLimits
+        |> List.filter (\( limited, _ ) -> limited == kind)
+        |> List.head
+        |> Maybe.map Tuple.second
 
 
 {-| The lane tiles covered in tar: units on them walk at half speed.

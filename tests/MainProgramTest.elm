@@ -165,6 +165,23 @@ hudFlows =
                         (Query.find [ Selector.tag "button", Selector.containing [ Selector.text "Deploy to North lane" ] ]
                             >> Query.has [ Selector.disabled True ]
                         )
+        , Test.test "a unit with a limit says how many are left on its button, counting down as it's deployed" <|
+            \_ ->
+                onCampaign [ ramLimited ] (Main.update (ChooseLevel ramLimited) >> Tuple.first)
+                    |> ProgramTest.ensureViewHas [ Selector.text "Ram (cost 30, 2 left)", Selector.text "Footman (cost 10)" ]
+                    |> ProgramTest.clickButton "Ram (cost 30, 2 left)"
+                    |> ProgramTest.clickButton "Deploy to North lane"
+                    |> ProgramTest.expectViewHas [ Selector.text "Ram (cost 30, 1 left)" ]
+        , Test.test "at its limit, a unit's deploy buttons are disabled though money is left" <|
+            \_ ->
+                onCampaign [ ramLimited ] (Main.update (ChooseLevel ramLimited) >> Tuple.first)
+                    |> ProgramTest.clickButton "Ram (cost 30, 2 left)"
+                    |> clickTimes 2 "Deploy to North lane"
+                    |> ProgramTest.ensureViewHas [ Selector.text "Budget: 140", Selector.text "Ram (cost 30, 0 left)" ]
+                    |> ProgramTest.expectView
+                        (Query.find [ Selector.tag "button", Selector.containing [ Selector.text "Deploy to North lane" ] ]
+                            >> Query.has [ Selector.disabled True ]
+                        )
         , Test.test "starting the assault changes the status and hides the start button" <|
             \_ ->
                 start
@@ -355,6 +372,20 @@ gatedLevel =
             Level.definition Level.level
     in
     Level.fromDefinition { base | name = "Gated", gates = [ { tile = ( 4, 7 ), hp = 300 } ] }
+        |> Result.withDefault Level.level
+
+
+{-| Today's level with at most 2 rams. Falls back to the plain level if
+rejected, which would fail the limit tests (no "left" on any button).
+-}
+ramLimited : Level.Level
+ramLimited =
+    let
+        base : Level.Definition
+        base =
+            Level.definition Level.level
+    in
+    Level.fromDefinition { base | name = "Limited", unitLimits = [ ( Ram, 2 ) ] }
         |> Result.withDefault Level.level
 
 

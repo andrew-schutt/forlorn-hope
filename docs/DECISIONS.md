@@ -503,6 +503,25 @@ here. All of them tighten; none removes, narrows or skips anything.
   The Lookout's flip tests keep their "at most 1 or 2 of 20" thresholds,
   which are the real counts.
 
+## Ram spam and unit limits
+
+- **The owner found that rams alone win every level that offers them
+  (2026-12-11).** Measured: a whole budget of rams down the right lane won
+  50 of 50 on Two Roads, The Long Way, Kill Zone, The Gatehouse, Shield
+  Wall and Boiling Oil; only Heavy Bolts stopped it. Weakening the ram
+  was tried first (keep damage 40 to 25, 20, 15, 12; HP 120 to 100 or 80;
+  cost 30 to 35 or 45): each stopped ram spam but broke the levels built
+  around rams, and on open roads no layout let a ram-and-footman mix beat
+  both pure armies (archers shoot the nearest unit, and footmen outrun
+  their rams into the arrows; 56 variants of Two Roads were searched).
+- **The owner's answer: per-level unit limits, the ram unchanged.** A
+  level may cap how many of any kind it offers the player may use in one
+  game (`unitLimits`). Every unit bought counts, dead or alive, and
+  restarting resets the count. The budget still pays for everything. The
+  HUD shows "Ram (cost 30, 2 left)" and disables the deploy buttons at the
+  cap. Defeat now means no unit left that is both affordable and under its
+  limit; an empty field with a unit still buyable is a stall, as before.
+
 ## Simulation numbers
 
 - **Seed 2026.** Fixed, so the same play gives the same game. Restart

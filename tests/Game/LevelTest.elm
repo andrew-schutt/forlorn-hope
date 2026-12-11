@@ -181,6 +181,17 @@ checkingDefinitions =
             { base | tarPits = [ ( 4, 7 ), ( 4, 7 ) ] }
         , rejects "a tar pit on a gate's tile" (TarPitOnGate ( 4, 7 )) <|
             { base | gates = [ { tile = ( 4, 7 ), hp = 100 } ], tarPits = [ ( 4, 7 ) ] }
+        , Test.test "accepts unit limits for units the level offers; a unit with no limit has none" <|
+            \_ ->
+                Level.fromDefinition { base | unitLimits = [ ( Ram, 3 ) ] }
+                    |> Result.map (\level -> ( Level.unitLimit Ram level, Level.unitLimit Footman level ))
+                    |> Expect.equal (Ok ( Just 3, Nothing ))
+        , rejects "a limit for a unit the level doesn't offer" (LimitForUnitNotOffered Scout) <|
+            { base | unitLimits = [ ( Scout, 2 ) ] }
+        , rejects "a limit below 1 (leave the unit out instead)" (UnitLimitBelowOne Ram) <|
+            { base | unitLimits = [ ( Ram, 0 ) ] }
+        , rejects "a unit limited twice" (UnitLimitedTwice Ram) <|
+            { base | unitLimits = [ ( Ram, 2 ), ( Ram, 4 ) ] }
         , rejects "a level with no lanes" NoLanes <|
             { base | lanes = [] }
         , rejects "two lanes with the same name" (DuplicateLaneName "North") <|
@@ -223,7 +234,7 @@ checkingDefinitions =
             { base | towers = base.towers ++ [ { tile = ( 3, 6 ), kind = Archer } ] }
         , Test.test "describes problems in plain English, naming the lane or tile" <|
             \_ ->
-                [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName, BlankLevelName, NoUnits, UnitListedTwice Ram, GateOffLane ( 5, 5 ), GateTooCloseToSpawn ( 1, 7 ), GatesShareTile ( 4, 7 ), GateHpBelowOne ( 4, 7 ), TarPitOffLane ( 5, 5 ), TarPitsShareTile ( 4, 7 ), TarPitOnGate ( 4, 7 ) ]
+                [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName, BlankLevelName, NoUnits, UnitListedTwice Ram, GateOffLane ( 5, 5 ), GateTooCloseToSpawn ( 1, 7 ), GatesShareTile ( 4, 7 ), GateHpBelowOne ( 4, 7 ), TarPitOffLane ( 5, 5 ), TarPitsShareTile ( 4, 7 ), TarPitOnGate ( 4, 7 ), LimitForUnitNotOffered Scout, UnitLimitBelowOne Ram, UnitLimitedTwice Ram ]
                     |> List.map Level.describeProblem
                     |> Expect.equal
                         [ "A tower at (4, 7) stands on a lane."
@@ -241,6 +252,9 @@ checkingDefinitions =
                         , "A tar pit at (5, 5) isn't on a lane."
                         , "More than one tar pit lies at (4, 7)."
                         , "A tar pit at (4, 7) lies under a gate."
+                        , "The level limits Scout, which it doesn't offer."
+                        , "The level limits Ram to fewer than 1; leave Ram out of the units instead."
+                        , "The level limits Ram more than once."
                         ]
         , Test.fuzz2 Fuzz.int (Fuzz.listOfLength 6 Fuzz.bool) "withBudget and keepTowers always give a valid level" <|
             \amount keeps ->
@@ -422,6 +436,8 @@ followsTheRules definition =
         && (List.length (unique (List.map .tile definition.gates)) == List.length definition.gates)
         && List.all (\tile -> List.member tile laneArea && not (List.member tile (List.map .tile definition.gates))) definition.tarPits
         && (List.length (unique definition.tarPits) == List.length definition.tarPits)
+        && List.all (\( kind, most ) -> most >= 1 && List.member kind definition.units) definition.unitLimits
+        && (List.length (uniqueUnits (List.map Tuple.first definition.unitLimits)) == List.length definition.unitLimits)
 
 
 {-| The tiles a lane covers, worked out one step at a time (on purpose not
@@ -494,7 +510,8 @@ acceptedAndRejected =
 
 {-| The fixed level with one or two random changes: a tower moved or
 added, the keep moved, a lane redrawn or renamed, new keep HP or budget, a
-new level name, a new list of units, new gates, or new tar pits.
+new level name, a new list of units, new gates, new tar pits, or new
+unit limits.
 Many results are still valid and many aren't.
 -}
 definitionFuzzer : Fuzzer Definition
@@ -581,6 +598,10 @@ changeFuzzer =
                         (Fuzz.intRange -1 200)
                     )
                 )
+          )
+        , ( 3
+          , Fuzz.map (\limits d -> { d | unitLimits = limits })
+                (Fuzz.listOfLengthBetween 0 2 (Fuzz.pair (Fuzz.oneOfValues [ Footman, Ram, Scout ]) (Fuzz.intRange -1 5)))
           )
         , ( 3
           , Fuzz.map (\pits d -> { d | tarPits = pits })

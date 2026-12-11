@@ -157,8 +157,8 @@ lanes, units and keep HP from there, and the renderer draws it:
 | --- | --- | --- |
 | `ChooseLevel level` | a level's button on the list is clicked (locked levels' buttons are disabled), or "Next level: …" is clicked after a victory | If `Campaign.canPlay level`: a new `Session` on it (`Playing`), from the current random state (see above). A locked level, or one not in the campaign, does nothing |
 | `ReturnToLevelSelect` | "Back to levels" is clicked (always shown while playing) | Leaves the level, even mid-assault, with no confirmation, like Restart: `ChoosingLevel` with the game's random state. The session (clock, pause, hover, selection) is dropped with it |
-| `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)") is clicked. Only the units the level offers get a button | sets the session's `selectedUnit`; the HUD shows that unit's description |
-| `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane`. It pays and orders the unit if the level offers it, it's affordable, the lane is one of the level's, and the game isn't over. The buttons are disabled when `Game.canDeploy` is false |
+| `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)", or "Ram (cost 30, 2 left)" on a level that limits rams) is clicked. Only the units the level offers get a button | sets the session's `selectedUnit`; the HUD shows that unit's description |
+| `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane`. It pays and orders the unit if the level offers it, it's affordable, it's under the level's limit, the lane is one of the level's, and the game isn't over. The buttons are disabled when `Game.canDeploy` is false |
 | `StartAssault` | "Start assault" is clicked (only shown while planning) | `Game.startAssault` |
 | `ResumeGame` | "Resume" is clicked (only shown while paused) | `Clock.resume`: running again, with nothing carried over |
 | `RestartGame` | "Restart" is clicked (always shown) | `Game.restart`: a fresh game on the same level, seeded from the old game's seed. The clock starts fresh (running, nothing carried over), so a pause never outlives the assault it interrupted. Selection, hovered tile and readout are kept |
@@ -229,6 +229,7 @@ type Game
         , budget : Int
         , seed : Random.Seed   -- the simulation's own random state
         , phase : Phase
+        , bought : List UnitKind -- every unit bought this game, dead or alive
         }
 
 type Phase                     -- internal, not exported
@@ -352,10 +353,14 @@ type Phase                     -- internal, not exported
 All pure: each takes a game and returns a new one.
 
 - `deploy` (does nothing unless the level offers the unit, it's
-  affordable, the lane is one of the level's, and the game isn't over),
+  affordable, it's under the level's limit, the lane is one of the level's,
+  and the game isn't over),
   `startAssault`, `restart`, and `steps n`;
-- `canAfford`, `canDeploy` (the level offers it, it's affordable, and the
-  game isn't over) to ask first.
+- `canAfford`, `canDeploy` (the level offers it, it's affordable, it isn't
+  at the level's limit for its kind, and the game isn't over) to ask first;
+- `remaining kind game`: how many more of that kind the level lets the
+  player use this game (its limit minus every one bought so far, dead or
+  alive), or `Nothing` if the level doesn't limit it.
 
 ### The test fixture: `assaultUnderWay`
 
@@ -433,8 +438,8 @@ unexported `step`) does this:
 8. Remove units at 0 HP. HP is clamped at 0, never negative.
 9. Let waiting units enter (one per clear lane, while the field has room).
 10. Decide the phase. Keep HP 0 means `Over Victory`. If no units are on the
-   field, none are waiting, and the budget can't buy the cheapest unit the
-   level offers, it is `Over Defeat`. Otherwise the assault goes on.
+   field, none are waiting, and the player can't buy any unit the level
+   offers (each is too dear or at its limit), it is `Over Defeat`. Otherwise the assault goes on.
 
 ## `Game.Level`: levels
 
@@ -457,6 +462,7 @@ type alias Definition =
     , towers : List TowerSite    -- { tile : Tile, kind : TowerKind }
     , gates : List GateSite      -- { tile : Tile, hp : Int }
     , tarPits : List Tile        -- lane tiles where units walk at half speed
+    , unitLimits : List ( UnitKind, Int ) -- most of a kind per game; unlisted kinds: budget only
     }
 ```
 
@@ -476,7 +482,9 @@ A valid level has:
   stopped at a gate on the next tile would stand within the 0.75 m spawn
   spacing and block that lane for good), one per tile, with at least 1 HP;
 - tar pits on lane tiles (a spawn tile is allowed), one per tile, never
-  under a gate. A tar pit has no HP: nothing attacks it or destroys it.
+  under a gate. A tar pit has no HP: nothing attacks it or destroys it;
+- unit limits only for units the level offers, each at least 1, one per
+  kind. `Level.unitLimit kind level` reads one.
 
 Each broken rule is reported as a `Problem`, naming the lane or tile, for
 example `TowerOnLane ( 4, 7 )` or `LaneDoesNotReachKeep "North"`. `Level.describeProblem` turns one into a sentence, such as "A tower

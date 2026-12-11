@@ -414,7 +414,7 @@ viewHud model session =
             ]
         , Html.div [ Html.Attributes.class "row" ]
             [ Html.div [ Html.Attributes.class "group" ]
-                (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton session.selectedUnit) (Level.units (Game.level game)))
+                (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton game session.selectedUnit) (Level.units (Game.level game)))
             , Html.div [ Html.Attributes.class "group" ]
                 (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton session.selectedUnit game) (Level.lanes (Game.level game)))
             ]
@@ -520,12 +520,24 @@ viewBattleCounts game =
         ]
 
 
-unitButton : UnitKind -> UnitKind -> Html Msg
-unitButton selected kind =
+{-| A unit's button: its name and cost, and, if the level limits it, how
+many more may be used this game.
+-}
+unitButton : Game -> UnitKind -> UnitKind -> Html Msg
+unitButton game selected kind =
     let
         stats : Unit.Stats
         stats =
             Unit.stats kind
+
+        left : String
+        left =
+            case Game.remaining kind game of
+                Just count ->
+                    ", " ++ String.fromInt count ++ " left"
+
+                Nothing ->
+                    ""
     in
     Html.button
         [ Html.Events.onClick (SelectUnitType kind)
@@ -537,7 +549,7 @@ unitButton selected kind =
                 "false"
             )
         ]
-        [ Html.text (stats.name ++ " (cost " ++ String.fromInt stats.cost ++ ")") ]
+        [ Html.text (stats.name ++ " (cost " ++ String.fromInt stats.cost ++ left ++ ")") ]
 
 
 deployButton : UnitKind -> Game -> Lane -> Html Msg

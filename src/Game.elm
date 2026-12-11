@@ -23,6 +23,7 @@ module Game exposing
     , level
     , maxShots
     , maxUnitsOnField
+    , remaining
     , restart
     , seed
     , setTowerHp
@@ -62,7 +63,9 @@ module can build a state the rules can't reach.
 
 `level` is fixed for the whole game. `seed` is the simulation's own random
 state; it is stepped explicitly, so the same seed and the same inputs always
-give the same game.
+give the same game. `bought` is the kind of every unit bought this game, in
+order, including units since killed or gone into the keep; it is what the
+level's unit limits count (`remaining`).
 
 -}
 type Game
@@ -71,6 +74,7 @@ type Game
         , budget : Int
         , seed : Random.Seed
         , phase : Phase
+        , bought : List UnitKind
         }
 
 
@@ -229,6 +233,7 @@ init givenLevel givenSeed =
         , budget = Level.budget givenLevel
         , seed = givenSeed
         , phase = PlanningPhase []
+        , bought = []
         }
 
 
@@ -399,7 +404,8 @@ canAfford kind (Game game) =
 
 
 {-| Whether `deploy` would do anything with this unit right now: the level
-offers it, the player can afford it, and the game is not over.
+offers it, the player can afford it, it isn't at the level's limit for its
+kind, and the game is not over.
 -}
 canDeploy : UnitKind -> Game -> Bool
 canDeploy kind (Game game) =
@@ -408,7 +414,17 @@ canDeploy kind (Game game) =
             False
 
         _ ->
-            List.member kind (Level.units game.level) && canAfford kind (Game game)
+            List.member kind (Level.units game.level) && canAfford kind (Game game) && remaining kind (Game game) /= Just 0
+
+
+{-| How many more units of this kind the level lets the player use this
+game: its limit minus every one bought so far (alive or not). `Nothing` if
+the level doesn't limit the kind.
+-}
+remaining : UnitKind -> Game -> Maybe Int
+remaining kind (Game game) =
+    Level.unitLimit kind game.level
+        |> Maybe.map (\most -> max 0 (most - List.length (List.filter ((==) kind) game.bought)))
 
 
 {-| Pay for a unit and send it to a lane. Does nothing if the level doesn't
@@ -429,10 +445,10 @@ deploy kind lane (Game game) =
         in
         case game.phase of
             PlanningPhase orders ->
-                Game { game | budget = paid, phase = PlanningPhase (orders ++ [ order ]) }
+                Game { game | budget = paid, phase = PlanningPhase (orders ++ [ order ]), bought = game.bought ++ [ kind ] }
 
             AssaultPhase battle ->
-                Game { game | budget = paid, phase = AssaultPhase { battle | waiting = battle.waiting ++ [ order ] } }
+                Game { game | budget = paid, phase = AssaultPhase { battle | waiting = battle.waiting ++ [ order ] }, bought = game.bought ++ [ kind ] }
 
             OverPhase _ _ ->
                 Game game
@@ -505,7 +521,7 @@ step (Game game) =
             Game
                 { game
                     | seed = nextSeed
-                    , phase = decidePhase (Level.units game.level) game.budget next
+                    , phase = decidePhase (List.any (\kind -> canDeploy kind (Game game)) (Level.units game.level)) next
                 }
 
         OverPhase _ _ ->
@@ -570,6 +586,8 @@ rather than trusted:
   - the budget is kept between 0 and the level's starting budget;
   - units and orders on lanes that aren't in the level, or of kinds the
     level doesn't offer, are dropped, and at most `maxUnitsOnField` units are kept (the first ones given);
+  - units and orders past the level's limit for their kind are dropped
+    (units count first, then orders), and the rest count as bought;
   - only the newest `maxShots` bolts are kept, each with 1 to
     `shotLifetimeTicks` ticks left.
 
@@ -597,11 +615,42 @@ assaultUnderWay given =
                 |> List.filterMap (\gate -> Level.gateStop lane gate.tile)
                 |> List.foldl Quantity.min (Level.laneLength lane)
 
-        fieldUnits : List Unit
-        fieldUnits =
+        keptUnits : List UnitSetup
+        keptUnits =
             given.units
                 |> List.filter onLevel
                 |> List.take maxUnitsOnField
+                |> withinLimits []
+
+        keptWaiting : List Order
+        keptWaiting =
+            List.filter onLevel given.waiting
+                |> withinLimits (List.map .kind keptUnits)
+
+        -- Keep items in order while their kind is under the level's limit,
+        -- counting from the kinds already kept.
+        withinLimits : List UnitKind -> List { a | kind : UnitKind } -> List { a | kind : UnitKind }
+        withinLimits alreadyKept items =
+            List.foldl
+                (\item ( counted, kept ) ->
+                    case Level.unitLimit item.kind given.level of
+                        Just most ->
+                            if List.length (List.filter ((==) item.kind) counted) < most then
+                                ( item.kind :: counted, kept ++ [ item ] )
+
+                            else
+                                ( counted, kept )
+
+                        Nothing ->
+                            ( item.kind :: counted, kept ++ [ item ] )
+                )
+                ( alreadyKept, [] )
+                items
+                |> Tuple.second
+
+        fieldUnits : List Unit
+        fieldUnits =
+            keptUnits
                 |> List.indexedMap
                     (\index unit ->
                         { id = index + 1
@@ -621,7 +670,7 @@ assaultUnderWay given =
         , phase =
             AssaultPhase
                 { units = fieldUnits
-                , waiting = List.filter onLevel given.waiting
+                , waiting = keptWaiting
                 , nextUnitId = List.length fieldUnits + 1
                 , towers = readyTowers given.level
                 , gates = levelGates given.level
@@ -630,6 +679,7 @@ assaultUnderWay given =
                         |> List.map (\shot -> { shot | ticksLeft = clamp 1 shotLifetimeTicks shot.ticksLeft })
                 , keepHp = clamp 1 (Level.keepHp given.level) given.keepHp
                 }
+        , bought = List.map .kind keptUnits ++ List.map .kind keptWaiting
         }
 
 
@@ -1101,15 +1151,16 @@ unitsReachKeep battle =
 
 
 {-| Victory when the keep has no HP left. Defeat when nothing is left to
-fight with: no units on the field, none waiting, and too little budget to buy
-any unit the level offers.
+fight with: no units on the field, none waiting, and no unit the player may
+still buy (`canBuyMore`: every unit the level offers is too dear or at its
+limit).
 -}
-decidePhase : List UnitKind -> Int -> Battle -> Phase
-decidePhase offered moneyLeft battle =
+decidePhase : Bool -> Battle -> Phase
+decidePhase canBuyMore battle =
     if battle.keepHp <= 0 then
         OverPhase Victory battle
 
-    else if List.isEmpty battle.units && List.isEmpty battle.waiting && not (List.any (\kind -> (Unit.stats kind).cost <= moneyLeft) offered) then
+    else if List.isEmpty battle.units && List.isEmpty battle.waiting && not canBuyMore then
         OverPhase Defeat battle
 
     else
