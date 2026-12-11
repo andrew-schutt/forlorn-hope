@@ -244,7 +244,13 @@ entry says what was chosen for now and why.
   let every army win and stronger towers made every army lose. Real
   balance is open.
 
+- **Two Roads now teaches "pick one lane and commit"** rather than "North
+  is the right lane": with rams capped at 4, its winning army (4 rams, 8
+  footmen) wins down either lane and loses split. Making one lane clearly
+  better would mean moving its towers. Worth judging by playing.
+
 ## HUD and controls
+
 
 - **The HUD doesn't describe tower kinds or tar** (Phase 5 review). Units
   have a one-line description under their buttons; towers don't, and

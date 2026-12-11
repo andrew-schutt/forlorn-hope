@@ -6,10 +6,11 @@ The first vertical slice (Steps 0–6 of the seed) and roadmap Phases 1–4
 (foundations, a five-level campaign, siege mechanics, and new attackers:
 scout, shieldbearer, sapper, catapult with levels 6–9) are done, reviewed,
 merged and pushed. Phase 5 (new defenders: ballista, oil cauldron, tar
-pit, lookout tower, with levels 10–13) is done and reviewed on branch
-`phase5-defenders`, not yet merged. Phase 6 (the ideas menu) comes next:
-start with "Before starting Phase 6" in `docs/ROADMAP.md`; the owner
-picks what to build.
+pit, lookout tower, with levels 10–13) is done, reviewed, merged and
+pushed, and so are two owner requests made after it: per-level unit
+limits (which stop ram spam) and a parallel level runner for test runs.
+Phase 6 (the ideas menu) comes next: start with "Before starting Phase 6"
+in `docs/ROADMAP.md`; the owner picks what to build.
 
 ## Read first
 
@@ -63,6 +64,17 @@ what was verified and how.
     the review file.
 
 ## Working notes
+
+- Playtest every level fast with `node tools/browser/levels.mjs` (needs
+  `npm run dev`): it plays all levels in parallel through the real HUD
+  and writes JSON results (`tools/README.md`). Run it after changing a
+  level, a par army or the HUD.
+- Par armies live in two places that must agree: `tests/Game/ParArmyTest.elm`
+  and `tools/browser/par-armies.json` (tests can't read files).
+- A level that offers rams must pass `SpamTest` (rams alone, up to the
+  level's limit, never win); set `unitLimits` if it doesn't. HUD tests in
+  `MainProgramTest` start on `uncapped` (Two Roads without its ram limit)
+  so their button labels don't depend on it.
 
 - Break the code on purpose to confirm important tests fail. This has
   already caught tests that passed for the wrong reason.

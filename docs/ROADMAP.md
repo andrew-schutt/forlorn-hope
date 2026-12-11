@@ -236,8 +236,8 @@ Design questions to put to the owner at the start of Phase 4:
 
 ## Phase 5: New defenders
 
-*Done 2026-12-11 and reviewed (fixes in `6053e5d`), on branch
-`phase5-defenders`, not yet merged. The owner chose all four, in
+*Done 2026-12-11, reviewed (fixes in `6053e5d`), merged and pushed. The
+owner chose all four, in
 the roadmap's order, with the signal tower renamed **lookout tower**
 (DECISIONS, Phase 5). Step 0 (abilities and targeting as data, towers
 while planning): done. Ballista: done, with level 10, Heavy Bolts; each
@@ -248,6 +248,13 @@ pit: done, with level 12, Tar Road (tar under archers; take the towers
 down first). Lookout tower: done, with level 13, The Lookout (towers
 within 2 m fire 25% faster; sappers knock it down first). All four
 defenders are in.*
+
+*After Phase 5, two owner requests, merged and pushed (not independently
+reviewed): **unit limits**, so a level can cap how many of a kind the
+player uses (ram spam won every level that offered rams; six levels now
+cap rams; DECISIONS, "Ram spam and unit limits"), and **test runs of
+every level** in parallel with JSON results (`tools/browser/levels.mjs`,
+the dev-only `?level=` link; DECISIONS, "Test runs of every level").*
 
 Same shape as Phase 4: one kind per step.
 
@@ -412,7 +419,9 @@ it):
   | OverPhase outcome battle`, one assault per level. Waves need a
   between-waves phase that keeps the battle's towers (damaged or
   destroyed), adds budget, and lets the defender add towers. The par-army
-  tests and `Support.Siege.playOut` assume one assault.
+  tests, `Support.Siege.playOut` and `levels.mjs` assume one assault.
+  Unit limits count every unit bought in the game (`Game.bought`);
+  decide whether they reset each wave.
 - **Commander abilities.** The budget lives in `Game`. Hooks that exist:
   a tower's `Standing { hp, cooldown }` (smoke could hold cooldowns),
   `Game.walk`'s step, already halved on tar (rally), and
@@ -430,8 +439,9 @@ it):
 - **Replays.** Same seed and same inputs give the same game, but orders
   aren't recorded with the tick they were given on; a replay needs an
   order log with ticks.
-- **A random seed per game.** `Main.init` takes no flags today; flags
-  from `main.js` need no port.
+- **A random seed per game.** `Main.init` already takes flags from
+  `main.js` (the dev-only `?level=` name, a `Maybe String`); a seed would
+  turn them into a record. Flags need no port.
 - **Canvas, camera, interpolation.** `Render.Camera` and `Render.Picking`
   (picking has its own tests); the view shows the latest tick only.
 - **Sound** needs a port: stop and ask the owner first (seed rule 5).
@@ -439,15 +449,18 @@ it):
   use `abilityCooldown`, which only the catapult uses today. Same level
   checklist as Phases 4 and 5.
 - **Every new mesh or effect:** rerun `tools/browser/stress.sh`. **Every
-  new level:** `Level.all`, the par-army list, the balance report,
-  `campaign.js`, a test that the mechanic happens, and a comparison with
-  the mechanic switched off.
+  new level:** `Level.all`, the par-army list in `ParArmyTest` and in
+  `tools/browser/par-armies.json`, the balance report, a test that the
+  mechanic happens, a comparison with the mechanic switched off, unit
+  limits if one kind alone would win (`SpamTest` checks rams), and a run
+  of `tools/browser/levels.mjs`.
 
 Design questions to put to the owner at the start of Phase 6:
 
 - Which items, and in what order? (Pause and 2× speed are the smallest
   and help playtesting the longer levels; waves change the game most.)
-- Should the merge of `phase5-defenders` into `main` happen first?
+- Should the ram limits and the level runner (added after Phase 5,
+  merged without an independent review) get a review first?
 - For waves: on new levels only, or replacing the single assault on
   existing ones? Does the defender choose its new towers, or does the
   level script them?
@@ -466,3 +479,5 @@ Design questions to put to the owner at the start of Phase 6:
   for the right reason.
 - Update the par-army tests when numbers change, and say in the commit
   message why the expected result changed.
+- After changing a level, a par army or the HUD, run
+  `tools/browser/levels.mjs` and check every level is still won.
