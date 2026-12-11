@@ -7,8 +7,9 @@ The first vertical slice (Steps 0–6 of the seed) and roadmap Phases 1–4
 scout, shieldbearer, sapper, catapult with levels 6–9) are done, reviewed,
 merged and pushed. Phase 5 (new defenders: ballista, oil cauldron, tar
 pit, lookout tower, with levels 10–13) is done and reviewed on branch
-`phase5-defenders`, not yet merged. Phase 6 (the ideas menu in
-`docs/ROADMAP.md`) comes next; the owner picks what to build.
+`phase5-defenders`, not yet merged. Phase 6 (the ideas menu) comes next:
+start with "Before starting Phase 6" in `docs/ROADMAP.md`; the owner
+picks what to build.
 
 ## Read first
 

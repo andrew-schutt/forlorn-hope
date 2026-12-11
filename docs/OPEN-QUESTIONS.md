@@ -138,8 +138,8 @@ entry says what was chosen for now and why.
   a level with two lanes it could spend shots on a gate on the other
   lane. No level shows either today. Ties go to towers; a walking
   catapult moves before it fires, so an exact tie only happens by
-  floating-point coincidence and isn't tested. Worth revisiting with
-  Phase 5's per-kind targeting rules.
+  floating-point coincidence and isn't tested. Phase 5 kept it: the
+  owner chose position-only aiming for sappers and catapults.
 - **A catapult's shot is drawn like an arrow:** every bolt falls from
   tower height to unit height, so a catapult's shell starts 1.5 m above
   the catapult and lands at the tower's foot. A `Shot` that says who
@@ -286,7 +286,9 @@ entry says what was chosen for now and why.
   160 sappers on the field, each looking for its next tower every tick
   (which rebuilds lane tiles in `Level.sapStop`), held 16.7 ms average,
   19 ms worst. After the catapult, 96 catapults each choosing a target
-  every tick: the same. Still not needed.*
+  every tick: the same. Still not needed. After Phase 5 (tar lookups
+  every tick on tar levels, cauldron pours, the lookout scan): 16.7 ms
+  average, 19 ms worst. Still not needed.*
 - **Lanes are identified by their whole record** (`{ name, start, legs }`).
   `DeployToLane`, orders and units each carry a copy, and `Game.deploy`
   checks it with `List.member`. Lane names are now unique (the level

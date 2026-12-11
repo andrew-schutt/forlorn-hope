@@ -202,7 +202,8 @@ What exists now that each new unit plugs into (read the code to confirm;
 - **Targeting** is `Game.nearestTarget` (nearest unit in range, ties to
   the lowest id). The shieldbearer's taunt changes it; Phase 5 plans to
   make targeting a per-tower-kind rule, so keep the change small and
-  tested in isolation.
+  tested in isolation. *(Done in Phase 5: `Game.chooseTargets`, a rule
+  per tower kind.)*
 - **Levels** list the units they offer (`Level.units`), and the campaign is
   `Level.all` (five levels today). A new level needs: an entry in
   `Level.all`, an entry in the par-army list in
@@ -265,6 +266,18 @@ New invariants: slowing never makes a unit walk backwards or stop
 forever; area damage is still capped by the shot/effect cap.
 
 ### Before starting Phase 5
+
+*Done. Where each item went: the owner's answers are in DECISIONS
+(Phase 5): all four defenders, new levels only, the taunt overrides the
+single-target towers, sappers and catapults keep aiming by position
+(catapults don't prefer targets ahead), and the tar pit is an
+indestructible lane feature (`tarPits` on the level). Targeting became a
+rule per tower kind; area damage adds one bolt per pour; movement halves
+on tar; tower kinds became `Shoots` or `Spots` roles. The Phase 4
+review's items: unit abilities are one `Ability` type, and `Game.towers`
+returns the level's towers while planning (step 0). The distinct
+catapult shot was not built; it stays in OPEN-QUESTIONS and in the
+Phase 6 menu.*
 
 What exists now that each new defender plugs into (read the code to
 confirm; `docs/STATE.md` describes it):
@@ -369,7 +382,77 @@ Independent, smallish items. Pick in any order; each is a few steps.
 - **Juice:** units that fall over instead of vanishing, a keep that
   shakes when hit, floating damage numbers. All within the effect cap.
 
+**Carried over from earlier phases**
+
+- **The war priest** (the Phase 4 table above): deferred by the owner in
+  Phase 4. Heals units near it; new invariant: healing never takes a
+  unit above its max HP.
+- **Tower descriptions in the HUD** (Phase 5 review): units have a
+  one-line description, tower kinds and tar don't, and nothing on screen
+  shows which towers a lookout is speeding up.
+- **A distinct catapult shot** (OPEN-QUESTIONS, Towers): shells and
+  ballista bolts are drawn like arrows.
+
 **Later, when you ask:** Rastro (as the seed describes).
+
+### Before starting Phase 6
+
+Phase 6 is a menu, so it starts with the owner choosing. What each item
+plugs into today (read the code to confirm; `docs/STATE.md` describes
+it):
+
+- **Pause and 2× speed.** `Game.Clock` is `Running carriedMs | Paused`;
+  the game already pauses when the tab is hidden (`TabVisibilityChanged`,
+  then `ResumeGame`), so a pause button is a new `Msg` on the same path.
+  `Clock.advance` runs at most `maxTicksPerFrame` (5) ticks a frame; 2×
+  speed means more ticks per frame (or a second cap), and the clamp and
+  cap fuzz tests in `ClockTest` must keep passing. `Main.wantsAnimationFrames`
+  decides whether frames are requested; a paused game must stay out of it.
+- **Waves.** `Game.Phase` is `PlanningPhase orders | AssaultPhase battle
+  | OverPhase outcome battle`, one assault per level. Waves need a
+  between-waves phase that keeps the battle's towers (damaged or
+  destroyed), adds budget, and lets the defender add towers. The par-army
+  tests and `Support.Siege.playOut` assume one assault.
+- **Commander abilities.** The budget lives in `Game`. Hooks that exist:
+  a tower's `Standing { hp, cooldown }` (smoke could hold cooldowns),
+  `Game.walk`'s step, already halved on tar (rally), and
+  `Game.damageTowers`, which never revives a tower (volley).
+- **Scouting and fog.** The renderer draws `Game.towers` directly. What a
+  player knows is a game rule, so fog belongs in `Game` (for example a
+  "seen" set per tower) and the renderer only draws what it's told.
+- **Branching and merging lanes.** The level rules forbid shared lane
+  tiles (`LanesShareTiles`), picking finds the one lane at a tile
+  (`Level.laneAt`), and lanes are identified by their whole record
+  (OPEN-QUESTIONS, engineering items). All three change together.
+- **Level editor.** `Level.fromDefinition` and `describeProblem` already
+  validate a definition and explain what's wrong. A URL fragment needs no
+  port.
+- **Replays.** Same seed and same inputs give the same game, but orders
+  aren't recorded with the tick they were given on; a replay needs an
+  order log with ticks.
+- **A random seed per game.** `Main.init` takes no flags today; flags
+  from `main.js` need no port.
+- **Canvas, camera, interpolation.** `Render.Camera` and `Render.Picking`
+  (picking has its own tests); the view shows the latest tick only.
+- **Sound** needs a port: stop and ask the owner first (seed rule 5).
+- **The war priest.** A new `Ability` case on its kind's stats; it can
+  use `abilityCooldown`, which only the catapult uses today. Same level
+  checklist as Phases 4 and 5.
+- **Every new mesh or effect:** rerun `tools/browser/stress.sh`. **Every
+  new level:** `Level.all`, the par-army list, the balance report,
+  `campaign.js`, a test that the mechanic happens, and a comparison with
+  the mechanic switched off.
+
+Design questions to put to the owner at the start of Phase 6:
+
+- Which items, and in what order? (Pause and 2× speed are the smallest
+  and help playtesting the longer levels; waves change the game most.)
+- Should the merge of `phase5-defenders` into `main` happen first?
+- For waves: on new levels only, or replacing the single assault on
+  existing ones? Does the defender choose its new towers, or does the
+  level script them?
+- For 2× speed: a toggle, or several speeds? Available while planning?
+- Is the war priest still wanted, and with its own teaching level?
 
 ---
 
