@@ -17,7 +17,7 @@ This is a plan, not a contract. When a phase starts, its design questions
 | 1. Foundations | The same game, but levels, towers and units are data the code reads, not values it hard-codes | yes | **Done** (merged `40bef39`; review `reviews/2026-12-10-phase1-foundations.md`) |
 | 2. Levels | A short campaign of 3–4 levels with a level-select screen, using today's units and tower | yes | **Done** (merged `6278998`; review `reviews/2026-12-10-phase2-levels.md`) |
 | 3. Siege mechanics | Towers that can be damaged and destroyed, and gates that block a lane | yes | **Done** (merged `70d628e`, pushed; review `reviews/2026-12-10-phase3-siege.md`) |
-| 4. New attackers | 3–4 new units, each with a level that teaches it | yes | **Done** on `phase-4-attackers`, not merged yet (review `reviews/2026-12-10-phase4-attackers.md`) |
+| 4. New attackers | 3–4 new units, each with a level that teaches it | yes | **Done** (merged `c79087d`, pushed; review `reviews/2026-12-10-phase4-attackers.md`) |
 | 5. New defenders | 3–4 new tower and trap types, each with a level that teaches it | yes | |
 | 6. Ideas menu | Pick from the list; each item is small and stands alone | per item | |
 
@@ -157,8 +157,7 @@ Suggested order: scout (no new mechanics), shieldbearer (changes
 targeting), sapper and catapult (use Phase 3), priest (new invariant: HP
 never exceeds max).
 
-*Done 2026-12-10 on `phase-4-attackers`, reviewed, review fixes in
-`5c9dfd8`. The owner chose scout, shieldbearer,
+*Done 2026-12-10, reviewed (fixes in `5c9dfd8`), merged and pushed. The owner chose scout, shieldbearer,
 sapper, catapult, in that order; the priest waits (DECISIONS, Phase 4).
 Scout: done, with level 6, Drawing Fire. Scouts work sent after the
 footmen, not first. Shieldbearer: done, with level 7, Shield Wall, which
