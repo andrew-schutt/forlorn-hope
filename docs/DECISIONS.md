@@ -545,7 +545,11 @@ These come from running the real game, with the scripts in `tools/`.
   pit: 16.7 ms average, 19 ms worst. Every walking unit now works out
   which tile it stands on each tick (`Level.tileAt` rebuilds the lane's
   tile list), even on a level without tar, so this run does include that
-  work for 200 units; the tar mesh is one more draw call for the board.
+  work for 200 units; the tar mesh is one more draw call for the board. After the
+  lookout tower: 16.7 ms average, 19 ms worst. Its extra work runs only
+  when a tower fires (one pass over the towers to find a standing
+  lookout in reach), and its mesh is three shared blocks like every
+  tower, so no one-off run was made.
 - **A full game can be won through the UI** (`tools/browser/scenarios/victory.js`).
   Since Phase 2 the scenario plays the campaign from the start: it wins
   The Approach, follows "Next level", and wins Two Roads.
