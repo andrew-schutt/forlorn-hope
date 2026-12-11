@@ -418,6 +418,23 @@ here. All of them tighten; none removes, narrows or skips anything.
   (`tarPits`), allowed on a spawn tile (they slow, never block), never
   under a gate, one per tile. Drawn as near-black lane tiles; on a spawn
   tile the spawn's red wins.
+- **Tar Road is level 12:** one road with tar on five tiles, (5, 4) to
+  (9, 4), between four archer towers that stand beside it; footmen,
+  scouts, shieldbearers, sappers and catapults; budget 200, keep 45.
+  Sappers stand still to work and catapults shell from beyond reach, so
+  tar costs them nothing: 3 or 4 sappers then footmen, and 2 catapults
+  with 11 footmen, win 50 of 50. Walkers lose: 10 shieldbearers, 2
+  shieldbearers then 16 footmen, 10 footmen then 20 scouts, 20 footmen,
+  and the par army with the footmen first win none. With the tar taken
+  away, 10 shieldbearers win 50 and 2 shieldbearers then 16 footmen 47
+  (17 of the test's 20 seeds), so the tar is what turns them back (tests
+  check both directions; with tar that does nothing, three fail). It
+  doesn't force its lesson: 4 shieldbearers then 12 footmen win 50 with
+  the tar (the taunt soaks the arrows), and 3 then 14 win 13. Rams aren't
+  offered: 6 rams and 2 footmen won with or without tar. Layouts tried
+  first: two equal roads with tar on one (every army won, or the lesson
+  was only "pick the other road", Two Roads again), and keep 40, 50 (45
+  gave the cleanest zeros).
 - **The cauldron is drawn as a low round stone wall with a black pot and
   glowing orange oil on top,** short and dark next to the tall archer
   tower and the red-bowed ballista.
@@ -507,7 +524,7 @@ These come from running the real game, with the scripts in `tools/`.
   after Drawing Fire was added), all seven in 135 s after Shield Wall,
   all eight in 149 s after Sappers' Road, all nine in 171 s after
   Out of Reach, all ten in 185 s after Heavy Bolts, and all eleven in
-  205 s after Boiling Oil.
+  205 s after Boiling Oil, and all twelve in 222 s after Tar Road.
 - **Phase 5 step 0 was checked by eye:** The Approach while planning and
   Two Roads mid-assault draw their towers as before, now from
   `Game.towers`.
@@ -517,6 +534,9 @@ These come from running the real game, with the scripts in `tools/`.
 - **Boiling Oil was checked by eye** at the end of the campaign run: the
   four cauldrons (low walls, black pots, orange oil) sit in a square
   around where the gate stood.
+- **Tar Road was checked by eye** at the end of the campaign run: five
+  black tiles across the middle of the road, all four towers rubble from
+  the par army's sappers.
 - **Drawing Fire was checked by eye** mid-assault: the yellow scouts close
   on the red footmen as the column reaches the towers.
 - **Shield Wall was checked by eye** mid-assault: rams and a blue

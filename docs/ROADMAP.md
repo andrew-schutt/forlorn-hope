@@ -241,8 +241,9 @@ the roadmap's order, with the signal tower renamed **lookout tower**
 while planning): done. Ballista: done, with level 10, Heavy Bolts; each
 bolt takes half the target's max HP instead of the numbers below, which
 made it anti-footman. Oil cauldron: done, with level 11, Boiling Oil
-(a gate under four cauldrons; a pour hits everyone within 1.5 m). Next:
-the tar pit.*
+(a gate under four cauldrons; a pour hits everyone within 1.5 m). Tar
+pit: done, with level 12, Tar Road (tar under archers; take the towers
+down first). Next: the lookout tower.*
 
 Same shape as Phase 4: one kind per step.
 

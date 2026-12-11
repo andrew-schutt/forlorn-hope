@@ -174,6 +174,21 @@ levels =
             , ( "12 shieldbearers", List.repeat 12 ( Shieldbearer, "Gated" ) )
             ]
       }
+    , { name = "Tar Road"
+      , level = Level.tarRoad
+      , armies =
+            [ ( "4 sappers, then 10 footmen", List.repeat 4 ( Sapper, "Road" ) ++ List.repeat 10 ( Footman, "Road" ) )
+            , ( "3 sappers, then 12 footmen", List.repeat 3 ( Sapper, "Road" ) ++ List.repeat 12 ( Footman, "Road" ) )
+            , ( "2 catapults, 11 footmen", List.repeat 2 ( Catapult, "Road" ) ++ List.repeat 11 ( Footman, "Road" ) )
+            , ( "4 shields, 12 footmen", List.repeat 4 ( Shieldbearer, "Road" ) ++ List.repeat 12 ( Footman, "Road" ) )
+            , ( "3 shields, 14 footmen", List.repeat 3 ( Shieldbearer, "Road" ) ++ List.repeat 14 ( Footman, "Road" ) )
+            , ( "2 shields, 16 footmen", List.repeat 2 ( Shieldbearer, "Road" ) ++ List.repeat 16 ( Footman, "Road" ) )
+            , ( "10 shieldbearers", List.repeat 10 ( Shieldbearer, "Road" ) )
+            , ( "10 footmen, then 4 sappers", List.repeat 10 ( Footman, "Road" ) ++ List.repeat 4 ( Sapper, "Road" ) )
+            , ( "10 footmen, 20 scouts", List.repeat 10 ( Footman, "Road" ) ++ List.repeat 20 ( Scout, "Road" ) )
+            , ( "20 footmen", List.repeat 20 ( Footman, "Road" ) )
+            ]
+      }
     ]
 
 

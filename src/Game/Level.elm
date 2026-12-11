@@ -39,6 +39,7 @@ module Game.Level exposing
     , shieldWall
     , size
     , tarPits
+    , tarRoad
     , tileAt
     , towers
     , units
@@ -180,7 +181,7 @@ levels here.
 -}
 all : List Level
 all =
-    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil ]
+    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil, tarRoad ]
 
 
 {-| Level 1. One straight road and two towers, footmen only: the player
@@ -519,6 +520,39 @@ boilingOil =
             ]
         , gates = [ { tile = ( 7, 4 ), hp = 300 } ]
         , tarPits = []
+        }
+
+
+{-| Level 12, the tar pit's level. One road with five tiles of tar in the
+middle, between four archer towers that stand beside it. Units on tar walk
+at half speed, so anything that walks through spends twice as long under
+the arrows. Sappers stand still to work anyway, and catapults shell from
+beyond reach, so the answer is to bring the towers down first: 4 sappers
+then 10 footmen win. 10 shieldbearers, and 2 shieldbearers leading 16
+footmen, lose here and win once the tar is taken away. Rams aren't
+offered: they won by toughness alone. Columns led by 4 or 5
+shieldbearers still win (the taunt soaks the arrows), so the level shows a
+strong answer, not the only one.
+-}
+tarRoad : Level
+tarRoad =
+    Level
+        { name = "Tar Road"
+        , briefing = "Tar slows everyone to half speed, right under the archers. Walking through means twice the arrows: bring the towers down first."
+        , units = [ Footman, Scout, Shieldbearer, Sapper, Catapult ]
+        , size = { columns = 15, rows = 9 }
+        , lanes = [ { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , keepHp = 45
+        , budget = 200
+        , towers =
+            [ { tile = ( 5, 3 ), kind = Archer }
+            , { tile = ( 6, 5 ), kind = Archer }
+            , { tile = ( 8, 3 ), kind = Archer }
+            , { tile = ( 9, 5 ), kind = Archer }
+            ]
+        , gates = []
+        , tarPits = [ ( 5, 4 ), ( 6, 4 ), ( 7, 4 ), ( 8, 4 ), ( 9, 4 ) ]
         }
 
 

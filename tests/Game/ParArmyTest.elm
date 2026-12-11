@@ -182,6 +182,33 @@ suite =
                     )
                         |> Expect.equal ( 0, True )
             ]
+        , Test.describe "Tar Road: tar holds walkers under the arrows, so the towers must come down first"
+            [ Test.test "the tar covers the road from (5, 4) to (9, 4), between the towers, and every tower is beside the road" <|
+                \_ ->
+                    ( Level.tarPits Level.tarRoad
+                    , Level.towers Level.tarRoad
+                        |> List.filter (\site -> List.head (Level.lanes Level.tarRoad) |> Maybe.andThen (\lane -> Level.sapStop lane site.tile) |> (==) Nothing)
+                    )
+                        |> Expect.equal ( [ ( 5, 4 ), ( 6, 4 ), ( 7, 4 ), ( 8, 4 ), ( 9, 4 ) ], [] )
+            , Test.test "10 shieldbearers win on none of 20 seeds, and on at least 18 without the tar" <|
+                \_ ->
+                    ( Siege.winsOver seeds Level.tarRoad (List.repeat 10 ( Shieldbearer, "Road" ))
+                    , Siege.winsOver seeds tarRoadWithoutTar (List.repeat 10 ( Shieldbearer, "Road" )) >= 18
+                    )
+                        |> Expect.equal ( 0, True )
+            , Test.test "2 shieldbearers then 16 footmen win on none of 20 seeds, and on at least 17 without the tar" <|
+                \_ ->
+                    -- 17 of these 20 seeds without tar (47 of 50 in the
+                    -- balance report).
+                    ( Siege.winsOver seeds Level.tarRoad (List.repeat 2 ( Shieldbearer, "Road" ) ++ footmen 16)
+                    , Siege.winsOver seeds tarRoadWithoutTar (List.repeat 2 ( Shieldbearer, "Road" ) ++ footmen 16) >= 17
+                    )
+                        |> Expect.equal ( 0, True )
+            , Test.test "the par army's units with the footmen first win on none of 20 seeds" <|
+                \_ ->
+                    Siege.winsOver seeds Level.tarRoad (footmen 10 ++ sappers 4)
+                        |> Expect.equal 0
+            ]
         , Test.test "every built-in level has par armies, in campaign order" <|
             \_ ->
                 List.map .level parArmies
@@ -292,11 +319,16 @@ parArmies =
       , wins = ( "5 rams, then 5 footmen", oilRams 5 ++ oilFootmen 5 )
       , loses = ( "3 rams, then 15 footmen, the whole budget", oilRams 3 ++ oilFootmen 15 )
       }
+    , { description = "Tar Road (teaches that tar holds walkers under the arrows, so the towers must come down first)"
+      , level = Level.tarRoad
+      , wins = ( "4 sappers, then 10 footmen", sappers 4 ++ footmen 10 )
+      , loses = ( "20 footmen, the whole budget", footmen 20 )
+      }
     ]
 
 
 {-| On the one lane, "Road", of Drawing Fire, Sappers' Road, Out of
-Reach and Heavy Bolts.
+Reach, Heavy Bolts and Tar Road.
 -}
 footmen : Int -> Army
 footmen n =
@@ -360,6 +392,17 @@ boilingOilWithArchers : Level
 boilingOilWithArchers =
     Level.definition Level.boilingOil
         |> (\definition -> { definition | towers = List.map (\site -> { site | kind = Archer }) definition.towers })
+        |> Level.fromDefinition
+        |> Result.withDefault Level.approach
+
+
+{-| Tar Road with its tar pits taken away, to show the tar is what the
+level's lesson depends on.
+-}
+tarRoadWithoutTar : Level
+tarRoadWithoutTar =
+    Level.definition Level.tarRoad
+        |> (\definition -> { definition | tarPits = [] })
         |> Level.fromDefinition
         |> Result.withDefault Level.approach
 

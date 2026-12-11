@@ -220,6 +220,13 @@ entry says what was chosen for now and why.
     rams, 4 shieldbearers, 4 footmen win 50. 4 rams then 12 footmen, 3
     rams then 15 footmen, 3 rams, 5 shieldbearers, 5 footmen, 24
     footmen, 48 scouts and 12 shieldbearers win none.
+  - *Tar Road* (footmen, scouts, shieldbearers, sappers, catapults,
+    budget 200, keep 45; tar on five road tiles between four archer
+    towers beside the road): 3 or 4 sappers then footmen, 2 catapults
+    with 11 footmen, and 4 shieldbearers then 12 footmen win 50; 3
+    shieldbearers then 14 footmen win 13. 2 shieldbearers then 16
+    footmen, 10 shieldbearers, 10 footmen then 4 sappers, 10 footmen then
+    20 scouts, and 20 footmen win none.
   With towers at 8–12 damage every 0.67 s. On Two Roads, weaker towers
   let every army win and stronger towers made every army lose. Real
   balance is open.
