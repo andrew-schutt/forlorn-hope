@@ -76,10 +76,13 @@ unit selected.
   level stores the game's random state in `ChoosingLevel`. So every game
   rolls differently but is still deterministic from seed 2026.
 
-- `Clock` (in `Game.Clock`) is `Running Float | Paused`. `Running` carries the
-  milliseconds left over from the last frame, which are not yet a whole tick.
-  `Paused` carries nothing, so a pause can't keep stale time around. In TS
-  terms: `{ kind: "running", carriedMs: number } | { kind: "paused" }`.
+- `Clock` (in `Game.Clock`) is a `Speed` (`Normal | Double`) plus either
+  `Running Float` or `Paused PauseReason` (`TabHidden | PlayerPaused`).
+  `Running` carries the milliseconds left over from the last frame, which
+  are not yet a whole tick. `Paused` carries only why, so a pause can't keep
+  stale time around. In TS terms: `{ speed: "normal" | "double", run: {
+  kind: "running", carriedMs: number } | { kind: "paused", reason:
+  "tabHidden" | "playerPaused" } }`.
 - `UnitKind` (in `Game.Unit`) is `Footman | Ram | Scout | Shieldbearer |
   Sapper | Catapult`, like `"footman" | "ram" | "scout" | "shieldbearer" |
   "sapper" | "catapult"`. Its numbers come from `Unit.stats` (cost,
@@ -167,12 +170,14 @@ lanes, units and keep HP from there, and the renderer draws it:
 | `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)", or "Ram (cost 30, 2 left)" on a level that limits rams) is clicked. Only the units the level offers get a button | sets the session's `selectedUnit`; the HUD shows that unit's description |
 | `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane`. It pays and orders the unit if the level offers it, it's affordable, it's under the level's limit, the lane is one of the level's, and the game isn't over. The buttons are disabled when `Game.canDeploy` is false |
 | `StartAssault` | "Start assault" is clicked (only shown while planning) | `Game.startAssault` |
-| `ResumeGame` | "Resume" is clicked (only shown while paused) | `Clock.resume`: running again, with nothing carried over |
-| `RestartGame` | "Restart" is clicked (always shown) | `Game.restart`: a fresh game on the same level, seeded from the old game's seed. The clock starts fresh (running, nothing carried over), so a pause never outlives the assault it interrupted. Selection, hovered tile and readout are kept |
+| `PauseGame` | "Pause" is clicked (shown during the assault when not paused) | `Clock.pause PlayerPaused`, **only during the assault**; otherwise nothing. The status line reads "Paused." |
+| `ResumeGame` | "Resume" is clicked (only shown while paused, for either reason) | `Clock.resume`: running again, with nothing carried over |
+| `ChangeSpeed speed` | "Speed up (2×)" or "Slow down (1×)" is clicked (shown during the assault, paused or not) | `Clock.setSpeed`, **only during the assault**; otherwise nothing. A paused clock stays paused. At 2× the status line reads "Assault in progress (2× speed)." |
+| `RestartGame` | "Restart" is clicked (always shown) | `Game.restart`: a fresh game on the same level, seeded from the old game's seed. `Clock.restart`: running, nothing carried over, so a pause never outlives the assault it interrupted; the speed is kept, since it is the player's choice. Choosing a level from the list starts at normal speed. Selection, hovered tile and readout are kept |
 | `ToggleFrameTimeReadout` | the F key is pressed, or the "Show/Hide frame time (F)" button is clicked | `FrameReadout.toggle` while playing. On the list of levels it does nothing, because there is no readout to show there |
 | `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`) | sets `hoveredTile` |
-| `FrameElapsed ms` | every browser animation frame, while subscribed (see below) | `Clock.advance` decides how many fixed ticks to run (0–5), and `Game.steps n` runs them. The raw delta is also recorded in the readout (if shown) |
-| `TabVisibilityChanged v` | the tab is hidden or shown | `Hidden` pauses the clock **only during the assault** of a level being played. While planning or after the end, nothing moves, so it does nothing. `Visible` never does anything: the player resumes with the button |
+| `FrameElapsed ms` | every browser animation frame, while subscribed (see below) | `Clock.advance` decides how many fixed ticks to run (0–5, or 0–10 at 2× speed), and `Game.steps n` runs them. The raw delta is also recorded in the readout (if shown) |
+| `TabVisibilityChanged v` | the tab is hidden or shown | `Hidden` pauses the clock (`TabHidden`) **only during the assault**; if the player had already paused, the pause stays the player's of a level being played. While planning or after the end, nothing moves, so it does nothing. `Visible` never does anything: the player resumes with the button |
 
 On the list of levels, every message except `ChooseLevel` changes nothing:
 there is no game to deploy to, start, restart, resume, tick or pause, and
@@ -533,4 +538,7 @@ ticks run per frame. Time beyond that is dropped, so the leftover is always
 less than one tick. A background tab that comes back after 10 seconds
 therefore runs 5 ticks, not 600. In practice the 5-tick cap (about 83 ms of
 game time) is what limits a long frame; the 250 ms clamp is a second guard.
-`Clock.accumulate` is the pure arithmetic, exposed so it can be fuzz-tested.
+At 2× speed the clamped delta is doubled before it is turned into ticks, and
+the cap is 10 ticks per frame (`ticksPerFrameCap`), so a 60 fps frame runs
+two ticks. `Clock.accumulate speed carried delta` is the pure arithmetic,
+exposed so it can be fuzz-tested at both speeds.

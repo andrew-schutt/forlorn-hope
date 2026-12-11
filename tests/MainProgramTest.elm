@@ -244,6 +244,41 @@ hudFlows =
                         , ProgramTest.clickButton "Resume"
                             >> ProgramTest.expectViewHasNot [ Selector.text "Paused (the tab was hidden)." ]
                         ]
+        , Test.test "while planning there is no Pause button and no speed control" <|
+            \_ ->
+                start
+                    |> Expect.all
+                        [ ProgramTest.expectViewHasNot [ Selector.tag "button", Selector.containing [ Selector.text "Pause" ] ]
+                        , ProgramTest.expectViewHasNot [ Selector.tag "button", Selector.containing [ Selector.text "Speed up (2×)" ] ]
+                        ]
+        , Test.test "during the assault, Pause pauses it and offers Resume, which unpauses it" <|
+            \_ ->
+                startWith assaultUnderWay
+                    |> ProgramTest.clickButton "Pause"
+                    |> Expect.all
+                        [ ProgramTest.expectViewHas [ Selector.text "Paused." ]
+                        , ProgramTest.expectViewHasNot [ Selector.tag "button", Selector.containing [ Selector.text "Pause" ] ]
+                        , ProgramTest.clickButton "Resume"
+                            >> Expect.all
+                                [ ProgramTest.expectViewHas [ Selector.text "Assault in progress." ]
+                                , ProgramTest.expectViewHas [ Selector.tag "button", Selector.containing [ Selector.text "Pause" ] ]
+                                ]
+                        ]
+        , Test.test "during the assault, Speed up (2×) runs at double speed, says so, and offers Slow down (1×)" <|
+            \_ ->
+                startWith assaultUnderWay
+                    |> ProgramTest.clickButton "Speed up (2×)"
+                    |> Expect.all
+                        [ ProgramTest.expectViewHas [ Selector.text "Assault in progress (2× speed)." ]
+                        , ProgramTest.clickButton "Slow down (1×)"
+                            >> ProgramTest.expectViewHas [ Selector.text "Assault in progress." ]
+                        ]
+        , Test.test "the speed control is still there while paused" <|
+            \_ ->
+                startWith assaultUnderWay
+                    |> ProgramTest.clickButton "Pause"
+                    |> ProgramTest.clickButton "Speed up (2×)"
+                    |> ProgramTest.expectViewHas [ Selector.text "Paused." ]
         ]
 
 
@@ -295,6 +330,16 @@ change to that model.
 startWith : (Main.Model -> Main.Model) -> Program
 startWith prepare =
     onCampaign [ uncapped ] (Main.update (ChooseLevel uncapped) >> Tuple.first >> prepare)
+
+
+{-| A unit sent down every lane and the assault started, so something is
+moving (an assault with nothing ordered is stalled at once).
+-}
+assaultUnderWay : Main.Model -> Main.Model
+assaultUnderWay model =
+    List.foldl (\msg current -> Main.update msg current |> Tuple.first)
+        model
+        (List.map DeployToLane (Level.lanes uncapped) ++ [ StartAssault ])
 
 
 {-| Today's level with no unit limits. Falls back to the level itself if

@@ -93,7 +93,10 @@ Options: `--levels "Two Roads,Tar Road"` (default: every level),
 `--armies FILE` (default `par-armies.json`), `--jobs N` (levels at once,
 default 4), `--timeout S` (seconds of play per level, default 150),
 `--out FILE` (default `levels-results.json`), `--shots DIR` (a screenshot
-per level). `PORT` sets the first DevTools port (default 9400).
+per level), `--speed 2` (click "Speed up (2×)" once the assault starts;
+default 1). The simulation runs the same fixed ticks at either speed, so
+2× changes only how long a level takes, not its outcome. `PORT` sets the
+first DevTools port (default 9400).
 
 Before playing every level, it reads the game's level list and stops if a
 level has no army in the file, or the file names a level the game doesn't
@@ -107,7 +110,8 @@ is deterministic, so a slower machine changes only this), `frameTime`
 the game refused: a unit the level doesn't offer, a lane it doesn't have,
 or a deploy that didn't change the budget because the unit was too dear
 or at its limit), `hud` (the HUD's lines at the end), `renderer`, and
-`screenshot` if `--shots` was given.
+`screenshot` if `--shots` was given, and `speedUp` (whether the 2× button
+was found and clicked) if `--speed 2` was given.
 
 ### Par armies: `par-armies.json`
 

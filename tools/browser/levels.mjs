@@ -10,6 +10,9 @@
 //   --timeout S      give up on a level after S seconds of play (default 150)
 //   --out FILE       results JSON (default levels-results.json)
 //   --shots DIR      save a screenshot per level into DIR (default: none)
+//   --speed 1|2      play the assault at 1x or 2x speed (default 1); the
+//                    simulation runs the same ticks either way, so only
+//                    secondsPlayed changes
 //
 // Each level runs in its own headless Chrome. The page is opened at
 // ?level=<name>, which the dev server's build starts at once, locked or not
@@ -35,7 +38,7 @@ const option = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 && i + 1 < args.length ? args[i + 1] : fallback;
 };
-const known = new Set(["levels", "armies", "jobs", "timeout", "out", "shots"]);
+const known = new Set(["levels", "armies", "jobs", "timeout", "out", "shots", "speed"]);
 for (let i = 0; i < args.length; i += 2) {
   if (!args[i].startsWith("--") || !known.has(args[i].slice(2)) || i + 1 >= args.length) {
     console.error(`unknown or incomplete option: ${args[i]} (see the top of tools/browser/levels.mjs)`);
@@ -48,6 +51,11 @@ const jobs = Math.max(1, Number(option("jobs", "4")));
 const timeoutMs = Number(option("timeout", "150")) * 1000;
 const outPath = option("out", "levels-results.json");
 const shotsDir = option("shots", null);
+const speed = option("speed", "1");
+if (speed !== "1" && speed !== "2") {
+  console.error(`--speed must be 1 or 2, not ${speed}`);
+  process.exit(2);
+}
 const baseUrl = process.env.URL || "http://localhost:5173/";
 const firstPort = Number(process.env.PORT || "9400");
 const onlyLevels = option("levels", null)?.split(",").map((n) => n.trim());
@@ -140,6 +148,14 @@ async function playLevel(army, port) {
       b.find((x) => x.textContent.trim() === "Start assault")?.click();
       return true;
     })()`);
+    if (speed === "2") {
+      // The speed button appears once the assault has started.
+      result.speedUp = await browser.evaluate(`new Promise((done) => requestAnimationFrame(() => {
+        const up = [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === "Speed up (2×)");
+        up?.click();
+        done(Boolean(up));
+      }))`);
+    }
 
     const assaultStarted = Date.now();
     let outcome = null;

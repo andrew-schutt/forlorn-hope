@@ -1,35 +1,63 @@
 module Game.Clock exposing
     ( Clock
+    , PauseReason(..)
+    , Speed(..)
     , accumulate
     , advance
     , isPaused
     , maxTicksPerFrame
     , pause
+    , pausedBecause
+    , restart
     , resume
+    , setSpeed
+    , speed
     , start
     , tickMs
+    , ticksPerFrameCap
     )
 
 {-| Turns browser frame times into a whole number of fixed simulation ticks.
 
 The simulation always advances in steps of exactly `tickMs`, so it behaves the
-same at any frame rate. Leftover time is carried to the next frame.
+same at any frame rate. Leftover time is carried to the next frame. At double
+speed each frame counts for twice its time, so twice as many ticks run.
 
 Safety: browsers pause animation frames in background tabs, and the first
 frame back can report many seconds. Each frame's delta is clamped to
-`maxFrameDeltaMs`, at most `maxTicksPerFrame` ticks run per frame, and any
+`maxFrameDeltaMs`, at most `ticksPerFrameCap` ticks run per frame
+(`maxTicksPerFrame` at normal speed, twice that at double speed), and any
 excess time is dropped instead of caught up.
 
 -}
 
 
-{-| Either running (with the time carried over from the last frame, in
-milliseconds) or paused. A paused clock has no carried-over time, so a stale
-accumulator can't survive a pause.
+{-| A speed, and either running (with the time carried over from the last
+frame, in milliseconds) or paused for a reason. A paused clock has no
+carried-over time, so a stale accumulator can't survive a pause.
 -}
 type Clock
+    = Clock Speed Run
+
+
+type Run
     = Running Float
-    | Paused
+    | Paused PauseReason
+
+
+{-| How fast the game runs: one tick per `tickMs` of real time, or two.
+-}
+type Speed
+    = Normal
+    | Double
+
+
+{-| Why a clock is paused: the browser tab was hidden, or the player pressed
+Pause.
+-}
+type PauseReason
+    = TabHidden
+    | PlayerPaused
 
 
 {-| One simulation tick: 1/60 of a second, in milliseconds.
@@ -44,67 +72,126 @@ maxFrameDeltaMs =
     250
 
 
+{-| The most ticks one frame runs at normal speed.
+-}
 maxTicksPerFrame : Int
 maxTicksPerFrame =
     5
 
 
+{-| The most ticks one frame runs at this speed.
+-}
+ticksPerFrameCap : Speed -> Int
+ticksPerFrameCap clockSpeed =
+    factor clockSpeed * maxTicksPerFrame
+
+
+factor : Speed -> Int
+factor clockSpeed =
+    case clockSpeed of
+        Normal ->
+            1
+
+        Double ->
+            2
+
+
+{-| Running, at normal speed.
+-}
 start : Clock
 start =
-    Running 0
+    Clock Normal (Running 0)
 
 
-pause : Clock -> Clock
-pause _ =
-    Paused
+{-| A clock for a new game on the same level: running, with no pause carried
+over, at the speed the player chose.
+-}
+restart : Clock -> Clock
+restart (Clock clockSpeed _) =
+    Clock clockSpeed (Running 0)
+
+
+{-| Pause the clock. Pausing an already paused clock keeps the first reason.
+-}
+pause : PauseReason -> Clock -> Clock
+pause reason (Clock clockSpeed run) =
+    case run of
+        Paused _ ->
+            Clock clockSpeed run
+
+        Running _ ->
+            Clock clockSpeed (Paused reason)
 
 
 resume : Clock -> Clock
-resume clock =
-    case clock of
-        Paused ->
-            Running 0
+resume (Clock clockSpeed run) =
+    case run of
+        Paused _ ->
+            Clock clockSpeed (Running 0)
 
         Running _ ->
-            clock
+            Clock clockSpeed run
 
 
 isPaused : Clock -> Bool
 isPaused clock =
-    clock == Paused
+    pausedBecause clock /= Nothing
+
+
+pausedBecause : Clock -> Maybe PauseReason
+pausedBecause (Clock _ run) =
+    case run of
+        Paused reason ->
+            Just reason
+
+        Running _ ->
+            Nothing
+
+
+speed : Clock -> Speed
+speed (Clock clockSpeed _) =
+    clockSpeed
+
+
+{-| Change speed. A paused clock stays paused.
+-}
+setSpeed : Speed -> Clock -> Clock
+setSpeed clockSpeed (Clock _ run) =
+    Clock clockSpeed run
 
 
 {-| Feed one frame's delta (milliseconds) to the clock. Returns how many ticks
 to run now, and the updated clock.
 -}
 advance : Float -> Clock -> ( Int, Clock )
-advance deltaMs clock =
-    case clock of
-        Paused ->
-            ( 0, Paused )
+advance deltaMs (Clock clockSpeed run) =
+    case run of
+        Paused _ ->
+            ( 0, Clock clockSpeed run )
 
         Running carried ->
             let
                 result : { ticks : Int, accumulator : Float }
                 result =
-                    accumulate carried deltaMs
+                    accumulate clockSpeed carried deltaMs
             in
-            ( result.ticks, Running result.accumulator )
+            ( result.ticks, Clock clockSpeed (Running result.accumulator) )
 
 
-{-| The pure accumulator step: carried-over time and a frame delta in, ticks to
-run and new carried-over time out.
+{-| The pure accumulator step: a speed, carried-over time and a frame delta
+in, ticks to run and new carried-over time out. The frame's delta is clamped
+first, then scaled by the speed.
 
 Guarantees, for any inputs (including NaN and infinities):
-`0 <= ticks <= maxTicksPerFrame` and `0 <= accumulator < tickMs`.
+`0 <= ticks <= ticksPerFrameCap speed` and `0 <= accumulator < tickMs`.
 
 -}
-accumulate : Float -> Float -> { ticks : Int, accumulator : Float }
-accumulate carried deltaMs =
+accumulate : Speed -> Float -> Float -> { ticks : Int, accumulator : Float }
+accumulate clockSpeed carried deltaMs =
     let
         total : Float
         total =
-            sanitize tickMs carried + sanitize maxFrameDeltaMs deltaMs
+            sanitize tickMs carried + toFloat (factor clockSpeed) * sanitize maxFrameDeltaMs deltaMs
 
         wholeTicks : Int
         wholeTicks =
@@ -114,7 +201,7 @@ accumulate carried deltaMs =
         leftover =
             total - toFloat wholeTicks * tickMs
     in
-    { ticks = min maxTicksPerFrame wholeTicks
+    { ticks = min (ticksPerFrameCap clockSpeed) wholeTicks
     , accumulator =
         -- Guard against floating-point rounding putting the leftover a hair
         -- outside [0, tickMs).

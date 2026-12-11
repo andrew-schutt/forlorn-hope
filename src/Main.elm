@@ -72,7 +72,9 @@ type Msg
     | SelectUnitType UnitKind
     | DeployToLane Lane
     | StartAssault
+    | PauseGame
     | ResumeGame
+    | ChangeSpeed Clock.Speed
     | RestartGame
     | ToggleFrameTimeReadout
     | PointAtTile (Maybe Tile)
@@ -211,13 +213,29 @@ updateSession msg session =
         StartAssault ->
             changeGame Game.startAssault session
 
+        PauseGame ->
+            -- Only the assault has anything moving to pause.
+            if Game.status (gameOf session) == Assault then
+                { session | clock = Clock.pause Clock.PlayerPaused session.clock }
+
+            else
+                session
+
         ResumeGame ->
             { session | clock = Clock.resume session.clock }
 
+        ChangeSpeed speed ->
+            -- The speed control is shown only during the assault.
+            if Game.status (gameOf session) == Assault then
+                { session | clock = Clock.setSpeed speed session.clock }
+
+            else
+                session
+
         RestartGame ->
-            -- A fresh clock too: a pause belongs to the assault it
-            -- interrupted, not to the new game.
-            changeGame Game.restart { session | clock = Clock.start }
+            -- A pause belongs to the assault it interrupted, not to the new
+            -- game; the chosen speed is the player's, so it stays.
+            changeGame Game.restart { session | clock = Clock.restart session.clock }
 
         PointAtTile tile ->
             { session | hoveredTile = tile }
@@ -225,7 +243,7 @@ updateSession msg session =
         TabVisibilityChanged Hidden ->
             case Game.status (gameOf session) of
                 Assault ->
-                    { session | clock = Clock.pause session.clock }
+                    { session | clock = Clock.pause Clock.TabHidden session.clock }
 
                 _ ->
                     -- Nothing is moving while planning or after the end, so
@@ -457,6 +475,19 @@ viewHud model session =
             , if Clock.isPaused session.clock then
                 Html.button [ Html.Attributes.class "primary", Html.Events.onClick ResumeGame ] [ Html.text "Resume" ]
 
+              else if Game.status game == Assault then
+                Html.button [ Html.Events.onClick PauseGame ] [ Html.text "Pause" ]
+
+              else
+                Html.text ""
+            , if Game.status game == Assault then
+                case Clock.speed session.clock of
+                    Clock.Normal ->
+                        Html.button [ Html.Events.onClick (ChangeSpeed Clock.Double) ] [ Html.text "Speed up (2×)" ]
+
+                    Clock.Double ->
+                        Html.button [ Html.Events.onClick (ChangeSpeed Clock.Normal) ] [ Html.text "Slow down (1×)" ]
+
               else
                 Html.text ""
             , Html.button [ Html.Events.onClick RestartGame ] [ Html.text "Restart" ]
@@ -483,26 +514,40 @@ viewHud model session =
 
 statusText : Clock -> Game -> String
 statusText clock game =
-    if Clock.isPaused clock then
-        "Paused (the tab was hidden)."
+    case Clock.pausedBecause clock of
+        Just Clock.TabHidden ->
+            "Paused (the tab was hidden)."
 
-    else
-        case Game.status game of
-            Planning ->
-                "Planning: pick a unit, send it to a lane (button or click the lane), then start the assault."
+        Just Clock.PlayerPaused ->
+            "Paused."
 
-            Assault ->
-                if Game.isStalled game then
-                    "Your units are spent and the keep still stands. Send more, or restart."
+        Nothing ->
+            runningStatusText clock game
 
-                else
-                    "Assault in progress."
 
-            Over Victory ->
-                "Victory! The keep has fallen."
+runningStatusText : Clock -> Game -> String
+runningStatusText clock game =
+    case Game.status game of
+        Planning ->
+            "Planning: pick a unit, send it to a lane (button or click the lane), then start the assault."
 
-            Over Defeat ->
-                "Defeat: the assault is spent and the keep still stands."
+        Assault ->
+            if Game.isStalled game then
+                "Your units are spent and the keep still stands. Send more, or restart."
+
+            else
+                case Clock.speed clock of
+                    Clock.Normal ->
+                        "Assault in progress."
+
+                    Clock.Double ->
+                        "Assault in progress (2× speed)."
+
+        Over Victory ->
+            "Victory! The keep has fallen."
+
+        Over Defeat ->
+            "Defeat: the assault is spent and the keep still stands."
 
 
 {-| Each standing gate's HP, if the level has gates at all.

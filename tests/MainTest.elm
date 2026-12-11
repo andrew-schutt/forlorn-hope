@@ -161,6 +161,7 @@ suite =
                 in
                 ( sessionOf restartedAndStarted |> Maybe.map (.clock >> Clock.isPaused), gameOf afterFrame == gameOf restartedAndStarted )
                     |> Expect.equal ( Just False, False )
+        , pauseAndSpeed
         , Test.test "while the tab is hidden, frames don't advance the game" <|
             \_ ->
                 let
@@ -172,6 +173,108 @@ suite =
                 in
                 expectSameGame afterFrame assaultUnderWay
         ]
+
+
+pauseAndSpeed : Test
+pauseAndSpeed =
+    Test.describe "the player's pause and 2x speed"
+        [ Test.test "PauseGame during the assault pauses it: no frames are asked for, and a frame advances nothing" <|
+            \_ ->
+                let
+                    ( paused, _ ) =
+                        Main.update PauseGame assaultUnderWay
+
+                    ( afterFrame, _ ) =
+                        Main.update (FrameElapsed 100) paused
+                in
+                Expect.all
+                    [ \_ -> Main.wantsAnimationFrames paused |> Expect.equal False
+                    , \_ -> sessionOf paused |> Maybe.andThen (.clock >> Clock.pausedBecause) |> Expect.equal (Just Clock.PlayerPaused)
+                    , \_ -> expectSameGame afterFrame assaultUnderWay
+                    ]
+                    ()
+        , Test.test "ResumeGame after PauseGame runs the assault again" <|
+            \_ ->
+                assaultUnderWay
+                    |> updates [ PauseGame, ResumeGame ]
+                    |> Main.wantsAnimationFrames
+                    |> Expect.equal True
+        , Test.test "PauseGame while planning does nothing: nothing is moving" <|
+            \_ ->
+                updates [ PauseGame ] initial
+                    |> Expect.equal initial
+        , Test.test "PauseGame after the game is over does nothing" <|
+            \_ ->
+                let
+                    over : Main.Model
+                    over =
+                        withGame (\_ -> defeated) assaultUnderWay
+                in
+                updates [ PauseGame ] over
+                    |> Expect.equal over
+        , Test.test "at 2x speed, a 10-second frame runs twice the normal cap of ticks" <|
+            \_ ->
+                let
+                    fast : Main.Model
+                    fast =
+                        updates [ ChangeSpeed Clock.Double ] assaultUnderWay
+
+                    ( afterFrame, _ ) =
+                        Main.update (FrameElapsed 10000) fast
+
+                    ( afterDoubleCap, _ ) =
+                        stepsDirectly (2 * Clock.maxTicksPerFrame) fast
+                in
+                expectSameGame afterFrame afterDoubleCap
+        , Test.test "ChangeSpeed Normal after Double goes back to normal speed" <|
+            \_ ->
+                assaultUnderWay
+                    |> updates [ ChangeSpeed Clock.Double, ChangeSpeed Clock.Normal ]
+                    |> sessionOf
+                    |> Maybe.map (.clock >> Clock.speed)
+                    |> Expect.equal (Just Clock.Normal)
+        , Test.test "ChangeSpeed while planning does nothing: the speed control belongs to the assault" <|
+            \_ ->
+                updates [ ChangeSpeed Clock.Double ] initial
+                    |> Expect.equal initial
+        , Test.test "Restart keeps the chosen speed for the next assault" <|
+            \_ ->
+                assaultUnderWay
+                    |> updates [ ChangeSpeed Clock.Double, RestartGame ]
+                    |> sessionOf
+                    |> Maybe.map (.clock >> Clock.speed)
+                    |> Expect.equal (Just Clock.Double)
+        , Test.test "a level chosen from the list starts at normal speed" <|
+            \_ ->
+                assaultUnderWay
+                    |> updates [ ChangeSpeed Clock.Double, ReturnToLevelSelect, ChooseLevel Level.level ]
+                    |> sessionOf
+                    |> Maybe.map (.clock >> Clock.speed)
+                    |> Expect.equal (Just Clock.Normal)
+        , Test.test "hiding the tab while paused by the player keeps the player's pause" <|
+            \_ ->
+                assaultUnderWay
+                    |> updates [ PauseGame, TabVisibilityChanged Hidden ]
+                    |> sessionOf
+                    |> Maybe.andThen (.clock >> Clock.pausedBecause)
+                    |> Expect.equal (Just Clock.PlayerPaused)
+        ]
+
+
+{-| No money left and nothing on the field: one tick in, a defeat.
+-}
+defeated : Game.Game
+defeated =
+    Game.assaultUnderWay
+        { level = Level.level
+        , seed = Random.initialSeed 1
+        , budget = 0
+        , keepHp = Level.keepHp Level.level
+        , units = []
+        , waiting = []
+        , shots = []
+        }
+        |> Game.steps 1
 
 
 {-| The default level offering only rams, without its ram limit (this

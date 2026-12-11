@@ -562,6 +562,31 @@ here. All of them tighten; none removes, narrows or skips anything.
 - **The DevTools code is shared** (`tools/browser/cdp.mjs`) by `drive.mjs`
   and `levels.mjs`. `hover.mjs` still has its own copy.
 
+## Phase 6: ideas menu
+
+- **The owner's answers to the Phase 6 design questions (2026-12-11).**
+  Four items from the menu, smallest first: pause and 2x speed, tower
+  descriptions in the HUD, the war priest, then waves. 2x speed is one
+  1x/2x toggle shown only during the assault. The war priest gets its
+  own teaching level. Waves go on one new level with two waves; each
+  level scripts the towers that arrive between waves (no defender AI),
+  and existing levels keep their single assault. Between waves, units
+  still alive keep fighting, unspent budget carries over and the level
+  adds more, and unit limits count the whole game. The ram limits and
+  the level runner (merged after Phase 5 without a review) are covered
+  by the Phase 6 end-of-phase review instead of a review of their own.
+
+- **Pause and 2x speed.** The clock carries a speed (normal or double) and,
+  when paused, why (the tab was hidden, or the player pressed Pause), so
+  the status line can say which. At 2x each frame's clamped delta counts
+  double and the per-frame cap doubles to 10 ticks, so the simulation
+  still runs in the same fixed ticks and plays out exactly as at 1x. Pause
+  and the speed button are shown and obeyed only during the assault;
+  the speed button stays while paused. Restart keeps the chosen speed (a
+  player replaying a long level wants it to stick); choosing a level
+  from the list starts at 1x. If the tab is hidden while the player has
+  paused, the pause stays the player's.
+
 ## Simulation numbers
 
 - **Seed 2026.** Fixed, so the same play gives the same game. Restart
@@ -656,6 +681,12 @@ These come from running the real game, with the scripts in `tools/`.
   thirteen in 235 s after The Lookout, and again in 238 s after the ram
   limits (with the new par armies; the HUD reads "Ram (cost 30, 0 left)"
   once the cap is used up).
+- **Pause and 2x speed were checked in the real game** (2026-12-11, GPU):
+  on The Approach, "Speed up (2×)" then "Pause" mid-assault showed
+  "Paused.", Resume and "Slow down (1×)", with the footmen frozen on the
+  road. `levels.mjs --speed 2` clicked the 2x button on all thirteen
+  levels and won all thirteen in 37 s (68 s at 1x), with the same
+  outcomes as at 1x.
 - **Phase 5 step 0 was checked by eye:** The Approach while planning and
   Two Roads mid-assault draw their towers as before, now from
   `Game.towers`.
