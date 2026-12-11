@@ -1197,15 +1197,19 @@ withBudget amount (Level given) =
     Level { given | budget = max 0 amount }
 
 
-{-| The same level with only the towers that pass the test. Removing towers
-can't make a level invalid.
+{-| The same level with only the towers that pass the test, in every
+wave. Removing towers can't make a level invalid.
 
 @test-helper: only tests use this so far.
 
 -}
 keepTowers : (TowerSite -> Bool) -> Level -> Level
 keepTowers keepIt (Level given) =
-    Level { given | towers = List.filter keepIt given.towers }
+    Level
+        { given
+            | towers = List.filter keepIt given.towers
+            , waves = List.map (\later -> { later | towers = List.filter keepIt later.towers }) given.waves
+        }
 
 
 

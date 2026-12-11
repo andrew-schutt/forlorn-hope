@@ -285,6 +285,11 @@ checkingDefinitions =
                         , "The level limits Ram more than once."
                         , "Wave 2's budget can't be negative."
                         ]
+        , Test.test "keepTowers filters every wave's towers, not just the first wave's" <|
+            \_ ->
+                Level.keepTowers (always False) Level.reinforcements
+                    |> (\level -> ( Level.towers level, List.concatMap .towers (Level.waves level), List.map .budget (Level.waves level) ))
+                    |> Expect.equal ( [], [], [ 120 ] )
         , Test.fuzz2 Fuzz.int (Fuzz.listOfLength 6 Fuzz.bool) "withBudget and keepTowers always give a valid level" <|
             \amount keeps ->
                 let

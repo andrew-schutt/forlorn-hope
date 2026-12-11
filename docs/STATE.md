@@ -158,9 +158,11 @@ lanes, units and keep HP from there, and the renderer draws it:
   site whose tower the game says is `Destroyed` is drawn as rubble, a
   damaged tower is drawn shorter (`Render.Structures.towerHealth`), and
   each standing gate is drawn lower as it loses HP (a fallen gate isn't
-  drawn). The towers drawn are exactly `Game.towers`, which while
-  planning is the level's towers, all standing at full HP; `Game.gates`
-  likewise gives the level's gates at full HP. They use
+  drawn). The towers drawn are exactly `Game.towers`: before the first
+  assault, the level's towers, all standing at full HP; during a break
+  between waves, the battle's (damaged, rubble, and the next wave's new
+  towers); then the battle's. `Game.gates` likewise gives the level's
+  gates at full HP before the first assault, and the standing ones after. They use
   elm-3d-scene's shared primitives, which cost nothing to build, though
   each block is still its own draw call (about 25 for The Gatehouse).
 
@@ -172,7 +174,7 @@ lanes, units and keep HP from there, and the renderer draws it:
 | `ReturnToLevelSelect` | "Back to levels" is clicked (always shown while playing) | Leaves the level, even mid-assault, with no confirmation, like Restart: `ChoosingLevel` with the game's random state. The session (clock, pause, hover, selection) is dropped with it |
 | `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)", or "Ram (cost 30, 2 left)" on a level that limits rams) is clicked. Only the units the level offers get a button | sets the session's `selectedUnit`; the HUD shows that unit's description |
 | `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane`. It pays and orders the unit if the level offers it, it's affordable, it's under the level's limit, the lane is one of the level's, and the game isn't over. The buttons are disabled when `Game.canDeploy` is false |
-| `StartAssault` | "Start assault" (or "Start wave 2" in a break between waves) is clicked (only shown while planning) | `Game.startAssault` |
+| `StartAssault` | "Start assault" is clicked (shown while planning), or "Start wave N" (shown between waves) | `Game.startAssault` |
 | `PauseGame` | "Pause" is clicked (shown during the assault when not paused) | `Clock.pause PlayerPaused`, **only during the assault**; otherwise nothing. The status line reads "Paused." |
 | `ResumeGame` | "Resume" is clicked (only shown while paused, for either reason) | `Clock.resume`: running again, with nothing carried over |
 | `ChangeSpeed speed` | "Speed up (2×)" or "Slow down (1×)" is clicked (shown during the assault, paused or not) | `Clock.setSpeed`, **only during the assault**; otherwise nothing. A paused clock stays paused. At 2× the status line reads "Assault in progress (2× speed)." |
@@ -180,7 +182,7 @@ lanes, units and keep HP from there, and the renderer draws it:
 | `ToggleFrameTimeReadout` | the F key is pressed, or the "Show/Hide frame time (F)" button is clicked | `FrameReadout.toggle` while playing. On the list of levels it does nothing, because there is no readout to show there |
 | `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`) | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP and description ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line keeps its space when empty so the board doesn't move |
 | `FrameElapsed ms` | every browser animation frame, while subscribed (see below) | `Clock.advance` decides how many fixed ticks to run (0–5, or 0–10 at 2× speed), and `Game.steps n` runs them. The raw delta is also recorded in the readout (if shown) |
-| `TabVisibilityChanged v` | the tab is hidden or shown | `Hidden` pauses the clock (`TabHidden`) **only during the assault**; if the player had already paused, the pause stays the player's of a level being played. While planning or after the end, nothing moves, so it does nothing. `Visible` never does anything: the player resumes with the button |
+| `TabVisibilityChanged v` | the tab is hidden or shown | `Hidden` pauses the clock (`TabHidden`) **only during the assault**; if the player had already paused, the pause stays the player's. While planning, between waves or after the end, nothing moves, so it does nothing. `Visible` never does anything: the player resumes with the button |
 
 On the list of levels, every message except `ChooseLevel` changes nothing:
 there is no game to deploy to, start, restart, resume, tick or pause, and
@@ -218,7 +220,7 @@ auto-repeat from a held key, produce nothing.
 Animation frames are subscribed to only when `Main.wantsAnimationFrames` is
 true: a level is being played, its clock is not paused, and either its
 assault is running and not stalled (`Game.isStalled`), or the readout is
-shown. So on the list of levels, while planning, while stalled, after the
+shown. So on the list of levels, while planning, between waves, while stalled, after the
 game ends, or while paused, the app does no per-frame work and doesn't
 redraw the 3D scene every frame.
 
@@ -245,14 +247,16 @@ type Game
         , seed : Random.Seed   -- the simulation's own random state
         , phase : Phase
         , bought : List UnitKind -- every unit bought this game, dead or alive, every wave
-        , wave : Int           -- the wave being planned or fought, from 1
         }
 
 type Phase                     -- internal, not exported
-    = PlanningPhase (List Order)
-    | AssaultPhase Battle
-    | RegroupPhase (List Order) Battle
-    | OverPhase Outcome Battle
+    = PlanningPhase (List Order)                 -- wave 1, before the first assault
+    | AssaultPhase Int Battle                    -- the wave number, from 1
+    | RegroupPhase Int (List Order) Defences     -- the break before wave N (2 or later)
+    | OverPhase Outcome Int Battle               -- the wave it ended in
+
+type alias Defences =          -- what carries over between waves
+    { towers : List Tower, gates : List Gate, keepHp : Int, nextUnitId : Int }
 ```
 
 - `level` is fixed for the whole game. Tests can run the same rules on a
@@ -263,27 +267,31 @@ type Phase                     -- internal, not exported
   same seed and the same inputs always give the same game.
 - `budget` is how much the player can still spend. Each deploy pays the
   unit's cost up front. The starting budget comes from the level
-  (`Level.budget`, from 100 on The Approach to 250 on Out of Reach).
-- `wave` starts at 1 and goes up by one at each break between waves.
-  `Game.wave` reads it and `Game.waveCount` says how many the level has
-  (1 + the level's `waves`).
+  (`Level.budget`, from 100 on The Approach to 250 on Out of Reach). On a
+  level with waves, each wave's budget is added at the break before it
+  (Reinforcements: 160, then 120 more, 280 in all).
+- The wave number lives inside the phases that have one, so "planning,
+  but wave 2" can't be written: planning is always wave 1. `Game.wave`
+  reads it (1 while planning) and `Game.waveCount` says how many the
+  level has (1 + the level's `waves`).
 - `Phase` is a four-case union (a TS discriminated union with four
   variants):
   - `PlanningPhase orders`: before the attack. `orders` are units paid for
     and assigned to a lane. Nothing moves; ticks do nothing.
-  - `AssaultPhase battle`: the attack is running. Units exist **only** here
-    and in `OverPhase`, so "units walking during planning" can't be
-    represented.
-  - `RegroupPhase orders battle`: the break before a later wave (Phase
-    6). Reached only when a wave's field clears (nothing on it or
-    waiting) and the level has another wave. `battle` is what carries
+  - `AssaultPhase wave battle`: wave `wave` is running. Units exist
+    **only** here and in `OverPhase`, so "units walking during planning"
+    or "units on the field between waves" can't be represented.
+  - `RegroupPhase wave orders defences`: the break before wave `wave`
+    (Phase 6). Reached only when a wave's field clears (nothing on it or
+    waiting) and the level has another wave. `defences` is what carries
     over: towers (damage and rubble kept, every standing tower ready to
     fire, the new wave's towers added at full HP), gates still standing,
-    and the keep's HP; no units, waiting orders or bolts. `orders` are
-    the next wave's units, paid for. Nothing moves; ticks do nothing.
-    `status` reads it as `Planning`, and `startAssault` turns it into
-    `AssaultPhase` with `orders` waiting.
-  - `OverPhase outcome battle`: the game ended in `Victory` or `Defeat`.
+    the keep's HP, and the next unit id. It has no field at all.
+    `orders` are the next wave's units, paid for. Nothing moves; ticks do
+    nothing. `status` reads it as `BetweenWaves`, and `startAssault`
+    turns it into `AssaultPhase` with `orders` waiting.
+  - `OverPhase outcome wave battle`: the game ended in `Victory` or
+    `Defeat`, in wave `wave`.
     `battle` is frozen as it was on the last tick, so the board can still
     show it (its units, but not its bolts). Ticks, deploys and
     `startAssault` all do nothing. Only this case carries an `Outcome`, so
@@ -331,7 +339,8 @@ type Phase                     -- internal, not exported
   - `keepHp` starts at the level's keep HP (50 on The Approach, 120 on
     the next four levels, 40 on Drawing Fire, 60 on the other Phase 4
     levels, 80 on Heavy Bolts, 60 on Boiling Oil, 45 on Tar Road, 60 on
-    The Lookout) and never goes below 0.
+    The Lookout, 60 on The Gauntlet, 120 on Reinforcements) and never goes
+    below 0. Between waves it carries over as it was.
 - `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction, abilityCooldown : Int }`.
   `abilityCooldown` is the ticks until the unit's ability may be used
   again (0 = ready). The catapult's `Shell` and the priest's `Heal` use
@@ -368,14 +377,15 @@ type Phase                     -- internal, not exported
 
 | Function | Returns |
 | --- | --- |
-| `status` | `Planning`, `Assault` or `Over Victory` / `Over Defeat`. A plain union with no data inside (like `"planning" \| "assault" \| { over: "victory" \| "defeat" }`), so nothing can be built from it |
+| `status` | `Planning`, `BetweenWaves`, `Assault` or `Over Victory` / `Over Defeat`. A plain union with no data inside (like `"planning" \| "betweenWaves" \| "assault" \| { over: "victory" \| "defeat" }`), so nothing can be built from it |
+| `wave`, `waveCount` | the wave being planned or fought (from 1), and how many the level has |
 | `level`, `budget`, `seed` | the fields of the same name |
-| `keepHp` | the level's value while planning, the battle's afterwards |
-| `gates` | the standing gates: the level's at full HP while planning, then the battle's |
-| `towers` | the level's towers, every one standing at full HP and ready, while planning; then the battle's, standing or destroyed. The renderer draws this list directly |
-| `units`, `shots` | what's on the field; empty lists while planning. After the end, `shots` still returns the last tick's bolts; the view chooses not to draw them |
-| `waiting` | orders paid for but not on the field yet: all orders while planning, then those still waiting for their lane |
-| `isStalled` | true during the assault when nothing can happen until the player acts: no units on the field, none waiting, no bolts in flight (and so, since it isn't a defeat, money left to send more). The HUD then says "Your units are spent and the keep still stands. Send more, or restart." and no animation frames are asked for |
+| `keepHp` | the level's value before the first assault, the battle's afterwards (between waves too) |
+| `gates` | the standing gates: the level's at full HP before the first assault, then the battle's (between waves too) |
+| `towers` | the level's towers, every one standing at full HP and ready, before the first assault; then the battle's, standing or destroyed (between waves, with the next wave's towers added). The renderer draws this list directly |
+| `units`, `shots` | what's on the field; empty lists while planning and between waves. After the end, `shots` still returns the last tick's bolts; the view chooses not to draw them |
+| `waiting` | orders paid for but not on the field yet: all orders while planning or between waves, then those still waiting for their lane |
+| `isStalled` | true during the **last** wave's assault when nothing can happen until the player acts: no units on the field, none waiting, no bolts in flight (and so, since it isn't a defeat, money left to send more). Before the last wave an empty field isn't a stall: the next tick begins the break (this was a bug: the game stopped asking for frames and never reached the break). The HUD then says "Your units are spent and the keep still stands. Send more, or restart." and no animation frames are asked for |
 
 ### Changing a game
 
@@ -411,6 +421,9 @@ trusting them:
 - units and orders on lanes that aren't in the level, or of kinds the level
   doesn't offer, are dropped, and at most `maxUnitsOnField` units are kept
   (the first ones given);
+- units and orders past the level's limit for their kind are dropped,
+  counting units first, then orders; the ones kept count as bought, so
+  they count against the limit;
 - only the newest `maxShots` bolts are kept, each with 1 to
   `shotLifetimeTicks` ticks left.
 
@@ -418,8 +431,9 @@ Allowed on purpose, because tests need them: a unit may start exactly at
 the end of its lane (the next tick it hits the keep), and units may be
 anywhere along their lanes, closer together than spawn spacing would allow.
 
-It always starts in the assault. A test that needs a won or lost game sets
-up the situation and runs a tick, so the real rules decide the outcome.
+It always starts in wave 1's assault, with only the first wave's towers. A
+test that needs a won or lost game, or a break between waves, sets up the
+situation and runs a tick, so the real rules decide the outcome.
 
 `steps n` runs n fixed ticks of 1/60 s. Each tick (internally, the
 unexported `step`) does this:
@@ -555,7 +569,8 @@ not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.
 
 Reading a level: `definition`, `name`, `briefing`, `units`, `size`, `lanes`, `keep`, `keepHp`, `budget`, `gates`,
-`towers`, `tarPits`, `keepTiles`, `laneAt`. Lane geometry: `laneTiles` (the tiles a lane
+`towers`, `tarPits`, `waves` (the assaults after the first), `unitLimit`, `keepTiles`, `laneAt`,
+and the HUD's lines `gateDescription` and `tarPitDescription`. Lane geometry: `laneTiles` (the tiles a lane
 covers, in walking order), `laneLength`, `pointOnLane` (the point a
 given distance along it), `gateStop` (where a unit on the lane stops
 in front of a gate tile) and `sapStop` (where a sapper stops beside a
@@ -565,7 +580,8 @@ unit stands on at a given distance along it: tile k runs from k − 0.5 m
 to just short of k + 0.5 m). `describeProblem` turns a `Problem` into a
 sentence. Two changes can't make a level invalid, so they're
 offered for tests and later for level variants: `withBudget` (a negative
-amount becomes 0) and `keepTowers` (keep only the towers that pass a test).
+amount becomes 0) and `keepTowers` (keep only the towers that pass a test,
+in every wave).
 
 ## `Game.Clock`: the fixed timestep
 

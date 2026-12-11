@@ -714,8 +714,8 @@ input (both marked).
   rule, so the outline can't disagree with the game; destroyed towers
   and other lookouts aren't outlined. The lookout's description names
   its 2 m and 25%, and a test checks they match its stats. The
-  "Gate: broken." hover text has no test: no test helper can set a gate's
-  HP (the assault setup takes no gates).
+  "Gate: broken." hover text had no test at first; since the Phase 6
+  review fixes, MainTest breaks a 2 HP gate with a ram and checks it.
 
 ## Simulation numbers
 

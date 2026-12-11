@@ -269,10 +269,11 @@ suite =
                 \_ ->
                     Siege.winsOver seeds Level.gauntlet (shields 8 ++ footmen 8)
                         |> Expect.equal 0
-            , Test.test "the same units with the priests in a block behind the shieldbearers win on at most 3 of 20 seeds" <|
+            , Test.test "the same units with the priests in a block behind the shieldbearers win on at most 2 of 20 seeds" <|
                 \_ ->
+                    -- Measured: 1 of 20 (1 of 50 in the balance report).
                     Siege.winsOver seeds Level.gauntlet (shields 4 ++ priests 3 ++ footmen 7)
-                        |> Expect.atMost 3
+                        |> Expect.atMost 2
             , Test.test "priests alone, and priests with footmen, win on none of 20 seeds" <|
                 \_ ->
                     ( Siege.winsOver seeds Level.gauntlet (priests 8), Siege.winsOver seeds Level.gauntlet (priests 4 ++ footmen 12) )
@@ -296,20 +297,22 @@ suite =
                             )
                         |> List.filter (\conditions -> conditions /= [ True, True, True, True, False, False, False ])
                         |> Expect.equal []
-            , Test.test "all of the par army's units sent in wave 1 win on none of 20 seeds: wave 1 alone can't take the keep" <|
+            , Test.test "the par army's wave-1 units, and nothing in wave 2, win on none of 20 seeds: wave 1 alone can't take the keep" <|
                 \_ ->
                     Siege.winsOverWaves seeds Level.reinforcements [ sappers 4 ++ footmen 6, [] ]
                         |> Expect.equal 0
-            , Test.test "holding everything back for wave 2 is a gamble: the par army's units in one wave (4 sappers, 3 shieldbearers, 12 footmen) win on at most 12 of 20 seeds, and 4 sappers, 4 shieldbearers, 10 footmen on at most 3" <|
+            , Test.test "holding everything back for wave 2 is a gamble: the par army's units in one wave (4 sappers, 3 shieldbearers, 12 footmen) win on at most 11 of 20 seeds, and 4 sappers, 4 shieldbearers, 10 footmen on at most 2" <|
                 \_ ->
                     -- Measured: 10 and 1 of 20 (23 and 4 of 50 in the
                     -- balance report). Wave 2 meets all seven towers at once.
-                    ( Siege.winsOverWaves seeds Level.reinforcements [ [], sappers 4 ++ shields 3 ++ footmen 12 ] <= 12
-                    , Siege.winsOverWaves seeds Level.reinforcements [ [], sappers 4 ++ shields 4 ++ footmen 10 ] <= 3
+                    ( Siege.winsOverWaves seeds Level.reinforcements [ [], sappers 4 ++ shields 3 ++ footmen 12 ] <= 11
+                    , Siege.winsOverWaves seeds Level.reinforcements [ [], sappers 4 ++ shields 4 ++ footmen 10 ] <= 2
                     )
                         |> Expect.equal ( True, True )
             , Test.test "the new towers are what wave 2 must beat: 12 footmen in wave 2 win on at most 14 of 20 seeds, and on all 20 without them" <|
                 \_ ->
+                    -- Measured: 13 of 20 with the new towers (23 of 50 in
+                    -- the balance report).
                     ( Siege.winsOverWaves seeds Level.reinforcements [ sappers 4 ++ footmen 6, footmen 12 ] <= 14
                     , Siege.winsOverWaves seeds reinforcementsWithoutNewTowers [ sappers 4 ++ footmen 6, footmen 12 ]
                     )

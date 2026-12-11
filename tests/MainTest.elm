@@ -334,6 +334,18 @@ defenders =
                         [ Tuple.first >> viewHas [ Selector.class "hover-line" ] []
                         , Tuple.second >> viewHas [ Selector.class "hover-line" ] []
                         ]
+        , Test.test "hovering a gate that has fallen says it's broken" <|
+            \_ ->
+                -- A 2 HP gate on Two Roads' North lane: a ram's first hit
+                -- breaks it (a footman dies to the archer at (3, 6) first).
+                playing weakGateLevel
+                    |> updates [ SelectUnitType Ram, DeployToLane (firstLane weakGateLevel), StartAssault ]
+                    |> updates (List.repeat 200 (FrameElapsed 50))
+                    |> updates [ PointAtTile (Just ( 4, 7 )) ]
+                    |> Expect.all
+                        [ \model -> gameOf model |> Maybe.map (Game.gates >> List.length) |> Expect.equal (Just 0)
+                        , viewHas [ Selector.class "hover-info", Selector.text "Gate: broken." ] []
+                        ]
         , Test.test "hovering an empty tile, or nothing, shows no hover line" <|
             \_ ->
                 ( playing Level.lookout |> updates [ PointAtTile (Just ( 0, 0 )) ]
@@ -451,6 +463,15 @@ viewHas present absent model =
 firstLane : Level.Level -> Level.Lane
 firstLane level =
     Level.lanes level |> List.head |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
+
+
+{-| Two Roads with a 2 HP gate at (4, 7) on the North lane.
+-}
+weakGateLevel : Level.Level
+weakGateLevel =
+    Level.definition Level.level
+        |> (\definition -> Level.fromDefinition { definition | name = "Weak Gate", gates = [ { tile = ( 4, 7 ), hp = 2 } ] })
+        |> Result.withDefault Level.level
 
 
 {-| No money left and nothing on the field: one tick in, a defeat.

@@ -86,7 +86,10 @@ GL=--use-angle=metal node tools/browser/levels.mjs --out results.json --shots sh
 Plays levels in parallel, each in its own headless Chrome, through the
 real game and its HUD, and writes the results as JSON for analysis. Each
 page is opened at `?level=<name>`, which the dev server starts at once,
-locked or not (`main.js`; a production build ignores it). The army is
+locked or not (`main.js`; a production build ignores it). Winning a
+locked level opened this way shows a "Next level" button that does
+nothing: the campaign doesn't record a win on a level it hasn't opened,
+so the next one stays locked. That's expected, not a bug. The army is
 clicked in through the HUD's buttons, the frame-time readout is turned on,
 and the assault runs until the HUD says victory, defeat or stalled, or a
 timeout. All fifteen levels take about 50 s four at a time with `--speed 2` (the campaign

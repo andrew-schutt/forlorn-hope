@@ -11,9 +11,11 @@ entry says what was chosen for now and why.
   makes picking easy to test. No other reason. There is no upper limit on
   board size yet; a very large board would be slow to build and too small
   on screen to play.
-- **Nine built-in levels** (`Game.Level.all`), in campaign order: The
+- **Fifteen built-in levels** (`Game.Level.all`), in campaign order: The
   Approach, Two Roads, The Long Way, Kill Zone, The Gatehouse, Drawing
-  Fire, Shield Wall, Sappers' Road and Out of Reach. Each has its lanes
+  Fire, Shield Wall, Sappers' Road, Out of Reach, Heavy Bolts, Boiling
+  Oil, Tar Road, The Lookout, The Gauntlet and Reinforcements (the only
+  one with two waves). Each has its lanes
   starting on the west edge (red spawn tiles) and a keep covering a 1 × 3
   rectangle on the east edge. Layouts were sketched by hand and then tuned
   with the balance tool (see "Balance" below). Open: level loading, more
