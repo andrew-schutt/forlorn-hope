@@ -482,7 +482,11 @@ These come from running the real game, with the scripts in `tools/`.
   After the ballista (Phase 5): 16.7 ms average, 19 ms worst. The stress
   level has no towers, and a ballista is three shared blocks like an
   archer tower, with the same per-tick targeting work (one sort of the
-  units in range), so no one-off run with ballistas was made.
+  units in range), so no one-off run with ballistas was made. After the
+  cauldron: 16.7 ms average, 19 ms worst. Its extra work is one pass
+  over the field per unit a pour hits, once every 150 ticks: at the
+  stress check's spacing a pour could hit about 44 units, about 9 000
+  record updates every 2.5 s, so no one-off run was made.
 - **A full game can be won through the UI** (`tools/browser/scenarios/victory.js`).
   Since Phase 2 the scenario plays the campaign from the start: it wins
   The Approach, follows "Next level", and wins Two Roads.
