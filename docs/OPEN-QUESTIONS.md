@@ -258,6 +258,14 @@ entry says what was chosen for now and why.
     footmen, 12 shieldbearers, 4 priests with 12 footmen and 24 footmen
     win none. With the heal switched off in a trial build, every army
     tried won none.
+  - *Reinforcements* (footmen, shieldbearers, sappers, catapults; two
+    waves: budget 160 then 120 more, keep 120; four archers beside the
+    road, then three set back from it): 4 sappers and 6 footmen, then 3
+    shieldbearers and 6 footmen (or 4 and 4) win 50. Wave 2 of 12
+    footmen wins 23, of 2 catapults and 3 footmen none, of 4 sappers and
+    2 footmen none. Everything in wave 1 wins none; everything held for
+    wave 2 wins 23 or 4; footmen in both waves, and shieldbearers and
+    footmen in both, win none.
   With towers at 8–12 damage every 0.67 s. On Two Roads, weaker towers
   let every army win and stronger towers made every army lose. Real
   balance is open.

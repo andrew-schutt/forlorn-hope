@@ -38,6 +38,7 @@ module Game.Level exposing
     , name
     , outOfReach
     , pointOnLane
+    , reinforcements
     , sapStop
     , sappersRoad
     , shieldWall
@@ -220,7 +221,7 @@ levels here.
 -}
 all : List Level
 all =
-    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil, tarRoad, lookout, gauntlet ]
+    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil, tarRoad, lookout, gauntlet, reinforcements ]
 
 
 {-| Level 1. One straight road and two towers, footmen only: the player
@@ -694,6 +695,49 @@ gauntlet =
         , tarPits = []
         , unitLimits = []
         , waves = []
+        }
+
+
+{-| Level 15, the first with waves. One road. In wave 1, four archer
+towers stand beside it, where sappers can reach them; the keep has 120
+HP, more than wave 1's budget (160) can take down. Before wave 2 the
+defender raises three more archers set back from the road, out of a
+sapper's reach, and the player gets 120 more. Sappers sent first in wave
+1 leave the road's towers rubble (rubble stays), and shieldbearers lead
+wave 2 past the new towers: 4 sappers and 6 footmen, then 3 shieldbearers
+and 6 footmen win. Sending everything in one wave loses either way, so
+does footmen in wave 1, and wave-2 armies that win without the new
+towers (12 footmen, or catapults) lose with them.
+-}
+reinforcements : Level
+reinforcements =
+    Level
+        { name = "Reinforcements"
+        , briefing = "Two waves. Wave 1 can't take the keep: send sappers to clear the road and keep some budget. Before wave 2 the defender raises three towers back from the road."
+        , units = [ Footman, Shieldbearer, Sapper, Catapult ]
+        , size = { columns = 15, rows = 9 }
+        , lanes = [ { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , keepHp = 120
+        , budget = 160
+        , towers =
+            [ { tile = ( 3, 5 ), kind = Archer }
+            , { tile = ( 5, 3 ), kind = Archer }
+            , { tile = ( 7, 5 ), kind = Archer }
+            , { tile = ( 9, 3 ), kind = Archer }
+            ]
+        , gates = []
+        , tarPits = []
+        , unitLimits = []
+        , waves =
+            [ { budget = 120
+              , towers =
+                    [ { tile = ( 11, 6 ), kind = Archer }
+                    , { tile = ( 11, 2 ), kind = Archer }
+                    , { tile = ( 7, 2 ), kind = Archer }
+                    ]
+              }
+            ]
         }
 
 

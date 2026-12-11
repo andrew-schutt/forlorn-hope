@@ -18,7 +18,8 @@ tools/balance/run.sh
 ```
 
 Plays fixed armies on each level listed in `BalanceReport.elm` (all
-fourteen levels, 119 armies) with the numbers currently in `src/`. For each army it
+fifteen levels, 132 armies; a level with waves is listed in `waveLevels`,
+one army per wave) with the numbers currently in `src/`. For each army it
 prints the result with seed 2026 (the game's seed) and how many of seeds
 1–50 it wins. "waiting" means every unit bought is gone but budget is left,
 so the real game would wait for more orders. Takes about 2 minutes. To check a new level, add it to the
@@ -69,7 +70,7 @@ printed "hud" is the whole page's text.
   Way".
 - `scenarios/campaign.js`: plays the whole campaign from the start, each
   level with its par army, following "Next level" after each victory.
-  Wait about 4.5 minutes, 270000 ms (235 s on the GPU for thirteen levels). The printed `log:` line should end in
+  Wait about 5.5 minutes, 330000 ms (278 s on the GPU for fifteen levels). The printed `log:` line should end in
   "campaign won"; it says "stuck on <level>" if a level was lost. It
   plays the armies in `par-armies.json` (see below).
 - `scenarios/stress.js`: orders 200 units. Use it through `stress.sh`.
@@ -86,7 +87,7 @@ page is opened at `?level=<name>`, which the dev server starts at once,
 locked or not (`main.js`; a production build ignores it). The army is
 clicked in through the HUD's buttons, the frame-time readout is turned on,
 and the assault runs until the HUD says victory, defeat or stalled, or a
-timeout. All thirteen levels take about 70 s four at a time (the campaign
+timeout. All fifteen levels take about 50 s four at a time with `--speed 2` (the campaign
 scenario takes about four minutes).
 
 Options: `--levels "Two Roads,Tar Road"` (default: every level),
@@ -116,7 +117,10 @@ was found and clicked) if `--speed 2` was given.
 ### Par armies: `par-armies.json`
 
 Each level's par army, in campaign order: `[{ "name": "<level>",
-"orders": [["<Unit>", "<Lane>", count], ...] }]`. Used by `levels.mjs` and
+"orders": [["<Unit>", "<Lane>", count], ...] }]`, plus `"waves": [[...],
+...]` with the orders for each later wave on a level that has waves
+(`levels.mjs` and `campaign.js` click them in at each break and press
+"Start wave N"; `levels.mjs` records `wavesPlayed`). Used by `levels.mjs` and
 `scenarios/campaign.js` (`drive.mjs` sets `window.parArmies` from it). They
 are the armies `tests/Game/ParArmyTest.elm` says should win; when a level
 is added or a par army changes, change both.

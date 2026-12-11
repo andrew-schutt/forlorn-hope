@@ -1,4 +1,4 @@
-module Support.Siege exposing (Army, playOut, playOutWaves, winsOver)
+module Support.Siege exposing (Army, playOut, playOutWaves, winsOver, winsOverWaves)
 
 {-| Play whole games with a fixed army, for the par-army tests and the
 balance report (`tools/balance`).
@@ -67,8 +67,15 @@ playOutWaves level armies seed =
 -}
 winsOver : List Int -> Level -> Army -> Int
 winsOver seeds level army =
+    winsOverWaves seeds level [ army ]
+
+
+{-| On how many of the given seeds these armies, one per wave, win.
+-}
+winsOverWaves : List Int -> Level -> List Army -> Int
+winsOverWaves seeds level armies =
     seeds
-        |> List.filter (\seed -> Game.status (playOut level army (Random.initialSeed seed)) == Over Victory)
+        |> List.filter (\seed -> Game.status (playOutWaves level armies (Random.initialSeed seed)) == Over Victory)
         |> List.length
 
 

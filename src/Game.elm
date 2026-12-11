@@ -429,7 +429,9 @@ isStalled : Game -> Bool
 isStalled (Game game) =
     case game.phase of
         AssaultPhase battle ->
-            List.isEmpty battle.units && List.isEmpty battle.waiting && List.isEmpty battle.shots
+            -- Before the last wave, an empty field isn't stuck: the next
+            -- tick begins the break.
+            List.isEmpty battle.units && List.isEmpty battle.waiting && List.isEmpty battle.shots && game.wave >= waveCount (Game game)
 
         PlanningPhase _ ->
             False

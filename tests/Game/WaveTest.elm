@@ -49,6 +49,11 @@ suite =
                     |> Game.steps 1
                     |> (\game -> ( Game.wave game, Game.status game ))
                     |> Expect.equal ( 2, Planning )
+        , Test.test "starting wave 1 with nothing ordered isn't a stall: the next tick starts the break" <|
+            \_ ->
+                started []
+                    |> (\game -> ( Game.isStalled game, Game.steps 1 game |> Game.wave ))
+                    |> Expect.equal ( False, 2 )
         , Test.test "the field clearing in wave 1 with money left is a break, not a stall" <|
             \_ ->
                 started [ ( Footman, "North" ) ]
@@ -61,11 +66,15 @@ suite =
                     |> runToBreak
                     |> Game.budget
                     |> Expect.equal (Level.budget waveLevel - 20 + 60)
+        , Test.test "the tiles the next test damages, (3, 6) and (7, 4), hold first-wave towers" <|
+            \_ ->
+                List.filter (\tile -> List.member tile firstWaveTiles) [ ( 3, 6 ), ( 7, 4 ) ]
+                    |> Expect.equal [ ( 3, 6 ), ( 7, 4 ) ]
         , Test.test "at the break, the new tower stands at full HP and ready, and the first wave's towers keep their damage and rubble" <|
             \_ ->
                 started []
                     |> Game.setTowerHp ( 3, 6 ) 40
-                    |> Game.setTowerHp ( 6, 4 ) 0
+                    |> Game.setTowerHp ( 7, 4 ) 0
                     |> Game.steps 1
                     |> Game.towers
                     |> List.map (\tower -> ( tower.tile, tower.condition ))
@@ -75,7 +84,7 @@ suite =
                                 if tile == ( 3, 6 ) then
                                     ( tile, Standing { hp = 40, cooldown = 0 } )
 
-                                else if tile == ( 6, 4 ) then
+                                else if tile == ( 7, 4 ) then
                                     ( tile, Destroyed )
 
                                 else

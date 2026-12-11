@@ -548,7 +548,8 @@ Wall", shieldbearers), `Level.sappersRoad` ("Sappers' Road", sappers) and
 one per new defender: `Level.heavyBolts` ("Heavy Bolts", ballistas) and
 `Level.boilingOil` ("Boiling Oil", cauldrons), `Level.tarRoad` ("Tar
 Road", tar pits) and `Level.lookout` ("The Lookout", the lookout tower),
-then Phase 6's `Level.gauntlet` ("The Gauntlet", the war priest).
+then Phase 6's `Level.gauntlet` ("The Gauntlet", the war priest) and
+`Level.reinforcements` ("Reinforcements", the only level with two waves).
 Built-in levels are written with the private constructor directly,
 not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.

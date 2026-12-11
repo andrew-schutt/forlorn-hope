@@ -347,6 +347,12 @@ waves =
                         [ Tuple.first >> viewHas [ Selector.text "Wave 1 of 2" ] []
                         , Tuple.second >> viewHas [] [ Selector.text "Wave 1 of" ]
                         ]
+        , Test.test "starting wave 1 with nothing ordered still asks for frames, so the break can begin" <|
+            \_ ->
+                playing waveLevel
+                    |> updates [ StartAssault ]
+                    |> Main.wantsAnimationFrames
+                    |> Expect.equal True
         , Test.test "the first wave's start button reads Start assault" <|
             \_ ->
                 playing waveLevel

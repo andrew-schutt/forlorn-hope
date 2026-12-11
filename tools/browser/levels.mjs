@@ -5,7 +5,9 @@
 //
 //   --levels "A,B"   only these levels (default: every level in the armies file)
 //   --armies FILE    armies to play (default tools/browser/par-armies.json):
-//                    [{ "name": "<level>", "orders": [["<Unit>", "<Lane>", count], ...] }]
+//                    [{ "name": "<level>", "orders": [["<Unit>", "<Lane>", count], ...],
+//                       "waves": [[...orders for wave 2...], ...] }]  ("waves" only for
+//                    a level with more than one wave)
 //   --jobs N         levels played at once (default 4)
 //   --timeout S      give up on a level after S seconds of play (default 150)
 //   --out FILE       results JSON (default levels-results.json)
@@ -96,32 +98,19 @@ const outcomeOf = (lines) => {
   return null;
 };
 
-async function playLevel(army, port) {
-  const started = Date.now();
-  const result = { level: army.name, orders: army.orders, outcome: "error", refusedOrders: [] };
-  const browser = await openBrowser(port);
-  try {
-    await browser.send("Page.navigate", { url: `${baseUrl}?level=${encodeURIComponent(army.name)}` });
-    let lines = [];
-    for (let i = 0; i < 75 && !lines.includes(army.name); i++) {
-      await sleep(200);
-      lines = await browser.evaluate(hudLines);
-    }
-    if (!lines.includes(army.name)) throw new Error(`the page didn't open "${army.name}" (is it a built-in level, and is this the dev server?)`);
-    result.budgetBefore = number(lines, "Budget:");
-
-    // Click the army in through the HUD, one order at a time, waiting a
-    // frame after each click (Elm redraws on the next frame). An order whose
-    // click didn't change the budget was refused: too dear, or the unit's
-    // limit reached.
-    result.refusedOrders = await browser.evaluate(`(async () => {
+// Click orders in through the HUD, one at a time, waiting a frame after
+// each click (Elm redraws on the next frame). An order whose click didn't
+// change the budget was refused: too dear, or the unit's limit reached.
+// Returns the refused orders.
+function clickOrders(browser, orders) {
+  return browser.evaluate(`(async () => {
       const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
       const buttons = () => [...document.querySelectorAll("button")];
       const exact = (label) => buttons().find((b) => b.textContent.trim() === label);
       const startingWith = (prefix) => buttons().find((b) => b.textContent.trim().startsWith(prefix));
       const budget = () => Number((document.querySelector(".hud").innerText.match(/Budget: (-?\\d+)/) || [])[1]);
       const refused = [];
-      for (const [unit, lane, count] of ${JSON.stringify(army.orders)}) {
+      for (const [unit, lane, count] of ${JSON.stringify(orders)}) {
         const unitButton = startingWith(unit + " (cost");
         if (!unitButton) { refused.push({ unit, lane, count, reason: "unit not offered" }); continue; }
         unitButton.click();
@@ -139,6 +128,23 @@ async function playLevel(army, port) {
       }
       return refused;
     })()`);
+}
+
+async function playLevel(army, port) {
+  const started = Date.now();
+  const result = { level: army.name, orders: army.orders, outcome: "error", refusedOrders: [] };
+  const browser = await openBrowser(port);
+  try {
+    await browser.send("Page.navigate", { url: `${baseUrl}?level=${encodeURIComponent(army.name)}` });
+    let lines = [];
+    for (let i = 0; i < 75 && !lines.includes(army.name); i++) {
+      await sleep(200);
+      lines = await browser.evaluate(hudLines);
+    }
+    if (!lines.includes(army.name)) throw new Error(`the page didn't open "${army.name}" (is it a built-in level, and is this the dev server?)`);
+    result.budgetBefore = number(lines, "Budget:");
+
+    result.refusedOrders = await clickOrders(browser, army.orders);
     await sleep(100);
     lines = await browser.evaluate(hudLines);
     result.budgetSpent = result.budgetBefore - number(lines, "Budget:");
@@ -157,12 +163,27 @@ async function playLevel(army, port) {
       }))`);
     }
 
+    // On a level with waves, each break shows "Wave N is over ..."; click
+    // in the next wave's orders (the armies file's "waves", in order; none
+    // if it has no more) and start that wave.
+    const laterWaves = army.waves || [];
+    result.wavesPlayed = 1;
     const assaultStarted = Date.now();
     let outcome = null;
     while (!outcome && Date.now() - assaultStarted < timeoutMs) {
       await sleep(500);
       lines = await browser.evaluate(hudLines);
       outcome = outcomeOf(lines);
+      if (!outcome && lines.some((l) => /^Wave \d+ is over/.test(l))) {
+        const wave = result.wavesPlayed + 1;
+        const refused = await clickOrders(browser, laterWaves[wave - 2] || []);
+        result.refusedOrders.push(...refused.map((o) => ({ ...o, wave })));
+        await browser.evaluate(`(() => {
+          [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === "Start wave ${wave}")?.click();
+          return true;
+        })()`);
+        result.wavesPlayed = wave;
+      }
     }
     result.outcome = outcome || "timeout";
     result.secondsPlayed = Math.round((Date.now() - assaultStarted) / 100) / 10;

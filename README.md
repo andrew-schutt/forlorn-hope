@@ -107,7 +107,9 @@ and lose when you have nothing left on the field and can't afford another
 unit. During the assault, "Pause" stops the game and "Speed up (2×)" runs
 it twice as fast. Press F (or the button) for the frame-time readout. The
 HUD lists the level's defenders, and hovering a tower, gate or tar tile
-describes it; hovering a lookout outlines the towers it speeds up.
+describes it; hovering a lookout outlines the towers it speeds up. Some
+levels come in waves: when a wave's field clears, the defender adds
+towers, you get more budget, and you start the next wave.
 
 The defenders: archer towers (tall, blue cap) shoot the nearest unit;
 ballistas (squat, red bow) reach further, shoot the unit with the most HP

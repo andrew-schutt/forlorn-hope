@@ -254,12 +254,12 @@ checkingDefinitions =
                 Level.fromDefinition { base | waves = [ { budget = 60, towers = [ { tile = ( 1, 4 ), kind = Archer } ] } ] }
                     |> Result.map Level.waves
                     |> Expect.equal (Ok [ { budget = 60, towers = [ { tile = ( 1, 4 ), kind = Archer } ] } ])
-        , Test.test "every built-in level but the wave level has a single assault" <|
+        , Test.test "every built-in level but Reinforcements has a single assault" <|
             \_ ->
                 Level.all
                     |> List.filter (\level -> not (List.isEmpty (Level.waves level)))
                     |> List.map Level.name
-                    |> Expect.equal []
+                    |> Expect.equal [ "Reinforcements" ]
         , Test.test "describes problems in plain English, naming the lane or tile" <|
             \_ ->
                 [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName, BlankLevelName, NoUnits, UnitListedTwice Ram, GateOffLane ( 5, 5 ), GateTooCloseToSpawn ( 1, 7 ), GatesShareTile ( 4, 7 ), GateHpBelowOne ( 4, 7 ), TarPitOffLane ( 5, 5 ), TarPitsShareTile ( 4, 7 ), TarPitOnGate ( 4, 7 ), LimitForUnitNotOffered Scout, UnitLimitBelowOne Ram, UnitLimitedTwice Ram, NegativeWaveBudget 2 ]

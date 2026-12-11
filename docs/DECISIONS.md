@@ -597,6 +597,26 @@ here. All of them tighten; none removes, narrows or skips anything.
   falling is victory at once, in any wave; defeat needs the last wave
   spent.
 
+- **Reinforcements, level 15, teaches waves.** Prototyped with a scratch
+  copy of the balance tool. One road; wave 1 has four archers beside it
+  (budget 160, keep 120); before wave 2 three archers rise set back from
+  the road, out of a sapper's reach, and 120 budget is added. Par army:
+  4 sappers then 6 footmen in wave 1 (all 160; the sappers leave the
+  four road towers rubble on every seed), then 3 shieldbearers then 6
+  footmen in wave 2: 50 of 50. Everything in wave 1 wins none; footmen
+  in wave 1 win none; holding everything back for wave 2 is a gamble
+  (the best army tried wins 23 of 50, another 4). The new towers are
+  what wave 2 must beat: 12 footmen in wave 2 win 23 of 50, and
+  catapults none, though both win every time without the new towers.
+  In a trial build that rebuilt rubble at the break, the par army lost.
+- **A bug the balance report caught: an empty field before the last wave
+  is not a stall.** Starting wave 1 with nothing ordered counted as
+  stalled before the next tick could begin the break, so the real game
+  stopped asking for frames and would have waited forever, and the
+  prototype's "nothing in wave 1" armies stopped there too. `isStalled`
+  is now true only in the last wave. A test written in the same step
+  ("nothing in wave 1 wins none") had passed only because of the bug;
+  it now states what really happens (see above).
 - **How waves are built.** A level's `waves` list the assaults after the
   first, each with a budget top-up and tower sites; the level rules
   treat every wave's towers as one set of sites, so a later tower can
@@ -761,7 +781,13 @@ These come from running the real game, with the scripts in `tools/`.
   205 s after Boiling Oil, all twelve in 222 s after Tar Road, and all
   thirteen in 235 s after The Lookout, and again in 238 s after the ram
   limits (with the new par armies; the HUD reads "Ram (cost 30, 0 left)"
-  once the cap is used up).
+  once the cap is used up). In Phase 6, all fifteen in 278 s, with
+  Reinforcements' second wave ordered and started at the break.
+- **Reinforcements was checked in the real game** (2026-12-11, GPU): the
+  break showed "Wave 1 is over and new towers stand", "Wave 2 of 2",
+  budget 120, keep 60, four rubble sites on the road, the three new
+  towers standing back from it, and a "Start wave 2" button.
+  `levels.mjs` played both waves and won.
 - **The Gauntlet was checked in the real game** (2026-12-11, GPU): the
   par army clicked in through the HUD showed blue shieldbearers
   alternating with cream priests, footmen behind, under the archers.

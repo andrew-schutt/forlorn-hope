@@ -28,6 +28,43 @@ type alias LevelReport =
     }
 
 
+{-| A level with waves: each army is one per wave.
+-}
+type alias WaveLevelReport =
+    { name : String
+    , level : Level
+    , armies : List ( String, List Army )
+    }
+
+
+waveLevels : List WaveLevelReport
+waveLevels =
+    let
+        r : Int -> UnitKind -> Army
+        r n kind =
+            List.repeat n ( kind, "Road" )
+    in
+    [ { name = "Reinforcements (wave 1 | wave 2)"
+      , level = Level.reinforcements
+      , armies =
+            [ ( "4 sap 6 ftm | 3 shb 6 ftm", [ r 4 Sapper ++ r 6 Footman, r 3 Shieldbearer ++ r 6 Footman ] )
+            , ( "4 sap 6 ftm | 4 shb 4 ftm", [ r 4 Sapper ++ r 6 Footman, r 4 Shieldbearer ++ r 4 Footman ] )
+            , ( "4 sap 6 ftm | 12 ftm", [ r 4 Sapper ++ r 6 Footman, r 12 Footman ] )
+            , ( "4 sap 6 ftm | 2 cat 3 ftm", [ r 4 Sapper ++ r 6 Footman, r 2 Catapult ++ r 3 Footman ] )
+            , ( "4 sap 6 ftm | 4 sap 2 ftm", [ r 4 Sapper ++ r 6 Footman, r 4 Sapper ++ r 2 Footman ] )
+            , ( "4 sap 6 ftm | nothing", [ r 4 Sapper ++ r 6 Footman, [] ] )
+            , ( "nothing | 4 sap 4 shb 10 ftm", [ [], r 4 Sapper ++ r 4 Shieldbearer ++ r 10 Footman ] )
+            , ( "nothing | 4 sap 3 shb 6 ftm 6 ftm", [ [], r 4 Sapper ++ r 3 Shieldbearer ++ r 12 Footman ] )
+            , ( "nothing | 3 shb 4 sap 12 ftm", [ [], r 3 Shieldbearer ++ r 4 Sapper ++ r 12 Footman ] )
+            , ( "nothing | 4 sap 6 shb 6 ftm", [ [], r 4 Sapper ++ r 6 Shieldbearer ++ r 6 Footman ] )
+            , ( "nothing | 28 ftm", [ [], r 28 Footman ] )
+            , ( "16 ftm | 14 ftm", [ r 16 Footman, r 14 Footman ] )
+            , ( "3 shb 9 ftm | 2 shb 6 ftm", [ r 3 Shieldbearer ++ r 9 Footman, r 2 Shieldbearer ++ r 6 Footman ] )
+            ]
+      }
+    ]
+
+
 levels : List LevelReport
 levels =
     [ { name = "The Approach"
@@ -236,7 +273,7 @@ suite : Test
 suite =
     Test.test "balance report" <|
         \_ ->
-            levels
+            (List.map (\report -> { name = report.name, level = report.level, armies = List.map (Tuple.mapSecond List.singleton) report.armies }) levels ++ waveLevels)
                 |> List.map reportLevel
                 -- One newline, not a blank line: run.sh prints up to the
                 -- first blank line.
@@ -245,28 +282,28 @@ suite =
                 |> Expect.fail
 
 
-reportLevel : LevelReport -> String
+reportLevel : WaveLevelReport -> String
 reportLevel { name, level, armies } =
     name
         :: List.map (reportArmy level) armies
         |> String.join "\n"
 
 
-reportArmy : Level -> ( String, Army ) -> String
+reportArmy : Level -> ( String, List Army ) -> String
 reportArmy level ( name, army ) =
     "  "
         ++ String.padRight 28 ' ' name
         ++ String.padRight 30 ' ' (result level army)
-        ++ String.fromInt (Siege.winsOver (List.range 1 50) level army)
+        ++ String.fromInt (Siege.winsOverWaves (List.range 1 50) level army)
         ++ "/50 wins"
 
 
-result : Level -> Army -> String
+result : Level -> List Army -> String
 result level army =
     let
         final : Game.Game
         final =
-            Siege.playOut level army (Random.initialSeed 2026)
+            Siege.playOutWaves level army (Random.initialSeed 2026)
     in
     case Game.status final of
         Over Victory ->

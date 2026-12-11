@@ -278,7 +278,50 @@ suite =
                     ( Siege.winsOver seeds Level.gauntlet (priests 8), Siege.winsOver seeds Level.gauntlet (priests 4 ++ footmen 12) )
                         |> Expect.equal ( 0, 0 )
             ]
-        , Test.test "the comparison levels are what they say (the fallback isn't used): each defender swapped for archers, or the tar or the lookout taken away" <|
+        , Test.describe "Reinforcements: wave 1 clears the road, wave 2 meets the new towers"
+            [ Test.test "two waves: four archers beside the road, then three more set back from it and 120 budget" <|
+                \_ ->
+                    ( Level.towers Level.reinforcements |> List.map .kind
+                    , Level.waves Level.reinforcements |> List.map (\wave -> ( wave.budget, List.map .kind wave.towers ))
+                    )
+                        |> Expect.equal ( List.repeat 4 Archer, [ ( 120, List.repeat 3 Archer ) ] )
+            , Test.test "the par army's wave 1 leaves every first-wave tower rubble on all 20 seeds, and wave 2 meets the three new towers standing" <|
+                \_ ->
+                    seeds
+                        |> List.map
+                            (\seed ->
+                                Siege.playOutWaves Level.reinforcements (List.take 1 reinforcementsPar) (Random.initialSeed seed)
+                                    |> Game.towers
+                                    |> List.map (\tower -> tower.condition == Game.Destroyed)
+                            )
+                        |> List.filter (\conditions -> conditions /= [ True, True, True, True, False, False, False ])
+                        |> Expect.equal []
+            , Test.test "all of the par army's units sent in wave 1 win on none of 20 seeds: wave 1 alone can't take the keep" <|
+                \_ ->
+                    Siege.winsOverWaves seeds Level.reinforcements [ sappers 4 ++ footmen 6, [] ]
+                        |> Expect.equal 0
+            , Test.test "holding everything back for wave 2 is a gamble: the par army's units in one wave (4 sappers, 3 shieldbearers, 12 footmen) win on at most 12 of 20 seeds, and 4 sappers, 4 shieldbearers, 10 footmen on at most 3" <|
+                \_ ->
+                    -- Measured: 10 and 1 of 20 (23 and 4 of 50 in the
+                    -- balance report). Wave 2 meets all seven towers at once.
+                    ( Siege.winsOverWaves seeds Level.reinforcements [ [], sappers 4 ++ shields 3 ++ footmen 12 ] <= 12
+                    , Siege.winsOverWaves seeds Level.reinforcements [ [], sappers 4 ++ shields 4 ++ footmen 10 ] <= 3
+                    )
+                        |> Expect.equal ( True, True )
+            , Test.test "the new towers are what wave 2 must beat: 12 footmen in wave 2 win on at most 14 of 20 seeds, and on all 20 without them" <|
+                \_ ->
+                    ( Siege.winsOverWaves seeds Level.reinforcements [ sappers 4 ++ footmen 6, footmen 12 ] <= 14
+                    , Siege.winsOverWaves seeds reinforcementsWithoutNewTowers [ sappers 4 ++ footmen 6, footmen 12 ]
+                    )
+                        |> Expect.equal ( True, 20 )
+            , Test.test "2 catapults and 3 footmen in wave 2 win on none of 20 seeds, and on at least 18 without the new towers" <|
+                \_ ->
+                    ( Siege.winsOverWaves seeds Level.reinforcements [ sappers 4 ++ footmen 6, catapults 2 ++ footmen 3 ]
+                    , Siege.winsOverWaves seeds reinforcementsWithoutNewTowers [ sappers 4 ++ footmen 6, catapults 2 ++ footmen 3 ] >= 18
+                    )
+                        |> Expect.equal ( 0, True )
+            ]
+        , Test.test "the comparison levels are what they say (the fallback isn't used): each defender swapped for archers, the tar or the lookout taken away, or the second wave's towers" <|
             \_ ->
                 let
                     kinds : Level -> List ( ( Int, Int ), TowerKind )
@@ -293,23 +336,27 @@ suite =
                 , ( Level.name boilingOilWithArchers, kinds boilingOilWithArchers == asArchers Level.boilingOil )
                 , ( Level.name tarRoadWithoutTar, List.isEmpty (Level.tarPits tarRoadWithoutTar) && kinds tarRoadWithoutTar == kinds Level.tarRoad )
                 , ( Level.name lookoutRemoved, kinds lookoutRemoved == List.filter (\( _, kind ) -> kind /= Lookout) (kinds Level.lookout) )
+                , ( Level.name reinforcementsWithoutNewTowers, Level.waves reinforcementsWithoutNewTowers == [ { budget = 120, towers = [] } ] && kinds reinforcementsWithoutNewTowers == kinds Level.reinforcements )
                 ]
                     |> Expect.equal
                         [ ( "Heavy Bolts", True )
                         , ( "Boiling Oil", True )
                         , ( "Tar Road", True )
                         , ( "The Lookout", True )
+                        , ( "Reinforcements", True )
                         ]
         , Test.test "every built-in level has par armies, in campaign order" <|
             \_ ->
                 List.map .level parArmies
                     |> Expect.equal Level.all
-        , Test.describe "an army that spends the whole budget is always played to the end"
+        , Test.describe "an army that spends the whole budget, in every wave, is always played to the end"
             (List.map
                 (\level ->
                     Test.test (Level.name level) <|
                         \_ ->
-                            Siege.playOut level (wholeBudget level) (Random.initialSeed 3)
+                            -- Each wave buys as many as the budget then holds
+                            -- (Siege skips the orders it can't afford).
+                            Siege.playOutWaves level (List.repeat (1 + List.length (Level.waves level)) (wholeBudget level ++ wholeBudget level)) (Random.initialSeed 3)
                                 |> Game.status
                                 |> (\status -> status == Over Victory || status == Over Defeat)
                                 |> Expect.equal True
@@ -383,11 +430,14 @@ isCoolingDown tower =
             False
 
 
+{-| `wins` and `loses` each give one army per wave: a single army for a
+level with one assault.
+-}
 type alias ParArmies =
     { description : String
     , level : Level
-    , wins : ( String, Army )
-    , loses : ( String, Army )
+    , wins : ( String, List Army )
+    , loses : ( String, List Army )
     }
 
 
@@ -398,75 +448,88 @@ parArmies : List ParArmies
 parArmies =
     [ { description = "The Approach (one road; teaches deploying)"
       , level = Level.approach
-      , wins = ( "10 footmen, the whole budget", List.repeat 10 ( Footman, "Road" ) )
-      , loses = ( "5 footmen, half the budget", List.repeat 5 ( Footman, "Road" ) )
+      , wins = ( "10 footmen, the whole budget", [ List.repeat 10 ( Footman, "Road" ) ] )
+      , loses = ( "5 footmen, half the budget", [ List.repeat 5 ( Footman, "Road" ) ] )
       }
     , { description = "Two Roads (teaches choosing a lane)"
       , level = Level.level
-      , wins = ( "4 rams (the level's limit) and 8 footmen on the North lane", List.repeat 4 ( Ram, "North" ) ++ List.repeat 8 ( Footman, "North" ) )
-      , loses = ( "20 footmen split across both lanes", List.concat (List.repeat 10 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
+      , wins = ( "4 rams (the level's limit) and 8 footmen on the North lane", [ List.repeat 4 ( Ram, "North" ) ++ List.repeat 8 ( Footman, "North" ) ] )
+      , loses = ( "20 footmen split across both lanes", [ List.concat (List.repeat 10 [ ( Footman, "North" ), ( Footman, "South" ) ]) ] )
       }
     , { description = "The Long Way (teaches that the short road isn't always best)"
       , level = Level.longWay
-      , wins = ( "20 footmen on the Long lane", List.repeat 20 ( Footman, "Long" ) )
-      , loses = ( "20 footmen on the Short lane", List.repeat 20 ( Footman, "Short" ) )
+      , wins = ( "20 footmen on the Long lane", [ List.repeat 20 ( Footman, "Long" ) ] )
+      , loses = ( "20 footmen on the Short lane", [ List.repeat 20 ( Footman, "Short" ) ] )
       }
     , { description = "Kill Zone (teaches sending rams to soak fire)"
       , level = Level.killZone
-      , wins = ( "5 rams (the level's limit) and 9 footmen on the South lane", List.repeat 5 ( Ram, "South" ) ++ List.repeat 9 ( Footman, "South" ) )
-      , loses = ( "24 footmen split across both lanes", List.concat (List.repeat 12 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
+      , wins = ( "5 rams (the level's limit) and 9 footmen on the South lane", [ List.repeat 5 ( Ram, "South" ) ++ List.repeat 9 ( Footman, "South" ) ] )
+      , loses = ( "24 footmen split across both lanes", [ List.concat (List.repeat 12 [ ( Footman, "North" ), ( Footman, "South" ) ]) ] )
       }
     , { description = "The Gatehouse (teaches that a gate needs a ram)"
       , level = Level.gatehouse
-      , wins = ( "4 rams (the level's limit) and 8 footmen on the Gated lane", List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 8 ( Footman, "Gated" ) )
-      , loses = ( "20 footmen on the Gated lane", List.repeat 20 ( Footman, "Gated" ) )
+      , wins = ( "4 rams (the level's limit) and 8 footmen on the Gated lane", [ List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 8 ( Footman, "Gated" ) ] )
+      , loses = ( "20 footmen on the Gated lane", [ List.repeat 20 ( Footman, "Gated" ) ] )
       }
     , { description = "Drawing Fire (teaches that scouts sent behind footmen catch up and draw fire)"
       , level = Level.drawingFire
-      , wins = ( "10 footmen, then 10 scouts", footmen 10 ++ scouts 10 )
-      , loses = ( "15 footmen, the whole budget", footmen 15 )
+      , wins = ( "10 footmen, then 10 scouts", [ footmen 10 ++ scouts 10 ] )
+      , loses = ( "15 footmen, the whole budget", [ footmen 15 ] )
       }
     , { description = "Shield Wall (teaches that towers must shoot a shieldbearer, so shieldbearers guard the rams at a gate)"
       , level = Level.shieldWall
-      , wins = ( "4 rams, then 4 shieldbearers, then 4 footmen", shieldWallPar )
-      , loses = ( "24 footmen, the whole budget", gateFootmen 24 )
+      , wins = ( "4 rams, then 4 shieldbearers, then 4 footmen", [ shieldWallPar ] )
+      , loses = ( "24 footmen, the whole budget", [ gateFootmen 24 ] )
       }
     , { description = "Sappers' Road (teaches that sappers sent first clear the towers beside the road)"
       , level = Level.sappersRoad
-      , wins = ( "4 sappers, then 10 footmen", sappersRoadPar )
-      , loses = ( "20 footmen, the whole budget", footmen 20 )
+      , wins = ( "4 sappers, then 10 footmen", [ sappersRoadPar ] )
+      , loses = ( "20 footmen, the whole budget", [ footmen 20 ] )
       }
     , { description = "Out of Reach (teaches that catapults outrange towers set back from the road)"
       , level = Level.outOfReach
-      , wins = ( "3 catapults, then 11 footmen", outOfReachPar )
-      , loses = ( "25 footmen, the whole budget", footmen 25 )
+      , wins = ( "3 catapults, then 11 footmen", [ outOfReachPar ] )
+      , loses = ( "25 footmen, the whole budget", [ footmen 25 ] )
       }
     , { description = "Heavy Bolts (teaches that ballistas punish rams: every bolt takes half a unit's HP)"
       , level = Level.heavyBolts
-      , wins = ( "20 footmen, the whole budget", footmen 20 )
-      , loses = ( "6 rams and 2 footmen (Two Roads' winning army)", rams 6 ++ footmen 2 )
+      , wins = ( "20 footmen, the whole budget", [ footmen 20 ] )
+      , loses = ( "6 rams and 2 footmen (Two Roads' winning army)", [ rams 6 ++ footmen 2 ] )
       }
     , { description = "Boiling Oil (teaches that cauldrons punish crowds: a pour hits everyone near it)"
       , level = Level.boilingOil
-      , wins = ( "4 rams (the level's limit), 4 shieldbearers, 4 footmen", oilRams 4 ++ List.repeat 4 ( Shieldbearer, "Gated" ) ++ oilFootmen 4 )
-      , loses = ( "3 rams, then 15 footmen, the whole budget", oilRams 3 ++ oilFootmen 15 )
+      , wins = ( "4 rams (the level's limit), 4 shieldbearers, 4 footmen", [ oilRams 4 ++ List.repeat 4 ( Shieldbearer, "Gated" ) ++ oilFootmen 4 ] )
+      , loses = ( "3 rams, then 15 footmen, the whole budget", [ oilRams 3 ++ oilFootmen 15 ] )
       }
     , { description = "Tar Road (teaches that tar holds walkers under the arrows, so the towers must come down first)"
       , level = Level.tarRoad
-      , wins = ( "4 sappers, then 10 footmen", sappers 4 ++ footmen 10 )
-      , loses = ( "20 footmen, the whole budget", footmen 20 )
+      , wins = ( "4 sappers, then 10 footmen", [ sappers 4 ++ footmen 10 ] )
+      , loses = ( "20 footmen, the whole budget", [ footmen 20 ] )
       }
     , { description = "The Lookout (teaches that a lookout makes the towers near it fire faster, so it should fall first)"
       , level = Level.lookout
-      , wins = ( "3 sappers, then 12 footmen", sappers 3 ++ footmen 12 )
-      , loses = ( "20 footmen, the whole budget", footmen 20 )
+      , wins = ( "3 sappers, then 12 footmen", [ sappers 3 ++ footmen 12 ] )
+      , loses = ( "20 footmen, the whole budget", [ footmen 20 ] )
       }
     , { description = "The Gauntlet (teaches that war priests walking among the shieldbearers keep them standing under steady fire)"
       , level = Level.gauntlet
-      , wins = ( "1 shieldbearer, 3 shieldbearer-priest pairs, then 7 footmen", gauntletPar )
-      , loses = ( "24 footmen, the whole budget", footmen 24 )
+      , wins = ( "1 shieldbearer, 3 shieldbearer-priest pairs, then 7 footmen", [ gauntletPar ] )
+      , loses = ( "24 footmen, the whole budget", [ footmen 24 ] )
+      }
+    , { description = "Reinforcements (teaches splitting the budget across two waves: sappers clear the road in wave 1, shieldbearers face the new towers in wave 2)"
+      , level = Level.reinforcements
+      , wins = ( "wave 1: 4 sappers, 6 footmen; wave 2: 3 shieldbearers, 6 footmen", reinforcementsPar )
+      , loses = ( "16 footmen in wave 1, then 14 in wave 2", [ footmen 16, footmen 14 ] )
       }
     ]
+
+
+{-| Reinforcements' par army: 4 sappers then 6 footmen in wave 1 (all
+160), then 3 shieldbearers then 6 footmen in wave 2 (all of its 120).
+-}
+reinforcementsPar : List Army
+reinforcementsPar =
+    [ sappers 4 ++ footmen 6, shields 3 ++ footmen 6 ]
 
 
 {-| The Gauntlet's par army: a shieldbearer, then three shieldbearers
@@ -565,6 +628,17 @@ tarRoadWithoutTar =
         |> (\definition -> { definition | tarPits = [] })
         |> Level.fromDefinition
         |> Result.withDefault Level.approach
+
+
+{-| Reinforcements with wave 2 adding budget but no towers, to show the
+new towers are what wave 2 must beat.
+-}
+reinforcementsWithoutNewTowers : Level
+reinforcementsWithoutNewTowers =
+    Level.definition Level.reinforcements
+        |> (\definition -> { definition | waves = List.map (\wave -> { wave | towers = [] }) definition.waves })
+        |> Level.fromDefinition
+        |> Result.withDefault Level.reinforcements
 
 
 {-| The Lookout with its lookout tower taken away, to show the lookout is
@@ -786,11 +860,11 @@ parArmyTests { description, level, wins, loses } =
     Test.describe description
         [ Test.test (Tuple.first wins ++ " win on at least 18 of 20 seeds") <|
             \_ ->
-                Siege.winsOver seeds level (Tuple.second wins)
+                Siege.winsOverWaves seeds level (Tuple.second wins)
                     |> Expect.atLeast 18
         , Test.test (Tuple.first loses ++ " win on none of 20 seeds") <|
             \_ ->
-                Siege.winsOver seeds level (Tuple.second loses)
+                Siege.winsOverWaves seeds level (Tuple.second loses)
                     |> Expect.equal 0
         ]
 
