@@ -100,6 +100,20 @@ levels =
             , ( "30 scouts", List.repeat 30 ( Scout, "Road" ) )
             ]
       }
+    , { name = "Shield Wall"
+      , level = Level.shieldWall
+      , armies =
+            [ ( "4 rams/4 shields/4 footmen", List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 4 ( Shieldbearer, "Gated" ) ++ List.repeat 4 ( Footman, "Gated" ) )
+            , ( "3 rams/4 shields/7 footmen", List.repeat 3 ( Ram, "Gated" ) ++ List.repeat 4 ( Shieldbearer, "Gated" ) ++ List.repeat 7 ( Footman, "Gated" ) )
+            , ( "5 rams/3 shields/3 footmen", List.repeat 5 ( Ram, "Gated" ) ++ List.repeat 3 ( Shieldbearer, "Gated" ) ++ List.repeat 3 ( Footman, "Gated" ) )
+            , ( "ram, shield x3, 9 footmen", List.concat (List.repeat 3 [ ( Ram, "Gated" ), ( Shieldbearer, "Gated" ) ]) ++ List.repeat 9 ( Footman, "Gated" ) )
+            , ( "4 shields/4 rams/4 footmen", List.repeat 4 ( Shieldbearer, "Gated" ) ++ List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 4 ( Footman, "Gated" ) )
+            , ( "8 rams", List.repeat 8 ( Ram, "Gated" ) )
+            , ( "6 rams + 6 footmen", List.repeat 6 ( Ram, "Gated" ) ++ List.repeat 6 ( Footman, "Gated" ) )
+            , ( "12 shieldbearers", List.repeat 12 ( Shieldbearer, "Gated" ) )
+            , ( "24 footmen", List.repeat 24 ( Footman, "Gated" ) )
+            ]
+      }
     ]
 
 

@@ -239,6 +239,28 @@ here. All of them tighten; none removes, narrows or skips anything.
   alone, scouts alone, and the par army with the scouts first all lose,
   and that 10 scouts can't do the keep's 40 damage by themselves, so the
   par army's win means footmen got through.
+- **The shieldbearer's taunt is a targeting rule:** a tower with a
+  shieldbearer in range shoots the nearest shieldbearer; otherwise the
+  nearest unit, as before (`Game.chooseTarget`). Kept as one small
+  function, since Phase 5 makes targeting a per-tower rule.
+- **Shield Wall (level 7) shows the taunt at a gate, and doesn't force
+  it (the owner's choice, 2026-12-10).** One road barred by a 500 HP gate
+  with four towers around it; footmen, rams and shieldbearers; budget
+  240, keep 60. Every mix of rams with shieldbearers sent after them wins
+  50 of 50 seeds, and with the taunt switched off in a trial build the
+  same mixes won 0-1 of 20, so the taunt does the work. But 8 rams alone
+  also win: rams are slightly more HP per coin than shieldbearers (4 to
+  3.5), and no layout tried made shieldbearers necessary. Layouts tried
+  first: a block of shieldbearers leading footmen wins on open road but
+  wins just as well with the taunt off (it teaches toughness, not the
+  taunt); shieldbearers spread through a column of footmen depend on the
+  taunt, but only one exact ratio won; a gate without rams kills
+  everything; a cheaper shieldbearer (cost 15) gave only narrow wins. The
+  owner chose the gate level over those and over retuning the unit.
+  Tests: the par army wins; the same units with the shieldbearers first
+  lose; 24 footmen lose; and while a shieldbearer stands at the gate, no
+  other unit loses HP. Removing the taunt fails the par army and that
+  last test.
 - **Each unit has a one-line description,** shown in the HUD under the
   unit buttons for the selected unit. The roadmap noted the HUD had a
   cost but no description; new units need one to be learnable.

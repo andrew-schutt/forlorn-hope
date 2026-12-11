@@ -160,7 +160,8 @@ never exceeds max).
 *In progress on `phase-4-attackers`. The owner chose scout, shieldbearer,
 sapper, catapult, in that order; the priest waits (DECISIONS, Phase 4).
 Scout: done, with level 6, Drawing Fire. Scouts work sent after the
-footmen, not first.*
+footmen, not first. Shieldbearer: done, with level 7, Shield Wall, which
+shows the taunt at a gate but doesn't force it (rams alone also win).*
 
 The HUD unit picker will need to grow: probably a row of buttons showing
 cost and a one-line description, filtered to the units the level allows.

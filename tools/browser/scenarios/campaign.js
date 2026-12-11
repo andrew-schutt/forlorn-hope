@@ -15,6 +15,7 @@
     { name: "Kill Zone", orders: [["Ram", "North", 1], ["Ram", "South", 1], ["Ram", "North", 1], ["Ram", "South", 1], ["Ram", "North", 1], ["Ram", "South", 1], ["Ram", "North", 1], ["Ram", "South", 1]] },
     { name: "The Gatehouse", orders: [["Ram", "Gated", 6], ["Footman", "Gated", 2]] },
     { name: "Drawing Fire", orders: [["Footman", "Road", 10], ["Scout", "Road", 10]] },
+    { name: "Shield Wall", orders: [["Ram", "Gated", 4], ["Shieldbearer", "Gated", 4], ["Footman", "Gated", 4]] },
   ];
 
   const buttons = () => [...document.querySelectorAll("button")];

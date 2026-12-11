@@ -49,6 +49,24 @@ suite =
                     (10 * (Unit.stats Scout).keepDamage)
                         |> Expect.lessThan (Level.keepHp Level.drawingFire)
             ]
+        , Test.describe "Shield Wall: shieldbearers at the gate take the arrows while the rams break it"
+            [ Test.test "the par army's units with the shieldbearers sent first win on none of 20 seeds" <|
+                \_ ->
+                    -- They reach the gate alone and die before the rams arrive.
+                    Siege.winsOver seeds Level.shieldWall (gateShields 4 ++ gateRams 4 ++ gateFootmen 4)
+                        |> Expect.equal 0
+            , Test.test "while a shieldbearer stands at the gate, no other unit loses HP (par army, seeds 1-5)" <|
+                \_ ->
+                    -- Every tower covers the gate, so a shieldbearer there
+                    -- taunts them all. Only ticks the shieldbearer survives
+                    -- count: once it dies, the next tower may shoot a ram.
+                    List.range 1 5
+                        |> List.concatMap (\seed -> shieldedTicks (Random.initialSeed seed))
+                        |> Expect.all
+                            [ List.filter (\( _, othersHurt ) -> othersHurt) >> Expect.equal []
+                            , List.length >> Expect.atLeast 100 >> Expect.onFail "too few ticks with a shieldbearer at the gate to show anything"
+                            ]
+            ]
         , Test.test "every built-in level has par armies, in campaign order" <|
             \_ ->
                 List.map .level parArmies
@@ -134,6 +152,11 @@ parArmies =
       , wins = ( "10 footmen, then 10 scouts", footmen 10 ++ scouts 10 )
       , loses = ( "15 footmen, the whole budget", footmen 15 )
       }
+    , { description = "Shield Wall (teaches that towers must shoot a shieldbearer, so shieldbearers guard the rams at a gate)"
+      , level = Level.shieldWall
+      , wins = ( "4 rams, then 4 shieldbearers, then 4 footmen", shieldWallPar )
+      , loses = ( "24 footmen, the whole budget", gateFootmen 24 )
+      }
     ]
 
 
@@ -147,6 +170,92 @@ footmen n =
 scouts : Int -> Army
 scouts n =
     List.repeat n ( Scout, "Road" )
+
+
+{-| On Shield Wall's one lane, "Gated".
+-}
+gateRams : Int -> Army
+gateRams n =
+    List.repeat n ( Ram, "Gated" )
+
+
+gateShields : Int -> Army
+gateShields n =
+    List.repeat n ( Shieldbearer, "Gated" )
+
+
+gateFootmen : Int -> Army
+gateFootmen n =
+    List.repeat n ( Footman, "Gated" )
+
+
+shieldWallPar : Army
+shieldWallPar =
+    gateRams 4 ++ gateShields 4 ++ gateFootmen 4
+
+
+{-| Play Shield Wall's par army one tick at a time until the gate falls.
+For each tick that starts with a shieldbearer attacking the gate and ends
+with it still alive: its id, and whether any other unit lost HP.
+-}
+shieldedTicks : Random.Seed -> List ( Int, Bool )
+shieldedTicks seed =
+    let
+        start : Game.Game
+        start =
+            List.foldl
+                (\( kind, _ ) game ->
+                    case Level.lanes Level.shieldWall of
+                        lane :: _ ->
+                            Game.deploy kind lane game
+
+                        [] ->
+                            game
+                )
+                (Game.init Level.shieldWall seed)
+                shieldWallPar
+                |> Game.startAssault
+
+        atGate : Game.Unit -> Bool
+        atGate unit =
+            unit.kind == Shieldbearer && unit.action /= Game.Walking
+
+        hpOf : Game.Game -> Int -> Maybe Int
+        hpOf game id =
+            Game.units game |> List.filter (\unit -> unit.id == id) |> List.head |> Maybe.map .hp
+
+        check : Int -> Game.Game -> List ( Int, Bool ) -> List ( Int, Bool )
+        check ticksLeft before found =
+            if ticksLeft <= 0 || List.isEmpty (Game.gates before) then
+                found
+
+            else
+                let
+                    after : Game.Game
+                    after =
+                        Game.steps 1 before
+
+                    shielding : List Int
+                    shielding =
+                        Game.units before
+                            |> List.filter atGate
+                            |> List.map .id
+                            |> List.filter (\id -> hpOf after id /= Nothing)
+
+                    othersHurt : Bool
+                    othersHurt =
+                        Game.units before
+                            |> List.filter (\unit -> unit.kind /= Shieldbearer)
+                            |> List.any (\unit -> Maybe.withDefault 0 (hpOf after unit.id) < unit.hp)
+                in
+                case shielding of
+                    id :: _ ->
+                        check (ticksLeft - 1) after (( id, othersHurt ) :: found)
+
+                    [] ->
+                        check (ticksLeft - 1) after found
+    in
+    check 20000 start []
 
 
 {-| The cheapest unit the level offers, as many as the budget buys, sent

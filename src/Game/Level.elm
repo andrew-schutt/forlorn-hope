@@ -31,6 +31,7 @@ module Game.Level exposing
     , longWay
     , name
     , pointOnLane
+    , shieldWall
     , size
     , towers
     , units
@@ -168,7 +169,7 @@ levels here.
 -}
 all : List Level
 all =
-    [ approach, level, longWay, killZone, gatehouse, drawingFire ]
+    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall ]
 
 
 {-| Level 1. One straight road and two towers, footmen only: the player
@@ -344,6 +345,37 @@ drawingFire =
             , { tile = ( 12, 5 ), kind = Archer }
             ]
         , gates = []
+        }
+
+
+{-| Level 7, the shieldbearer's level. One road, barred by a 500 HP gate
+with four towers around it, all of which cover the spot where units stop.
+A tower must shoot a shieldbearer in range, so shieldbearers at the gate
+take every arrow while the rams break it. Shieldbearers are faster than
+rams, so sent after them they arrive together. 4 rams, then 4
+shieldbearers, then 4 footmen win; the same units with the shieldbearers
+first lose (they reach the gate alone), and so do footmen alone. Rams
+alone also win: the level shows a strong option, not the only one (the
+owner's choice; see DECISIONS).
+-}
+shieldWall : Level
+shieldWall =
+    Level
+        { name = "Shield Wall"
+        , briefing = "Towers must shoot a shieldbearer in range. Send shieldbearers behind your rams to take the arrows at the gate."
+        , units = [ Footman, Ram, Shieldbearer ]
+        , size = { columns = 15, rows = 9 }
+        , lanes = [ { name = "Gated", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , keepHp = 60
+        , budget = 240
+        , towers =
+            [ { tile = ( 6, 3 ), kind = Archer }
+            , { tile = ( 6, 5 ), kind = Archer }
+            , { tile = ( 8, 3 ), kind = Archer }
+            , { tile = ( 8, 5 ), kind = Archer }
+            ]
+        , gates = [ { tile = ( 7, 4 ), hp = 500 } ]
         }
 
 

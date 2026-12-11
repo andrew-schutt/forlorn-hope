@@ -80,7 +80,7 @@ what was verified and how.
   `npm run dev`). `GL=--use-angle=metal` uses the real GPU; the default
   software renderer is slower. `tools/browser/stress.sh` runs the 200-unit
   performance check.
-- Balance: `tools/balance/run.sh` (about 75 s, 50 seeds, every level).
+- Balance: `tools/balance/run.sh` (about 85 s, 50 seeds, every level).
 - A par-army test that only checks win or lose can hide a level that
   doesn't teach its lesson (Phase 3: footmen broke a gate "they couldn't
   break" and lost only at the keep). When a level exists to show a
