@@ -11,7 +11,9 @@ Add an entry whenever a choice would surprise someone reading the seed.
 ## Check changes approved by the owner
 
 The seed freezes the checks (hard rule 8). Every change to them is listed
-here. All of them tighten; none removes, narrows or skips anything.
+here, with what it does: most tighten; the Step 0 smoke test was removed
+on the owner's say, and the Phase 6 fuzzer budget loosens one fuzzer's
+input (both marked).
 
 | Date | Change | Why | Commit |
 | --- | --- | --- | --- |
@@ -22,6 +24,8 @@ here. All of them tighten; none removes, narrows or skips anything.
 | 2026-12-10 | `npm run check` also runs `tools/check.sh` | Keeps `tools/` from rotting: the balance report must compile and run, and the browser scripts must parse. The browser scripts aren't run, because they need Chrome and a dev server | `c6419f8` |
 | 2026-12-10 | The unused-code check (`NoUnused.Exports`) also flags public functions in `src/` that only tests call. Functions that exist for tests on purpose carry `@test-helper` in their doc comment and are allowed | Code that only tests use is either dead or a test hook, and a reader should be able to tell which. 13 functions were flagged; all were deliberate test hooks and were tagged. Phase 1 review | "Flag public functions that only tests use" |
 | 2026-12-10 | `NoRenderingInGame` also forbids `Game.*` from importing `LevelInPlay` and `FrameReadout` | The rule matched import prefixes only, so a game module could reach rendering through the app's own wiring modules. A tightening, with a new rule test. Phase 2 review | "Tighten the rendering rule; small review fixes" |
+| 2026-12-11 | **Loosens a fuzzer's input:** GameTest's campaign fuzzer ("in games played to the end") plays its level with a budget of 230 instead of 200. Every assertion and all three distribution floors are unchanged | With the war priest among the fuzzed units, random armies won 19% of games, under the 20% victory floor, and the run stalled. At 230 the mix is back to 34% victory, 59% defeat, 64% a tower destroyed. The owner chose this over lowering the floor. The Phase 6 review notes the next weak unit may hit the floor again; weighting the fuzzer's unit mix would avoid that | `7004fc9` |
+| 2026-12-11 | The HUD tests (`MainProgramTest`, and MainTest's rams-only and wave levels) run on Two Roads with its real ram limit again, not a copy with the limit removed (`uncapped`, added in `227fe40` without a recorded approval) | The Phase 6 review flagged the move to `uncapped` as a narrowing. The owner chose to move the tests back rather than approve it. Button labels now read "Ram (cost 30, 4 left)"; the "unaffordable" test uses footmen, because rams hit their limit before the money runs out (with the affordability check removed, it fails) | "Fixes from the Phase 6 review" |
 
 ## Where the project departs from the seed
 
@@ -32,10 +36,12 @@ here. All of them tighten; none removes, narrows or skips anything.
   owner on 2026-12-10.
 - **Elm 0.19.3 everywhere; no fallback to 0.19.1.** Every tool in Step 0
   accepted it.
-- **`Game.Phase` has three cases, not four.** The seed's example
-  (`Planning | WaveInProgress | Victory | Defeat`) became
-  `Planning | Assault | Over Outcome`, so the end state carries the frozen
-  battle for display and "won" and "lost" share all their behavior.
+- **The end of a game is one case, `Over Outcome`, not two.** The seed's
+  example (`Planning | WaveInProgress | Victory | Defeat`) became
+  `Planning | Assault | Over Outcome` (`Game.Status`), so the end state
+  carries the frozen battle for display and "won" and "lost" share all
+  their behavior. The internal `Game.Phase` has had four cases since
+  Phase 6 added the break between waves.
 
 ## Toolchain
 

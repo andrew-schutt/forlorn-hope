@@ -34,7 +34,7 @@ suite =
                 in
                 Expect.all
                     [ \_ -> sessionOf model |> Maybe.map .selectedUnit |> Expect.equal (Just Ram)
-                    , \_ -> Main.view model |> Query.fromHtml |> Query.has [ Selector.text "Ram (cost 30)" ]
+                    , \_ -> Main.view model |> Query.fromHtml |> Query.has [ Selector.text "Ram (cost 30, 4 left)" ]
                     , \_ -> Main.view model |> Query.fromHtml |> Query.hasNot [ Selector.text "Footman (cost 10)" ]
                     ]
                     ()
@@ -388,7 +388,7 @@ waves =
 
 
 {-| Two Roads with a second wave adding a ballista at (1, 4) and 60
-budget, without its ram limit.
+budget, with its ram limit.
 -}
 waveLevel : Level.Level
 waveLevel =
@@ -397,7 +397,6 @@ waveLevel =
                 Level.fromDefinition
                     { definition
                         | name = "Two Waves"
-                        , unitLimits = []
                         , waves = [ { budget = 60, towers = [ { tile = ( 1, 4 ), kind = Ballista } ] } ]
                     }
            )
@@ -446,8 +445,7 @@ defeated =
         |> Game.steps 1
 
 
-{-| The default level offering only rams, without its ram limit (this
-test is about which unit starts selected, not limits). If the definition
+{-| The default level offering only rams, with its ram limit of 4. If the definition
 were ever rejected, this falls back to the default level and the test
 above fails.
 -}
@@ -458,7 +456,7 @@ ramsOnly =
         base =
             Level.definition Level.level
     in
-    Level.fromDefinition { base | units = [ Ram ], unitLimits = [] }
+    Level.fromDefinition { base | units = [ Ram ] }
         |> Result.withDefault Level.level
 
 

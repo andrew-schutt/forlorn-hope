@@ -112,11 +112,14 @@ levelSelect =
                                     , seed = Game.seed game
                                     , budget = 100
                                     , keepHp = 120
-                                    , units = List.repeat 10 { kind = Ram, lane = gatedLane, progress = Length.meters 3.5, hp = 120 }
+                                    , units = List.repeat 4 { kind = Ram, lane = gatedLane, progress = Length.meters 3.5, hp = 120 }
                                     , waiting = []
                                     , shots = []
                                     }
-                                    |> Game.steps 2
+                                    -- The level's 4 rams (its limit) hit the
+                                    -- 300 HP gate for 30 each at ticks 1, 61
+                                    -- and 121: 360 in all.
+                                    |> Game.steps 125
                             )
                     )
                     |> ProgramTest.expectViewHas [ Selector.text "Gates: all broken" ]
@@ -138,29 +141,32 @@ hudFlows =
         , Test.test "picking the ram first makes the deploy button send a ram (cost 30)" <|
             \_ ->
                 start
-                    |> ProgramTest.clickButton "Ram (cost 30)"
+                    |> ProgramTest.clickButton "Ram (cost 30, 4 left)"
                     |> ProgramTest.clickButton "Deploy to South lane"
                     |> ProgramTest.expectViewHas [ Selector.text "Budget: 170" ]
         , Test.test "the HUD says what the selected unit does, and changes when another is picked" <|
             \_ ->
                 start
                     |> ProgramTest.ensureViewHas [ Selector.text (Game.Unit.stats Footman).description ]
-                    |> ProgramTest.clickButton "Ram (cost 30)"
+                    |> ProgramTest.clickButton "Ram (cost 30, 4 left)"
                     |> ProgramTest.ensureViewHasNot [ Selector.text (Game.Unit.stats Footman).description ]
                     |> ProgramTest.expectViewHas [ Selector.text (Game.Unit.stats Ram).description ]
         , Test.test "the selected unit button is marked as pressed" <|
             \_ ->
                 start
-                    |> ProgramTest.clickButton "Ram (cost 30)"
+                    |> ProgramTest.clickButton "Ram (cost 30, 4 left)"
                     |> ProgramTest.expectView
                         (Query.find [ Selector.tag "button", Selector.attribute (Html.Attributes.attribute "aria-pressed" "true") ]
-                            >> Query.has [ Selector.text "Ram (cost 30)" ]
+                            >> Query.has [ Selector.text "Ram (cost 30, 4 left)" ]
                         )
         , Test.test "deploy buttons are disabled once the selected unit is unaffordable" <|
             \_ ->
+                -- Footmen: Two Roads doesn't limit them, so only the money
+                -- (200, 20 footmen) can disable the button. (Rams would hit
+                -- their limit of 4 first.)
                 start
-                    |> ProgramTest.clickButton "Ram (cost 30)"
-                    |> clickTimes 6 "Deploy to North lane"
+                    |> clickTimes 20 "Deploy to North lane"
+                    |> ProgramTest.ensureViewHas [ Selector.text "Budget: 0" ]
                     |> ProgramTest.expectView
                         (Query.find [ Selector.tag "button", Selector.containing [ Selector.text "Deploy to North lane" ] ]
                             >> Query.has [ Selector.disabled True ]
@@ -323,13 +329,12 @@ start =
     startWith identity
 
 
-{-| Start the app already playing today's level (without its unit limits,
-so the HUD flows tested here don't depend on them), after applying some
-change to that model.
+{-| Start the app already playing today's level, Two Roads as it ships
+(with its limit of 4 rams), after applying some change to that model.
 -}
 startWith : (Main.Model -> Main.Model) -> Program
 startWith prepare =
-    onCampaign [ uncapped ] (Main.update (ChooseLevel uncapped) >> Tuple.first >> prepare)
+    onCampaign [ Level.level ] (Main.update (ChooseLevel Level.level) >> Tuple.first >> prepare)
 
 
 {-| A unit sent down every lane and the assault started, so something is
@@ -339,18 +344,7 @@ assaultUnderWay : Main.Model -> Main.Model
 assaultUnderWay model =
     List.foldl (\msg current -> Main.update msg current |> Tuple.first)
         model
-        (List.map DeployToLane (Level.lanes uncapped) ++ [ StartAssault ])
-
-
-{-| Today's level with no unit limits. Falls back to the level itself if
-rejected; then the ram buttons would read "... left" and the HUD tests
-that click "Ram (cost 30)" would fail.
--}
-uncapped : Level.Level
-uncapped =
-    Level.definition Level.level
-        |> (\definition -> Level.fromDefinition { definition | unitLimits = [] })
-        |> Result.withDefault Level.level
+        (List.map DeployToLane (Level.lanes Level.level) ++ [ StartAssault ])
 
 
 {-| Start the app on a campaign of the given levels, after applying some
@@ -428,7 +422,7 @@ gatedLevel =
         base =
             Level.definition Level.level
     in
-    Level.fromDefinition { base | name = "Gated", gates = [ { tile = ( 4, 7 ), hp = 300 } ], unitLimits = [] }
+    Level.fromDefinition { base | name = "Gated", gates = [ { tile = ( 4, 7 ), hp = 300 } ] }
         |> Result.withDefault Level.level
 
 
