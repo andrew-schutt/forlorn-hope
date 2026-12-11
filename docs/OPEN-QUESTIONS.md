@@ -84,7 +84,11 @@ entry says what was chosen for now and why.
   gates will need labels. (4) A high-HP gate out of every tower's range
   would leave units hitting it for a long time with nothing else
   happening; no built-in level does this. (5) Units at a gate stand on
-  one spot, so the player can't see how many are there.
+  one spot, so the player can't see how many are there. On Shield Wall
+  (Phase 4) the tower at (6, 3), in front of the gate from the camera's
+  side, also hides much of the gate fight, so the shieldbearer taking the
+  arrows is hard to see. Moving the towers would mean rebalancing the
+  level.
 - **Gates stop every unit, and everyone at a gate attacks it.** Units stop
   at the near edge of the gate's tile, stand in a clump (no collision),
   and keep getting shot. A fallen gate disappears. Gates can't be

@@ -318,7 +318,9 @@ These come from running the real game, with the scripts in `tools/`.
   rubble meshes: 16.7 ms average, 19 ms worst. After Phase 4 added the scout:
   16.6 ms average, 18 ms worst. (The scout is the same shared block mesh
   as the other units, only smaller and yellow, so it adds no new kind of
-  draw call; the stress scenario still orders footmen.) (The stress level has no
+  draw call; the stress scenario still orders footmen.) After the
+  shieldbearer (also the shared block, taller and blue): 16.7 ms average,
+  18 ms worst. (The stress level has no
   gates; each gate is three more blocks, so even a few would not matter.)
 - **A full game can be won through the UI** (`tools/browser/scenarios/victory.js`).
   Since Phase 2 the scenario plays the campaign from the start: it wins
@@ -326,9 +328,14 @@ These come from running the real game, with the scripts in `tools/`.
 - **The whole campaign can be won through the UI**
   (`tools/browser/scenarios/campaign.js`): each level's par army, clicked
   in through the HUD, won all six levels in 112 s on the GPU (2026-12-10,
-  after Drawing Fire was added).
+  after Drawing Fire was added), and all seven in 135 s after Shield
+  Wall.
 - **Drawing Fire was checked by eye** mid-assault: the yellow scouts close
   on the red footmen as the column reaches the towers.
+- **Shield Wall was checked by eye** mid-assault: rams and a blue
+  shieldbearer at the gate, footmen coming up, the gate losing HP. The
+  tower in front of the gate hides much of what happens there (see
+  OPEN-QUESTIONS).
 - **Phase 2 and 3 screens were checked by eye** in headless Chrome: the
   list of levels, each new level's board, the "units are spent" message,
   rubble (with towers destroyed by a temporary edit), and The Gatehouse
