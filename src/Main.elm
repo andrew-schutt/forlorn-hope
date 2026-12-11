@@ -80,9 +80,28 @@ type Msg
     | TabVisibilityChanged Visibility
 
 
-init : () -> ( Model, Cmd Msg )
-init _ =
-    ( startCampaign Level.all (Random.initialSeed 2026), Cmd.none )
+{-| The built-in campaign, on the list of levels. For test runs only, the
+dev server passes the page's `?level=` name (`main.js` passes `null`, so
+`Nothing`, in a production build): a built-in level with that name starts
+being played at once, locked or not. Any other name is ignored.
+-}
+init : Maybe String -> ( Model, Cmd Msg )
+init testLevel =
+    let
+        seed : Random.Seed
+        seed =
+            Random.initialSeed 2026
+
+        campaignStart : Model
+        campaignStart =
+            startCampaign Level.all seed
+    in
+    case List.filter (\level -> Just (Level.name level) == testLevel) Level.all of
+        level :: _ ->
+            ( { campaignStart | screen = Playing (startSession level seed) }, Cmd.none )
+
+        [] ->
+            ( campaignStart, Cmd.none )
 
 
 {-| The app at the start of a campaign over these levels: on the list of
@@ -626,7 +645,7 @@ battleEntities game =
             Render.Units.entities (Game.units game)
 
 
-main : Program () Model Msg
+main : Program (Maybe String) Model Msg
 main =
     Browser.element
         { init = init

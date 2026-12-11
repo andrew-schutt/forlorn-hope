@@ -536,6 +536,32 @@ here. All of them tighten; none removes, narrows or skips anything.
   across both loses, which a test checks) rather than "North is the right
   lane". Making one lane clearly better would mean moving its towers.
 
+## Test runs of every level
+
+- **A test-only way to open any level (the owner's request,
+  2026-12-11):** on the dev server, `?level=<name>` starts that built-in
+  level at once, locked or not. `main.js` passes the name as Elm's
+  start-up flags (not a port), and only when Vite's `import.meta.env.DEV`
+  is true; a production build passes `null` (checked: the built bundle
+  has `flags:null` and no URL parsing). `main.js` grew from one line to
+  three for this; the seed asked to keep it as close to one line as
+  possible.
+- **`tools/browser/levels.mjs` plays levels in parallel** through the
+  real HUD and writes JSON results (outcome, keep HP, budget, refused
+  orders, frame times, HUD text, screenshot). All thirteen par armies won
+  in 68 s four at a time on the GPU (the campaign scenario took 238 s).
+  A deliberately bad armies file was reported correctly: 6 rams on Two
+  Roads showed 2 refused (the limit) and ended stalled; footmen alone on
+  Kill Zone ended in defeat; rams ordered on The Approach showed as "unit
+  not offered".
+- **The par armies for the browser scripts live in one file,
+  `tools/browser/par-armies.json`,** used by `levels.mjs` and
+  `campaign.js`. `ParArmyTest` keeps its own copy in Elm (tests can't
+  read files); `levels.mjs` checks the file against the game's level list
+  before a full run.
+- **The DevTools code is shared** (`tools/browser/cdp.mjs`) by `drive.mjs`
+  and `levels.mjs`. `hover.mjs` still has its own copy.
+
 ## Simulation numbers
 
 - **Seed 2026.** Fixed, so the same play gives the same game. Restart

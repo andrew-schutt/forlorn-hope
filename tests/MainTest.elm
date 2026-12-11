@@ -289,11 +289,30 @@ choosingLevels =
     Test.describe "choosing levels"
         [ Test.test "the app starts on the list of levels, with no level being played" <|
             \_ ->
-                ( Main.init () |> Tuple.first |> onList, onList campaign )
+                ( Main.init Nothing |> Tuple.first |> onList, onList campaign )
                     |> Expect.equal ( True, True )
+        , Test.test "given a level name (the dev server's ?level=, for test runs), the app starts playing that level, locked or not" <|
+            \_ ->
+                Main.init (Just "Tar Road")
+                    |> Tuple.first
+                    |> gameOf
+                    |> Maybe.map (\game -> ( Game.level game, Game.status game ))
+                    |> Expect.equal (Just ( Level.tarRoad, Game.Planning ))
+        , Test.test "every built-in level can be started by name" <|
+            \_ ->
+                Level.all
+                    |> List.filter (\level -> (Main.init (Just (Level.name level)) |> Tuple.first |> gameOf |> Maybe.map Game.level) /= Just level)
+                    |> List.map Level.name
+                    |> Expect.equal []
+        , Test.test "an unknown level name is ignored: the app starts on the list of levels" <|
+            \_ ->
+                Main.init (Just "No Such Level")
+                    |> Tuple.first
+                    |> onList
+                    |> Expect.equal True
         , Test.test "the built-in campaign is every built-in level, in order" <|
             \_ ->
-                Main.init ()
+                Main.init Nothing
                     |> Tuple.first
                     |> .campaign
                     |> Campaign.levels

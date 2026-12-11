@@ -6,23 +6,13 @@
 // minutes, 270000 ms (the GPU run took 235 s for thirteen levels; software rendering may
 // need longer); the HUD should then show the last level won.
 //
-// When a level is added, add its par army here, in campaign order.
+// When a level is added, add its par army to tools/browser/par-armies.json,
+// in campaign order.
 (() => {
-  const levels = [
-    { name: "The Approach", orders: [["Footman", "Road", 10]] },
-    { name: "Two Roads", orders: [["Ram", "North", 4], ["Footman", "North", 8]] },
-    { name: "The Long Way", orders: [["Footman", "Long", 20]] },
-    { name: "Kill Zone", orders: [["Ram", "South", 5], ["Footman", "South", 9]] },
-    { name: "The Gatehouse", orders: [["Ram", "Gated", 4], ["Footman", "Gated", 8]] },
-    { name: "Drawing Fire", orders: [["Footman", "Road", 10], ["Scout", "Road", 10]] },
-    { name: "Shield Wall", orders: [["Ram", "Gated", 4], ["Shieldbearer", "Gated", 4], ["Footman", "Gated", 4]] },
-    { name: "Sappers' Road", orders: [["Sapper", "Road", 4], ["Footman", "Road", 10]] },
-    { name: "Out of Reach", orders: [["Catapult", "Road", 3], ["Footman", "Road", 11]] },
-    { name: "Heavy Bolts", orders: [["Footman", "Road", 20]] },
-    { name: "Boiling Oil", orders: [["Ram", "Gated", 4], ["Shieldbearer", "Gated", 4], ["Footman", "Gated", 4]] },
-    { name: "Tar Road", orders: [["Sapper", "Road", 4], ["Footman", "Road", 10]] },
-    { name: "The Lookout", orders: [["Sapper", "Road", 3], ["Footman", "Road", 12]] },
-  ];
+  // The par armies, in campaign order, from tools/browser/par-armies.json
+  // (drive.mjs sets window.parArmies before running a scenario).
+  const levels = window.parArmies || [];
+  if (!levels.length) return "no window.parArmies: run this through drive.mjs";
 
   const buttons = () => [...document.querySelectorAll("button")];
   const exact = (label) => buttons().find((b) => b.textContent.trim() === label);

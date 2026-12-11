@@ -63,15 +63,59 @@ printed "hud" is the whole page's text.
 
 - `scenarios/victory.js`: plays the campaign from the start. It wins The
   Approach with 10 footmen, follows "Next level: Two Roads", and plays its
-  known winning army (6 rams and 2 footmen on the South lane). Wait about
+  known winning army (4 rams, the level's limit, and 8 footmen on the
+  North lane). Wait about
   75 s; the HUD then shows Two Roads won and offers "Next level: The Long
   Way".
 - `scenarios/campaign.js`: plays the whole campaign from the start, each
   level with its par army, following "Next level" after each victory.
   Wait about 4.5 minutes, 270000 ms (235 s on the GPU for thirteen levels). The printed `log:` line should end in
-  "campaign won"; it says "stuck on <level>" if a level was lost. When a
-  level is added, add its par army to the list at the top.
+  "campaign won"; it says "stuck on <level>" if a level was lost. It
+  plays the armies in `par-armies.json` (see below).
 - `scenarios/stress.js`: orders 200 units. Use it through `stress.sh`.
+
+### Play every level at once: `levels.mjs`
+
+```sh
+GL=--use-angle=metal node tools/browser/levels.mjs --out results.json --shots shots
+```
+
+Plays levels in parallel, each in its own headless Chrome, through the
+real game and its HUD, and writes the results as JSON for analysis. Each
+page is opened at `?level=<name>`, which the dev server starts at once,
+locked or not (`main.js`; a production build ignores it). The army is
+clicked in through the HUD's buttons, the frame-time readout is turned on,
+and the assault runs until the HUD says victory, defeat or stalled, or a
+timeout. All thirteen levels take about 70 s four at a time (the campaign
+scenario takes about four minutes).
+
+Options: `--levels "Two Roads,Tar Road"` (default: every level),
+`--armies FILE` (default `par-armies.json`), `--jobs N` (levels at once,
+default 4), `--timeout S` (seconds of play per level, default 150),
+`--out FILE` (default `levels-results.json`), `--shots DIR` (a screenshot
+per level). `PORT` sets the first DevTools port (default 9400).
+
+Before playing every level, it reads the game's level list and stops if a
+level has no army in the file, or the file names a level the game doesn't
+have. It prints a table and exits 0 only if every level played was won.
+
+Each level's JSON record has: `level`, `orders`, `outcome` (`victory`,
+`defeat`, `stalled`, `timeout` or `error`), `keepHp`, `budgetBefore`,
+`budgetSpent`, `budgetLeft`, `secondsPlayed` (wall-clock; the simulation
+is deterministic, so a slower machine changes only this), `frameTime`
+(`averageMs`, `worstMs` over the last 60 frames), `refusedOrders` (orders
+the game refused: a unit the level doesn't offer, a lane it doesn't have,
+or a deploy that didn't change the budget because the unit was too dear
+or at its limit), `hud` (the HUD's lines at the end), `renderer`, and
+`screenshot` if `--shots` was given.
+
+### Par armies: `par-armies.json`
+
+Each level's par army, in campaign order: `[{ "name": "<level>",
+"orders": [["<Unit>", "<Lane>", count], ...] }]`. Used by `levels.mjs` and
+`scenarios/campaign.js` (`drive.mjs` sets `window.parArmies` from it). They
+are the armies `tests/Game/ParArmyTest.elm` says should win; when a level
+is added or a par army changes, change both.
 
 ### Check picking by eye
 

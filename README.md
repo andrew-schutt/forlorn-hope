@@ -26,6 +26,7 @@ Written in Elm, rendered with `ianmackenzie/elm-3d-scene` (pure Elm on WebGL).
 | Tests for the custom review rule | `npm run check:review-rules` |
 | Production build check | `npm run check:build` |
 | Tools check (balance report runs; browser scripts parse) | `npm run check:tools` |
+| Play every level in parallel, results as JSON (needs `npm run dev`) | `node tools/browser/levels.mjs` (see `tools/README.md`) |
 
 The definition of done for every step is the four checks: compile with
 `--optimize`, `elm-test`, `elm-review` with the pinned rule set, and

@@ -34,6 +34,13 @@ the seed lives only on the list. So the list of levels has no game, clock
 or hovered tile to go stale, and entering or leaving a level builds a fresh
 record: there is nothing to remember to reset.
 
+The app starts on the list of levels (`Main.init Nothing`). For test runs
+only, `main.js` on the dev server passes the page's `?level=` name as
+Elm's start-up value ("flags", like a constructor argument; not a port):
+`Main.init (Just "Tar Road")` starts playing that built-in level at once,
+locked or not, and an unknown name is ignored. A production build always
+passes `null` (`Nothing`).
+
 The frame-time readout stays at the top because it is the player's
 preference across levels: switched on in one level, it is still on in the
 next. It is drawn and fed with frames only while playing.
