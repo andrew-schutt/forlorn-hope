@@ -222,7 +222,8 @@ entry says what was chosen for now and why.
   4–5 add per-tick work. *Re-measured after the sapper (2026-12-10):
   160 sappers on the field, each looking for its next tower every tick
   (which rebuilds lane tiles in `Level.sapStop`), held 16.7 ms average,
-  19 ms worst. Still not needed.*
+  19 ms worst. After the catapult, 96 catapults each choosing a target
+  every tick: the same. Still not needed.*
 - **Lanes are identified by their whole record** (`{ name, start, legs }`).
   `DeployToLane`, orders and units each carry a copy, and `Game.deploy`
   checks it with `List.member`. Lane names are now unique (the level
