@@ -353,7 +353,9 @@ Carried from the Phase 4 review (`reviews/2026-12-10-phase4-attackers.md`):
 *Status (2026-12-11): the owner picked four items, all built on branch
 `phase6-ideas`: pause and 2× speed, tower descriptions in the HUD (list
 and hover), the war priest with its level (The Gauntlet), and waves with
-one two-wave level (Reinforcements). Not yet reviewed. DECISIONS
+one two-wave level (Reinforcements). Reviewed
+(`reviews/2026-12-11-phase6-ideas.md`) and the findings addressed; not
+merged yet. DECISIONS
 ("Phase 6: ideas menu") has the owner's answers and what was found. The
 rest of the menu below is still open.*
 
