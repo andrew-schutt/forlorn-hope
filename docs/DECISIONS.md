@@ -261,6 +261,33 @@ here. All of them tighten; none removes, narrows or skips anything.
   lose; 24 footmen lose; and while a shieldbearer stands at the gate, no
   other unit loses HP. Removing the taunt fails the par army and that
   last test.
+- **The sapper stops beside towers that share an edge with its lane.**
+  It stops at the center of the first lane tile (in walking order) next
+  to a standing tower, saps it until it falls, then walks on. Towers that
+  touch the lane only at a corner don't count (simpler to see and to
+  test), and neither does the spawn tile: a sapper standing there would
+  block the lane, for the same reason gates must be two tiles from the
+  spawn. A gate earlier on the lane stops a sapper first; at a gate it
+  attacks like everyone else (the owner's answer).
+- **Towers take damage only through `Game.damageTowers`,** which can only
+  lower HP and never brings a destroyed tower back. The `setTowerHp`
+  fixture stays test-only. A campaign fuzz test checks that towers never
+  recover, and its distribution requires at least 10% of fuzzed games to
+  destroy a tower so the check is really exercised.
+- **Sapper numbers differ from the roadmap's guess:** 60 HP (not 40) and
+  25 tower damage every half second (an archer tower falls in 2 s). With
+  40 HP, the tower being sapped killed its sapper in about the time the
+  sapper needed, so sappers only worked behind shieldbearers. Cost 25,
+  speed 1.4 m/s and keep damage 5 are the roadmap's.
+- **A damaged tower is drawn shorter,** like a gate, so a sapper's work can
+  be seen: the archer tower's shaft goes from 1.1 m at full HP to 0.3 m.
+- **Sappers' Road is level 8:** one road with six towers, every one beside
+  it, alternating sides; footmen, scouts, shieldbearers and sappers;
+  budget 200, keep 60. 3 to 5 sappers followed by footmen win 50 of 50.
+  The same units with the footmen first, 8 sappers, shieldbearers leading
+  footmen, the scout trick, and 20 footmen win none. A test checks the
+  par army's sappers destroy at least 3 towers on every seed; with sappers
+  that never stop, it and the par army fail.
 - **Each unit has a one-line description,** shown in the HUD under the
   unit buttons for the selected unit. The roadmap noted the HUD had a
   cost but no description; new units need one to be learnable.

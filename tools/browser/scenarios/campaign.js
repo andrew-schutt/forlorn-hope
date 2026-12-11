@@ -16,6 +16,7 @@
     { name: "The Gatehouse", orders: [["Ram", "Gated", 6], ["Footman", "Gated", 2]] },
     { name: "Drawing Fire", orders: [["Footman", "Road", 10], ["Scout", "Road", 10]] },
     { name: "Shield Wall", orders: [["Ram", "Gated", 4], ["Shieldbearer", "Gated", 4], ["Footman", "Gated", 4]] },
+    { name: "Sappers' Road", orders: [["Sapper", "Road", 4], ["Footman", "Road", 10]] },
   ];
 
   const buttons = () => [...document.querySelectorAll("button")];

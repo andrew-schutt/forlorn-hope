@@ -114,6 +114,20 @@ levels =
             , ( "24 footmen", List.repeat 24 ( Footman, "Gated" ) )
             ]
       }
+    , { name = "Sappers' Road"
+      , level = Level.sappersRoad
+      , armies =
+            [ ( "4 sappers, then 10 footmen", List.repeat 4 ( Sapper, "Road" ) ++ List.repeat 10 ( Footman, "Road" ) )
+            , ( "3 sappers, then 12 footmen", List.repeat 3 ( Sapper, "Road" ) ++ List.repeat 12 ( Footman, "Road" ) )
+            , ( "5 sappers, then 7 footmen", List.repeat 5 ( Sapper, "Road" ) ++ List.repeat 7 ( Footman, "Road" ) )
+            , ( "1 shield, 3 sappers, 9 ftm", [ ( Shieldbearer, "Road" ) ] ++ List.repeat 3 ( Sapper, "Road" ) ++ List.repeat 9 ( Footman, "Road" ) )
+            , ( "10 footmen, then 4 sappers", List.repeat 10 ( Footman, "Road" ) ++ List.repeat 4 ( Sapper, "Road" ) )
+            , ( "8 sappers", List.repeat 8 ( Sapper, "Road" ) )
+            , ( "2 shields, then 16 footmen", List.repeat 2 ( Shieldbearer, "Road" ) ++ List.repeat 16 ( Footman, "Road" ) )
+            , ( "10 footmen, then 20 scouts", List.repeat 10 ( Footman, "Road" ) ++ List.repeat 20 ( Scout, "Road" ) )
+            , ( "20 footmen", List.repeat 20 ( Footman, "Road" ) )
+            ]
+      }
     ]
 
 

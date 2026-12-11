@@ -67,6 +67,32 @@ suite =
                             , List.length >> Expect.atLeast 100 >> Expect.onFail "too few ticks with a shieldbearer at the gate to show anything"
                             ]
             ]
+        , Test.describe "Sappers' Road: sappers tear down the towers so the footmen behind them get through"
+            [ Test.test "the par army's sappers destroy at least 3 of the 6 towers on every one of 20 seeds" <|
+                \_ ->
+                    seeds
+                        |> List.filter
+                            (\seed ->
+                                Siege.playOut Level.sappersRoad sappersRoadPar (Random.initialSeed seed)
+                                    |> Game.towers
+                                    |> List.filter (\tower -> tower.condition == Game.Destroyed)
+                                    |> List.length
+                                    |> (\destroyed -> destroyed < 3)
+                            )
+                        |> Expect.equal []
+            , Test.test "the par army's units with the footmen sent first win on none of 20 seeds" <|
+                \_ ->
+                    Siege.winsOver seeds Level.sappersRoad (footmen 10 ++ sappers 4)
+                        |> Expect.equal 0
+            , Test.test "8 sappers alone win on none of 20 seeds" <|
+                \_ ->
+                    Siege.winsOver seeds Level.sappersRoad (sappers 8)
+                        |> Expect.equal 0
+            , Test.test "Shield Wall's idea, 2 shieldbearers then 16 footmen, wins on none of 20 seeds" <|
+                \_ ->
+                    Siege.winsOver seeds Level.sappersRoad (List.repeat 2 ( Shieldbearer, "Road" ) ++ footmen 16)
+                        |> Expect.equal 0
+            ]
         , Test.test "every built-in level has par armies, in campaign order" <|
             \_ ->
                 List.map .level parArmies
@@ -157,10 +183,15 @@ parArmies =
       , wins = ( "4 rams, then 4 shieldbearers, then 4 footmen", shieldWallPar )
       , loses = ( "24 footmen, the whole budget", gateFootmen 24 )
       }
+    , { description = "Sappers' Road (teaches that sappers sent first clear the towers beside the road)"
+      , level = Level.sappersRoad
+      , wins = ( "4 sappers, then 10 footmen", sappersRoadPar )
+      , loses = ( "20 footmen, the whole budget", footmen 20 )
+      }
     ]
 
 
-{-| On Drawing Fire's one lane.
+{-| On the one lane, "Road", of Drawing Fire and Sappers' Road.
 -}
 footmen : Int -> Army
 footmen n =
@@ -187,6 +218,16 @@ gateShields n =
 gateFootmen : Int -> Army
 gateFootmen n =
     List.repeat n ( Footman, "Gated" )
+
+
+sappers : Int -> Army
+sappers n =
+    List.repeat n ( Sapper, "Road" )
+
+
+sappersRoadPar : Army
+sappersRoadPar =
+    sappers 4 ++ footmen 10
 
 
 shieldWallPar : Army

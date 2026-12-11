@@ -58,4 +58,4 @@ stats kind =
             { name = "Shieldbearer", description = "Towers in range must shoot a shieldbearer before anything else.", cost = 20, maxHp = 70, speed = Speed.metersPerSecond 1.2, keepDamage = 10, gateDamage = 3, towerDamage = 0, attackCooldownTicks = 60 }
 
         Sapper ->
-            { name = "Sapper", description = "Stops at the first tower beside its road and tears it down, then walks on.", cost = 25, maxHp = 40, speed = Speed.metersPerSecond 1.4, keepDamage = 5, gateDamage = 1, towerDamage = 20, attackCooldownTicks = 30 }
+            { name = "Sapper", description = "Stops at the first tower beside its road and tears it down, then walks on.", cost = 25, maxHp = 60, speed = Speed.metersPerSecond 1.4, keepDamage = 5, gateDamage = 1, towerDamage = 25, attackCooldownTicks = 30 }

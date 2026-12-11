@@ -32,6 +32,7 @@ module Game.Level exposing
     , name
     , pointOnLane
     , sapStop
+    , sappersRoad
     , shieldWall
     , size
     , towers
@@ -170,7 +171,7 @@ levels here.
 -}
 all : List Level
 all =
-    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall ]
+    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad ]
 
 
 {-| Level 1. One straight road and two towers, footmen only: the player
@@ -377,6 +378,37 @@ shieldWall =
             , { tile = ( 8, 5 ), kind = Archer }
             ]
         , gates = [ { tile = ( 7, 4 ), hp = 500 } ]
+        }
+
+
+{-| Level 8, the sapper's level. One road with six towers along it, every
+one beside the road, alternating sides. A sapper stops at the first
+standing tower beside its road and tears it down. Sent first, sappers
+clear towers one after another and the footmen behind them walk through
+the gaps: 4 sappers then 10 footmen win. The same units with the footmen
+first lose, and so do footmen alone, sappers alone, and shieldbearers
+leading footmen.
+-}
+sappersRoad : Level
+sappersRoad =
+    Level
+        { name = "Sappers' Road"
+        , briefing = "Every tower stands right beside the road. Send sappers first to tear them down; footmen follow through the gaps."
+        , units = [ Footman, Scout, Shieldbearer, Sapper ]
+        , size = { columns = 15, rows = 9 }
+        , lanes = [ { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , keepHp = 60
+        , budget = 200
+        , towers =
+            [ { tile = ( 3, 5 ), kind = Archer }
+            , { tile = ( 5, 3 ), kind = Archer }
+            , { tile = ( 7, 5 ), kind = Archer }
+            , { tile = ( 9, 3 ), kind = Archer }
+            , { tile = ( 11, 5 ), kind = Archer }
+            , { tile = ( 12, 3 ), kind = Archer }
+            ]
+        , gates = []
         }
 
 

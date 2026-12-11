@@ -161,7 +161,9 @@ never exceeds max).
 sapper, catapult, in that order; the priest waits (DECISIONS, Phase 4).
 Scout: done, with level 6, Drawing Fire. Scouts work sent after the
 footmen, not first. Shieldbearer: done, with level 7, Shield Wall, which
-shows the taunt at a gate but doesn't force it (rams alone also win).*
+shows the taunt at a gate but doesn't force it (rams alone also win).
+Sapper: done, with level 8, Sappers' Road (60 HP, not 40; see
+DECISIONS).*
 
 The HUD unit picker will need to grow: probably a row of buttons showing
 cost and a one-line description, filtered to the units the level allows.
