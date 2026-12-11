@@ -627,7 +627,9 @@ These come from running the real game, with the scripts in `tools/`.
   all eight in 149 s after Sappers' Road, all nine in 171 s after
   Out of Reach, all ten in 185 s after Heavy Bolts, and all eleven in
   205 s after Boiling Oil, all twelve in 222 s after Tar Road, and all
-  thirteen in 235 s after The Lookout.
+  thirteen in 235 s after The Lookout, and again in 238 s after the ram
+  limits (with the new par armies; the HUD reads "Ram (cost 30, 0 left)"
+  once the cap is used up).
 - **Phase 5 step 0 was checked by eye:** The Approach while planning and
   Two Roads mid-assault draw their towers as before, now from
   `Game.towers`.
