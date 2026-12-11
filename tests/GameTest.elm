@@ -5,6 +5,7 @@ import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Status(..), Unit)
 import Game.Clock as Clock
 import Game.Level as Level exposing (Lane, Level)
+import Game.Tower
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Quantity
@@ -21,6 +22,7 @@ suite =
         , startingTheAssault
         , walking
         , invariants
+        , waveInvariants
         ]
 
 
@@ -295,6 +297,166 @@ invariants =
                 run (Random.initialSeed seed) actions
                     |> Expect.equal (run (Random.initialSeed seed) actions)
         ]
+
+
+{-| The invariants again, on a level with three waves, in games that
+cross the breaks between them (Phase 6 review, 3.4.1). The two that
+count money count each wave's budget once that wave has begun.
+-}
+waveInvariants : Test
+waveInvariants =
+    let
+        check : String -> (List Game -> Expect.Expectation) -> Test
+        check description expectation =
+            Test.fuzzWith { runs = 30, distribution = wavesReached } waveCampaignFuzzer description <|
+                \campaign -> expectation (waveHistory campaign)
+
+        eachPair : (Game -> Game -> Bool) -> List Game -> Bool
+        eachPair holds states =
+            List.map2 holds states (List.drop 1 states) |> List.all identity
+    in
+    Test.describe "invariants across waves"
+        [ Test.test "the fuzzed wave level has three waves, offers every unit and keeps its tar (the fallback isn't used)" <|
+            \_ ->
+                ( List.length (Level.waves waveFuzzLevel), Level.units waveFuzzLevel, Level.tarPits waveFuzzLevel )
+                    |> Expect.equal ( 2, Unit.all, [ ( 4, 7 ), ( 5, 2 ) ] )
+        , check "the budget, keep HP and unit HP never go negative, and unit HP never goes above its kind's maximum" <|
+            List.all
+                (\game ->
+                    Game.budget game
+                        >= 0
+                        && Game.keepHp game
+                        >= 0
+                        && List.all (\unit -> unit.hp >= 0 && unit.hp <= (Unit.stats unit.kind).maxHp) (units game)
+                )
+                >> Expect.equal True
+        , check "the wave is always from 1 to the level's count, and never goes back" <|
+            \states ->
+                ( List.all (\game -> Game.wave game >= 1 && Game.wave game <= Game.waveCount game) states
+                , eachPair (\before after -> Game.wave after >= Game.wave before) states
+                )
+                    |> Expect.equal ( True, True )
+        , check "between waves nothing is on the field or in the air, and every tower of the waves begun stands or lies on its site" <|
+            List.filter (\game -> Game.status game == BetweenWaves)
+                >> List.all
+                    (\game ->
+                        List.isEmpty (units game)
+                            && List.isEmpty (Game.shots game)
+                            && (List.map .tile (Game.towers game) == List.map .tile (sitesBegun game))
+                    )
+                >> Expect.equal True
+        , check "a destroyed tower never stands again and a standing tower never gains HP, across the breaks too" <|
+            eachPair towersNeverRecover
+                >> Expect.equal True
+        , check "a unit's progress along its lane never decreases" <|
+            eachPair progressNeverDecreases
+                >> Expect.equal True
+        , check "live tower bolts never exceed the cap" <|
+            List.all (\game -> liveShots game <= Game.maxShots)
+                >> Expect.equal True
+        , check "once over, the game stays over" <|
+            List.map isOver
+                >> List.foldl (\over ( seenOver, ok ) -> ( seenOver || over, ok && (over || not seenOver) )) ( False, True )
+                >> Tuple.second
+                >> Expect.equal True
+        , check "money is never made: what's left plus the cost of every unit on the field or waiting never exceeds the level's budget plus the budgets of the waves begun" <|
+            List.filter
+                (\game ->
+                    Game.budget game
+                        + List.sum (List.map (\unit -> (Unit.stats unit.kind).cost) (units game))
+                        + List.sum (List.map (\order -> (Unit.stats order.kind).cost) (Game.waiting game))
+                        > moneyBegun game
+                )
+                >> List.length
+                >> Expect.equal 0
+        , check "the budget bounds the army: never more units on the field than the money of the waves begun buys" <|
+            List.all (\game -> List.length (units game) <= moneyBegun game // cheapestCost)
+                >> Expect.equal True
+        , Test.fuzz2 Fuzz.int waveCampaignFuzzer "the simulation is deterministic across waves: same seed and same actions, same state" <|
+            \seed campaign ->
+                List.foldl apply (Game.init waveFuzzLevel (Random.initialSeed seed)) (waveCampaignActions campaign)
+                    |> Expect.equal (List.foldl apply (Game.init waveFuzzLevel (Random.initialSeed seed)) (waveCampaignActions campaign))
+        ]
+
+
+{-| The fuzzed level with two more waves: a ballista at (1, 4) and an
+archer at (12, 4) with 80 more budget, then an archer at (13, 7) with 40
+more. All three tiles are off both lanes.
+-}
+waveFuzzLevel : Level
+waveFuzzLevel =
+    Level.definition fuzzLevel
+        |> (\definition ->
+                Level.fromDefinition
+                    { definition
+                        | waves =
+                            [ { budget = 80, towers = [ { tile = ( 1, 4 ), kind = Game.Tower.Ballista }, { tile = ( 12, 4 ), kind = Game.Tower.Archer } ] }
+                            , { budget = 40, towers = [ { tile = ( 13, 7 ), kind = Game.Tower.Archer } ] }
+                            ]
+                    }
+           )
+        |> Result.withDefault fuzzLevel
+
+
+{-| The level's budget plus the budgets of every wave begun so far.
+-}
+moneyBegun : Game -> Int
+moneyBegun game =
+    Level.budget (Game.level game)
+        + List.sum (List.map .budget (List.take (Game.wave game - 1) (Level.waves (Game.level game))))
+
+
+{-| The tower sites of the first wave and every later wave begun so far,
+in order.
+-}
+sitesBegun : Game -> List Level.TowerSite
+sitesBegun game =
+    Level.towers (Game.level game) ++ List.concatMap .towers (List.take (Game.wave game - 1) (Level.waves (Game.level game)))
+
+
+{-| One army per wave (bought, then the wave started and run long enough
+for its field to clear), then a few random actions.
+-}
+type alias WaveCampaign =
+    { armies : List (List ( UnitKind, Lane ))
+    , afterwards : List Action
+    }
+
+
+waveCampaignFuzzer : Fuzzer WaveCampaign
+waveCampaignFuzzer =
+    Fuzz.map2 WaveCampaign
+        (Fuzz.listOfLength 3 (Fuzz.listOfLengthBetween 0 12 (Fuzz.pair (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.level)))))
+        (Fuzz.listOfLengthBetween 0 4 actionFuzzer)
+
+
+waveCampaignActions : WaveCampaign -> List Action
+waveCampaignActions campaign =
+    List.concatMap (\army -> List.map (\( kind, lane ) -> Deploy kind lane) army ++ [ Start, Tick 2500 ]) campaign.armies
+        ++ campaign.afterwards
+
+
+waveHistory : WaveCampaign -> List Game
+waveHistory campaign =
+    historyFrom (Game.init waveFuzzLevel (Random.initialSeed 11)) (waveCampaignActions campaign)
+
+
+{-| So the wave invariants are really exercised: most games must cross
+both breaks. (Measured over 200 games: 99% reach wave 3.)
+-}
+wavesReached : Test.Distribution WaveCampaign
+wavesReached =
+    Test.expectDistribution
+        [ ( Test.Distribution.atLeast 80, "reaches wave 2", reachesWave 2 )
+        , ( Test.Distribution.atLeast 80, "reaches wave 3", reachesWave 3 )
+        ]
+
+
+reachesWave : Int -> WaveCampaign -> Bool
+reachesWave n campaign =
+    List.foldl apply (Game.init waveFuzzLevel (Random.initialSeed 11)) (waveCampaignActions campaign)
+        |> Game.wave
+        |> (\reached -> reached >= n)
 
 
 

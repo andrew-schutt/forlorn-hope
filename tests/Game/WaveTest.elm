@@ -43,12 +43,12 @@ suite =
                     |> Game.steps 30
                     |> (\game -> ( Game.wave game, Game.status game ))
                     |> Expect.equal ( 1, Assault )
-        , Test.test "when the field clears, the break before wave 2 begins: planning again, wave 2" <|
+        , Test.test "when the field clears, the break before wave 2 begins: between waves, wave 2" <|
             \_ ->
                 started []
                     |> Game.steps 1
                     |> (\game -> ( Game.wave game, Game.status game ))
-                    |> Expect.equal ( 2, Planning )
+                    |> Expect.equal ( 2, BetweenWaves )
         , Test.test "starting wave 1 with nothing ordered isn't a stall: the next tick starts the break" <|
             \_ ->
                 started []
@@ -59,7 +59,7 @@ suite =
                 started [ ( Footman, "North" ) ]
                     |> runToBreak
                     |> (\game -> ( Game.isStalled game, Game.status game, Game.wave game ))
-                    |> Expect.equal ( False, Planning, 2 )
+                    |> Expect.equal ( False, BetweenWaves, 2 )
         , Test.test "at the break, the wave's budget is added to what was left" <|
             \_ ->
                 started [ ( Footman, "North" ), ( Footman, "North" ) ]

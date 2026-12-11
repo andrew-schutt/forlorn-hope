@@ -452,7 +452,13 @@ viewHud model session =
                 Planning ->
                     Html.p [] [ Html.text (String.fromInt (List.length (Game.waiting game)) ++ " ordered") ]
 
-                _ ->
+                BetweenWaves ->
+                    Html.p [] [ Html.text (String.fromInt (List.length (Game.waiting game)) ++ " ordered") ]
+
+                Assault ->
+                    viewBattleCounts game
+
+                Over _ ->
                     viewBattleCounts game
             ]
         , Html.div [ Html.Attributes.class "row" ]
@@ -476,15 +482,10 @@ viewHud model session =
         , Html.div [ Html.Attributes.class "row" ]
             [ case Game.status game of
                 Planning ->
-                    Html.button [ Html.Attributes.class "primary", Html.Events.onClick StartAssault ]
-                        [ Html.text
-                            (if Game.wave game == 1 then
-                                "Start assault"
+                    Html.button [ Html.Attributes.class "primary", Html.Events.onClick StartAssault ] [ Html.text "Start assault" ]
 
-                             else
-                                "Start wave " ++ String.fromInt (Game.wave game)
-                            )
-                        ]
+                BetweenWaves ->
+                    Html.button [ Html.Attributes.class "primary", Html.Events.onClick StartAssault ] [ Html.text ("Start wave " ++ String.fromInt (Game.wave game)) ]
 
                 Over Victory ->
                     case Campaign.next (Game.level game) model.campaign of
@@ -495,7 +496,10 @@ viewHud model session =
                         Nothing ->
                             Html.text ""
 
-                _ ->
+                Assault ->
+                    Html.text ""
+
+                Over Defeat ->
                     Html.text ""
             , if Clock.isPaused session.clock then
                 Html.button [ Html.Attributes.class "primary", Html.Events.onClick ResumeGame ] [ Html.text "Resume" ]
@@ -554,11 +558,36 @@ runningStatusText : Clock -> Game -> String
 runningStatusText clock game =
     case Game.status game of
         Planning ->
-            if Game.wave game == 1 then
-                "Planning: pick a unit, send it to a lane (button or click the lane), then start the assault."
+            "Planning: pick a unit, send it to a lane (button or click the lane), then start the assault."
 
-            else
-                "Wave " ++ String.fromInt (Game.wave game - 1) ++ " is over and new towers stand. Send units for wave " ++ String.fromInt (Game.wave game) ++ ", then start it."
+        BetweenWaves ->
+            let
+                next : Int
+                next =
+                    Game.wave game
+
+                -- Whether the coming wave brings towers (a level may add
+                -- only budget).
+                newTowers : Bool
+                newTowers =
+                    Level.waves (Game.level game)
+                        |> List.drop (next - 2)
+                        |> List.head
+                        |> Maybe.map (\coming -> not (List.isEmpty coming.towers))
+                        |> Maybe.withDefault False
+            in
+            "Wave "
+                ++ String.fromInt (next - 1)
+                ++ " is over"
+                ++ (if newTowers then
+                        " and new towers stand"
+
+                    else
+                        ""
+                   )
+                ++ ". Send units for wave "
+                ++ String.fromInt next
+                ++ ", then start it."
 
         Assault ->
             if Game.isStalled game then

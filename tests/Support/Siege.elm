@@ -54,7 +54,7 @@ playOutWaves level armies seed =
                         |> Game.startAssault
                         |> runUntilOver 20000
             in
-            if Game.status afterWave == Planning && Game.wave afterWave > Game.wave game then
+            if Game.status afterWave == BetweenWaves then
                 fight later afterWave
 
             else
@@ -99,6 +99,9 @@ runUntilOver ticksLeft game =
             game
 
         Planning ->
+            game
+
+        BetweenWaves ->
             game
 
         Assault ->

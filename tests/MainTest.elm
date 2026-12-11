@@ -375,6 +375,15 @@ waves =
                         , Selector.text "Wave 1 is over and new towers stand. Send units for wave 2, then start it."
                         ]
                         [ Selector.text "Start assault", Selector.text "Pause", Selector.text "Speed up (2×)" ]
+        , Test.test "a break before a wave that adds no towers doesn't claim new towers stand" <|
+            \_ ->
+                playing budgetOnlyWaveLevel
+                    |> updates [ StartAssault, FrameElapsed 50 ]
+                    |> viewHas
+                        [ Selector.text "Wave 2 of 2"
+                        , Selector.text "Wave 1 is over. Send units for wave 2, then start it."
+                        ]
+                        [ Selector.text "new towers" ]
         , Test.test "the break's start button reads Start wave 2" <|
             \_ ->
                 playing waveLevel
@@ -398,6 +407,21 @@ waveLevel =
                     { definition
                         | name = "Two Waves"
                         , waves = [ { budget = 60, towers = [ { tile = ( 1, 4 ), kind = Ballista } ] } ]
+                    }
+           )
+        |> Result.withDefault Level.level
+
+
+{-| Two Roads with a second wave that adds 60 budget and no towers.
+-}
+budgetOnlyWaveLevel : Level.Level
+budgetOnlyWaveLevel =
+    Level.definition Level.level
+        |> (\definition ->
+                Level.fromDefinition
+                    { definition
+                        | name = "Budget Only"
+                        , waves = [ { budget = 60, towers = [] } ]
                     }
            )
         |> Result.withDefault Level.level
