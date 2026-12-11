@@ -4,8 +4,10 @@ A browser-based 3D low-poly reverse tower defense game in Elm 0.19.3 with
 elm-3d-scene. The player commands the siege; the computer holds the towers.
 The first vertical slice (Steps 0–6 of the seed) and roadmap Phases 1–3
 (foundations, a five-level campaign, siege mechanics) are done, reviewed,
-merged and pushed. Phase 4 (new attackers) is next: start with "Before
-starting Phase 4" in `docs/ROADMAP.md`.
+merged and pushed. Phase 4 (new attackers: scout, shieldbearer, sapper,
+catapult, and levels 6–9) is done and reviewed on branch
+`phase-4-attackers`, not yet merged. Phase 5 (new defenders) comes next:
+start with "Before starting Phase 5" in `docs/ROADMAP.md`.
 
 ## Read first
 
