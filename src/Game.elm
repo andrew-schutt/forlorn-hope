@@ -1131,17 +1131,23 @@ a ready priest stays ready.
 healUnits : Battle -> Battle
 healUnits battle =
     let
-        reaches : Unit -> Unit.Healing -> Unit -> Bool
-        reaches healer heal other =
-            other.id /= healer.id && other.hp > 0 && (Point2d.distanceFrom (unitPosition healer) (unitPosition other) |> Quantity.lessThanOrEqualTo heal.range)
+        -- Each unit's position, worked out once: finding a point on a lane
+        -- rebuilds the lane's path, too slow to repeat for every pair.
+        located : List ( Unit, Point2d Meters WorldCoordinates )
+        located =
+            List.map (\unit -> ( unit, unitPosition unit )) battle.units
+
+        reaches : ( Unit, Point2d Meters WorldCoordinates ) -> Unit.Healing -> ( Unit, Point2d Meters WorldCoordinates ) -> Bool
+        reaches ( healer, healerAt ) heal ( other, otherAt ) =
+            other.id /= healer.id && other.hp > 0 && (Point2d.distanceFrom healerAt otherAt |> Quantity.lessThanOrEqualTo heal.range)
 
         isHurt : Unit -> Bool
         isHurt unit =
             unit.hp < (Unit.stats unit.kind).maxHp
 
-        ( counted, heals ) =
+        ( countedBackwards, heals ) =
             List.foldl
-                (\unit ( done, given ) ->
+                (\(( unit, _ ) as here) ( done, given ) ->
                     case Unit.healing unit.kind of
                         Just heal ->
                             let
@@ -1149,25 +1155,25 @@ healUnits battle =
                                 ready =
                                     max 0 (unit.abilityCooldown - 1)
                             in
-                            if ready == 0 && List.any (\other -> reaches unit heal other && isHurt other) battle.units then
-                                ( done ++ [ { unit | abilityCooldown = heal.cooldownTicks } ], ( unit, heal ) :: given )
+                            if ready == 0 && List.any (\(( other, _ ) as there) -> isHurt other && reaches here heal there) located then
+                                ( ( { unit | abilityCooldown = heal.cooldownTicks }, Tuple.second here ) :: done, ( here, heal ) :: given )
 
                             else
-                                ( done ++ [ { unit | abilityCooldown = ready } ], given )
+                                ( ( { unit | abilityCooldown = ready }, Tuple.second here ) :: done, given )
 
                         Nothing ->
-                            ( done ++ [ unit ], given )
+                            ( here :: done, given )
                 )
                 ( [], [] )
-                battle.units
+                located
 
-        healed : Unit -> Unit
-        healed unit =
+        healed : ( Unit, Point2d Meters WorldCoordinates ) -> Unit
+        healed (( unit, _ ) as here) =
             case
                 List.sum
                     (List.map
                         (\( healer, heal ) ->
-                            if reaches healer heal unit then
+                            if reaches healer heal here then
                                 heal.amount
 
                             else
@@ -1182,7 +1188,7 @@ healUnits battle =
                 gained ->
                     { unit | hp = min (Unit.stats unit.kind).maxHp (unit.hp + gained) }
     in
-    { battle | units = List.map healed counted }
+    { battle | units = List.reverse (List.map healed countedBackwards) }
 
 
 newUnit : Int -> Order -> Unit
