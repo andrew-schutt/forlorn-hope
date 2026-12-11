@@ -189,6 +189,22 @@ levels =
             , ( "20 footmen", List.repeat 20 ( Footman, "Road" ) )
             ]
       }
+    , { name = "The Lookout"
+      , level = Level.lookout
+      , armies =
+            [ ( "3 sappers, then 12 footmen", List.repeat 3 ( Sapper, "Road" ) ++ List.repeat 12 ( Footman, "Road" ) )
+            , ( "2 sappers, then 15 footmen", List.repeat 2 ( Sapper, "Road" ) ++ List.repeat 15 ( Footman, "Road" ) )
+            , ( "4 sappers, then 10 footmen", List.repeat 4 ( Sapper, "Road" ) ++ List.repeat 10 ( Footman, "Road" ) )
+            , ( "2 catapults, 11 footmen", List.repeat 2 ( Catapult, "Road" ) ++ List.repeat 11 ( Footman, "Road" ) )
+            , ( "1 catapult, 15 footmen", List.repeat 1 ( Catapult, "Road" ) ++ List.repeat 15 ( Footman, "Road" ) )
+            , ( "1 sapper, then 17 footmen", List.repeat 1 ( Sapper, "Road" ) ++ List.repeat 17 ( Footman, "Road" ) )
+            , ( "12 footmen, then 3 sappers", List.repeat 12 ( Footman, "Road" ) ++ List.repeat 3 ( Sapper, "Road" ) )
+            , ( "2 shields, 16 footmen", List.repeat 2 ( Shieldbearer, "Road" ) ++ List.repeat 16 ( Footman, "Road" ) )
+            , ( "4 shields, 12 footmen", List.repeat 4 ( Shieldbearer, "Road" ) ++ List.repeat 12 ( Footman, "Road" ) )
+            , ( "10 shieldbearers", List.repeat 10 ( Shieldbearer, "Road" ) )
+            , ( "20 footmen", List.repeat 20 ( Footman, "Road" ) )
+            ]
+      }
     ]
 
 

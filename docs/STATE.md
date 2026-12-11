@@ -287,7 +287,8 @@ type Phase                     -- internal, not exported
     the oldest is dropped.
   - `keepHp` starts at the level's keep HP (50 on The Approach, 120 on
     the next four levels, 40 on Drawing Fire, 60 on the other Phase 4
-    levels, 80 on Heavy Bolts, 60 on Boiling Oil, 45 on Tar Road) and never goes below 0.
+    levels, 80 on Heavy Bolts, 60 on Boiling Oil, 45 on Tar Road, 60 on
+    The Lookout) and never goes below 0.
 - `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction, abilityCooldown : Int }`.
   `abilityCooldown` is the ticks until the unit's ability may be used
   again (0 = ready). Only the catapult's `Shell` uses it today; it stays
@@ -475,8 +476,8 @@ the first level with a gate), and the Phase 4 levels, one per new unit:
 Wall", shieldbearers), `Level.sappersRoad` ("Sappers' Road", sappers) and
 `Level.outOfReach` ("Out of Reach", catapults), then the Phase 5 levels,
 one per new defender: `Level.heavyBolts` ("Heavy Bolts", ballistas) and
-`Level.boilingOil` ("Boiling Oil", cauldrons) and `Level.tarRoad` ("Tar
-Road", tar pits).
+`Level.boilingOil` ("Boiling Oil", cauldrons), `Level.tarRoad` ("Tar
+Road", tar pits) and `Level.lookout` ("The Lookout", the lookout tower).
 Built-in levels are written with the private constructor directly,
 not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.

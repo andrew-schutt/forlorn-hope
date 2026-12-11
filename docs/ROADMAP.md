@@ -243,7 +243,9 @@ bolt takes half the target's max HP instead of the numbers below, which
 made it anti-footman. Oil cauldron: done, with level 11, Boiling Oil
 (a gate under four cauldrons; a pour hits everyone within 1.5 m). Tar
 pit: done, with level 12, Tar Road (tar under archers; take the towers
-down first). Next: the lookout tower.*
+down first). Lookout tower: done, with level 13, The Lookout (towers
+within 2 m fire 25% faster; sappers knock it down first). All four
+defenders are in; next is the phase's independent review.*
 
 Same shape as Phase 4: one kind per step.
 

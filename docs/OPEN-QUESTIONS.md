@@ -115,7 +115,9 @@ entry says what was chosen for now and why.
 - **Tower kinds** (`Game.Tower`): the archer tower (range 2.5 m, 0.67 s
   between shots, 8–12 damage per hit, random from the game's seed) and,
   from Phase 5, the ballista (3.5 m, 2 s, half the struck unit's max HP)
-  and the oil cauldron (1.5 m, 2.5 s, 15 to every unit in reach).
+  the oil cauldron (1.5 m, 2.5 s, 15 to every unit in reach), and the
+  lookout tower, which never shoots but makes towers within 2 m fire 25%
+  faster.
   Hits are instant; bolts are visual only, and ballista bolts and
   cauldron pours are drawn like arrows (a pour as one arrow to the
   nearest unit hit). A splash effect for the pour is open. Each tower
@@ -126,8 +128,9 @@ entry says what was chosen for now and why.
   the tower picks among shieldbearers only (`Game.chooseTargets`). The
   cauldron hits every unit in reach, and the taunt changes nothing.
   "First along the path", "lowest HP" and similar rules are open.
-- **The ballista's and the cauldron's 100 HP are placeholders,** copied
-  from the archer tower. Nothing in Heavy Bolts attacks a ballista
+- **The ballista's, the cauldron's and the lookout's 100 HP are
+  placeholders,** copied from the archer tower. A sapper takes the
+  lookout down in 4 hits (about 2 s). Nothing in Heavy Bolts attacks a ballista
   (sappers can't reach it and the par army has no catapults), and Boiling
   Oil offers neither sappers nor catapults.
 - **Catapult targeting: the nearest standing tower or gate within 3.5 m,
@@ -227,6 +230,13 @@ entry says what was chosen for now and why.
     shieldbearers then 14 footmen win 13. 2 shieldbearers then 16
     footmen, 10 shieldbearers, 10 footmen then 4 sappers, 10 footmen then
     20 scouts, and 20 footmen win none.
+  - *The Lookout* (footmen, scouts, shieldbearers, sappers, catapults,
+    budget 200, keep 60; a lookout first beside the road with three
+    archers near it and one near the keep): 3 or 4 sappers then footmen
+    and 2 catapults with 11 footmen win 50, 2 sappers then 15 footmen 46,
+    10 shieldbearers 15, 1 sapper then 17 footmen 4, 4 shieldbearers then
+    12 footmen 3, 2 then 16 1. 1 catapult with 15 footmen, 12 footmen
+    then 3 sappers, and 20 footmen win none.
   With towers at 8–12 damage every 0.67 s. On Two Roads, weaker towers
   let every army win and stronger towers made every army lose. Real
   balance is open.

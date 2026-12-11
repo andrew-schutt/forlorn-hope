@@ -31,6 +31,7 @@ module Game.Level exposing
     , lanes
     , level
     , longWay
+    , lookout
     , name
     , outOfReach
     , pointOnLane
@@ -181,7 +182,7 @@ levels here.
 -}
 all : List Level
 all =
-    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil, tarRoad ]
+    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil, tarRoad, lookout ]
 
 
 {-| Level 1. One straight road and two towers, footmen only: the player
@@ -553,6 +554,38 @@ tarRoad =
             ]
         , gates = []
         , tarPits = [ ( 5, 4 ), ( 6, 4 ), ( 7, 4 ), ( 8, 4 ), ( 9, 4 ) ]
+        }
+
+
+{-| Level 13, the lookout tower's level. One road. A lookout tower stands
+beside it, the first tower a sapper meets, with three archer towers within
+its 2 m, and one more archer near the keep. While the lookout stands, the
+three near it fire 25% faster. Sappers sent first tear the lookout down
+before anything else, and the archers slow to their usual pace: 3 sappers
+then 12 footmen win. Columns led by shieldbearers, which win without the
+lookout, lose with it. Rams aren't offered: they won by toughness alone on
+every layout tried.
+-}
+lookout : Level
+lookout =
+    Level
+        { name = "The Lookout"
+        , briefing = "A lookout spots for the archers around it: they shoot 25% faster while it stands. Send sappers first to tear it down."
+        , units = [ Footman, Scout, Shieldbearer, Sapper, Catapult ]
+        , size = { columns = 15, rows = 9 }
+        , lanes = [ { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , keepHp = 60
+        , budget = 200
+        , towers =
+            [ { tile = ( 5, 5 ), kind = Lookout }
+            , { tile = ( 4, 6 ), kind = Archer }
+            , { tile = ( 6, 6 ), kind = Archer }
+            , { tile = ( 7, 5 ), kind = Archer }
+            , { tile = ( 11, 3 ), kind = Archer }
+            ]
+        , gates = []
+        , tarPits = []
         }
 
 

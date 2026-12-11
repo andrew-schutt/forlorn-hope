@@ -109,7 +109,9 @@ left, and every bolt takes half of a unit's maximum HP; oil cauldrons
 (low, black pot, orange oil) reach only a short way but pour on every
 unit near them at once. A shieldbearer in range must be shot first by
 archers and ballistas; oil doesn't care. Black road tiles are tar: every
-unit crosses them at half speed.
+unit crosses them at half speed. Lookout towers (slim post, yellow
+beacon) never shoot, but the towers near them fire 25% faster until the
+lookout falls.
 
 ## Rules of the road
 

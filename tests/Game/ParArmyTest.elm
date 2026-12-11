@@ -209,6 +209,42 @@ suite =
                     Siege.winsOver seeds Level.tarRoad (footmen 10 ++ sappers 4)
                         |> Expect.equal 0
             ]
+        , Test.describe "The Lookout: towers near a standing lookout fire faster, so sappers knock it down first"
+            [ Test.test "the lookout is the first tower beside the road, and three archers stand within its 2 m" <|
+                \_ ->
+                    ( Level.towers Level.lookout |> List.head |> Maybe.map (\site -> ( site.tile, site.kind ))
+                    , Level.towers Level.lookout
+                        |> List.filter (\site -> site.kind == Archer && distance site.tile ( 5, 5 ) <= 2)
+                        |> List.length
+                    )
+                        |> Expect.equal ( Just ( ( 5, 5 ), Lookout ), 3 )
+            , Test.test "the par army's sappers destroy the lookout on every one of 20 seeds" <|
+                \_ ->
+                    seeds
+                        |> List.filter
+                            (\seed ->
+                                Siege.playOut Level.lookout (sappers 3 ++ footmen 12) (Random.initialSeed seed)
+                                    |> Game.towers
+                                    |> List.any (\tower -> tower.tile == ( 5, 5 ) && tower.condition /= Game.Destroyed)
+                            )
+                        |> Expect.equal []
+            , Test.test "2 shieldbearers then 16 footmen win on at most 1 of 20 seeds, and on at least 18 without the lookout" <|
+                \_ ->
+                    ( Siege.winsOver seeds Level.lookout (List.repeat 2 ( Shieldbearer, "Road" ) ++ footmen 16) <= 1
+                    , Siege.winsOver seeds lookoutRemoved (List.repeat 2 ( Shieldbearer, "Road" ) ++ footmen 16) >= 18
+                    )
+                        |> Expect.equal ( True, True )
+            , Test.test "4 shieldbearers then 12 footmen win on at most 2 of 20 seeds, and on at least 18 without the lookout" <|
+                \_ ->
+                    ( Siege.winsOver seeds Level.lookout (List.repeat 4 ( Shieldbearer, "Road" ) ++ footmen 12) <= 2
+                    , Siege.winsOver seeds lookoutRemoved (List.repeat 4 ( Shieldbearer, "Road" ) ++ footmen 12) >= 18
+                    )
+                        |> Expect.equal ( True, True )
+            , Test.test "the par army's units with the footmen first win on none of 20 seeds" <|
+                \_ ->
+                    Siege.winsOver seeds Level.lookout (footmen 12 ++ sappers 3)
+                        |> Expect.equal 0
+            ]
         , Test.test "every built-in level has par armies, in campaign order" <|
             \_ ->
                 List.map .level parArmies
@@ -324,11 +360,16 @@ parArmies =
       , wins = ( "4 sappers, then 10 footmen", sappers 4 ++ footmen 10 )
       , loses = ( "20 footmen, the whole budget", footmen 20 )
       }
+    , { description = "The Lookout (teaches that a lookout makes the towers near it fire faster, so it should fall first)"
+      , level = Level.lookout
+      , wins = ( "3 sappers, then 12 footmen", sappers 3 ++ footmen 12 )
+      , loses = ( "20 footmen, the whole budget", footmen 20 )
+      }
     ]
 
 
 {-| On the one lane, "Road", of Drawing Fire, Sappers' Road, Out of
-Reach, Heavy Bolts and Tar Road.
+Reach, Heavy Bolts, Tar Road and The Lookout.
 -}
 footmen : Int -> Army
 footmen n =
@@ -405,6 +446,24 @@ tarRoadWithoutTar =
         |> (\definition -> { definition | tarPits = [] })
         |> Level.fromDefinition
         |> Result.withDefault Level.approach
+
+
+{-| The Lookout with its lookout tower taken away, to show the lookout is
+what the level's lesson depends on.
+-}
+lookoutRemoved : Level
+lookoutRemoved =
+    Level.definition Level.lookout
+        |> (\definition -> { definition | towers = List.filter (\site -> site.kind /= Lookout) definition.towers })
+        |> Level.fromDefinition
+        |> Result.withDefault Level.approach
+
+
+{-| Distance between two tile centers, in meters.
+-}
+distance : ( Int, Int ) -> ( Int, Int ) -> Float
+distance ( c1, r1 ) ( c2, r2 ) =
+    sqrt (toFloat ((c1 - c2) ^ 2 + (r1 - r2) ^ 2))
 
 
 {-| Whether a cauldron at this tile reaches the spot on Boiling Oil's

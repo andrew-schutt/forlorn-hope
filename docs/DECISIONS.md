@@ -447,6 +447,21 @@ here. All of them tighten; none removes, narrows or skips anything.
   and catapults attack it like any tower (they still choose by position,
   the owner's choice). 100 HP, a placeholder. Drawn as a slim wooden post
   on a small stone base with a yellow beacon on top, the tallest tower.
+- **The Lookout is level 13:** one road; a lookout tower at (5, 5) is the
+  first tower beside it, with three archer towers within its 2 m ((4, 6),
+  (6, 6), (7, 5)) and one more near the keep (11, 3); footmen, scouts,
+  shieldbearers, sappers and catapults; budget 200, keep 60. Sappers
+  stop at the first tower beside the road, so sent first they tear the
+  lookout down before anything else (a test checks the par army does on
+  every seed). 3 or 4 sappers then footmen, and 2 catapults with 11
+  footmen, win 50 of 50 (2 sappers 46). Without the lookout, 2
+  shieldbearers then 16 footmen win 49 and 4 then 12 win 50; with it, 1
+  and 3. 10 shieldbearers drop from 47 to 15, 1 catapult with 15 footmen
+  from 36 to 0. With the speed-up switched off, the level's two flip
+  tests fail. Rams aren't offered: 6 rams with footmen won every layout
+  tried. Layouts tried first: the lookout in a row of archers beside the
+  road (the flip was there, but sappers hit an archer first) and set
+  back among four archers (out of a sapper's reach: Out of Reach again).
 - **The cauldron is drawn as a low round stone wall with a black pot and
   glowing orange oil on top,** short and dark next to the tall archer
   tower and the red-bowed ballista.
@@ -540,7 +555,8 @@ These come from running the real game, with the scripts in `tools/`.
   after Drawing Fire was added), all seven in 135 s after Shield Wall,
   all eight in 149 s after Sappers' Road, all nine in 171 s after
   Out of Reach, all ten in 185 s after Heavy Bolts, and all eleven in
-  205 s after Boiling Oil, and all twelve in 222 s after Tar Road.
+  205 s after Boiling Oil, all twelve in 222 s after Tar Road, and all
+  thirteen in 235 s after The Lookout.
 - **Phase 5 step 0 was checked by eye:** The Approach while planning and
   Two Roads mid-assault draw their towers as before, now from
   `Game.towers`.
@@ -553,6 +569,9 @@ These come from running the real game, with the scripts in `tools/`.
 - **Tar Road was checked by eye** at the end of the campaign run: five
   black tiles across the middle of the road, all four towers rubble from
   the par army's sappers.
+- **The Lookout was checked by eye** at the start of its assault: the
+  slim post with its yellow beacon among three blue-capped archer
+  towers, green sappers leading the column.
 - **Drawing Fire was checked by eye** mid-assault: the yellow scouts close
   on the red footmen as the column reaches the towers.
 - **Shield Wall was checked by eye** mid-assault: rams and a blue
