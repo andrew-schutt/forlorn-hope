@@ -343,6 +343,39 @@ here. All of them tighten; none removes, narrows or skips anything.
   the same way (only `Nearest` so far). `Game.towers` now returns the
   level's towers while planning, and the renderer draws that list
   directly. No behavior changed.
+- **The ballista takes half the target's maximum HP per bolt (the
+  owner's choice, 2026-12-10), not the roadmap's 35-45.** Playtests with
+  the balance tool showed the roadmap's numbers made the ballista
+  anti-footman: every bolt killed a 30 HP footman, while a 120 HP ram
+  took three. On a road with three ballistas, 6 rams won 20 of 20 seeds
+  and 20 footmen none. Slower, heavier bolts (60-80 every 3 s) didn't fix
+  it, and in about 15 layouts the "most HP" targeting never decided a
+  win: the same armies won as often with ballistas shooting the nearest
+  unit, so a decoy lesson ("lead with a ram to draw the bolts") couldn't
+  be built. A trial where each bolt takes half the struck kind's maximum
+  HP made it anti-ram by design: every unit falls to two bolts, so the
+  costliest units lose the most. Tower damage is now a type,
+  `Roll { min, max }` (the archer's 8-12) or `ShareOfMaxHp { percent }`
+  (the ballista's 50, rounded up, so a 15 HP scout loses 8). The rest is
+  the roadmap's: range 3.5 m, a bolt every 2 s, "most HP left" targeting
+  (ties to the nearer unit, then the lower id), which the taunt overrides.
+  100 HP, like the archer tower, as a placeholder.
+- **Heavy Bolts is level 10:** one road, two pairs of ballistas two tiles
+  back from it (out of a sapper's reach), every unit offered, budget 200,
+  keep 80. 20 footmen, 16 footmen, 40 scouts, 2 rams then 14 footmen,
+  and 2 catapults with 11 footmen win 50 of 50; 4 rams then 8 footmen,
+  Two Roads' 6 rams and 2 footmen, 10 shieldbearers, 3 catapults with 6
+  footmen and 8 sappers win none. With archer towers in the same four
+  places the lesson flips: the ram armies win 50 of 50 and 20 footmen
+  win 1 of 50, so the ballistas are what the level depends on (tests
+  check both directions). With the roadmap's 35-45 roll instead of the
+  half-HP rule, the par army fails. Layouts tried first: ballistas
+  mixed with archers, ballistas near the keep, and two lanes (ballistas
+  on one, archers on the other). The two-lane layout only re-taught
+  Two Roads: the whole army down the archer lane won.
+- **The ballista is drawn as a squat stone platform with a wooden stock
+  and a red bow,** lower than the archer tower and red instead of blue,
+  so the two read apart at a glance. The platform shrinks with damage.
 
 ## Simulation numbers
 
@@ -416,8 +449,14 @@ These come from running the real game, with the scripts in `tools/`.
   (`tools/browser/scenarios/campaign.js`): each level's par army, clicked
   in through the HUD, won all six levels in 112 s on the GPU (2026-12-10,
   after Drawing Fire was added), all seven in 135 s after Shield Wall,
-  all eight in 149 s after Sappers' Road, and all nine in 171 s after
-  Out of Reach.
+  all eight in 149 s after Sappers' Road, all nine in 171 s after
+  Out of Reach, and all ten in 185 s after Heavy Bolts.
+- **Phase 5 step 0 was checked by eye:** The Approach while planning and
+  Two Roads mid-assault draw their towers as before, now from
+  `Game.towers`.
+- **Heavy Bolts was checked by eye** at the end of the campaign run: the
+  four ballistas (squat platforms, red bows) stand apart from the road
+  and read clearly as a different kind from the archer towers.
 - **Drawing Fire was checked by eye** mid-assault: the yellow scouts close
   on the red footmen as the column reaches the towers.
 - **Shield Wall was checked by eye** mid-assault: rams and a blue

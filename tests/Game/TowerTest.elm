@@ -3,7 +3,7 @@ module Game.TowerTest exposing (suite)
 import Expect
 import Game
 import Game.Level as Level
-import Game.Tower as Tower exposing (Targeting(..), TowerKind(..))
+import Game.Tower as Tower exposing (Damage(..), Targeting(..), TowerKind(..))
 import Length
 import Random
 import Test exposing (Test)
@@ -19,16 +19,25 @@ suite =
                         { name = "Archer tower"
                         , range = Length.meters 2.5
                         , cooldownTicks = 40
-                        , damageMin = 8
-                        , damageMax = 12
+                        , damage = Roll { min = 8, max = 12 }
                         , maxHp = 100
                         , targeting = Nearest
                         }
-        , Test.test "every kind's damage range is the right way round and its cooldown positive" <|
+        , Test.test "every kind's damage is sensible (a roll the right way round and not negative, or a share of max HP from 1% to 100%) and its cooldown positive" <|
             \_ ->
+                let
+                    sensible : Tower.Damage -> Bool
+                    sensible damage =
+                        case damage of
+                            Roll roll ->
+                                roll.min <= roll.max && roll.min >= 0
+
+                            ShareOfMaxHp share ->
+                                share.percent >= 1 && share.percent <= 100
+                in
                 Tower.all
                     |> List.map Tower.stats
-                    |> List.filter (\stats -> stats.damageMin > stats.damageMax || stats.damageMin < 0 || stats.cooldownTicks < 1)
+                    |> List.filter (\stats -> not (sensible stats.damage) || stats.cooldownTicks < 1)
                     |> List.map .name
                     |> Expect.equal []
         , Test.test "while planning, the towers are the level's, every one standing at full HP and ready" <|

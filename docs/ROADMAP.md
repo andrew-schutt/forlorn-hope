@@ -235,6 +235,13 @@ Design questions to put to the owner at the start of Phase 4:
 
 ## Phase 5: New defenders
 
+*In progress on branch `phase5-defenders`. The owner chose all four, in
+the roadmap's order, with the signal tower renamed **lookout tower**
+(DECISIONS, Phase 5). Step 0 (abilities and targeting as data, towers
+while planning): done. Ballista: done, with level 10, Heavy Bolts; each
+bolt takes half the target's max HP instead of the numbers below, which
+made it anti-footman. Next: the oil cauldron.*
+
 Same shape as Phase 4: one kind per step.
 
 | Defender | Role | Starting numbers | Behavior |

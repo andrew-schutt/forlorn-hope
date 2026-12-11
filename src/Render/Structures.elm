@@ -7,7 +7,7 @@ is drawn lower as it loses HP, and not at all once it has fallen.
 `Scene3d.block` and `Scene3d.cylinder` reuse one shared mesh per primitive
 inside elm-3d-scene and only place it with a transform, so drawing many of
 them does not build new meshes. Each block or cylinder is still its own
-draw call (a tower is 3, rubble 4, a gate 3).
+draw call (an archer tower or a ballista is 3, rubble 4, a gate 3).
 
 -}
 
@@ -151,6 +151,35 @@ tower kind tile health =
     case kind of
         Archer ->
             archerTower tile health
+
+        Ballista ->
+            ballista tile health
+
+
+{-| A squat stone platform with a giant crossbow on top: a wooden stock
+along the road's direction (east-west) and a red bow across it. Lower and
+wider than the archer tower, and red instead of blue, so the two read
+apart at a glance. The platform is 0.7 m tall at full HP and shrinks with
+damage, down to 0.25 m.
+-}
+ballista : Tile -> Float -> Entity WorldCoordinates
+ballista tile health =
+    let
+        { x, y } =
+            Point2d.toMeters (Board.tileCenter tile)
+
+        top : Float
+        top =
+            0.25 + 0.45 * clamp 0 1 health
+    in
+    Scene3d.group
+        [ Scene3d.block (Material.matte (Color.rgb255 104 98 104))
+            (Block3d.from (Point3d.meters (x - 0.42) (y - 0.42) 0) (Point3d.meters (x + 0.42) (y + 0.42) top))
+        , Scene3d.block (Material.matte (Color.rgb255 120 84 48))
+            (Block3d.from (Point3d.meters (x - 0.4) (y - 0.07) top) (Point3d.meters (x + 0.35) (y + 0.07) (top + 0.14)))
+        , Scene3d.block (Material.matte (Color.rgb255 160 52 40))
+            (Block3d.from (Point3d.meters (x - 0.3) (y - 0.4) (top + 0.04)) (Point3d.meters (x - 0.18) (y + 0.4) (top + 0.18)))
+        ]
 
 
 {-| What is left of a tower: its stone base, lower, and a few fallen blocks.

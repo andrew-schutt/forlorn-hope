@@ -1130,7 +1130,7 @@ fireTowers startSeed battle =
                         ( 0, Just target ) ->
                             let
                                 ( damage, nextSeed ) =
-                                    Random.step (Random.int (Tower.stats tower.kind).damageMin (Tower.stats tower.kind).damageMax) currentSeed
+                                    hitDamage (Tower.stats tower.kind).damage target currentSeed
                             in
                             ( { current
                                 | units = List.map (damageIf target.id damage) current.units
@@ -1148,10 +1148,24 @@ fireTowers startSeed battle =
         |> (\( fired, nextSeed, readied ) -> ( { fired | towers = readied }, nextSeed ))
 
 
-{-| A tower's target, by its kind's `targeting` rule. `Nearest`: the
-nearest unit in range (ties go to the lowest unit id), except that a unit
-in range whose kind taunts (the shieldbearer) must be shot first: the
-nearest such unit.
+{-| What one tower hit does to its target (see `Tower.Damage`). Only a
+roll uses the seed.
+-}
+hitDamage : Tower.Damage -> Unit -> Random.Seed -> ( Int, Random.Seed )
+hitDamage damage target currentSeed =
+    case damage of
+        Tower.Roll roll ->
+            Random.step (Random.int roll.min roll.max) currentSeed
+
+        Tower.ShareOfMaxHp share ->
+            ( ((Unit.stats target.kind).maxHp * share.percent + 99) // 100, currentSeed )
+
+
+{-| A tower's target, by its kind's `targeting` rule (see `Tower.Targeting`):
+the nearest unit in range (`Nearest`, ties to the lowest id) or the one
+with the most HP left (`MostHp`, ties to the nearer, then the lowest id).
+A unit in range whose kind taunts (the shieldbearer) must be shot first:
+if there are any, the rule picks among them only.
 -}
 chooseTarget : Tower -> List Unit -> Maybe Unit
 chooseTarget tower candidates =
@@ -1159,15 +1173,24 @@ chooseTarget tower candidates =
         inRange : List Unit
         inRange =
             List.filter (isInRange tower) candidates
+
+        choices : List Unit
+        choices =
+            case List.filter (\unit -> Unit.taunts unit.kind) inRange of
+                [] ->
+                    inRange
+
+                taunting ->
+                    taunting
     in
     case (Tower.stats tower.kind).targeting of
         Tower.Nearest ->
-            case List.filter (\unit -> Unit.taunts unit.kind) inRange of
-                [] ->
-                    nearestTo tower inRange
+            nearestTo tower choices
 
-                taunting ->
-                    nearestTo tower taunting
+        Tower.MostHp ->
+            choices
+                |> List.sortBy (\unit -> ( negate unit.hp, Length.inMeters (distanceFromTower tower unit), unit.id ))
+                |> List.head
 
 
 isInRange : Tower -> Unit -> Bool

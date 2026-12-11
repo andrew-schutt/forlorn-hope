@@ -3,7 +3,7 @@
 // follows "Next level" after each victory. Returns at once; a timer in the
 // page does the rest. Progress is kept in window.campaignLog, which ends in
 // "campaign won" or "stuck on <level>". Let drive.mjs wait about 3.5
-// minutes (the GPU run took 171 s for nine levels; software rendering may
+// minutes (the GPU run took 171 s for nine levels, before Heavy Bolts; software rendering may
 // need longer); the HUD should then show the last level won.
 //
 // When a level is added, add its par army here, in campaign order.
@@ -18,6 +18,7 @@
     { name: "Shield Wall", orders: [["Ram", "Gated", 4], ["Shieldbearer", "Gated", 4], ["Footman", "Gated", 4]] },
     { name: "Sappers' Road", orders: [["Sapper", "Road", 4], ["Footman", "Road", 10]] },
     { name: "Out of Reach", orders: [["Catapult", "Road", 3], ["Footman", "Road", 11]] },
+    { name: "Heavy Bolts", orders: [["Footman", "Road", 20]] },
   ];
 
   const buttons = () => [...document.querySelectorAll("button")];

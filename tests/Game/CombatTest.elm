@@ -24,7 +24,7 @@ suite =
                     |> List.map (\hp -> (Unit.stats Footman).maxHp - hp)
                     |> Expect.all
                         [ List.length >> Expect.equal 1
-                        , List.all (\damage -> damage >= archer.damageMin && damage <= archer.damageMax) >> Expect.equal True
+                        , List.all (\damage -> damage >= archerRoll.min && damage <= archerRoll.max) >> Expect.equal True
                         ]
         , Test.test "a unit out of range takes no damage" <|
             \_ ->
@@ -117,6 +117,19 @@ suite =
 oneTower : Level
 oneTower =
     Level.keepTowers (\site -> site.tile == ( 3, 6 )) Level.level
+
+
+{-| The archer tower's damage roll. (If its damage weren't a roll, the
+impossible range from 1 to 0 makes the roll test fail.)
+-}
+archerRoll : { min : Int, max : Int }
+archerRoll =
+    case archer.damage of
+        Tower.Roll roll ->
+            roll
+
+        Tower.ShareOfMaxHp _ ->
+            { min = 1, max = 0 }
 
 
 archer : Tower.Stats

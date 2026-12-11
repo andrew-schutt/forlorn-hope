@@ -18,6 +18,7 @@ module Game.Level exposing
     , gateStop
     , gatehouse
     , gates
+    , heavyBolts
     , keep
     , keepHp
     , keepTiles
@@ -172,7 +173,7 @@ levels here.
 -}
 all : List Level
 all =
-    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach ]
+    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts ]
 
 
 {-| Level 1. One straight road and two towers, footmen only: the player
@@ -438,6 +439,35 @@ outOfReach =
             , { tile = ( 8, 2 ), kind = Archer }
             , { tile = ( 11, 6 ), kind = Archer }
             , { tile = ( 11, 2 ), kind = Archer }
+            ]
+        , gates = []
+        }
+
+
+{-| Level 10, the ballista's level. One road with two pairs of ballistas,
+each two tiles back from the road. A ballista bolt takes half of any
+unit's maximum HP, so a ram falls to two bolts as fast as a footman does:
+costly units are wasted here, and numbers win. 20 footmen win; Two Roads'
+winning army (6 rams and 2 footmen) and 4 rams with 8 footmen lose. With
+archer towers in the same places, the lesson flips: the rams win and the
+footmen lose. Every unit is offered, so the choice is the player's.
+-}
+heavyBolts : Level
+heavyBolts =
+    Level
+        { name = "Heavy Bolts"
+        , briefing = "Ballistas take half of any unit's strength with every bolt, so a ram falls as fast as a footman. Bring numbers, not rams."
+        , units = [ Footman, Ram, Scout, Shieldbearer, Sapper, Catapult ]
+        , size = { columns = 15, rows = 9 }
+        , lanes = [ { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , keepHp = 80
+        , budget = 200
+        , towers =
+            [ { tile = ( 5, 2 ), kind = Ballista }
+            , { tile = ( 5, 6 ), kind = Ballista }
+            , { tile = ( 10, 2 ), kind = Ballista }
+            , { tile = ( 10, 6 ), kind = Ballista }
             ]
         , gates = []
         }

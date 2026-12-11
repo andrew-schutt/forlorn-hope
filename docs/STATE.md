@@ -94,9 +94,21 @@ unit selected.
   the others have none. `Unit.taunts`, `Unit.saps`, `Unit.towerDamage` and
   `Unit.ranged` read it, and the game rules use only those, never a
   check on the kind's name. Towers work the same way: `TowerKind` (in
-  `Game.Tower`) is `Archer` for now, and `Tower.stats` gives its range,
-  cooldown, damage range, `maxHp` and `targeting`, which is `Nearest`
-  for now (Phase 5 adds more rules).
+  `Game.Tower`) is `Archer | Ballista`, and `Tower.stats` gives its
+  range, cooldown, `maxHp`, `damage` and `targeting`:
+
+  ```elm
+  type Damage
+      = Roll { min : Int, max : Int } -- archer: 8-12, random
+      | ShareOfMaxHp { percent : Int } -- ballista: 50% of the struck kind's max HP, rounded up
+
+  type Targeting
+      = Nearest -- archer
+      | MostHp -- ballista: most HP left, ties to the nearer, then the lowest id
+  ```
+
+  A unit in range whose kind taunts (the shieldbearer) overrides both
+  rules: the tower picks among taunting units only.
 - `Tile` is `( column, row )`, like `[number, number]`.
 - `FrameReadout` (in `src/FrameReadout.elm`) is
   `ReadoutHidden | ReadoutShown (List Float)`. While shown, it keeps the last
@@ -272,7 +284,7 @@ type Phase                     -- internal, not exported
     the oldest is dropped.
   - `keepHp` starts at the level's keep HP (50 on The Approach, 120 on
     the next four levels, 40 on Drawing Fire, 60 on the other Phase 4
-    levels) and never goes below 0.
+    levels, 80 on Heavy Bolts) and never goes below 0.
 - `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction, abilityCooldown : Int }`.
   `abilityCooldown` is the ticks until the unit's ability may be used
   again (0 = ready). Only the catapult's `Shell` uses it today; it stays
@@ -383,13 +395,14 @@ unexported `step`) does this:
    a catapult destroys doesn't fire this tick.
 7. Fire the towers, in level order. Destroyed towers do nothing. Each
    standing tower counts down its cooldown. A ready tower hits its target
-   (`Game.chooseTarget`, by its kind's `targeting`; `Nearest` is the only
-   rule so far): the nearest unit whose kind taunts (the shieldbearer)
-   within its kind's range if there is one, otherwise the nearest living unit in range
-   (ties go to the lowest id), for a random amount in its kind's damage
-   range, adds a bolt, and resets its cooldown to its kind's
-   `cooldownTicks`. For the archer tower that's 2.5 m, 8–12 damage and 40
-   ticks.
+   (`Game.chooseTarget`): among the living units within its kind's range
+   (only the taunting ones, if a shieldbearer is among them), the one its
+   kind's `targeting` picks: the nearest (`Nearest`, ties to the lowest
+   id) or the one with the most HP left (`MostHp`). It does its kind's
+   `damage` (a roll uses the seed; a share of max HP doesn't), adds a
+   bolt, and resets its cooldown to its kind's `cooldownTicks`. Archer
+   tower: 2.5 m, 8–12, 40 ticks. Ballista: 3.5 m, half the struck kind's
+   max HP rounded up, 120 ticks.
 8. Remove units at 0 HP. HP is clamped at 0, never negative.
 9. Let waiting units enter (one per clear lane, while the field has room).
 10. Decide the phase. Keep HP 0 means `Over Victory`. If no units are on the
@@ -446,7 +459,9 @@ use it as their default), `Level.longWay` ("The Long Way"),
 the first level with a gate), and the Phase 4 levels, one per new unit:
 `Level.drawingFire` ("Drawing Fire", scouts), `Level.shieldWall` ("Shield
 Wall", shieldbearers), `Level.sappersRoad` ("Sappers' Road", sappers) and
-`Level.outOfReach` ("Out of Reach", catapults). Built-in levels are written with the private constructor directly,
+`Level.outOfReach` ("Out of Reach", catapults), then the Phase 5 levels,
+one per new defender: `Level.heavyBolts` ("Heavy Bolts", ballistas).
+Built-in levels are written with the private constructor directly,
 not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.
 

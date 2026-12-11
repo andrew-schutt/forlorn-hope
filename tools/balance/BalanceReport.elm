@@ -143,6 +143,21 @@ levels =
             , ( "25 footmen", List.repeat 25 ( Footman, "Road" ) )
             ]
       }
+    , { name = "Heavy Bolts"
+      , level = Level.heavyBolts
+      , armies =
+            [ ( "20 footmen", List.repeat 20 ( Footman, "Road" ) )
+            , ( "16 footmen", List.repeat 16 ( Footman, "Road" ) )
+            , ( "40 scouts", List.repeat 40 ( Scout, "Road" ) )
+            , ( "2 rams, then 14 footmen", List.repeat 2 ( Ram, "Road" ) ++ List.repeat 14 ( Footman, "Road" ) )
+            , ( "2 catapults, 11 footmen", List.repeat 2 ( Catapult, "Road" ) ++ List.repeat 11 ( Footman, "Road" ) )
+            , ( "4 rams, then 8 footmen", List.repeat 4 ( Ram, "Road" ) ++ List.repeat 8 ( Footman, "Road" ) )
+            , ( "6 rams, then 2 footmen", List.repeat 6 ( Ram, "Road" ) ++ List.repeat 2 ( Footman, "Road" ) )
+            , ( "10 shieldbearers", List.repeat 10 ( Shieldbearer, "Road" ) )
+            , ( "3 catapults, 6 footmen", List.repeat 3 ( Catapult, "Road" ) ++ List.repeat 6 ( Footman, "Road" ) )
+            , ( "8 sappers", List.repeat 8 ( Sapper, "Road" ) )
+            ]
+      }
     ]
 
 

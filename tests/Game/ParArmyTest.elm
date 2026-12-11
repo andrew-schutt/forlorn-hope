@@ -9,6 +9,7 @@ import Expect
 import Game exposing (Outcome(..), Status(..))
 import Game.Clock
 import Game.Level as Level exposing (Level)
+import Game.Tower exposing (TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Quantity
@@ -132,6 +133,29 @@ suite =
                     Siege.winsOver seeds Level.outOfReach (sappers 4 ++ footmen 15)
                         |> Expect.equal 0
             ]
+        , Test.describe "Heavy Bolts: ballistas punish rams, so numbers win; the same layout with archers flips the lesson"
+            [ Test.test "every tower on the level is a ballista" <|
+                \_ ->
+                    Level.towers Level.heavyBolts
+                        |> List.filter (\site -> site.kind /= Ballista)
+                        |> Expect.equal []
+            , Test.test "4 rams then 8 footmen win on none of 20 seeds, and on all 20 with archers in place of the ballistas" <|
+                \_ ->
+                    ( Siege.winsOver seeds Level.heavyBolts (rams 4 ++ footmen 8)
+                    , Siege.winsOver seeds heavyBoltsWithArchers (rams 4 ++ footmen 8)
+                    )
+                        |> Expect.equal ( 0, 20 )
+            , Test.test "the par army, 20 footmen, wins on at most 1 of 20 seeds with archers in place of the ballistas" <|
+                \_ ->
+                    -- 1 in practice (seed-dependent arrow rolls); the par
+                    -- army itself wins on at least 18 of the same seeds.
+                    Siege.winsOver seeds heavyBoltsWithArchers (footmen 20)
+                        |> Expect.atMost 1
+            , Test.test "10 shieldbearers, as tough and costly as the rams, win on none of 20 seeds" <|
+                \_ ->
+                    Siege.winsOver seeds Level.heavyBolts (List.repeat 10 ( Shieldbearer, "Road" ))
+                        |> Expect.equal 0
+            ]
         , Test.test "every built-in level has par armies, in campaign order" <|
             \_ ->
                 List.map .level parArmies
@@ -232,11 +256,16 @@ parArmies =
       , wins = ( "3 catapults, then 11 footmen", outOfReachPar )
       , loses = ( "25 footmen, the whole budget", footmen 25 )
       }
+    , { description = "Heavy Bolts (teaches that ballistas punish rams: every bolt takes half a unit's HP)"
+      , level = Level.heavyBolts
+      , wins = ( "20 footmen, the whole budget", footmen 20 )
+      , loses = ( "6 rams and 2 footmen (Two Roads' winning army)", rams 6 ++ footmen 2 )
+      }
     ]
 
 
-{-| On the one lane, "Road", of Drawing Fire, Sappers' Road and Out of
-Reach.
+{-| On the one lane, "Road", of Drawing Fire, Sappers' Road, Out of
+Reach and Heavy Bolts.
 -}
 footmen : Int -> Army
 footmen n =
@@ -263,6 +292,22 @@ gateShields n =
 gateFootmen : Int -> Army
 gateFootmen n =
     List.repeat n ( Footman, "Gated" )
+
+
+rams : Int -> Army
+rams n =
+    List.repeat n ( Ram, "Road" )
+
+
+{-| Heavy Bolts with every ballista made an archer tower, to show the
+ballistas are what the level's lesson depends on.
+-}
+heavyBoltsWithArchers : Level
+heavyBoltsWithArchers =
+    Level.definition Level.heavyBolts
+        |> (\definition -> { definition | towers = List.map (\site -> { site | kind = Archer }) definition.towers })
+        |> Level.fromDefinition
+        |> Result.withDefault Level.approach
 
 
 sappers : Int -> Army

@@ -103,6 +103,11 @@ can keep deploying during the assault. You win when the keep's HP reaches 0,
 and lose when you have nothing left on the field and can't afford another
 unit. Press F (or the button) for the frame-time readout.
 
+The defenders: archer towers (tall, blue cap) shoot the nearest unit;
+ballistas (squat, red bow) reach further, shoot the unit with the most HP
+left, and every bolt takes half of a unit's maximum HP. A shieldbearer
+in range must be shot first by either.
+
 ## Rules of the road
 
 - Never hand-edit `elm.json` or `review/elm.json`; use `elm install`

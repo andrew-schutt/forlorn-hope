@@ -81,13 +81,9 @@ entry says what was chosen for now and why.
   half-second cooldown. Gate damage was a Phase 3 placeholder: rams were
   meant to break gates "much harder", and a test requires at least five
   times a footman's rate.
-- **Notes for later, from the Phase 3 review.** (1) While planning,
-  `Game.towers` is empty but `Game.gates` returns the level's gates, so
-  the renderer joins the level's tower sites to the game's towers by
-  tile. They can't disagree today; making `towers` return standing towers
-  while planning would simplify this; since Phase 4 the join happens
-  twice (`isRubble` and `towerHealth`). Planned for before Phase 5 (see
-  ROADMAP). (2) *Done in Phase 4:* tower damage has its own function,
+- **Notes for later, from the Phase 3 review.** (1) *Done in Phase 5,
+  step 0:* `Game.towers` returns the level's towers, standing, while
+  planning, and the renderer draws that list directly. (2) *Done in Phase 4:* tower damage has its own function,
   `damageTowers`, which never brings a tower back; `setTowerHp` stays a
   test fixture. (3) The
   HUD lists gate HP without saying which gate is which; a level with two
@@ -116,14 +112,19 @@ entry says what was chosen for now and why.
 
 ## Towers
 
-- **One tower kind, the archer tower** (`Game.Tower`). Range 2.5 m, 0.67 s
-  between shots, 8–12 damage per hit (random, from the game's seed),
-  instant hits. Bolts are visual only. Each tower site in a level names
-  its kind, so new kinds slot in (roadmap Phase 5).
-- **Targeting: nearest unit in range,** except that a shieldbearer in
-  range taunts: the tower must shoot the nearest shieldbearer instead
-  (`Game.chooseTarget`). Ties go to the lowest unit id.
+- **Tower kinds** (`Game.Tower`): the archer tower (range 2.5 m, 0.67 s
+  between shots, 8–12 damage per hit, random from the game's seed) and,
+  from Phase 5, the ballista (3.5 m, 2 s, half the struck unit's max HP).
+  Hits are instant; bolts are visual only, and a ballista bolt is drawn
+  like an arrow. Each tower site in a level names its kind.
+- **Targeting is a rule per tower kind:** the archer shoots the nearest
+  unit in range (ties to the lowest id), the ballista the one with the
+  most HP left (ties to the nearer). A shieldbearer in range taunts both:
+  the tower picks among shieldbearers only (`Game.chooseTarget`).
   "First along the path", "lowest HP" and similar rules are open.
+- **The ballista's 100 HP is a placeholder,** copied from the archer
+  tower; nothing in Heavy Bolts attacks a ballista (sappers can't reach
+  it and the par army has no catapults).
 - **Catapult targeting: the nearest standing tower or gate within 3.5 m,
   in any direction.** It keeps shelling towers it has walked past, and on
   a level with two lanes it could spend shots on a gate on the other
@@ -203,6 +204,11 @@ entry says what was chosen for now and why.
     without footmen and a shieldbearer behind. 11 footmen then 3
     catapults, 4 sappers then 15 footmen, 2 shieldbearers then 21
     footmen, 12 footmen then 26 scouts, and 25 footmen win none.
+  - *Heavy Bolts* (every unit, budget 200, keep 80; two pairs of
+    ballistas two tiles back from one road): 20 or 16 footmen, 40
+    scouts, 2 rams then 14 footmen, and 2 catapults with 11 footmen win
+    50. 4 rams then 8 footmen, 6 rams then 2 footmen, 10 shieldbearers,
+    3 catapults with 6 footmen, and 8 sappers win none.
   With towers at 8–12 damage every 0.67 s. On Two Roads, weaker towers
   let every army win and stronger towers made every army lose. Real
   balance is open.
