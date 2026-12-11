@@ -514,7 +514,11 @@ These come from running the real game, with the scripts in `tools/`.
   cauldron: 16.7 ms average, 19 ms worst. Its extra work is one pass
   over the field per unit a pour hits, once every 150 ticks: at the
   stress check's spacing a pour could hit about 44 units, about 9 000
-  record updates every 2.5 s, so no one-off run was made.
+  record updates every 2.5 s, so no one-off run was made. After the tar
+  pit: 16.7 ms average, 19 ms worst. Every walking unit now works out
+  which tile it stands on each tick (`Level.tileAt` rebuilds the lane's
+  tile list), even on a level without tar, so this run does include that
+  work for 200 units; the tar mesh is one more draw call for the board.
 - **A full game can be won through the UI** (`tools/browser/scenarios/victory.js`).
   Since Phase 2 the scenario plays the campaign from the start: it wins
   The Approach, follows "Next level", and wins Two Roads.
