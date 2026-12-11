@@ -597,6 +597,23 @@ here. All of them tighten; none removes, narrows or skips anything.
   the teaching level, and any change to the roadmap numbers goes to the
   owner before the level is written.
 
+- **The Gauntlet, level 14, teaches the war priest.** Prototyped with a
+  scratch copy of the balance tool over five layouts of archers along
+  one road. Units enter 0.75 m apart and the heal reaches 1 m, so a
+  priest heals the unit just ahead and just behind: the lesson became
+  "walk a priest right behind each shieldbearer". On the chosen layout
+  (seven archers beside the road, alternating sides; budget 240; keep
+  60; footmen, shieldbearers and priests offered) the par army, 1
+  shieldbearer then 3 shieldbearer-priest pairs then 7 footmen, wins
+  50 of 50. Without priests nothing wins: footmen, shieldbearers, any
+  mix of the two, and the par column with each priest swapped for a
+  shieldbearer all win none; the same units with the priests in a block
+  behind the shieldbearers win 1 of 50. In a trial build with the heal
+  set to 0, every army tried won none, so the heal is what the level
+  depends on. The roadmap's numbers needed no change, so nothing went to
+  the owner; the heal is 6 HP every 60 ticks. No unit limits: rams
+  aren't offered, and no single kind wins alone.
+
 - **Check change approved by the owner (2026-12-11): the campaign
   fuzzer's budget.** Adding the priest to the fuzzed units made
   GameTest's "in games played to the end" stall: its distribution needs
@@ -715,6 +732,10 @@ These come from running the real game, with the scripts in `tools/`.
   thirteen in 235 s after The Lookout, and again in 238 s after the ram
   limits (with the new par armies; the HUD reads "Ram (cost 30, 0 left)"
   once the cap is used up).
+- **The Gauntlet was checked in the real game** (2026-12-11, GPU): the
+  par army clicked in through the HUD showed blue shieldbearers
+  alternating with cream priests, footmen behind, under the archers.
+  `levels.mjs --speed 2` won all fourteen levels in 41 s.
 - **Tower descriptions were checked in the real game** (2026-12-11,
   GPU): on The Lookout, the Defenders list shows the archer and lookout
   lines; hovering the lookout showed "Lookout tower (100/100 HP):

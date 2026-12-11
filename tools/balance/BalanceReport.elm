@@ -205,7 +205,31 @@ levels =
             , ( "20 footmen", List.repeat 20 ( Footman, "Road" ) )
             ]
       }
+    , { name = "The Gauntlet"
+      , level = Level.gauntlet
+      , armies =
+            [ ( "shb, 3 shb+pri pairs, 7 ftm", gauntlet 1 3 7 )
+            , ( "3 shb+pri pairs, 9 ftm", gauntlet 0 3 9 )
+            , ( "4 shb+pri pairs, 4 ftm", gauntlet 0 4 4 )
+            , ( "4 shb, 3 pri, 7 ftm", List.repeat 4 ( Shieldbearer, "Road" ) ++ List.repeat 3 ( Priest, "Road" ) ++ List.repeat 7 ( Footman, "Road" ) )
+            , ( "7 shb (priests swapped), 7 ftm", List.repeat 7 ( Shieldbearer, "Road" ) ++ List.repeat 7 ( Footman, "Road" ) )
+            , ( "8 shb, 8 ftm", List.repeat 8 ( Shieldbearer, "Road" ) ++ List.repeat 8 ( Footman, "Road" ) )
+            , ( "12 shieldbearers", List.repeat 12 ( Shieldbearer, "Road" ) )
+            , ( "4 priests, 12 footmen", List.repeat 4 ( Priest, "Road" ) ++ List.repeat 12 ( Footman, "Road" ) )
+            , ( "24 footmen", List.repeat 24 ( Footman, "Road" ) )
+            ]
+      }
     ]
+
+
+{-| On The Gauntlet: some shieldbearers, then shieldbearer-priest pairs,
+then footmen.
+-}
+gauntlet : Int -> Int -> Int -> Army
+gauntlet leading pairs footmen =
+    List.repeat leading ( Shieldbearer, "Road" )
+        ++ List.concat (List.repeat pairs [ ( Shieldbearer, "Road" ), ( Priest, "Road" ) ])
+        ++ List.repeat footmen ( Footman, "Road" )
 
 
 suite : Test

@@ -251,6 +251,33 @@ suite =
                     Siege.winsOver seeds Level.lookout (footmen 12 ++ sappers 3)
                         |> Expect.equal 0
             ]
+        , Test.describe "The Gauntlet: priests walking among the shieldbearers keep them standing"
+            [ Test.test "seven archer towers and nothing else: no gate, no tar" <|
+                \_ ->
+                    ( Level.towers Level.gauntlet |> List.map .kind, Level.gates Level.gauntlet, Level.tarPits Level.gauntlet )
+                        |> Expect.equal ( List.repeat 7 Archer, [], [] )
+            , Test.test "the par army's priests heal on every one of 20 seeds" <|
+                \_ ->
+                    seeds
+                        |> List.filter (\seed -> not (healsDuring Level.gauntlet gauntletPar seed))
+                        |> Expect.equal []
+            , Test.test "the same column with every priest swapped for a shieldbearer wins on none of 20 seeds" <|
+                \_ ->
+                    Siege.winsOver seeds Level.gauntlet (shields 1 ++ List.concat (List.repeat 3 (shields 2)) ++ footmen 7)
+                        |> Expect.equal 0
+            , Test.test "8 shieldbearers then 8 footmen win on none of 20 seeds" <|
+                \_ ->
+                    Siege.winsOver seeds Level.gauntlet (shields 8 ++ footmen 8)
+                        |> Expect.equal 0
+            , Test.test "the same units with the priests in a block behind the shieldbearers win on at most 3 of 20 seeds" <|
+                \_ ->
+                    Siege.winsOver seeds Level.gauntlet (shields 4 ++ priests 3 ++ footmen 7)
+                        |> Expect.atMost 3
+            , Test.test "priests alone, and priests with footmen, win on none of 20 seeds" <|
+                \_ ->
+                    ( Siege.winsOver seeds Level.gauntlet (priests 8), Siege.winsOver seeds Level.gauntlet (priests 4 ++ footmen 12) )
+                        |> Expect.equal ( 0, 0 )
+            ]
         , Test.test "the comparison levels are what they say (the fallback isn't used): each defender swapped for archers, or the tar or the lookout taken away" <|
             \_ ->
                 let
@@ -303,6 +330,47 @@ suite =
                     |> Game.budget
                     |> Expect.equal (Level.budget Level.level)
         ]
+
+
+{-| Whether, playing this army on this seed, any unit ever gains HP from
+one tick to the next (only a priest's heal can do that).
+-}
+healsDuring : Level -> Army -> Int -> Bool
+healsDuring level army seed =
+    let
+        start : Game.Game
+        start =
+            army
+                |> List.foldl
+                    (\( kind, laneName ) game ->
+                        case List.filter (\lane -> lane.name == laneName) (Level.lanes level) of
+                            lane :: _ ->
+                                Game.deploy kind lane game
+
+                            [] ->
+                                game
+                    )
+                    (Game.init level (Random.initialSeed seed))
+                |> Game.startAssault
+
+        gained : Game.Game -> Game.Game -> Bool
+        gained before after =
+            List.any (\unit -> List.any (\earlier -> earlier.id == unit.id && unit.hp > earlier.hp) (Game.units before)) (Game.units after)
+
+        go : Int -> Game.Game -> Bool
+        go ticksLeft game =
+            if ticksLeft <= 0 || Game.status game /= Assault then
+                False
+
+            else
+                let
+                    next : Game.Game
+                    next =
+                        Game.steps 1 game
+                in
+                gained game next || go (ticksLeft - 1) next
+    in
+    go 20000 start
 
 
 isCoolingDown : Game.Tower -> Bool
@@ -393,7 +461,30 @@ parArmies =
       , wins = ( "3 sappers, then 12 footmen", sappers 3 ++ footmen 12 )
       , loses = ( "20 footmen, the whole budget", footmen 20 )
       }
+    , { description = "The Gauntlet (teaches that war priests walking among the shieldbearers keep them standing under steady fire)"
+      , level = Level.gauntlet
+      , wins = ( "1 shieldbearer, 3 shieldbearer-priest pairs, then 7 footmen", gauntletPar )
+      , loses = ( "24 footmen, the whole budget", footmen 24 )
+      }
     ]
+
+
+{-| The Gauntlet's par army: a shieldbearer, then three shieldbearers
+each followed by a priest, then 7 footmen (240, the whole budget).
+-}
+gauntletPar : Army
+gauntletPar =
+    shields 1 ++ List.concat (List.repeat 3 (shields 1 ++ priests 1)) ++ footmen 7
+
+
+shields : Int -> Army
+shields n =
+    List.repeat n ( Shieldbearer, "Road" )
+
+
+priests : Int -> Army
+priests n =
+    List.repeat n ( Priest, "Road" )
 
 
 {-| On the one lane, "Road", of Drawing Fire, Sappers' Road, Out of

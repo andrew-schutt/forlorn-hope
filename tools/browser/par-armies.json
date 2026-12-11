@@ -11,5 +11,6 @@
   {"name": "Heavy Bolts", "orders": [["Footman", "Road", 20]]},
   {"name": "Boiling Oil", "orders": [["Ram", "Gated", 4], ["Shieldbearer", "Gated", 4], ["Footman", "Gated", 4]]},
   {"name": "Tar Road", "orders": [["Sapper", "Road", 4], ["Footman", "Road", 10]]},
-  {"name": "The Lookout", "orders": [["Sapper", "Road", 3], ["Footman", "Road", 12]]}
+  {"name": "The Lookout", "orders": [["Sapper", "Road", 3], ["Footman", "Road", 12]]},
+  {"name": "The Gauntlet", "orders": [["Shieldbearer", "Road", 1], ["Shieldbearer", "Road", 1], ["War priest", "Road", 1], ["Shieldbearer", "Road", 1], ["War priest", "Road", 1], ["Shieldbearer", "Road", 1], ["War priest", "Road", 1], ["Footman", "Road", 7]]}
 ]

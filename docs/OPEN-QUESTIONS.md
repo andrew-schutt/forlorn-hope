@@ -65,7 +65,7 @@ entry says what was chosen for now and why.
 
 - **Budget: 200 (set per level), paid when a unit is ordered.** There is no refund, income,
   or way to cancel an order.
-- **Six unit types**, with numbers picked by feel and then tuned with the
+- **Seven unit types**, with numbers picked by feel and then tuned with the
   balance tool:
   | Unit | Cost | HP | Speed | Keep damage | Gate damage | Special |
   | --- | --- | --- | --- | --- | --- | --- |
@@ -75,6 +75,7 @@ entry says what was chosen for now and why.
   | Shieldbearer | 20 | 70 | 1.2 m/s | 10 | 3 per second | Towers in range must shoot it first |
   | Sapper | 25 | 60 | 1.4 m/s | 5 | 2 per second | Saps the first tower beside its lane: 25 twice a second (50 per second) |
   | Catapult | 45 | 80 | 0.6 m/s | 20 | 5 per second | Shoots the nearest tower or gate within 3.5 m while walking: 25 every 1.5 s |
+  | War priest | 30 | 50 | 1.2 m/s | 5 | 1 per second | Heals every other living unit within 1 m by 6 HP once a second, while one of them is hurt; never itself, never above max HP; priests stack |
 
   Gate damage is per hit times hits per second: the sapper's 1 per hit
   comes twice a second, because it hits gates and towers on the same
@@ -102,13 +103,21 @@ entry says what was chosen for now and why.
 - **Deploying is allowed both before and during the assault.** Orders queue
   up and enter their lane one by one, 0.75 m apart.
 - **Units on a lane don't collide.** Faster footmen walk through a slower ram.
+- **The priest's heal (6 HP a second, within 1 m) is the number the
+  teaching level was prototyped with**; the roadmap only said "a few HP
+  per second". Units enter 0.75 m apart, so a priest reaches only the
+  unit just ahead of it and just behind it unless the column bunches up
+  (at a gate everyone stands on one spot). Healing has no visual effect
+  yet: the player sees it only as units surviving longer. Units have no
+  HP bars either.
 - **A unit that reaches the keep hits it once and is gone.** It doesn't
   stay to keep attacking.
 - **Simulation runs at 60 ticks per second** (fixed timestep), capped at 5
-  ticks per frame.
-- **Pause:** hiding the tab during the assault pauses it, and the player
-  must click "Resume". While planning or after the end, hiding the tab
-  does nothing. Restart clears a pause. There is no manual pause button yet.
+  ticks per frame (10 at 2× speed).
+- **Pause:** hiding the tab during the assault pauses it, and so does the
+  Pause button (Phase 6); the player must click "Resume". While planning
+  or after the end, neither applies. Restart clears a pause but keeps the
+  speed. 2× speed is a single toggle, offered only during the assault.
 
 ## Towers
 
@@ -240,6 +249,15 @@ entry says what was chosen for now and why.
     10 shieldbearers 15, 1 sapper then 17 footmen 4, 4 shieldbearers then
     12 footmen 3, 2 then 16 1. 1 catapult with 15 footmen, 12 footmen
     then 3 sappers, and 20 footmen win none.
+  - *The Gauntlet* (footmen, shieldbearers, war priests, budget 240,
+    keep 60; seven archers beside the road, alternating sides): 1
+    shieldbearer then 3 shieldbearer-priest pairs then 7 footmen win 50,
+    4 pairs with 4 footmen 49, 3 pairs with 9 footmen 44. 4
+    shieldbearers then 3 priests then 7 footmen win 1; the par column
+    with each priest swapped for a shieldbearer, 8 shieldbearers with 8
+    footmen, 12 shieldbearers, 4 priests with 12 footmen and 24 footmen
+    win none. With the heal switched off in a trial build, every army
+    tried won none.
   With towers at 8–12 damage every 0.67 s. On Two Roads, weaker towers
   let every army win and stronger towers made every army lose. Real
   balance is open.

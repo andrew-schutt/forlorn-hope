@@ -20,6 +20,7 @@ module Game.Level exposing
     , gateStop
     , gatehouse
     , gates
+    , gauntlet
     , heavyBolts
     , keep
     , keepHp
@@ -203,7 +204,7 @@ levels here.
 -}
 all : List Level
 all =
-    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil, tarRoad, lookout ]
+    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil, tarRoad, lookout, gauntlet ]
 
 
 {-| Level 1. One straight road and two towers, footmen only: the player
@@ -621,6 +622,44 @@ lookout =
             , { tile = ( 6, 6 ), kind = Archer }
             , { tile = ( 7, 5 ), kind = Archer }
             , { tile = ( 11, 3 ), kind = Archer }
+            ]
+        , gates = []
+        , tarPits = []
+        , unitLimits = []
+        }
+
+
+{-| Level 14, the war priest's level. One road, with seven archer towers
+beside it, alternating sides, each covering its own stretch, so anyone
+walking the road is shot all the way along it. Shieldbearers draw every
+arrow, but alone they wear down before the keep. A priest walking right
+behind each shieldbearer heals it (6 HP a second, within 1 m) and the
+column holds: 1 shieldbearer, then 3 shieldbearer-priest pairs, then 7
+footmen win. The same column with each priest swapped for another
+shieldbearer loses, and so do the priests in a block behind the
+shieldbearers (out of reach of most of them), footmen alone and
+shieldbearers alone. With the heal switched off in a trial build, every
+army tried lost. Rams aren't offered.
+-}
+gauntlet : Level
+gauntlet =
+    Level
+        { name = "The Gauntlet"
+        , briefing = "Seven archers line the road and wear down anyone who walks it. Send a war priest right behind each shieldbearer to keep them standing."
+        , units = [ Footman, Shieldbearer, Priest ]
+        , size = { columns = 15, rows = 9 }
+        , lanes = [ { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , keepHp = 60
+        , budget = 240
+        , towers =
+            [ { tile = ( 2, 6 ), kind = Archer }
+            , { tile = ( 4, 2 ), kind = Archer }
+            , { tile = ( 6, 6 ), kind = Archer }
+            , { tile = ( 8, 2 ), kind = Archer }
+            , { tile = ( 10, 6 ), kind = Archer }
+            , { tile = ( 12, 2 ), kind = Archer }
+            , { tile = ( 13, 6 ), kind = Archer }
             ]
         , gates = []
         , tarPits = []

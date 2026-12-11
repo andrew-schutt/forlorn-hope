@@ -525,7 +525,8 @@ Wall", shieldbearers), `Level.sappersRoad` ("Sappers' Road", sappers) and
 `Level.outOfReach` ("Out of Reach", catapults), then the Phase 5 levels,
 one per new defender: `Level.heavyBolts` ("Heavy Bolts", ballistas) and
 `Level.boilingOil` ("Boiling Oil", cauldrons), `Level.tarRoad` ("Tar
-Road", tar pits) and `Level.lookout` ("The Lookout", the lookout tower).
+Road", tar pits) and `Level.lookout` ("The Lookout", the lookout tower),
+then Phase 6's `Level.gauntlet` ("The Gauntlet", the war priest).
 Built-in levels are written with the private constructor directly,
 not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.

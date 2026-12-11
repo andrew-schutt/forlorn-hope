@@ -98,13 +98,16 @@ the JavaScript side stays a one-line `Elm.Main.init` (see `main.js`).
 ## How to play
 
 Pick a unit (each level offers some of: footman, ram, scout, shieldbearer,
-sapper, catapult; the HUD says what the selected one does; some levels
+sapper, catapult, war priest; the HUD says what the selected one does; some levels
 limit how many of a unit you may use, shown as "2 left" on its button),
 then send it
 to a lane with the "Deploy to …" buttons or by clicking a lane tile. When ready, press "Start assault". You
 can keep deploying during the assault. You win when the keep's HP reaches 0,
 and lose when you have nothing left on the field and can't afford another
-unit. Press F (or the button) for the frame-time readout.
+unit. During the assault, "Pause" stops the game and "Speed up (2×)" runs
+it twice as fast. Press F (or the button) for the frame-time readout. The
+HUD lists the level's defenders, and hovering a tower, gate or tar tile
+describes it; hovering a lookout outlines the towers it speeds up.
 
 The defenders: archer towers (tall, blue cap) shoot the nearest unit;
 ballistas (squat, red bow) reach further, shoot the unit with the most HP
