@@ -2,9 +2,9 @@
 // its par army (the one tests/Game/ParArmyTest.elm says should win), and
 // follows "Next level" after each victory. Returns at once; a timer in the
 // page does the rest. Progress is kept in window.campaignLog, which ends in
-// "campaign won" or "stuck on <level>". Let drive.mjs wait about 2.5 minutes
-// (the GPU run took 112 s; software rendering may need longer); the HUD should then show the last
-// level won.
+// "campaign won" or "stuck on <level>". Let drive.mjs wait about 3.5
+// minutes (the GPU run took 171 s for nine levels; software rendering may
+// need longer); the HUD should then show the last level won.
 //
 // When a level is added, add its par army here, in campaign order.
 (() => {

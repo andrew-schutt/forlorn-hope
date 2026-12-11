@@ -116,7 +116,8 @@ The step that makes it a *siege* rather than a march past towers.
    firing and is drawn as rubble. Nothing in today's game damages towers
    yet, so this ships together with: *Done: `TowerCondition = Standing
    { hp, cooldown } | Destroyed`, archer tower 100 HP. As the owner chose,
-   nothing damages towers yet; tests use the fixture `Game.setTowerHp`.*
+   nothing damages towers yet; tests use the fixture `Game.setTowerHp`.
+   (Phase 4's sappers and catapults now do, through `damageTowers`.)*
 2. **Gates.** A level can put a gate on a lane tile. Units stop at a gate
    and attack it; nobody passes until it falls. Rams deal heavy damage to
    gates. This finally gives the ram a job that footmen can't do. *Done:
@@ -167,10 +168,19 @@ DECISIONS). Catapult: done, with level 9, Out of Reach.*
 
 The HUD unit picker will need to grow: probably a row of buttons showing
 cost and a one-line description, filtered to the units the level allows.
-*(The filtering already exists: each level lists its units, and the HUD
-shows only those. The cost is on each button; a description isn't.)*
+*Done: each button shows the cost, and the HUD shows the selected unit's
+one-line description. With five units the row wraps (OPEN-QUESTIONS).*
+
+The war priest was deferred by the owner; it can come back in a later
+phase, with its "HP never exceeds max" invariant.
 
 ### Before starting Phase 4
+
+*Done; kept as the record of what Phase 4 started from. Every item here
+was handled: see DECISIONS, "Phase 4: new attackers". Kill Zone's "soak"
+idea became Drawing Fire (scouts drawing fire) and Shield Wall (the
+taunt) rather than a change to Kill Zone, which the owner chose to leave
+as it is.*
 
 What exists now that each new unit plugs into (read the code to confirm;
 `docs/STATE.md` describes it):
@@ -242,6 +252,51 @@ New invariants: slowing never makes a unit walk backwards or stop
 forever; area damage is still capped by the shot/effect cap.
 
 ### Before starting Phase 5
+
+What exists now that each new defender plugs into (read the code to
+confirm; `docs/STATE.md` describes it):
+
+- **A tower kind** is a case of `TowerKind` in `src/Game/Tower.elm`
+  (only `Archer` today), with a `stats` record: name, range, ticks between
+  shots, damage range and max HP. Each tower site in a level names its
+  kind. `Render.Structures.tower` draws each kind; a new kind needs a
+  mesh there, and `tools/browser/stress.sh` rerun afterwards.
+- **Targeting** is `Game.chooseTarget` (nearest unit in range, ties to the
+  lowest id, and the shieldbearer's taunt on top). The ballista's "most
+  HP" and the cauldron's "everyone on the next lane tile" make this a rule
+  per tower kind. Decide how the taunt combines with each rule.
+- **Damage to units** happens only in `Game.fireTowers`, one target per
+  shot, each shot adding a bolt to `shots` (capped at `maxShots`, 32).
+  Area damage needs a rule for how many bolts or effects it adds while
+  staying under the cap.
+- **Movement** is `Game.moveUnits`/`walk`, at each kind's fixed speed. A
+  tar pit changes speed by where a unit stands; the "progress never
+  decreases" fuzz tests already exist and must keep passing.
+- **Level rules** (`Level.fromDefinition`) forbid towers on lane tiles
+  (`TowerOnLane`). The tar pit sits *on* a lane, so it is either a new
+  kind of site (like gates) or the rule changes; either way it needs a
+  level rule and tests.
+- **Sappers and catapults** pick towers by position only (the first one
+  beside the lane, the nearest in range), not by kind. "Makes the signal
+  tower a priority target" would mean changing that.
+- **Levels and checks** work as in Phase 4: an entry in `Level.all`, the
+  par-army list, the balance report and `campaign.js`, plus a test that
+  the level's mechanic happens. Prototype layouts first, and compare with
+  the new rule switched off in a trial build: Phase 4 found layouts that
+  won just as well without the mechanic they meant to teach.
+
+Design questions to put to the owner at the start of Phase 5:
+
+- Which of the four new defenders (ballista, oil cauldron, tar pit,
+  signal tower), and in what order? The roadmap aims for 3–4.
+- Do new defenders appear on the existing nine levels, or only on new
+  levels? Does each get its own teaching level?
+- Does the shieldbearer's taunt override every tower's targeting rule
+  (ballista, cauldron), or only the archer's?
+- Should sappers and catapults prefer some tower kinds (the signal
+  tower), and should catapults prefer targets ahead of them?
+- Is the tar pit a new kind of level feature on the lane (like a gate),
+  and can it be destroyed?
 
 Carried from the Phase 4 review (`reviews/2026-12-10-phase4-attackers.md`):
 

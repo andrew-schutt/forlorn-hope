@@ -68,7 +68,7 @@ printed "hud" is the whole page's text.
   Way".
 - `scenarios/campaign.js`: plays the whole campaign from the start, each
   level with its par army, following "Next level" after each victory.
-  Wait about 2.5 minutes (112 s on the GPU). The printed `log:` line should end in
+  Wait about 3.5 minutes (171 s on the GPU for nine levels). The printed `log:` line should end in
   "campaign won"; it says "stuck on <level>" if a level was lost. When a
   level is added, add its par army to the list at the top.
 - `scenarios/stress.js`: orders 200 units. Use it through `stress.sh`.
