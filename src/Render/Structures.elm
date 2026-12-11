@@ -27,23 +27,22 @@ import Scene3d exposing (Entity)
 import Scene3d.Material as Material
 
 
-{-| The level's keep and towers, and the standing gates. `towers` are the
-game's towers on the field (none while planning, when every tower stands);
-`gates` are the game's standing gates.
+{-| The level's keep, the game's towers (every one standing while
+planning) and its standing gates.
 -}
 entity : Level -> List Game.Tower -> List Game.Gate -> Entity WorldCoordinates
 entity level towers gates =
     Scene3d.group
         (keep (Level.keep level)
             :: List.map
-                (\site ->
-                    if isRubble towers site.tile then
-                        rubble site.tile
+                (\given ->
+                    if isRubble given then
+                        rubble given.tile
 
                     else
-                        tower site.kind site.tile (towerHealth towers site.tile)
+                        tower given.kind given.tile (towerHealth given)
                 )
-                (Level.towers level)
+                towers
             ++ List.map gate gates
         )
 
@@ -75,35 +74,29 @@ gate { tile, hp, maxHp } =
         ]
 
 
-{-| Whether the tower at this tile is destroyed, so it is drawn as rubble.
+{-| Whether a tower is destroyed, so it is drawn as rubble.
 
 @test-helper: tests check the drawing follows the game's tower state.
 
 -}
-isRubble : List Game.Tower -> Tile -> Bool
-isRubble towers tile =
-    List.any (\candidate -> candidate.tile == tile && candidate.condition == Destroyed) towers
+isRubble : Game.Tower -> Bool
+isRubble given =
+    given.condition == Destroyed
 
 
-{-| How much of its HP the tower at this tile has left, from 0 to 1. Full
-while planning, when no towers are on the field yet.
+{-| How much of its HP a tower has left, from 0 to 1.
 
 @test-helper: tests check the drawing follows the game's tower HP.
 
 -}
-towerHealth : List Game.Tower -> Tile -> Float
-towerHealth towers tile =
-    case List.filter (\candidate -> candidate.tile == tile) towers of
-        { kind, condition } :: _ ->
-            case condition of
-                Standing { hp } ->
-                    toFloat hp / toFloat (max 1 (Game.Tower.stats kind).maxHp)
+towerHealth : Game.Tower -> Float
+towerHealth { kind, condition } =
+    case condition of
+        Standing { hp } ->
+            toFloat hp / toFloat (max 1 (Game.Tower.stats kind).maxHp)
 
-                Destroyed ->
-                    0
-
-        [] ->
-            1
+        Destroyed ->
+            0
 
 
 keep : Keep -> Entity WorldCoordinates

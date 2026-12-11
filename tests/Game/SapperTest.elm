@@ -31,11 +31,11 @@ suite =
         , Test.test "only sappers damage towers: every other kind has no tower damage" <|
             \_ ->
                 Unit.all
-                    |> List.filter (\kind -> kind /= Sapper && (Unit.stats kind).towerDamage /= 0)
+                    |> List.filter (\kind -> kind /= Sapper && Unit.towerDamage kind /= 0)
                     |> Expect.equal []
         , Test.test "the sapper's tower damage is at least 1, or it would stand at a tower forever" <|
             \_ ->
-                (Unit.stats Sapper).towerDamage
+                Unit.towerDamage Sapper
                     |> Expect.atLeast 1
         ]
 
@@ -97,13 +97,13 @@ sapping =
                 in
                 ( towerHp arrived, towerHp (Game.steps sapper.attackCooldownTicks arrived) )
                     |> Expect.equal
-                        ( Just (archer.maxHp - sapper.towerDamage)
-                        , Just (archer.maxHp - 2 * sapper.towerDamage)
+                        ( Just (archer.maxHp - sapperDamage)
+                        , Just (archer.maxHp - 2 * sapperDamage)
                         )
         , Test.test "the tower is destroyed when its HP runs out, and the sapper walks on" <|
             \_ ->
                 duel [ sapperAt 3 ]
-                    |> Game.setTowerHp towerTile sapper.towerDamage
+                    |> Game.setTowerHp towerTile sapperDamage
                     |> Game.steps 2
                     |> Expect.all
                         [ conditionAt towerTile >> Expect.equal (Just Destroyed)
@@ -151,7 +151,7 @@ sapping =
                 duel [ sapperAt 3, sapperAt 3 ]
                     |> Game.steps 1
                     |> towerHp
-                    |> Expect.equal (Just (archer.maxHp - 2 * sapper.towerDamage))
+                    |> Expect.equal (Just (archer.maxHp - 2 * sapperDamage))
         , Test.test "sappers left alone destroy the tower and then reach the keep" <|
             \_ ->
                 -- Enough sappers to outlast the one tower's fire.
@@ -223,6 +223,13 @@ sapperAt =
 sapper : Unit.Stats
 sapper =
     Unit.stats Sapper
+
+
+{-| The sapper's damage per hit to a tower.
+-}
+sapperDamage : Int
+sapperDamage =
+    Unit.towerDamage Sapper
 
 
 archer : Tower.Stats

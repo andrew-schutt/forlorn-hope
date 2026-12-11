@@ -47,7 +47,7 @@ import Game.Board as Board exposing (Tile)
 import Game.Clock as Clock
 import Game.Level as Level exposing (Lane, Level)
 import Game.Tower as Tower exposing (TowerKind)
-import Game.Unit as Unit exposing (UnitKind(..))
+import Game.Unit as Unit exposing (UnitKind)
 import Game.World exposing (WorldCoordinates)
 import Length exposing (Length, Meters)
 import Point2d exposing (Point2d)
@@ -161,8 +161,9 @@ type alias Shot =
     }
 
 
-{-| `reload` is the ticks until a unit with a ranged attack (the
-catapult) may fire again; 0 means ready. Always 0 for other units.
+{-| `abilityCooldown` is the ticks until the unit's ability may be used
+again; 0 means ready. Only the catapult's ranged attack (`Unit.Shell`)
+uses it today; it stays 0 for other units.
 -}
 type alias Unit =
     { id : Int
@@ -171,7 +172,7 @@ type alias Unit =
     , progress : Length
     , hp : Int
     , action : UnitAction
-    , reload : Int
+    , abilityCooldown : Int
     }
 
 
@@ -315,12 +316,21 @@ waiting (Game game) =
             battle.waiting
 
 
-{-| The defenders' towers, standing (with HP and cooldown) or destroyed.
-None until the assault starts.
+{-| The defenders' towers, standing (with HP and cooldown) or destroyed:
+the level's towers, standing at full HP and ready, while planning, then
+the battle's.
 -}
 towers : Game -> List Tower
-towers =
-    battleField .towers
+towers (Game game) =
+    case game.phase of
+        PlanningPhase _ ->
+            readyTowers game.level
+
+        AssaultPhase battle ->
+            battle.towers
+
+        OverPhase _ battle ->
+            battle.towers
 
 
 {-| The gates still standing: the level's gates at full HP while planning,
@@ -600,7 +610,7 @@ assaultUnderWay given =
                         , progress = unit.progress |> Quantity.clamp Quantity.zero (furthestAllowed unit.lane)
                         , hp = clamp 1 (Unit.stats unit.kind).maxHp unit.hp
                         , action = Walking
-                        , reload = 0
+                        , abilityCooldown = 0
                         }
                     )
     in
@@ -752,7 +762,7 @@ nextStop battle unit =
 
         towerStops : List ( UnitAction, Length )
         towerStops =
-            if unit.kind == Sapper then
+            if Unit.saps unit.kind then
                 battle.towers
                     |> List.filter (\tower -> tower.condition /= Destroyed)
                     |> List.filterMap (\tower -> Level.sapStop unit.lane tower.tile |> Maybe.map (\stop -> ( Sapping { tower = tower.tile, cooldown = 0 }, stop )))
@@ -820,7 +830,7 @@ damageGates hits standing =
 
 
 {-| Every sapper at a standing tower counts down its cooldown and, when
-ready, hits the tower for its kind's `towerDamage`. A tower whose HP runs
+ready, hits the tower for its kind's tower damage (`Unit.towerDamage`). A tower whose HP runs
 out is destroyed (see `damageTowers`); its sappers walk on next tick.
 -}
 sapTowers : Battle -> Battle
@@ -839,7 +849,7 @@ sapTowers battle =
                                 in
                                 if cooldown == 0 then
                                     ( done ++ [ { unit | action = Sapping { sap | cooldown = (Unit.stats unit.kind).attackCooldownTicks } } ]
-                                    , ( sap.tower, (Unit.stats unit.kind).towerDamage ) :: dealt
+                                    , ( sap.tower, Unit.towerDamage unit.kind ) :: dealt
                                     )
 
                                 else
@@ -875,21 +885,21 @@ fireCatapults battle =
         ( fired, hits ) =
             List.foldl
                 (\unit ( done, dealt ) ->
-                    case (Unit.stats unit.kind).ranged of
+                    case Unit.ranged unit.kind of
                         Just ranged ->
                             let
                                 reload : Int
                                 reload =
-                                    max 0 (unit.reload - 1)
+                                    max 0 (unit.abilityCooldown - 1)
                             in
                             case ( reload, siegeTarget ranged.range battle unit ) of
                                 ( 0, Just ( target, point ) ) ->
-                                    ( done ++ [ { unit | reload = ranged.cooldownTicks } ]
+                                    ( done ++ [ { unit | abilityCooldown = ranged.cooldownTicks } ]
                                     , { target = target, damage = ranged.damage, from = unitPosition unit, to = point } :: dealt
                                     )
 
                                 _ ->
-                                    ( done ++ [ { unit | reload = reload } ], dealt )
+                                    ( done ++ [ { unit | abilityCooldown = reload } ], dealt )
 
                         Nothing ->
                             ( done ++ [ unit ], dealt )
@@ -1044,7 +1054,7 @@ newUnit id order =
     , progress = Quantity.zero
     , hp = (Unit.stats order.kind).maxHp
     , action = Walking
-    , reload = 0
+    , abilityCooldown = 0
     }
 
 
@@ -1138,9 +1148,10 @@ fireTowers startSeed battle =
         |> (\( fired, nextSeed, readied ) -> ( { fired | towers = readied }, nextSeed ))
 
 
-{-| A tower's target: the nearest unit in range (ties go to the lowest unit
-id), except that a shieldbearer in range taunts: if there is one, the
-tower must shoot the nearest shieldbearer instead.
+{-| A tower's target, by its kind's `targeting` rule. `Nearest`: the
+nearest unit in range (ties go to the lowest unit id), except that a unit
+in range whose kind taunts (the shieldbearer) must be shot first: the
+nearest such unit.
 -}
 chooseTarget : Tower -> List Unit -> Maybe Unit
 chooseTarget tower candidates =
@@ -1149,12 +1160,14 @@ chooseTarget tower candidates =
         inRange =
             List.filter (isInRange tower) candidates
     in
-    case List.filter (\unit -> unit.kind == Shieldbearer) inRange of
-        [] ->
-            nearestTo tower inRange
+    case (Tower.stats tower.kind).targeting of
+        Tower.Nearest ->
+            case List.filter (\unit -> Unit.taunts unit.kind) inRange of
+                [] ->
+                    nearestTo tower inRange
 
-        taunting ->
-            nearestTo tower taunting
+                taunting ->
+                    nearestTo tower taunting
 
 
 isInRange : Tower -> Unit -> Bool

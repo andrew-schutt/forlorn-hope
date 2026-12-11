@@ -315,6 +315,35 @@ here. All of them tighten; none removes, narrows or skips anything.
   unit buttons for the selected unit. The roadmap noted the HUD had a
   cost but no description; new units need one to be learnable.
 
+## Phase 5: new defenders
+
+- **The owner's answers to the Phase 5 design questions (2026-12-10).**
+  All four new defenders, in the roadmap's order: ballista, oil cauldron,
+  tar pit, and the support tower, which the owner renamed from "signal
+  tower" to **lookout tower**. New defenders appear only on new levels,
+  one teaching level each, so levels 1-9 and their par armies stay as
+  they are. The shieldbearer's taunt overrides the single-target towers
+  (archer and ballista); the cauldron hits everyone on its tile anyway,
+  so the taunt changes nothing there. Sappers and catapults keep picking
+  towers by position only (no preference for lookout towers, and the
+  catapult doesn't prefer targets ahead of it). The tar pit is a new
+  kind of level feature on a lane tile, like a gate, and nothing can
+  destroy it. Before the first defender, a refactor step with no change
+  in behavior: unit abilities and tower targeting become data on each
+  kind's stats, and `Game.towers` returns the level's towers while
+  planning (both from the Phase 4 review).
+
+- **Unit abilities are one custom type on each kind's stats** (the Phase
+  4 review asked for one shape): `NoAbility | Taunt | Sap { towerDamage }
+  | Shell Ranged`, at most one per kind. The game rules read it through
+  `Unit.taunts`, `Unit.saps`, `Unit.towerDamage` and `Unit.ranged`, and no
+  longer check a kind by name. The catapult-only `reload` became
+  `abilityCooldown`, the cooldown of whatever ability a unit has, so the
+  war priest's heal can use it later. Tower kinds get a `targeting` rule
+  the same way (only `Nearest` so far). `Game.towers` now returns the
+  level's towers while planning, and the renderer draws that list
+  directly. No behavior changed.
+
 ## Simulation numbers
 
 - **Seed 2026.** Fixed, so the same play gives the same game. Restart

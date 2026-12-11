@@ -6,7 +6,7 @@ tool can still tune them.
 -}
 
 import Expect
-import Game.Unit as Unit exposing (UnitKind(..))
+import Game.Unit as Unit exposing (Ability(..), UnitKind(..))
 import Speed
 import Test exposing (Test)
 
@@ -41,6 +41,18 @@ suite =
                     (Unit.stats Shieldbearer).cost
                         |> Expect.lessThan (Unit.stats Ram).cost
             ]
+        , Test.test "each kind's special ability is data on its stats: the shieldbearer taunts, the sapper saps, the catapult shells" <|
+            \_ ->
+                Unit.all
+                    |> List.map (\kind -> ( kind, abilityName (Unit.stats kind).ability ))
+                    |> Expect.equal
+                        [ ( Footman, "none" )
+                        , ( Ram, "none" )
+                        , ( Scout, "none" )
+                        , ( Shieldbearer, "taunt" )
+                        , ( Sapper, "sap" )
+                        , ( Catapult, "shell" )
+                        ]
         , Test.test "every unit has a one-line description for the HUD" <|
             \_ ->
                 Unit.all
@@ -65,3 +77,19 @@ others kind =
 metersPerSecond : UnitKind -> Float
 metersPerSecond kind =
     Speed.inMetersPerSecond (Unit.stats kind).speed
+
+
+abilityName : Ability -> String
+abilityName ability =
+    case ability of
+        NoAbility ->
+            "none"
+
+        Taunt ->
+            "taunt"
+
+        Sap _ ->
+            "sap"
+
+        Shell _ ->
+            "shell"

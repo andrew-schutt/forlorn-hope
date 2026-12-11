@@ -76,13 +76,27 @@ unit selected.
 - `UnitKind` (in `Game.Unit`) is `Footman | Ram | Scout | Shieldbearer |
   Sapper | Catapult`, like `"footman" | "ram" | "scout" | "shieldbearer" |
   "sapper" | "catapult"`. Its numbers come from `Unit.stats` (cost,
-  HP, speed, keep damage, gate and tower damage with the ticks between
-  hits; only sappers have tower damage; and `ranged : Maybe Ranged`,
-  where `Ranged` is `{ range, damage, cooldownTicks }`, which only the
-  catapult has), along with its name and a one-line `description` the HUD shows
-  under the unit buttons for the selected unit. Towers work the same
-  way: `TowerKind` (in `Game.Tower`) is `Archer` for now, and
-  `Tower.stats` gives its range, cooldown, damage range and `maxHp`.
+  HP, speed, keep damage, gate damage with the ticks between hits), along
+  with its name, a one-line `description` the HUD shows under the unit
+  buttons for the selected unit, and its `ability`:
+
+  ```elm
+  type Ability
+      = NoAbility
+      | Taunt
+      | Sap { towerDamage : Int }
+      | Shell Ranged -- Ranged = { range, damage, cooldownTicks }
+  ```
+
+  Like `{ kind: "none" } | { kind: "taunt" } | { kind: "sap", towerDamage:
+  number } | { kind: "shell", range, damage, cooldownTicks }`. One ability
+  per kind: the shieldbearer taunts, the sapper saps, the catapult shells;
+  the others have none. `Unit.taunts`, `Unit.saps`, `Unit.towerDamage` and
+  `Unit.ranged` read it, and the game rules use only those, never a
+  check on the kind's name. Towers work the same way: `TowerKind` (in
+  `Game.Tower`) is `Archer` for now, and `Tower.stats` gives its range,
+  cooldown, damage range, `maxHp` and `targeting`, which is `Nearest`
+  for now (Phase 5 adds more rules).
 - `Tile` is `( column, row )`, like `[number, number]`.
 - `FrameReadout` (in `src/FrameReadout.elm`) is
   `ReadoutHidden | ReadoutShown (List Float)`. While shown, it keeps the last
@@ -259,9 +273,10 @@ type Phase                     -- internal, not exported
   - `keepHp` starts at the level's keep HP (50 on The Approach, 120 on
     the next four levels, 40 on Drawing Fire, 60 on the other Phase 4
     levels) and never goes below 0.
-- `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction, reload : Int }`.
-  `reload` is the ticks until a catapult may fire again (0 = ready; always
-  0 for other units). A catapult fires at the nearest standing tower or
+- `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction, abilityCooldown : Int }`.
+  `abilityCooldown` is the ticks until the unit's ability may be used
+  again (0 = ready). Only the catapult's `Shell` uses it today; it stays
+  0 for other units. A catapult fires at the nearest standing tower or
   gate within its range whether it is walking or stopped, and each shot
   shows a bolt, like a tower's.
   `progress` is the distance walked along the lane, in meters (an
@@ -286,7 +301,7 @@ type Phase                     -- internal, not exported
   A walking sapper also stops for the first standing tower beside its lane
   (`Level.sapStop`: the center of the first lane tile, after the spawn
   tile, that shares an edge with the tower) and saps it for its
-  `towerDamage` whenever its cooldown runs out. When the tower is
+  tower damage (its `Sap` ability) whenever its cooldown runs out. When the tower is
   destroyed, the sapper walks on. Whichever stop comes first, gate or
   tower, is the one it makes.
 
@@ -298,7 +313,8 @@ type Phase                     -- internal, not exported
 | `level`, `budget`, `seed` | the fields of the same name |
 | `keepHp` | the level's value while planning, the battle's afterwards |
 | `gates` | the standing gates: the level's at full HP while planning, then the battle's |
-| `units`, `towers`, `shots` | what's on the field; empty lists while planning. After the end, `shots` still returns the last tick's bolts; the view chooses not to draw them |
+| `towers` | the level's towers, every one standing at full HP and ready, while planning; then the battle's, standing or destroyed. The renderer draws this list directly |
+| `units`, `shots` | what's on the field; empty lists while planning. After the end, `shots` still returns the last tick's bolts; the view chooses not to draw them |
 | `waiting` | orders paid for but not on the field yet: all orders while planning, then those still waiting for their lane |
 | `isStalled` | true during the assault when nothing can happen until the player acts: no units on the field, none waiting, no bolts in flight (and so, since it isn't a defeat, money left to send more). The HUD then says "Your units are spent and the keep still stands. Send more, or restart." and no animation frames are asked for |
 
@@ -324,7 +340,7 @@ trusting them:
 - units are numbered 1, 2, 3, ... in the order given;
 - unit HP is kept between 1 and the unit's maximum, and progress on the
   lane and not past any gate (all of the level's gates stand, at full HP);
-  units start walking, with `reload` 0 (a catapult is ready to fire); a
+  units start walking, with `abilityCooldown` 0 (a catapult is ready to fire); a
   unit placed exactly at a gate, or a sapper exactly beside a tower,
   starts attacking it on the next tick;
 - keep HP is kept between 1 and the level's keep HP;
@@ -354,12 +370,12 @@ unexported `step`) does this:
    2, ram 30): the first hit lands on the tick the unit arrives, then one
    every `attackCooldownTicks` (60 for most units, once a second). A gate
    at 0 HP is removed.
-3. Sappers at a standing tower hit it the same way, for `towerDamage`
+3. Sappers at a standing tower hit it the same way, for their tower damage
    (25, every 30 ticks). A tower at 0 HP is destroyed (`damageTowers`).
 4. A unit that reaches the end of its lane hits the keep for its
    `keepDamage` (e.g. footman 10, ram 40) and leaves the field.
 5. Age the bolts and drop expired ones.
-6. Fire the catapults: each counts down its `reload`, and a ready one hits
+6. Fire the catapults: each counts down its `abilityCooldown`, and a ready one hits
    the nearest standing tower or gate within its range (3.5 m; ties go to
    towers), walking or not, adds a bolt, and reloads (90 ticks). Towers
    and gates take the damage through the same `damageTowers` and
@@ -367,8 +383,9 @@ unexported `step`) does this:
    a catapult destroys doesn't fire this tick.
 7. Fire the towers, in level order. Destroyed towers do nothing. Each
    standing tower counts down its cooldown. A ready tower hits its target
-   (`Game.chooseTarget`): the nearest shieldbearer within its kind's range
-   if there is one (the taunt), otherwise the nearest living unit in range
+   (`Game.chooseTarget`, by its kind's `targeting`; `Nearest` is the only
+   rule so far): the nearest unit whose kind taunts (the shieldbearer)
+   within its kind's range if there is one, otherwise the nearest living unit in range
    (ties go to the lowest id), for a random amount in its kind's damage
    range, adds a bolt, and resets its cooldown to its kind's
    `cooldownTicks`. For the archer tower that's 2.5 m, 8–12 damage and 40
