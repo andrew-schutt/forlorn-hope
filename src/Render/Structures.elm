@@ -1,8 +1,8 @@
-module Render.Structures exposing (entity, isRubble)
+module Render.Structures exposing (entity, isRubble, towerHealth)
 
 {-| The keep, the defenders' towers and the gates of a level. A tower the
-game says is destroyed is drawn as rubble; a gate is drawn lower as it loses
-HP, and not at all once it has fallen.
+game says is destroyed is drawn as rubble, and a damaged one shorter. A gate
+is drawn lower as it loses HP, and not at all once it has fallen.
 
 `Scene3d.block` and `Scene3d.cylinder` reuse one shared mesh per primitive
 inside elm-3d-scene and only place it with a transform, so drawing many of
@@ -41,7 +41,7 @@ entity level towers gates =
                         rubble site.tile
 
                     else
-                        tower site.kind site.tile
+                        tower site.kind site.tile (towerHealth towers site.tile)
                 )
                 (Level.towers level)
             ++ List.map gate gates
@@ -83,6 +83,27 @@ gate { tile, hp, maxHp } =
 isRubble : List Game.Tower -> Tile -> Bool
 isRubble towers tile =
     List.any (\candidate -> candidate.tile == tile && candidate.condition == Destroyed) towers
+
+
+{-| How much of its HP the tower at this tile has left, from 0 to 1. Full
+while planning, when no towers are on the field yet.
+
+@test-helper: tests check the drawing follows the game's tower HP.
+
+-}
+towerHealth : List Game.Tower -> Tile -> Float
+towerHealth towers tile =
+    case List.filter (\candidate -> candidate.tile == tile) towers of
+        { kind, condition } :: _ ->
+            case condition of
+                Standing { hp } ->
+                    toFloat hp / toFloat (max 1 (Game.Tower.stats kind).maxHp)
+
+                Destroyed ->
+                    0
+
+        [] ->
+            1
 
 
 keep : Keep -> Entity WorldCoordinates
@@ -132,11 +153,11 @@ keep corners =
         ]
 
 
-tower : TowerKind -> Tile -> Entity WorldCoordinates
-tower kind tile =
+tower : TowerKind -> Tile -> Float -> Entity WorldCoordinates
+tower kind tile health =
     case kind of
         Archer ->
-            archerTower tile
+            archerTower tile health
 
 
 {-| What is left of a tower: its stone base, lower, and a few fallen blocks.
@@ -161,13 +182,18 @@ rubble tile =
         ]
 
 
-{-| A stone base, a round shaft and a blue cap.
+{-| A stone base, a round shaft and a blue cap. The shaft is 1.1 m tall at
+full HP and shrinks as the tower is damaged, down to 0.3 m.
 -}
-archerTower : Tile -> Entity WorldCoordinates
-archerTower tile =
+archerTower : Tile -> Float -> Entity WorldCoordinates
+archerTower tile health =
     let
         { x, y } =
             Point2d.toMeters (Board.tileCenter tile)
+
+        shaft : Float
+        shaft =
+            0.3 + 0.8 * clamp 0 1 health
     in
     Scene3d.group
         [ Scene3d.block (Material.matte (Color.rgb255 96 92 100))
@@ -175,10 +201,10 @@ archerTower tile =
         , Scene3d.cylinder (Material.matte (Color.rgb255 140 136 146))
             (Cylinder3d.startingAt (Point3d.meters x y 0.3)
                 Direction3d.positiveZ
-                { radius = Length.meters 0.3, length = Length.meters 1.1 }
+                { radius = Length.meters 0.3, length = Length.meters shaft }
             )
         , Scene3d.cylinder (Material.matte (Color.rgb255 70 90 140))
-            (Cylinder3d.startingAt (Point3d.meters x y 1.4)
+            (Cylinder3d.startingAt (Point3d.meters x y (0.3 + shaft))
                 Direction3d.positiveZ
                 { radius = Length.meters 0.36, length = Length.meters 0.15 }
             )

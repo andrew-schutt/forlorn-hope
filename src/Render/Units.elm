@@ -40,6 +40,9 @@ unitEntity unit =
                 Shieldbearer ->
                     ( 0.2, 0.5, ( 70, 110, 190 ) )
 
+                Sapper ->
+                    ( 0.16, 0.3, ( 70, 140, 80 ) )
+
         -- Wounded units fade towards dark grey.
         health : Float
         health =

@@ -30,4 +30,19 @@ suite =
                 Level.towers Level.level
                     |> List.filter (\site -> Render.Structures.isRubble [] site.tile)
                     |> Expect.equal []
+        , Test.test "a tower's health, which sets how tall it is drawn, follows its HP; full while planning" <|
+            \_ ->
+                let
+                    towers : List Game.Tower
+                    towers =
+                        Game.init Level.level (Random.initialSeed 1)
+                            |> Game.startAssault
+                            |> Game.setTowerHp ( 3, 6 ) 25
+                            |> Game.towers
+                in
+                ( Render.Structures.towerHealth towers ( 3, 6 )
+                , Render.Structures.towerHealth towers ( 3, 2 )
+                , Render.Structures.towerHealth [] ( 3, 6 )
+                )
+                    |> Expect.equal ( 0.25, 1, 1 )
         ]

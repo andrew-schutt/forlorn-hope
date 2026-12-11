@@ -257,6 +257,11 @@ invariants =
                             >> Tuple.second
                             >> Expect.equal True
                             >> Expect.onFail "the game left the Over phase"
+                        , \states ->
+                            List.map2 towersNeverRecover states (List.drop 1 states)
+                                |> List.all identity
+                                |> Expect.equal True
+                                |> Expect.onFail "a destroyed tower stood again, or a standing tower gained HP"
                         ]
         , Test.fuzz actionsFuzzer "the budget bounds the army: never more units on the field than the starting budget buys" <|
             \actions ->
@@ -328,7 +333,17 @@ endingDistribution =
     Test.expectDistribution
         [ ( Test.Distribution.atLeast 20, "ends in victory", endsIn Game.Victory )
         , ( Test.Distribution.atLeast 20, "ends in defeat", endsIn Game.Defeat )
+        , ( Test.Distribution.atLeast 10, "destroys a tower", destroysATower )
         ]
+
+
+{-| So the tower invariants are really exercised: some games must see a
+tower fall.
+-}
+destroysATower : Campaign -> Bool
+destroysATower campaign =
+    Game.towers (List.foldl apply (campaignStart campaign) (campaignActions campaign))
+        |> List.any (\tower -> tower.condition == Game.Destroyed)
 
 
 endsIn : Game.Outcome -> Campaign -> Bool
@@ -408,6 +423,28 @@ historyFrom start actions =
 run : Random.Seed -> List Action -> Game
 run seed actions =
     List.foldl apply (Game.init fuzzLevel seed) actions
+
+
+{-| A destroyed tower never stands again, and a standing tower's HP never
+goes up. (Only the test fixture `Game.setTowerHp` can do either.)
+-}
+towersNeverRecover : Game -> Game -> Bool
+towersNeverRecover before after =
+    Game.towers after
+        |> List.all
+            (\later ->
+                case ( List.filter (\earlier -> earlier.tile == later.tile) (Game.towers before), later.condition ) of
+                    ( { condition } :: _, Game.Standing now ) ->
+                        case condition of
+                            Game.Standing earlier ->
+                                now.hp <= earlier.hp
+
+                            Game.Destroyed ->
+                                False
+
+                    _ ->
+                        True
+            )
 
 
 progressNeverDecreases : Game -> Game -> Bool

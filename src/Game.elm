@@ -175,11 +175,15 @@ type alias Unit =
   - `Walking`: moving along its lane.
   - `Attacking { gate, cooldown }`: stopped in front of the gate at that
     tile, hitting it whenever `cooldown` (ticks) runs out.
+  - `Sapping { tower, cooldown }`: a sapper stopped beside the tower at
+    that tile (see `Level.sapStop`), hitting it whenever `cooldown` runs
+    out. Only sappers sap.
 
 -}
 type UnitAction
     = Walking
     | Attacking { gate : Tile, cooldown : Int }
+    | Sapping { tower : Tile, cooldown : Int }
 
 
 {-| How far the last unit on a lane must have walked before the next one
@@ -473,6 +477,7 @@ step (Game game) =
                     battle
                         |> moveUnits
                         |> attackGates
+                        |> sapTowers
                         |> unitsReachKeep
                         |> ageShots
                         |> fireTowers game.seed
@@ -616,8 +621,9 @@ destroys it; HP above its kind's maximum is kept at the maximum. A standing
 tower keeps its cooldown (a destroyed one brought back starts ready). Does
 nothing while planning or after the end, or if no tower stands at the tile.
 
-Nothing in play damages towers yet (sappers and catapults come later), so
-this is how tests reach a damaged or destroyed tower.
+Play never uses this: towers are damaged only by `damageTowers`, which
+never brings one back. It lets tests set up a damaged or destroyed tower
+directly.
 
 @test-helper: only tests use this so far.
 
@@ -668,34 +674,42 @@ tickDuration =
 
 moveUnits : Battle -> Battle
 moveUnits battle =
-    { battle | units = List.map (moveUnit battle.gates) battle.units }
+    { battle | units = List.map (moveUnit battle) battle.units }
 
 
-{-| A walking unit moves on, but never past the next standing gate on its
-lane: on reaching it, the unit stops and starts attacking it. A unit whose
-gate has fallen walks on.
+{-| A walking unit moves on, but never past the next place it must stop: a
+standing gate on its lane, or, for a sapper, a standing tower beside it.
+On reaching one, the unit stops and starts attacking it. A unit whose gate
+or tower has fallen walks on.
 -}
-moveUnit : List Gate -> Unit -> Unit
-moveUnit standing unit =
-    let
-        gateStands : Tile -> Bool
-        gateStands tile =
-            List.any (\gate -> gate.tile == tile) standing
-    in
+moveUnit : Battle -> Unit -> Unit
+moveUnit battle unit =
     case unit.action of
         Attacking attack ->
-            if gateStands attack.gate then
+            if List.any (\gate -> gate.tile == attack.gate) battle.gates then
                 unit
 
             else
-                walk standing { unit | action = Walking }
+                walk battle { unit | action = Walking }
+
+        Sapping sap ->
+            if isStandingAt sap.tower battle.towers then
+                unit
+
+            else
+                walk battle { unit | action = Walking }
 
         Walking ->
-            walk standing unit
+            walk battle unit
 
 
-walk : List Gate -> Unit -> Unit
-walk standing unit =
+isStandingAt : Tile -> List Tower -> Bool
+isStandingAt tile towerList =
+    List.any (\tower -> tower.tile == tile && tower.condition /= Destroyed) towerList
+
+
+walk : Battle -> Unit -> Unit
+walk battle unit =
     let
         walked : Length
         walked =
@@ -705,10 +719,10 @@ walk standing unit =
         moved =
             unit.progress |> Quantity.plus walked |> Quantity.min (Level.laneLength unit.lane)
     in
-    case nextGate standing unit of
-        Just ( tile, stop ) ->
+    case nextStop battle unit of
+        Just ( action, stop ) ->
             if moved |> Quantity.greaterThanOrEqualTo stop then
-                { unit | progress = stop, action = Attacking { gate = tile, cooldown = 0 } }
+                { unit | progress = stop, action = action }
 
             else
                 { unit | progress = moved }
@@ -717,13 +731,29 @@ walk standing unit =
             { unit | progress = moved }
 
 
-{-| The nearest standing gate ahead of (or exactly at) a unit on its lane,
-and where the unit stops for it.
+{-| The nearest place ahead of (or exactly at) a unit where it must stop,
+and what it does there: attack a standing gate on its lane, or, for a
+sapper, sap a standing tower beside its lane.
 -}
-nextGate : List Gate -> Unit -> Maybe ( Tile, Length )
-nextGate standing unit =
-    standing
-        |> List.filterMap (\gate -> Level.gateStop unit.lane gate.tile |> Maybe.map (\stop -> ( gate.tile, stop )))
+nextStop : Battle -> Unit -> Maybe ( UnitAction, Length )
+nextStop battle unit =
+    let
+        gateStops : List ( UnitAction, Length )
+        gateStops =
+            battle.gates
+                |> List.filterMap (\gate -> Level.gateStop unit.lane gate.tile |> Maybe.map (\stop -> ( Attacking { gate = gate.tile, cooldown = 0 }, stop )))
+
+        towerStops : List ( UnitAction, Length )
+        towerStops =
+            if unit.kind == Sapper then
+                battle.towers
+                    |> List.filter (\tower -> tower.condition /= Destroyed)
+                    |> List.filterMap (\tower -> Level.sapStop unit.lane tower.tile |> Maybe.map (\stop -> ( Sapping { tower = tower.tile, cooldown = 0 }, stop )))
+
+            else
+                []
+    in
+    (gateStops ++ towerStops)
         |> List.filter (\( _, stop ) -> stop |> Quantity.greaterThanOrEqualTo unit.progress)
         |> List.sortBy (\( _, stop ) -> Length.inMeters stop)
         |> List.head
@@ -758,7 +788,7 @@ attackGates battle =
                             else
                                 ( done ++ [ unit ], dealt )
 
-                        Walking ->
+                        _ ->
                             ( done ++ [ unit ], dealt )
                 )
                 ( [], [] )
@@ -775,6 +805,78 @@ attackGates battle =
                 |> List.map (\gate -> { gate | hp = max 0 (gate.hp - damageTo gate.tile) })
                 |> List.filter (\gate -> gate.hp > 0)
     }
+
+
+{-| Every sapper at a standing tower counts down its cooldown and, when
+ready, hits the tower for its kind's `towerDamage`. A tower whose HP runs
+out is destroyed (see `damageTowers`); its sappers walk on next tick.
+-}
+sapTowers : Battle -> Battle
+sapTowers battle =
+    let
+        ( sappers, hits ) =
+            List.foldl
+                (\unit ( done, dealt ) ->
+                    case unit.action of
+                        Sapping sap ->
+                            if isStandingAt sap.tower battle.towers then
+                                let
+                                    cooldown : Int
+                                    cooldown =
+                                        max 0 (sap.cooldown - 1)
+                                in
+                                if cooldown == 0 then
+                                    ( done ++ [ { unit | action = Sapping { sap | cooldown = (Unit.stats unit.kind).attackCooldownTicks } } ]
+                                    , ( sap.tower, (Unit.stats unit.kind).towerDamage ) :: dealt
+                                    )
+
+                                else
+                                    ( done ++ [ { unit | action = Sapping { sap | cooldown = cooldown } } ], dealt )
+
+                            else
+                                ( done ++ [ unit ], dealt )
+
+                        _ ->
+                            ( done ++ [ unit ], dealt )
+                )
+                ( [], [] )
+                battle.units
+    in
+    { battle | units = sappers, towers = damageTowers hits battle.towers }
+
+
+{-| Deal damage to towers: each `( tile, damage )` hits the tower at that
+tile. A standing tower whose HP reaches 0 is destroyed. A destroyed tower
+stays destroyed: this is the only way the game's rules change a tower's
+HP, and it can only lower it. (The test fixture `setTowerHp` is not used
+in play.)
+-}
+damageTowers : List ( Tile, Int ) -> List Tower -> List Tower
+damageTowers hits towerList =
+    let
+        damageTo : Tile -> Int
+        damageTo tile =
+            hits |> List.filter (\( hitTile, _ ) -> hitTile == tile) |> List.map Tuple.second |> List.sum
+    in
+    List.map
+        (\tower ->
+            case tower.condition of
+                Standing standing ->
+                    let
+                        hp : Int
+                        hp =
+                            standing.hp - max 0 (damageTo tower.tile)
+                    in
+                    if hp <= 0 then
+                        { tower | condition = Destroyed }
+
+                    else
+                        { tower | condition = Standing { standing | hp = hp } }
+
+                Destroyed ->
+                    tower
+        )
+        towerList
 
 
 {-| Let waiting orders onto the field, in order, at most one per lane per

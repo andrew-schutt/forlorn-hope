@@ -226,6 +226,9 @@ isAttacking unit =
         Attacking _ ->
             True
 
+        Sapping _ ->
+            False
+
         Walking ->
             False
 

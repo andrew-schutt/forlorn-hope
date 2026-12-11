@@ -73,10 +73,10 @@ unit selected.
   milliseconds left over from the last frame, which are not yet a whole tick.
   `Paused` carries nothing, so a pause can't keep stale time around. In TS
   terms: `{ kind: "running", carriedMs: number } | { kind: "paused" }`.
-- `UnitKind` (in `Game.Unit`) is `Footman | Ram | Scout | Shieldbearer`,
-  like `"footman" | "ram" | "scout" | "shieldbearer"`. Its numbers come from `Unit.stats` (cost,
-  HP, speed, keep damage, and gate damage with the ticks between gate
-  hits), along with its name and a one-line `description` the HUD shows
+- `UnitKind` (in `Game.Unit`) is `Footman | Ram | Scout | Shieldbearer |
+  Sapper`, like `"footman" | "ram" | "scout" | "shieldbearer" | "sapper"`. Its numbers come from `Unit.stats` (cost,
+  HP, speed, keep damage, gate and tower damage with the ticks between
+  hits; only sappers have tower damage), along with its name and a one-line `description` the HUD shows
   under the unit buttons for the selected unit. Towers work the same
   way: `TowerKind` (in `Game.Tower`) is `Archer` for now, and
   `Tower.stats` gives its range, cooldown, damage range and `maxHp`.
@@ -241,9 +241,10 @@ type Phase                     -- internal, not exported
     `hp` runs from 1 to the kind's `maxHp` (100 for the archer tower);
     `cooldown` counts down the ticks until it can fire again (0 means
     ready). A destroyed tower is rubble: it has no HP or cooldown, so it
-    can't fire and its HP can't go below zero. **Nothing in play damages
-    towers yet** (the owner's choice; sappers and catapults come in Phase
-    4), so only the test fixture `Game.setTowerHp tile hp` changes HP. It
+    can't fire and its HP can't go below zero. Sappers damage towers
+    (Phase 4), through `damageTowers` in `Game`: HP only goes down, and a
+    destroyed tower stays destroyed (fuzz-tested). Tests can also set HP
+    with the fixture `Game.setTowerHp tile hp`, which play never uses. It
     works during the assault only; 0 or less destroys the tower, and more
     than the maximum is kept at the maximum.
   - `shots : List Shot`: `Shot` is `{ from, to, ticksLeft }`, a purely visual
@@ -262,14 +263,22 @@ type Phase                     -- internal, not exported
   type UnitAction
       = Walking
       | Attacking { gate : Tile, cooldown : Int }
+      | Sapping { tower : Tile, cooldown : Int }
   ```
 
-  Like `{ kind: "walking" } | { kind: "attacking", gate: Tile, cooldown: number }`.
+  Like `{ kind: "walking" } | { kind: "attacking", gate: Tile, cooldown: number }
+  | { kind: "sapping", tower: Tile, cooldown: number }`.
   A walking unit that reaches the next standing gate on its lane stops at
   the gate tile's near edge (`Level.gateStop`: half a tile before its
   center) and attacks it. It hits for its kind's `gateDamage` whenever its
   `cooldown` runs out (`attackCooldownTicks`). When the gate falls, its
   attackers walk on. No unit is ever past a standing gate (fuzz-tested).
+  A walking sapper also stops for the first standing tower beside its lane
+  (`Level.sapStop`: the center of the first lane tile, after the spawn
+  tile, that shares an edge with the tower) and saps it for its
+  `towerDamage` whenever its cooldown runs out. When the tower is
+  destroyed, the sapper walks on. Whichever stop comes first, gate or
+  tower, is the one it makes.
 
 ### Reading a game
 

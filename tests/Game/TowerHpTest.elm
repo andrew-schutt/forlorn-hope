@@ -1,8 +1,8 @@
 module Game.TowerHpTest exposing (suite)
 
-{-| Towers have HP and can be destroyed. Nothing in play damages them yet
-(sappers and catapults come in Phase 4), so these tests set tower HP with
-the fixture `Game.setTowerHp`.
+{-| Towers have HP and can be destroyed. These tests set tower HP with the
+fixture `Game.setTowerHp`; sappers damaging towers in play is tested in
+`SapperTest`.
 -}
 
 import Expect
