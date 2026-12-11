@@ -213,7 +213,10 @@ entry says what was chosen for now and why.
   average, 18 ms worst) on an Apple M4 GPU. Precomputing them means lanes
   become a computed type that units and orders carry, a sizable refactor,
   so it waits until a measurement says it's needed. Re-measure when Phases
-  4–5 add per-tick work.
+  4–5 add per-tick work. *Re-measured after the sapper (2026-12-10):
+  160 sappers on the field, each looking for its next tower every tick
+  (which rebuilds lane tiles in `Level.sapStop`), held 16.7 ms average,
+  19 ms worst. Still not needed.*
 - **Lanes are identified by their whole record** (`{ name, start, legs }`).
   `DeployToLane`, orders and units each carry a copy, and `Game.deploy`
   checks it with `List.member`. Lane names are now unique (the level

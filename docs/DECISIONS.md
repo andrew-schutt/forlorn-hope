@@ -347,7 +347,12 @@ These come from running the real game, with the scripts in `tools/`.
   as the other units, only smaller and yellow, so it adds no new kind of
   draw call; the stress scenario still orders footmen.) After the
   shieldbearer (also the shared block, taller and blue): 16.7 ms average,
-  18 ms worst. (The stress level has no
+  18 ms worst. After the sapper (green block) and the shrinking tower:
+  16.7 ms average, 19 ms worst. Because the stress check orders footmen
+  on a board without towers, a one-off run also put sappers on Two Roads
+  with its six towers (spacing 0.05 m, 200 ordered, 160 on the field
+  after 4 s, every walking sapper looking for its next tower each tick):
+  16.7 ms average, 19 ms worst. (The stress level has no
   gates; each gate is three more blocks, so even a few would not matter.)
 - **A full game can be won through the UI** (`tools/browser/scenarios/victory.js`).
   Since Phase 2 the scenario plays the campaign from the start: it wins
@@ -355,14 +360,17 @@ These come from running the real game, with the scripts in `tools/`.
 - **The whole campaign can be won through the UI**
   (`tools/browser/scenarios/campaign.js`): each level's par army, clicked
   in through the HUD, won all six levels in 112 s on the GPU (2026-12-10,
-  after Drawing Fire was added), and all seven in 135 s after Shield
-  Wall.
+  after Drawing Fire was added), all seven in 135 s after Shield Wall,
+  and all eight in 149 s after Sappers' Road.
 - **Drawing Fire was checked by eye** mid-assault: the yellow scouts close
   on the red footmen as the column reaches the towers.
 - **Shield Wall was checked by eye** mid-assault: rams and a blue
   shieldbearer at the gate, footmen coming up, the gate losing HP. The
   tower in front of the gate hides much of what happens there (see
   OPEN-QUESTIONS).
+- **Sappers' Road was checked by eye** mid-assault: two towers already
+  rubble, the third drawn shorter with a green sapper beside it, the
+  footmen queued behind.
 - **Phase 2 and 3 screens were checked by eye** in headless Chrome: the
   list of levels, each new level's board, the "units are spent" message,
   rubble (with towers destroyed by a temporary edit), and The Gatehouse
