@@ -13,7 +13,7 @@ type TowerKind
     | Lookout
 
 
-{-| @test-helper: only tests use this so far.
+{-| Every kind, in the order the HUD lists them.
 -}
 all : List TowerKind
 all =
@@ -22,10 +22,12 @@ all =
 
 {-| Every tower has a `range` and HP; what it does is its `role`. For a
 shooter, `range` is how far it shoots; for a spotter, how far its
-speed-up reaches.
+speed-up reaches. `description` is one line for the HUD saying what it
+does.
 -}
 type alias Stats =
     { name : String
+    , description : String
     , range : Length
     , maxHp : Int
     , role : Role
@@ -100,16 +102,16 @@ stats : TowerKind -> Stats
 stats kind =
     case kind of
         Archer ->
-            { name = "Archer tower", range = Length.meters 2.5, maxHp = 100, role = Shoots { cooldownTicks = 40, damage = Roll { min = 8, max = 12 }, targeting = Nearest } }
+            { name = "Archer tower", description = "Shoots the nearest unit in range, quickly, for light damage.", range = Length.meters 2.5, maxHp = 100, role = Shoots { cooldownTicks = 40, damage = Roll { min = 8, max = 12 }, targeting = Nearest } }
 
         Ballista ->
-            { name = "Ballista", range = Length.meters 3.5, maxHp = 100, role = Shoots { cooldownTicks = 120, damage = ShareOfMaxHp { percent = 50 }, targeting = MostHp } }
+            { name = "Ballista", description = "Long reach, slow to reload. Shoots the unit with the most HP; each hit takes half its max HP.", range = Length.meters 3.5, maxHp = 100, role = Shoots { cooldownTicks = 120, damage = ShareOfMaxHp { percent = 50 }, targeting = MostHp } }
 
         Cauldron ->
-            { name = "Oil cauldron", range = Length.meters 1.5, maxHp = 100, role = Shoots { cooldownTicks = 150, damage = Fixed 15, targeting = Everyone } }
+            { name = "Oil cauldron", description = "Short reach. Pours boiling oil on every unit near it at once.", range = Length.meters 1.5, maxHp = 100, role = Shoots { cooldownTicks = 150, damage = Fixed 15, targeting = Everyone } }
 
         Lookout ->
-            { name = "Lookout tower", range = Length.meters 2, maxHp = 100, role = Spots { fasterPercent = 25 } }
+            { name = "Lookout tower", description = "Never shoots. Other towers within 2 m fire 25% faster while it stands.", range = Length.meters 2, maxHp = 100, role = Spots { fasterPercent = 25 } }
 
 
 {-| A kind's shooting numbers, or nothing if it doesn't shoot.

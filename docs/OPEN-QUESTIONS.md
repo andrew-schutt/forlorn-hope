@@ -252,10 +252,11 @@ entry says what was chosen for now and why.
 ## HUD and controls
 
 
-- **The HUD doesn't describe tower kinds or tar** (Phase 5 review). Units
-  have a one-line description under their buttons; towers don't, and
-  nothing on screen shows which towers a lookout is speeding up. Each
-  level's briefing explains its new defender. Worth judging by playing.
+- *The HUD now describes tower kinds, gates and tar* (Phase 6): a
+  "Defenders" list of what is on the level, and a hover line for the
+  tile under the mouse; hovering a lookout outlines the towers it is
+  speeding up. The list makes the HUD two or three lines taller, which
+  pushes the board down on a short window. Worth judging by playing.
 - **A tar pit on a spawn tile is drawn as spawn,** so it can't be seen.
   The level rules allow it and no built-in level does it; a level that
   wants it needs a visual cue first.

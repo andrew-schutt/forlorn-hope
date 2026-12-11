@@ -105,7 +105,8 @@ unit selected.
   `Unit.ranged` read it, and the game rules use only those, never a
   check on the kind's name. Towers work the same way: `TowerKind` (in
   `Game.Tower`) is `Archer | Ballista | Cauldron | Lookout`, and
-  `Tower.stats` gives its `name`, `range`, `maxHp` and `role`. A shooter
+  `Tower.stats` gives its `name`, a one-line `description` for the HUD,
+  `range`, `maxHp` and `role`. A shooter
   has shooting numbers; a spotter (the lookout) has only its speed-up, so
   a lookout with damage or a cooldown can't be written. `range` is how far
   a shooter shoots, or how far a spotter's speed-up reaches.
@@ -175,7 +176,7 @@ lanes, units and keep HP from there, and the renderer draws it:
 | `ChangeSpeed speed` | "Speed up (2×)" or "Slow down (1×)" is clicked (shown during the assault, paused or not) | `Clock.setSpeed`, **only during the assault**; otherwise nothing. A paused clock stays paused. At 2× the status line reads "Assault in progress (2× speed)." |
 | `RestartGame` | "Restart" is clicked (always shown) | `Game.restart`: a fresh game on the same level, seeded from the old game's seed. `Clock.restart`: running, nothing carried over, so a pause never outlives the assault it interrupted; the speed is kept, since it is the player's choice. Choosing a level from the list starts at normal speed. Selection, hovered tile and readout are kept |
 | `ToggleFrameTimeReadout` | the F key is pressed, or the "Show/Hide frame time (F)" button is clicked | `FrameReadout.toggle` while playing. On the list of levels it does nothing, because there is no readout to show there |
-| `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`) | sets `hoveredTile` |
+| `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`) | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP and description ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line keeps its space when empty so the board doesn't move |
 | `FrameElapsed ms` | every browser animation frame, while subscribed (see below) | `Clock.advance` decides how many fixed ticks to run (0–5, or 0–10 at 2× speed), and `Game.steps n` runs them. The raw delta is also recorded in the readout (if shown) |
 | `TabVisibilityChanged v` | the tab is hidden or shown | `Hidden` pauses the clock (`TabHidden`) **only during the assault**; if the player had already paused, the pause stays the player's of a level being played. While planning or after the end, nothing moves, so it does nothing. `Visible` never does anything: the player resumes with the button |
 
@@ -443,7 +444,9 @@ unexported `step`) does this:
    bolt, to the first target, however many it hit, and resets its
    cooldown to its kind's `cooldownTicks`, or 4/5 of it (rounded up) if a
    standing lookout tower has it within 2 m (`Game.cooldownAfterShot`;
-   lookouts don't stack). A ready tower with nobody in
+   lookouts don't stack). `Game.spedUpBy tile game` lists the standing
+   shooters the lookout on that tile is speeding up, by the same reach
+   test (`Game.speedUp`), for the HUD. A ready tower with nobody in
    range stays ready. Archer tower: 2.5 m, 8–12, 40 ticks. Ballista:
    3.5 m, half the struck kind's max HP rounded up, 120 ticks. Cauldron:
    1.5 m, 15 to each, 150 ticks.

@@ -587,6 +587,20 @@ here. All of them tighten; none removes, narrows or skips anything.
   from the list starts at 1x. If the tab is hidden while the player has
   paused, the pause stays the player's.
 
+- **Tower descriptions (the owner chose "list and hover").** Each tower
+  kind's stats carry a one-line `description`, and `Level` has one for
+  gates and one for tar. The HUD lists the level's tower kinds (in
+  `Tower.all` order), then a gate line and a tar line if the level has
+  them. Hovering a tile shows a line about what is on it: a tower's
+  name, HP and description, a lookout's count of towers it is speeding
+  up, a gate's HP, or tar. The towers a hovered lookout speeds up come
+  from `Game.spedUpBy`, which uses the same reach test as the cooldown
+  rule, so the outline can't disagree with the game; destroyed towers
+  and other lookouts aren't outlined. The lookout's description names
+  its 2 m and 25%, and a test checks they match its stats. The
+  "Gate: broken." hover text has no test: no test helper can set a gate's
+  HP (the assault setup takes no gates).
+
 ## Simulation numbers
 
 - **Seed 2026.** Fixed, so the same play gives the same game. Restart
@@ -681,6 +695,14 @@ These come from running the real game, with the scripts in `tools/`.
   thirteen in 235 s after The Lookout, and again in 238 s after the ram
   limits (with the new par armies; the HUD reads "Ram (cost 30, 0 left)"
   once the cap is used up).
+- **Tower descriptions were checked in the real game** (2026-12-11,
+  GPU): on The Lookout, the Defenders list shows the archer and lookout
+  lines; hovering the lookout showed "Lookout tower (100/100 HP):
+  speeding up 3 towers, outlined in white." with white frames around
+  the three archers within 2 m and none around the one by the keep. The
+  first try put the hover line in only while hovering, which moved the
+  board down a line under the cursor; the line now always keeps its
+  space. `levels.mjs --speed 2` then won all thirteen levels in 37 s.
 - **Pause and 2x speed were checked in the real game** (2026-12-11, GPU):
   on The Approach, "Speed up (2×)" then "Pause" mid-assault showed
   "Paused.", Resume and "Slow down (1×)", with the footmen frozen on the

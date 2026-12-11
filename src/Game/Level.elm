@@ -16,6 +16,7 @@ module Game.Level exposing
     , describeProblem
     , drawingFire
     , fromDefinition
+    , gateDescription
     , gateStop
     , gatehouse
     , gates
@@ -39,6 +40,7 @@ module Game.Level exposing
     , sappersRoad
     , shieldWall
     , size
+    , tarPitDescription
     , tarPits
     , tarRoad
     , tileAt
@@ -128,6 +130,20 @@ type alias GateSite =
     { tile : Tile
     , hp : Int
     }
+
+
+{-| One line for the HUD saying what a gate does.
+-}
+gateDescription : String
+gateDescription =
+    "Bars its road: units stop and attack it until it falls. Rams break gates fastest."
+
+
+{-| One line for the HUD saying what tar does.
+-}
+tarPitDescription : String
+tarPitDescription =
+    "Units on tar move at half speed. Nothing can destroy it."
 
 
 {-| Where a tower stands, and what kind it is.

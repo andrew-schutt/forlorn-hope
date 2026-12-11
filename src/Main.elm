@@ -11,6 +11,7 @@ import Game.Board exposing (Tile)
 import Game.Campaign as Campaign exposing (Campaign, Standing(..))
 import Game.Clock as Clock exposing (Clock)
 import Game.Level as Level exposing (Lane, Level)
+import Game.Tower as Tower
 import Game.Unit as Unit exposing (UnitKind(..))
 import Game.World exposing (WorldCoordinates)
 import Html exposing (Html)
@@ -456,6 +457,17 @@ viewHud model session =
                 (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton session.selectedUnit game) (Level.lanes (Game.level game)))
             ]
         , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (Unit.stats session.selectedUnit).description ]
+        , viewDefenders (Game.level game)
+        , -- The line is always there, empty when nothing is hovered, so the
+          -- board below doesn't jump when the mouse moves onto a tower.
+          Html.p [ Html.Attributes.class "hover-line" ]
+            [ case session.hoveredTile |> Maybe.andThen (hoverText game) of
+                Just text ->
+                    Html.span [ Html.Attributes.class "hover-info" ] [ Html.text text ]
+
+                Nothing ->
+                    Html.text ""
+            ]
         , Html.div [ Html.Attributes.class "row" ]
             [ case Game.status game of
                 Planning ->
@@ -548,6 +560,104 @@ runningStatusText clock game =
 
         Over Defeat ->
             "Defeat: the assault is spent and the keep still stands."
+
+
+{-| A line for each kind of tower on the level, then gates and tar if it
+has any, saying what each does.
+-}
+viewDefenders : Level -> Html Msg
+viewDefenders level =
+    let
+        kinds : List Tower.TowerKind
+        kinds =
+            List.filter (\kind -> List.any (\site -> site.kind == kind) (Level.towers level)) Tower.all
+
+        line : String -> String -> Html Msg
+        line name description =
+            Html.li [] [ Html.text (name ++ ": " ++ description) ]
+    in
+    Html.div [ Html.Attributes.class "defenders" ]
+        [ Html.span [] [ Html.text "Defenders:" ]
+        , Html.ul []
+            (List.map (\kind -> line (Tower.stats kind).name (Tower.stats kind).description) kinds
+                ++ (if List.isEmpty (Level.gates level) then
+                        []
+
+                    else
+                        [ line "Gate" Level.gateDescription ]
+                   )
+                ++ (if List.isEmpty (Level.tarPits level) then
+                        []
+
+                    else
+                        [ line "Tar" Level.tarPitDescription ]
+                   )
+            )
+        ]
+
+
+{-| What the hovered tile holds, if anything worth describing: a tower (its
+HP and what it does, or how many towers a lookout is speeding up), a gate,
+or tar.
+-}
+hoverText : Game -> Tile -> Maybe String
+hoverText game tile =
+    let
+        level : Level
+        level =
+            Game.level game
+    in
+    case List.filter (\tower -> tower.tile == tile) (Game.towers game) of
+        tower :: _ ->
+            let
+                stats : Tower.Stats
+                stats =
+                    Tower.stats tower.kind
+            in
+            Just
+                (case tower.condition of
+                    Game.Standing standing ->
+                        stats.name
+                            ++ " ("
+                            ++ String.fromInt standing.hp
+                            ++ "/"
+                            ++ String.fromInt stats.maxHp
+                            ++ " HP): "
+                            ++ (case stats.role of
+                                    Tower.Shoots _ ->
+                                        stats.description
+
+                                    Tower.Spots _ ->
+                                        "speeding up " ++ countOf (List.length (Game.spedUpBy tile game)) "tower" "towers" ++ ", outlined in white."
+                               )
+
+                    Game.Destroyed ->
+                        stats.name ++ ": destroyed."
+                )
+
+        [] ->
+            if List.any (\site -> site.tile == tile) (Level.gates level) then
+                case List.filter (\gate -> gate.tile == tile) (Game.gates game) of
+                    gate :: _ ->
+                        Just ("Gate (" ++ String.fromInt gate.hp ++ "/" ++ String.fromInt gate.maxHp ++ " HP): " ++ Level.gateDescription)
+
+                    [] ->
+                        Just "Gate: broken."
+
+            else if List.member tile (Level.tarPits level) then
+                Just ("Tar: " ++ Level.tarPitDescription)
+
+            else
+                Nothing
+
+
+countOf : Int -> String -> String -> String
+countOf n one many =
+    if n == 1 then
+        "1 " ++ one
+
+    else
+        String.fromInt n ++ " " ++ many
 
 
 {-| Each standing gate's HP, if the level has gates at all.
@@ -673,6 +783,14 @@ scene session =
             Render.Board.entity (LevelInPlay.board session.play)
                 :: Render.Structures.entity (Game.level game) (Game.towers game) (Game.gates game)
                 :: Render.Board.hoverHighlight session.hoveredTile
+                :: Render.Board.outlines
+                    (case session.hoveredTile of
+                        Just tile ->
+                            Game.spedUpBy tile game |> List.map .tile
+
+                        Nothing ->
+                            []
+                    )
                 :: battleEntities game
         }
 

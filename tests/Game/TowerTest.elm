@@ -17,6 +17,7 @@ suite =
                 Tower.stats Archer
                     |> Expect.equal
                         { name = "Archer tower"
+                        , description = "Shoots the nearest unit in range, quickly, for light damage."
                         , range = Length.meters 2.5
                         , maxHp = 100
                         , role = Shoots { cooldownTicks = 40, damage = Roll { min = 8, max = 12 }, targeting = Nearest }
@@ -49,6 +50,44 @@ suite =
                     |> List.map Tower.stats
                     |> List.filter (not << ok)
                     |> List.map .name
+                    |> Expect.equal []
+        , Test.test "every tower kind has a one-line description for the HUD" <|
+            \_ ->
+                Tower.all
+                    |> List.filter
+                        (\kind ->
+                            let
+                                description : String
+                                description =
+                                    (Tower.stats kind).description
+                            in
+                            String.isEmpty (String.trim description) || String.contains "\n" description
+                        )
+                    |> Expect.equal []
+        , Test.test "the lookout's description gives its real reach and speed-up" <|
+            \_ ->
+                let
+                    stats : Tower.Stats
+                    stats =
+                        Tower.stats Lookout
+
+                    percent : String
+                    percent =
+                        case stats.role of
+                            Spots spotting ->
+                                String.fromInt spotting.fasterPercent ++ "%"
+
+                            Shoots _ ->
+                                "(not a spotter)"
+                in
+                ( String.contains percent stats.description
+                , String.contains (String.fromFloat (Length.inMeters stats.range) ++ " m") stats.description
+                )
+                    |> Expect.equal ( True, True )
+        , Test.test "tar and gates have one-line descriptions for the HUD too" <|
+            \_ ->
+                [ Level.tarPitDescription, Level.gateDescription ]
+                    |> List.filter (\description -> String.isEmpty (String.trim description) || String.contains "\n" description)
                     |> Expect.equal []
         , Test.test "Tower.shooting gives a shooter's numbers and nothing for a spotter" <|
             \_ ->

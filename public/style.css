@@ -25,3 +25,6 @@ html, body { margin: 0; background: #1d1f24; color: #e8e4d8; font-family: system
 .levels button { font: inherit; font-size: 15px; padding: 8px 14px; border-radius: 4px; border: 1px solid #c9a945; background: #5a4a1e; color: inherit; cursor: pointer; min-width: 160px; text-align: left; }
 .levels button:hover:not(:disabled) { background: #6b5926; }
 .levels button:disabled { border-color: #5a5f6b; background: #2c3038; opacity: 0.5; cursor: not-allowed; }
+.hud .defenders { display: flex; gap: 8px; font-size: 13px; color: #b8b2a2; }
+.hud .defenders ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.hud .hover-line { min-height: 1.3em; font-size: 13px; }

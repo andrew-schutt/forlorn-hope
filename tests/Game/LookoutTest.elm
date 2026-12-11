@@ -89,6 +89,80 @@ suite =
                     |> Game.towers
                     |> List.map .condition
                     |> Expect.equal [ Destroyed ]
+        , spedUp
+        ]
+
+
+{-| `Game.spedUpBy`, which the HUD uses to outline the towers a hovered
+lookout is speeding up. It must agree with the cooldown rule above.
+-}
+spedUp : Test
+spedUp =
+    Test.describe "which towers it speeds up (Game.spedUpBy, shown on hover)"
+        [ Test.test "the test levels have the towers they say (the fallback isn't used)" <|
+            \_ ->
+                [ spreadOut, [ ( far, Lookout ), ( twoAway, Lookout ), ( near, Archer ) ] ]
+                    |> List.filter (\towers -> (withTowers towers |> Level.towers |> List.map (\site -> ( site.tile, site.kind ))) /= towers)
+                    |> Expect.equal []
+        , Test.test "while planning: the shooters within 2 m, exactly 2 m included, and not those a knight's move or 3 m away" <|
+            \_ ->
+                Game.init (withTowers spreadOut) (Random.initialSeed 1)
+                    |> Game.spedUpBy far
+                    |> List.map .tile
+                    |> Expect.equal [ near, knightsMove ]
+        , Test.test "during the assault, the same towers" <|
+            \_ ->
+                duel spreadOut []
+                    |> Game.spedUpBy far
+                    |> List.map .tile
+                    |> Expect.equal [ near, knightsMove ]
+        , Test.test "another lookout in reach isn't listed: it never shoots" <|
+            \_ ->
+                duel [ ( far, Lookout ), ( twoAway, Lookout ), ( near, Archer ) ] []
+                    |> Game.spedUpBy far
+                    |> List.map .tile
+                    |> Expect.equal [ near ]
+        , Test.test "a destroyed lookout speeds up nothing" <|
+            \_ ->
+                duel spreadOut []
+                    |> Game.setTowerHp far 0
+                    |> Game.spedUpBy far
+                    |> Expect.equal []
+        , Test.test "a destroyed tower in reach isn't listed" <|
+            \_ ->
+                duel spreadOut []
+                    |> Game.setTowerHp near 0
+                    |> Game.spedUpBy far
+                    |> List.map .tile
+                    |> Expect.equal [ knightsMove ]
+        , Test.test "a tower that isn't a lookout speeds up nothing, and neither does an empty tile" <|
+            \_ ->
+                ( duel spreadOut [] |> Game.spedUpBy near, duel spreadOut [] |> Game.spedUpBy ( 0, 0 ) )
+                    |> Expect.equal ( [], [] )
+        , Test.test "it agrees with the cooldown rule: an archer it lists waits 32, one it doesn't waits 40" <|
+            \_ ->
+                -- The shooter tile is the one `cooldownAfterFirstShot`
+                -- watches; the lookout is listed as speeding it up or not.
+                [ [ ( shooter, Archer ), ( near, Lookout ) ]
+                , [ ( shooter, Archer ), ( twoAway, Lookout ) ]
+                , [ ( shooter, Archer ), ( knightsMove, Lookout ) ]
+                , [ ( shooter, Archer ), ( far, Lookout ) ]
+                ]
+                    |> List.map
+                        (\towers ->
+                            let
+                                lookoutTile : Tile
+                                lookoutTile =
+                                    List.filter (\( _, kind ) -> kind == Lookout) towers |> List.head |> Maybe.map Tuple.first |> Maybe.withDefault ( 0, 0 )
+                            in
+                            ( duel towers [] |> Game.spedUpBy lookoutTile |> List.map .tile, cooldownAfterFirstShot towers )
+                        )
+                    |> Expect.equal
+                        [ ( [ shooter ], Just 32 )
+                        , ( [ shooter ], Just 32 )
+                        , ( [], Just 40 )
+                        , ( [], Just 40 )
+                        ]
         ]
 
 
@@ -136,6 +210,15 @@ knightsMove =
 far : Tile
 far =
     ( 3, 3 )
+
+
+{-| A lookout at `far` (3, 3), with an archer 2 m away at `near`, a
+cauldron about 1.41 m away at `knightsMove`, an archer about 2.24 m away
+at `alsoNear`, and a ballista 3 m away at `shooter`.
+-}
+spreadOut : List ( Tile, TowerKind )
+spreadOut =
+    [ ( far, Lookout ), ( near, Archer ), ( knightsMove, Cauldron ), ( alsoNear, Archer ), ( shooter, Ballista ) ]
 
 
 withTowers : List ( Tile, TowerKind ) -> Level

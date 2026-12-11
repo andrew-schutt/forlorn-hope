@@ -30,6 +30,7 @@ module Game exposing
     , shotLifetimeTicks
     , shots
     , spawnSpacing
+    , spedUpBy
     , startAssault
     , status
     , steps
@@ -1299,26 +1300,54 @@ an archer tower's 40 ticks become 32. Speed-ups don't stack.
 -}
 cooldownAfterShot : List Tower -> Tower -> Int -> Int
 cooldownAfterShot allTowers tower usual =
-    let
-        speedUp : Tower -> Maybe Int
-        speedUp other =
-            case ( (Tower.stats other.kind).role, other.condition ) of
-                ( Tower.Spots spotter, Standing _ ) ->
-                    if other.tile /= tower.tile && (Point2d.distanceFrom (Board.tileCenter other.tile) (Board.tileCenter tower.tile) |> Quantity.lessThanOrEqualTo (Tower.stats other.kind).range) then
-                        Just spotter.fasterPercent
-
-                    else
-                        Nothing
-
-                _ ->
-                    Nothing
-    in
-    case List.maximum (List.filterMap speedUp allTowers) of
+    case List.maximum (List.filterMap (\other -> speedUp other tower) allTowers) of
         Just percent ->
             max 1 ((usual * 100 + (100 + percent) - 1) // (100 + percent))
 
         Nothing ->
             usual
+
+
+{-| How much faster `spotter` makes `tower` fire, in percent: only if the
+spotter is a standing spotter (the lookout), not the tower itself, and
+has the tower within its range.
+-}
+speedUp : Tower -> Tower -> Maybe Int
+speedUp spotter tower =
+    case ( (Tower.stats spotter.kind).role, spotter.condition ) of
+        ( Tower.Spots spotting, Standing _ ) ->
+            if spotter.tile /= tower.tile && (Point2d.distanceFrom (Board.tileCenter spotter.tile) (Board.tileCenter tower.tile) |> Quantity.lessThanOrEqualTo (Tower.stats spotter.kind).range) then
+                Just spotting.fasterPercent
+
+            else
+                Nothing
+
+        _ ->
+            Nothing
+
+
+{-| The standing shooters that the lookout on this tile is speeding up
+right now, by the same rule their cooldowns use. None if no standing
+lookout is on the tile. Other lookouts in reach aren't listed, since they
+never shoot. The HUD outlines these when the lookout is hovered.
+-}
+spedUpBy : Tile -> Game -> List Tower
+spedUpBy tile game =
+    let
+        all : List Tower
+        all =
+            towers game
+
+        shootsAndStands : Tower -> Bool
+        shootsAndStands tower =
+            Tower.shooting tower.kind /= Nothing && tower.condition /= Destroyed
+    in
+    case List.filter (\tower -> tower.tile == tile) all of
+        spotter :: _ ->
+            List.filter (\tower -> shootsAndStands tower && speedUp spotter tower /= Nothing) all
+
+        [] ->
+            []
 
 
 isInRange : Tower -> Unit -> Bool

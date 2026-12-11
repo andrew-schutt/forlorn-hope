@@ -162,6 +162,7 @@ suite =
                 ( sessionOf restartedAndStarted |> Maybe.map (.clock >> Clock.isPaused), gameOf afterFrame == gameOf restartedAndStarted )
                     |> Expect.equal ( Just False, False )
         , pauseAndSpeed
+        , defenders
         , Test.test "while the tab is hidden, frames don't advance the game" <|
             \_ ->
                 let
@@ -259,6 +260,105 @@ pauseAndSpeed =
                     |> Maybe.andThen (.clock >> Clock.pausedBecause)
                     |> Expect.equal (Just Clock.PlayerPaused)
         ]
+
+
+defenders : Test
+defenders =
+    Test.describe "describing the defenders"
+        [ Test.test "the HUD lists the kinds of tower on the level, a line each: The Lookout has archer towers and a lookout, nothing else" <|
+            \_ ->
+                playing Level.lookout
+                    |> viewHas
+                        [ Selector.text "Defenders:"
+                        , Selector.text "Archer tower: Shoots the nearest unit in range, quickly, for light damage."
+                        , Selector.text "Lookout tower: Never shoots. Other towers within 2 m fire 25% faster while it stands."
+                        ]
+                        [ Selector.text "Ballista:", Selector.text "Oil cauldron:", Selector.text "Tar:", Selector.text "Gate:" ]
+        , Test.test "a level with tar lists tar" <|
+            \_ ->
+                playing Level.tarRoad
+                    |> viewHas [ Selector.text ("Tar: " ++ Level.tarPitDescription) ] []
+        , Test.test "a level with a gate lists the gate" <|
+            \_ ->
+                playing Level.gatehouse
+                    |> viewHas [ Selector.text ("Gate: " ++ Level.gateDescription) ] []
+        , Test.test "hovering the lookout says how many towers it is speeding up, and they are outlined" <|
+            \_ ->
+                playing Level.lookout
+                    |> updates [ PointAtTile (Just ( 5, 5 )) ]
+                    |> viewHas [ Selector.text "Lookout tower (100/100 HP): speeding up 3 towers, outlined in white." ] []
+        , Test.test "hovering an archer tower gives its HP and what it does" <|
+            \_ ->
+                playing Level.lookout
+                    |> updates [ PointAtTile (Just ( 4, 6 )) ]
+                    |> viewHas [ Selector.text "Archer tower (100/100 HP): Shoots the nearest unit in range, quickly, for light damage." ] []
+        , Test.test "hovering a damaged tower gives its HP left" <|
+            \_ ->
+                playing Level.lookout
+                    |> updates [ DeployToLane (firstLane Level.lookout), StartAssault ]
+                    |> withGame (Game.setTowerHp ( 4, 6 ) 37)
+                    |> updates [ PointAtTile (Just ( 4, 6 )) ]
+                    |> viewHas [ Selector.text "Archer tower (37/100 HP):" ] []
+        , Test.test "hovering a destroyed tower says so" <|
+            \_ ->
+                playing Level.lookout
+                    |> updates [ DeployToLane (firstLane Level.lookout), StartAssault ]
+                    |> withGame (Game.setTowerHp ( 4, 6 ) 0)
+                    |> updates [ PointAtTile (Just ( 4, 6 )) ]
+                    |> viewHas [ Selector.text "Archer tower: destroyed." ] []
+        , Test.test "hovering a destroyed lookout says so, and speeds up nothing" <|
+            \_ ->
+                playing Level.lookout
+                    |> updates [ DeployToLane (firstLane Level.lookout), StartAssault ]
+                    |> withGame (Game.setTowerHp ( 5, 5 ) 0)
+                    |> updates [ PointAtTile (Just ( 5, 5 )) ]
+                    |> viewHas [ Selector.text "Lookout tower: destroyed." ] [ Selector.text "speeding up" ]
+        , Test.test "hovering tar says what it does" <|
+            \_ ->
+                playing Level.tarRoad
+                    |> updates [ PointAtTile (Just ( 5, 4 )) ]
+                    |> viewHas [ Selector.class "hover-info", Selector.text ("Tar: " ++ Level.tarPitDescription) ] []
+        , Test.test "hovering a gate gives its HP and what it does" <|
+            \_ ->
+                playing Level.gatehouse
+                    |> updates [ PointAtTile (Level.gates Level.gatehouse |> List.head |> Maybe.map .tile) ]
+                    |> viewHas [ Selector.text ("Gate (500/500 HP): " ++ Level.gateDescription) ] []
+        , Test.test "hovering an empty tile, or nothing, shows no hover line" <|
+            \_ ->
+                ( playing Level.lookout |> updates [ PointAtTile (Just ( 0, 0 )) ]
+                , playing Level.lookout |> updates [ PointAtTile Nothing ]
+                )
+                    |> Expect.all
+                        [ Tuple.first >> viewHas [] [ Selector.class "hover-info" ]
+                        , Tuple.second >> viewHas [] [ Selector.class "hover-info" ]
+                        ]
+        ]
+
+
+{-| The view has all of the first selectors, and none of the second.
+-}
+viewHas : List Selector.Selector -> List Selector.Selector -> Main.Model -> Expect.Expectation
+viewHas present absent model =
+    let
+        page : Query.Single Msg
+        page =
+            Main.view model |> Query.fromHtml
+    in
+    Expect.all
+        ((if List.isEmpty present then
+            []
+
+          else
+            [ \_ -> Query.has present page ]
+         )
+            ++ List.map (\selector -> \_ -> Query.hasNot [ selector ] page) absent
+        )
+        ()
+
+
+firstLane : Level.Level -> Level.Lane
+firstLane level =
+    Level.lanes level |> List.head |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
 
 
 {-| No money left and nothing on the field: one tick in, a defeat.

@@ -1,6 +1,6 @@
-module Render.Board exposing (Meshes, builtFor, entity, hoverHighlight, meshes)
+module Render.Board exposing (Meshes, builtFor, entity, hoverHighlight, meshes, outlines)
 
-{-| Static board geometry, plus the hover highlight.
+{-| Static board geometry, plus the hover highlight and tile outlines.
 
 Tiles are merged into a few meshes, one per color (grass, lane, tar,
 spawn), so
@@ -114,6 +114,57 @@ hoverHighlight hovered =
 
         Nothing ->
             Scene3d.nothing
+
+
+{-| A white frame around each of these tiles, just above the board (the
+towers a hovered lookout is speeding up). Four thin quads per tile.
+-}
+outlines : List Tile -> Entity WorldCoordinates
+outlines tiles =
+    let
+        width : Float
+        width =
+            0.08
+
+        frame : Tile -> List (Entity WorldCoordinates)
+        frame ( column, row ) =
+            let
+                x0 : Float
+                x0 =
+                    toFloat column + 0.02
+
+                y0 : Float
+                y0 =
+                    toFloat row + 0.02
+
+                x1 : Float
+                x1 =
+                    x0 + 0.96
+
+                y1 : Float
+                y1 =
+                    y0 + 0.96
+            in
+            [ strip x0 y0 x1 (y0 + width)
+            , strip x0 (y1 - width) x1 y1
+            , strip x0 y0 (x0 + width) y1
+            , strip (x1 - width) y0 x1 y1
+            ]
+
+        strip : Float -> Float -> Float -> Float -> Entity WorldCoordinates
+        strip left bottom right top =
+            Scene3d.quad (Material.color outlineColor)
+                (Point3d.meters left bottom 0.03)
+                (Point3d.meters right bottom 0.03)
+                (Point3d.meters right top 0.03)
+                (Point3d.meters left top 0.03)
+    in
+    Scene3d.group (List.concatMap frame tiles)
+
+
+outlineColor : Color
+outlineColor =
+    Color.rgb255 245 245 240
 
 
 highlightColor : Color
