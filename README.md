@@ -19,6 +19,7 @@ Written in Elm, rendered with `ianmackenzie/elm-3d-scene` (pure Elm on WebGL).
 | Dev server (http://localhost:5173) | `npm run dev` |
 | Production build (into `dist/`) | `npm run build` |
 | All done-checks | `npm run check` |
+| Quick local check while working (not done; about 5 s) | `npm run check:quick` |
 | Compile (optimized, rejects `Debug.*`) | `npm run check:make` |
 | Tests | `npm run check:test` (or `npx elm-test`) |
 | Lint | `npm run check:review` (or `npx elm-review`) |
@@ -35,6 +36,14 @@ owner's approval after the Step 0 review, the tests for the custom review rule
 and a `vite build`, so a broken dev-server setup can't pass as done. Since
 2026-12-10, also with the owner's approval, it runs `tools/check.sh` so the
 scripts in `tools/` can't silently break.
+
+`npm run check` takes about 5 minutes (measured 2026-12-12): about 195 s
+in `tools/check.sh`, almost all of it the balance report, and about 95 s
+in elm-test, most of it `tests/GameFuzzTest.elm`. While working,
+`npm run check:quick` compiles, runs every test file except the three slow
+ones (listed in `tools/quick-tests.sh`), and runs elm-review and
+elm-format, in about 5 seconds. It is a shortcut, not the definition of
+done; CI runs the full check on every push (`.github/workflows/check.yml`).
 
 ## Compiler version: Elm 0.19.3
 
