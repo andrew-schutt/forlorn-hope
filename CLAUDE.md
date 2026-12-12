@@ -15,6 +15,9 @@ speed, tower descriptions in the HUD, the war priest (level 14, The
 Gauntlet) and waves (level 15, Reinforcements). The review
 (`docs/reviews/2026-12-11-phase6-ideas.md`) also covered the ram limits
 and the level runner. The rest of the Phase 6 menu is still open.
+An audit on 2026-12-12 (`docs/audits/2026-12-12-state-of-the-game.md`)
+led to Phases 7–12 in the roadmap (safety net, see the battle, ship it,
+decisions in the assault, campaign depth, juice); none is started.
 
 ## Read first
 

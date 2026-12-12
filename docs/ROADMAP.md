@@ -18,8 +18,21 @@ This is a plan, not a contract. When a phase starts, its design questions
 | 2. Levels | A short campaign of 3–4 levels with a level-select screen, using today's units and tower | yes | **Done** (merged `6278998`; review `reviews/2026-12-10-phase2-levels.md`) |
 | 3. Siege mechanics | Towers that can be damaged and destroyed, and gates that block a lane | yes | **Done** (merged `70d628e`, pushed; review `reviews/2026-12-10-phase3-siege.md`) |
 | 4. New attackers | 3–4 new units, each with a level that teaches it | yes | **Done** (merged `c79087d`, pushed; review `reviews/2026-12-10-phase4-attackers.md`) |
-| 5. New defenders | 3–4 new tower and trap types, each with a level that teaches it | yes | |
-| 6. Ideas menu | Pick from the list; each item is small and stands alone | per item | |
+| 5. New defenders | 3–4 new tower and trap types, each with a level that teaches it | yes | **Done** (merged, pushed; review `reviews/2026-12-11-phase5-defenders.md`) |
+| 6. Ideas menu | Pick from the list; each item is small and stands alone | per item | **First round done** (pause and 2×, tower descriptions, war priest, waves; review `reviews/2026-12-11-phase6-ideas.md`). The rest of the menu is open |
+| 7. Safety net | The same game, with every level fuzzed, the checks run in CI, and a player review beside the code review | yes | Planned (from the audit) |
+| 8. See the battle | The board fills the window, sharp on high-DPI screens, with tower ranges, health bars and units you can tell apart | yes | Planned (from the audit) |
+| 9. Ship it | Progress that survives a reload, a better level select screen, and the game hosted online | yes | Planned (from the audit) |
+| 10. Decisions in the assault | Commander abilities, and briefings that describe the threat instead of the answer | yes | Planned (from the audit) |
+| 11. Campaign depth | New layouts, levels that mix mechanics, an optional goal per level, and a ram that isn't the best at everything | yes | Planned (from the audit) |
+| 12. Juice | Units that fall, distinct shots, a heal effect, a keep that shakes; maybe sound | yes | Planned (from the audit) |
+
+Phases 7–12 come from the audit of 2026-12-12
+(`audits/2026-12-12-state-of-the-game.md`), which found the engineering
+in good shape and the game still a tutorial. The order puts cheap
+protection first (7), then what every player sees in the first second
+(8), then what makes it an online game (9), then depth (10–11), then
+polish (12).
 
 Every review's findings were addressed in the commit that added the review
 file; what was deliberately left for later is in `OPEN-QUESTIONS.md`.
@@ -359,6 +372,14 @@ merged and pushed. DECISIONS
 ("Phase 6: ideas menu") has the owner's answers and what was found. The
 rest of the menu below is still open.*
 
+*After the audit (2026-12-12), some menu items moved into the planned
+phases below: the window-sized canvas and high-DPI rendering (Phase 8),
+commander abilities (Phase 10), a random seed per game (Phase 11), and
+juice and sound (Phase 12). They stay listed here so the menu reads as
+it was. Still only on this menu: scouting and fog, branching and merging
+lanes, the level editor, replays, camera pan and zoom, and render
+interpolation.*
+
 Independent, smallish items. Pick in any order; each is a few steps.
 
 **Playing feel**
@@ -475,6 +496,277 @@ Design questions to put to the owner at the start of Phase 6:
   level script them?
 - For 2× speed: a toggle, or several speeds? Available while planning?
 - Is the war priest still wanted, and with its own teaching level?
+
+---
+
+## Phases 7–12: from the audit
+
+The audit (`audits/2026-12-12-state-of-the-game.md`) ranked ten
+recommendations. Where each one went:
+
+| # | Audit recommendation | Phase |
+| --- | --- | --- |
+| 1 | Fit the board to the screen and show tower ranges | 8 |
+| 2 | Save progress | 9 |
+| 3 | Commit the all-levels fuzz test; CI running `npm run check` | 7 |
+| 4 | A player review and a human playtest log at each phase end | 7 |
+| 5 | Rewrite briefings; hide locked levels' briefings | 9 (screen), 10 (wording) |
+| 6 | Commander abilities | 10 |
+| 7 | Campaign depth: new layouts, mixed levels, optional goals, ram numbers, an army search | 11 |
+| 8 | Unit readability: health bars and shapes (8); death, shots, heal effects (12) | 8, 12 |
+| 9 | Host it: deploy, favicon, no-WebGL message, desktop-only or touch | 9 |
+| 10 | Measure on real low-end hardware, Firefox and Safari | 9 |
+
+Each phase starts by putting its design questions to the owner and ends
+with the seed's independent review, as before. From Phase 7 on, each
+phase also ends with the player review that Phase 7 sets up, if the
+owner approves it.
+
+## Phase 7: Safety net
+
+Small and mostly not gameplay: protection for everything after it.
+Phases 8 and 11 change the camera, the layout and the numbers, which is
+when a missed regression costs most.
+
+1. **Fuzz every shipped level.** Commit the audit's throwaway test:
+   random orders on each level in `Level.all`, checking budget, unit,
+   tower, gate and keep HP ranges, the bolt and unit caps, progress
+   never decreasing, towers never recovering, the keep never healing,
+   and a finished game never changing outcome. Add a distribution check
+   so it can't pass by never reaching combat (the audit's probe showed
+   it reaches combat on 9 of 15 levels; the other 6 have no unit that
+   hurts towers).
+2. **CI.** A GitHub Actions workflow that runs `npm run check` on every
+   push and pull request, and records the result where you can see it.
+   Then, with Chrome installed in CI, the browser checks for real:
+   `levels.mjs` (every level won) and, if CI hardware allows,
+   `stress.sh`.
+3. **A long fuzz run** on a schedule (nightly or weekly in CI): the same
+   fuzz tests with many more runs (`elm-test --fuzz 2000`) and longer
+   games, so late-game states (crowds at a gate, a field near 200 units)
+   get explored without slowing the normal loop.
+4. **Measure the test loop.** elm-test takes 72 s and the full check
+   almost 5 minutes. Find what is slow (probably the par-army seeds)
+   and offer a faster local subset. The full check stays the definition
+   of done.
+5. **A player review.** A second review at each phase end, beside the
+   seed's (which stays verbatim): a fresh agent plays every level from
+   the level select screen using only what is on screen (no source, no
+   par armies, no docs), through the browser tools, and writes
+   `docs/reviews/<date>-<phase>-player.md`: what was confusing, what
+   was obvious, what was dull, where it got stuck, with screenshots.
+6. **A playtest log.** `docs/PLAYTESTS.md`: one entry per human playtest
+   (who, which levels, where they got stuck, what they said). The best
+   playtester is someone who has never seen the game, playing while you
+   watch.
+
+Tests that guard it: the all-levels fuzz test, its distribution check,
+and CI itself. Nothing existing is loosened.
+
+Design questions:
+
+- CI changes how checks run: may the workflow be added, and should a red
+  CI block merges to `main` (branch protection), or only report?
+- Approve the player review's prompt (to be drafted at the start of the
+  phase), and should it run every phase or only at phases you name?
+- Should the long fuzz run be nightly, weekly, or by hand?
+
+## Phase 8: See the battle
+
+What every player sees in the first second. Today the board starts
+halfway down a 710 px window with its bottom rows cut off, the top
+quarter of the 3D view is empty, it's blurry on Retina screens, tower
+ranges are invisible and units are coloured boxes with no health bars.
+
+1. **The board fills the window.** The canvas sizes itself to the
+   window (window size through flags and `Browser.Events.onResize`, no
+   port), and the HUD moves beside the board or over it, so nothing
+   needs a scroll. Picking already takes the viewport as input; its
+   tests run on several viewport sizes.
+2. **Re-aim the camera** so the board fills the frame instead of
+   sitting in its lower part.
+3. **High-DPI rendering.** `main.js` passes `devicePixelRatio` as a
+   flag; the canvas draws at that resolution while the mouse still
+   works in CSS pixels (the seed's warning about picking applies; test
+   it).
+4. **Tower ranges.** A ring on the ground showing a tower's reach when
+   it's hovered, and all rings while planning (or behind a toggle). The
+   lookout's ring shows the towers it speeds up, as the outline does
+   today.
+5. **Health bars** over hurt units (and over towers and gates), within
+   the draw budget.
+6. **Units you can tell apart** without colour: a distinct low-poly
+   shape per kind (a ram with a log, a catapult with an arm, a
+   shieldbearer with a shield), and colours checked for colour-blind
+   players.
+7. **A layout check in the browser:** `levels.mjs` (or a new script)
+   asserts that the whole board is on screen at a few common window
+   sizes, so the fold problem can't come back. Written first, watched to
+   fail on today's layout.
+
+Tests that guard it: picking on several viewport sizes and at high DPI;
+the layout check; `stress.sh` after each new mesh (shapes, rings, bars),
+as always.
+
+Design questions:
+
+- HUD beside the board (a side panel) or overlaid on it?
+- Range rings always on while planning, only on hover, or a toggle?
+- Is there a smallest window the game supports (for example 1280 × 720)?
+
+## Phase 9: Ship it
+
+What turns a local project into an online game.
+
+1. **Saved progress.** Two ways:
+   - `localStorage` through a port (about 10 lines of JS). The standard
+     answer, and Rastro will need ports anyway. **Needs your sign-off
+     under hard rule 5.**
+   - No port: read progress at start through flags (as `?level=` does)
+     and write it to the URL with `Browser.application`'s
+     `Navigation.replaceUrl`, so a bookmark keeps progress. Less robust.
+
+   Either way: a test that saving then loading gives the same campaign,
+   and a "reset progress" button.
+2. **A better level select screen.** A line saying what the game is,
+   the levels as a compact grid grouped by what they teach (fits on one
+   screen), "N of 15 won", and **no briefing shown for a locked level**
+   (today they give away answers to levels not yet reached).
+3. **Hosting.** A static deploy of `dist/` from CI (GitHub Pages or
+   similar) on every green push to `main`, with the URL in the README.
+4. **Page polish.** A favicon, a page description and social-preview
+   tags, and a short "how to play".
+5. **When things go wrong.** A plain HTML message if WebGL is off or
+   fails, instead of a blank canvas.
+6. **Phones and tablets.** Either say "desktop only" on the page, or
+   support touch (tap to deploy works today; hover doesn't). Decide
+   first.
+7. **Accessibility.** An `aria-live` region on the status line so
+   changes are announced, and visible focus styles on buttons.
+8. **Measure where players are:** the 200-unit check and a full
+   campaign on a real low-end laptop, and in Firefox and Safari. Record
+   the results in OPEN-QUESTIONS.
+
+Tests that guard it: save and load round-trip; campaign tests for reset;
+HUD tests for the level select screen (locked levels show no briefing,
+the won count); the deploy runs only after a green check.
+
+Design questions:
+
+- Saved progress: a port for `localStorage`, or the URL?
+- Where to host, and under what name and address?
+- Desktop only, or touch support?
+- Should a hosted build show the frame-time readout button, or keep it
+  behind the F key only?
+
+## Phase 10: Decisions in the assault
+
+Today every decision is made before the first unit moves, assaults last
+10–25 seconds, and the briefing tells you the answer. This phase gives
+the player choices while the assault runs and makes them work out what
+to send.
+
+1. **Rewrite every briefing** to describe the threat, not the answer
+   ("The towers stand back from the road, out of a sapper's reach"
+   rather than "send catapults first"). Unit descriptions keep the
+   hints. The par-army tests don't change; the HUD tests that quote
+   briefings do, and the commit says why.
+2. **Commander abilities** (from the Phase 6 menu), spent from the
+   budget or on a cooldown, used during the assault:
+   - *smoke:* towers in an area can't fire for 3 s (holds their
+     cooldowns);
+   - *rally:* units in an area walk faster for a few seconds (`walk`'s
+     step, already halved on tar);
+   - *volley:* damages one tower (`damageTowers`, which never revives).
+
+   Each is a level setting (which abilities a level offers), a HUD
+   button, a way to aim it (click the board, using picking), a test
+   for its rule, and fuzzed invariants (smoke never makes a cooldown
+   negative; rally never makes progress go down).
+3. **One teaching level per ability** only if the ability needs it;
+   otherwise offer them on existing levels and re-check every par army
+   (abilities must not make a level trivial: the naive armies must
+   still lose with abilities used).
+4. **Optionally, a defender that responds:** before a later wave, the
+   level's new towers go beside the lane the player used most, instead
+   of fixed tiles. Small, and it makes "the computer holds the towers"
+   an opponent.
+
+Tests that guard it: per-ability rule tests and fuzz invariants; par
+armies and naive armies re-run with abilities available; the all-levels
+fuzz test (Phase 7) with ability actions added to its random actions.
+
+Design questions:
+
+- Which abilities, and are they paid from the budget or free on a
+  cooldown?
+- On existing levels, new levels, or both?
+- Is the responding defender wanted now, or later?
+
+## Phase 11: Campaign depth
+
+Ten of fifteen levels use the same straight road, only two levels mix
+mechanics, and a level is either solved (50 of 50 seeds) or not (0 of
+50), with no reason to replay. The ram is the best value in HP, keep
+damage and gate damage at once, which is why six levels cap it.
+
+1. **Look at the ram's numbers first,** since new levels are balanced
+   against them. For example, less keep damage (rams are for gates), or
+   ballistas on more levels. Re-run every par army and `SpamTest`; the
+   commit says which expected results changed and why.
+2. **An army search tool** in `tools/balance/`: random armies within a
+   level's budget and limits, reporting the best ones found. It finds
+   cheese (like ram spam) before players do. Run it on every new and
+   changed level.
+3. **New layouts:** spawns on other edges, keeps not on the east edge,
+   bends and crossings. Branching and merging lanes (Phase 6 menu) if
+   chosen; that changes how a click picks a lane.
+4. **Four to six "exam" levels** that offer most units, mix defenders,
+   and need the player to read the defence. Their par tests should
+   show **several** winning armies, not one, and the army search
+   should find nothing much cheaper.
+5. **An optional goal per level:** for example a star for winning with
+   a budget target left, or without losing a unit kind. `levels.mjs`
+   already records the budget left. Shown on the level select screen.
+6. **A random seed per game** (Phase 6 menu), through flags, so first
+   attempts don't all roll the same. Tests keep fixed seeds.
+
+Tests that guard it: par-army tests for every new level (several
+winners on exam levels), a test that each level's mechanic happens,
+`SpamTest`, the army search's results recorded in OPEN-QUESTIONS, and
+`levels.mjs` after every change.
+
+Design questions:
+
+- Change the ram, or keep it and rely on limits and ballistas?
+- How many new levels, and do they go at the end of the campaign or
+  between today's?
+- Stars, a budget target, or another kind of optional goal? Saved with
+  progress (needs Phase 9)?
+- Branching lanes now, or still later?
+
+## Phase 12: Juice
+
+Visual feedback, within the effect cap. Each item is small.
+
+1. **Units fall over** instead of vanishing (a short, capped effect).
+2. **Distinct shots:** an arcing catapult shell, a heavy ballista bolt,
+   a splash for the cauldron's pour. A `Shot` that says who fired
+   (OPEN-QUESTIONS, Towers).
+3. **A heal effect** for the war priest, so healing can be seen.
+4. **The keep shakes when hit;** floating damage numbers, perhaps.
+5. **Sound** needs a port (Elm can't play audio): **stop and ask the
+   owner first** (hard rule 5).
+6. **Render interpolation** (Phase 6 menu) for smooth motion on 120 Hz
+   screens, if playtests show judder.
+
+Tests that guard it: the effect cap (a fuzz test, as for bolts);
+`stress.sh` after each new effect; rendering itself is checked by eye
+and by the player review.
+
+Design questions:
+
+- Which effects, and is sound wanted (it needs a port)?
 
 ---
 
