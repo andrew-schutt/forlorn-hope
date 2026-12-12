@@ -348,3 +348,22 @@ entry says what was chosen for now and why.
   only simulate port subscriptions, not `Browser.Events`. The *decision*
   (`Main.wantsAnimationFrames`) and every message handler are tested. The
   single line that connects them to `Browser.Events` is checked by playing.
+
+## Safety net (Phase 7)
+
+- **A red CI can't block merges yet.** The owner chose to have red CI
+  block merges to `main`, but GitHub refuses branch protection and
+  rulesets on this private repo without GitHub Pro (checked 2026-12-12).
+  Options: upgrade to Pro, make the repo public, or keep it a working
+  rule (never merge a branch whose last CI run isn't green). Until the
+  owner decides, the working rule applies.
+- **CI minutes.** One push costs about 31 billed minutes (check 19, level
+  runner 12); the weekly long fuzz run more (see DECISIONS). If that's
+  too much for the plan's monthly minutes: run the level runner only on
+  pull requests and `main`, or skip the balance report's full run in
+  CI.
+- **The full check is 5 minutes, mostly the balance report.**
+  `tools/check.sh` runs the whole report (132 armies, 50 seeds, about
+  195 s) only to prove it still compiles and produces a table. Running
+  it with one seed would prove the same in seconds, but it changes a
+  check command, so it needs the owner's approval.

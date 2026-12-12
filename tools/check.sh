@@ -2,14 +2,16 @@
 # Part of `npm run check`: keeps tools/ from rotting.
 #
 # - The balance report is formatted, compiles against the current game, and
-#   still produces its table (it is run for real; about 15 seconds).
+#   still produces its table (it is run for real; about 3 minutes since
+#   Phase 6).
+# - The long fuzz run's tests (tools/fuzz) are formatted and compile.
 # - The browser scripts need Chrome and a running dev server, so they are
 #   only syntax-checked here (and par-armies.json parsed). Run them by hand
 #   after changing the HUD.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-npx elm-format --validate tools/balance > /dev/null
+npx elm-format --validate tools/balance tools/fuzz > /dev/null
 
 node -e 'JSON.parse(require("fs").readFileSync("tools/browser/par-armies.json", "utf8"))'
 
@@ -21,4 +23,16 @@ for script in tools/*.sh tools/*/*.sh; do
 done
 
 tools/balance/run.sh > /dev/null
+
+# The long fuzz run's own tests compile against the current game (running
+# them takes minutes; CI does that weekly).
+target=tests/LongFuzzTest.elm
+if [ -e "$target" ]; then
+  echo "$target already exists; remove it first." >&2
+  exit 1
+fi
+cp tools/fuzz/LongFuzzTest.elm "$target"
+trap 'rm -f "$target"' EXIT
+npx elm-test make "$target" > /dev/null
+
 echo "tools: ok"

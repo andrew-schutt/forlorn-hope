@@ -1,0 +1,33 @@
+# The long fuzz run (Phase 7, item 3): every test with 2000 fuzz runs
+# instead of 100, plus the longer, crowded games in
+# tools/fuzz/LongFuzzTest.elm. Weekly (the owner's choice), and by hand
+# from the Actions tab. A failure prints the seed to replay it with.
+name: long fuzz
+
+on:
+  schedule:
+    # Sundays at 04:00 UTC.
+    - cron: "0 4 * * 0"
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Fuzz runs per test
+        default: "2000"
+
+jobs:
+  long-fuzz:
+    name: long fuzz run
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: ~/.elm
+          key: elm-${{ runner.os }}-${{ hashFiles('elm.json', 'review/elm.json') }}
+      - run: npm ci
+      - run: tools/fuzz/run.sh "${{ inputs.runs || '2000' }}"

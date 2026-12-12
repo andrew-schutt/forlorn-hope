@@ -782,6 +782,44 @@ input (both marked).
   kept ageing failed it on 14 levels, and no other test caught that.
   It adds about 18 s to elm-test (72 s to 90 s).
 
+- **CI** (`.github/workflows/check.yml`). Two jobs on every push and pull
+  request: `npm run check`, and the level runner playing every level's
+  par army at 2x in headless Chrome (software rendering), which must win
+  them all. The first run (2026-12-12) passed: the check took 19 minutes
+  and the level runner 12, so about 31 billed minutes a push on a
+  private repo. GitHub's Ubuntu runners need Chrome's `--no-sandbox`;
+  CI passes it through `tools/ci/chrome.sh` so the browser scripts stay
+  as they are. The 200-unit stress check isn't run in CI: it measures
+  frame rate, and CI has no GPU and shared machines.
+- **Branch protection isn't available yet.** GitHub refuses branch
+  protection and rulesets on this private repo without GitHub Pro
+  (checked 2026-12-12, HTTP 403), so the owner's "a red CI blocks
+  merges" can't be enforced by GitHub as things stand; see
+  OPEN-QUESTIONS.
+- **The weekly long fuzz run** (`.github/workflows/long-fuzz.yml`,
+  `tools/fuzz/run.sh`). Every test with `--fuzz 2000` and the longer
+  games in `tools/fuzz/LongFuzzTest.elm`: rich games (a budget for 240
+  units, 9000 ticks a wave) on every level, and sieges on the levels
+  with gates (only the gated roads, no towers, gates that can't break)
+  that must fill the field to its 200-unit cap in at least 30% of games.
+  Random games on the shipped levels never put more than about 56 units
+  on the field (units enter a lane 0.75 m apart, and big armies win in
+  about 1000 ticks), so without the sieges the cap would never be
+  explored. Broken on purpose (the cap raised by 50 when units spawn),
+  the sieges failed on all three gate levels and `AllLevelsFuzzTest` did
+  not. Run locally: 717 tests passed in 12 minutes. `tools/check.sh`
+  checks the module compiles. The invariant
+  rules moved from `AllLevelsFuzzTest` into `tests/Support/Invariants.elm`
+  unchanged, so both use the same ones.
+- **The test loop, measured** (2026-12-12): `npm run check` about 5
+  minutes, of which `tools/check.sh` (almost all the balance report) 195
+  s and elm-test 96 s; of elm-test, the old `GameTest` fuzz groups 85 s,
+  `AllLevelsFuzzTest` 22 s, `ParArmyTest` 11 s, everything else under 3
+  s each. The fuzz groups moved unchanged to `tests/GameFuzzTest.elm`,
+  and `npm run check:quick` (about 5 s) runs everything else plus
+  compile, review and format. The full check is still done.
+- **Playtest log:** `docs/PLAYTESTS.md`, one entry per human playtest.
+
 ## Simulation numbers
 
 - **Seed 2026.** Fixed, so the same play gives the same game. Restart

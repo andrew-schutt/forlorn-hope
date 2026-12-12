@@ -37,6 +37,39 @@ report is a single test that always "fails" with the table as its message.
 The script copies `BalanceReport.elm` into `tests/` for one run and removes it
 afterwards.
 
+## Long fuzz run
+
+```sh
+tools/fuzz/run.sh [runs]
+```
+
+Runs every test with `--fuzz 2000` (or the runs given) instead of the
+default 100, plus the games in `tools/fuzz/LongFuzzTest.elm`: every
+shipped level with a budget for 240 units and 9000 ticks a wave, and a
+siege on each level with gates (no towers, gates that can't break, only
+the gated roads) that fills the field to its 200-unit cap. Both check the
+same invariants as `tests/Game/AllLevelsFuzzTest.elm`
+(`tests/Support/Invariants.elm`). CI runs it weekly
+(`.github/workflows/long-fuzz.yml`, Sundays 04:00 UTC) and by hand from
+the Actions tab. Like the balance report, the script copies its test into
+`tests/` for one run and removes it afterwards; `tools/check.sh` checks
+it still compiles.
+
+Fuzz tests that set their own run count (the ones with distribution
+checks, and LongFuzzTest's) ignore `--fuzz`; elm-test gives them no
+way to scale.
+
+## Continuous integration
+
+`.github/workflows/check.yml` runs on every push and pull request: one
+job runs `npm run check`, the other starts the dev server and plays every
+level with its par army (`levels.mjs --speed 2`) in headless Chrome,
+uploading the results and screenshots. On GitHub's Ubuntu runners Chrome
+needs `--no-sandbox`, so CI sets `CHROME=tools/ci/chrome.sh`. The
+200-unit stress check (`stress.sh`) isn't run in CI: it measures frame
+rate, which CI's software renderer on shared machines can't say
+anything about.
+
 ## Browser scripts
 
 These drive headless Chrome over the DevTools protocol. They need

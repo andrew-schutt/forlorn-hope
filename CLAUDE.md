@@ -112,9 +112,17 @@ what was verified and how.
   stronger, and must not say a test "checks the same thing" unless it
   does. This slipped twice in Phase 3 and the review caught it.
 - Phases start by putting the roadmap's design questions to the owner,
-  and end with the independent review: the seed's prompt verbatim, plus
-  only where to find things (folder, branch, date, step name, the commit
-  the last review ended at).
+  and end with two reviews by fresh sub-agents. The independent review:
+  the seed's prompt verbatim, plus only where to find things (folder,
+  branch, date, step name, the commit the last review ended at). The
+  player review (every phase since Phase 7): the prompt in
+  `docs/DECISIONS.md` ("Phase 7: safety net") verbatim, with the dev
+  server running and the phase name filled in; it must not read source
+  or docs. Address both reviews' findings.
+- `npm run check:quick` (about 5 s) while working; `npm run check` (about
+  5 minutes) is still done. CI runs the full check and every level on
+  each push; a weekly long fuzz run (`tools/fuzz/run.sh`) explores long
+  and crowded games. Human playtests go in `docs/PLAYTESTS.md`.
 - Rastro, the owner's analytics tool, comes later. Don't build it until
   asked. Keep HUD controls as real `<button>`s and `Msg` names
   intent-shaped.

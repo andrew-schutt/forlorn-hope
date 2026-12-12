@@ -772,6 +772,11 @@ Design questions:
 
 ## Things every phase must keep doing
 
+- End with the player review as well as the seed's review (the prompt is
+  in `DECISIONS.md`, Phase 7), and log any human playtest in
+  `PLAYTESTS.md`.
+- Keep CI green; a red run blocks merging to `main`. Check the weekly long
+  fuzz run's result before merging a phase.
 - Re-run `tools/browser/stress.sh` whenever a new mesh or effect type is
   added, and record the result. More tower and unit types mean more draw
   calls; 200 units at 60 fps is still the budget.
