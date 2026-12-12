@@ -753,6 +753,35 @@ input (both marked).
   >
   > Write for the game's designer. Do not change any code.
 
+- **Every shipped level is fuzzed** (`tests/Game/AllLevelsFuzzTest.elm`).
+  For each level in `Level.all`, random games: an army per wave from
+  the level's own units and lanes (from half to a few more than the
+  level's whole budget buys), the wave started and run 3000 ticks, then
+  up to six random actions (which may try units the level doesn't
+  offer). Every state is checked against: budget never negative and no
+  money made; unit, tower, gate and keep HP within their ranges (a gate
+  within the HP its level gave it); only the level's units, on its
+  lanes, within its unit limits, the field cap and what the money
+  buys; bolts within the cap; the wave in range. Every pair of states in
+  a row is checked: progress never goes down, towers never recover,
+  gates never gain HP or stand again, the keep never heals, the wave
+  never goes back, and a finished game never changes at all (stronger
+  than `GameTest`'s "stays over"). When nothing can happen until the
+  player acts, the rest of a long tick runs as one checked jump, which
+  keeps the test affordable.
+
+  A second test per level checks the generator reaches combat, with
+  floors far under the measured rates (in the test's doc comment),
+  because elm-test only accepts a floor once it is all but certain and
+  otherwise plays thousands of games. It has its own run count (50),
+  which elm-test's `--fuzz` doesn't change; the invariant tests use the
+  default (100), so the weekly long run raises theirs.
+
+  Broken on purpose: gates left on the board at 0 HP failed it on the
+  three levels with gates (and `GateTest`); a finished game whose bolts
+  kept ageing failed it on 14 levels, and no other test caught that.
+  It adds about 18 s to elm-test (72 s to 90 s).
+
 ## Simulation numbers
 
 - **Seed 2026.** Fixed, so the same play gives the same game. Restart
