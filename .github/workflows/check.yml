@@ -1,0 +1,70 @@
+# Runs the definition of done (`npm run check`) on every push and pull
+# request, then plays every level in headless Chrome. A red run blocks
+# merges to main through branch protection (owner's decision, Phase 7;
+# see docs/DECISIONS.md).
+name: check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: npm run check
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: ~/.elm
+          key: elm-${{ runner.os }}-${{ hashFiles('elm.json', 'review/elm.json') }}
+      - run: npm ci
+      - run: npm run check
+
+  levels:
+    name: every level won (levels.mjs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: ~/.elm
+          key: elm-${{ runner.os }}-${{ hashFiles('elm.json', 'review/elm.json') }}
+      - run: npm ci
+      - name: Start the dev server
+        run: |
+          npm run dev -- --port 5173 --strictPort > dev-server.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:5173/ > /dev/null && exit 0
+            sleep 2
+          done
+          cat dev-server.log
+          exit 1
+      - name: Play every level with its par army
+        env:
+          CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
+        run: node tools/browser/levels.mjs --speed 2 --jobs 2 --timeout 400 --out levels-results.json --shots level-shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: levels
+          path: |
+            levels-results.json
+            level-shots/
+            dev-server.log
+          if-no-files-found: ignore
