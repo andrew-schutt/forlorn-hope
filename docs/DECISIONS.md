@@ -717,6 +717,42 @@ input (both marked).
   "Gate: broken." hover text had no test at first; since the Phase 6
   review fixes, MainTest breaks a 2 HP gate with a ram and checks it.
 
+## Phase 7: safety net
+
+- **The owner's answers to the Phase 7 design questions (2026-12-12).**
+  A GitHub Actions workflow may be added. It runs `npm run check` on
+  every push and pull request, and a red run blocks merges to `main`
+  through branch protection (which the owner turns on in GitHub's
+  settings). The long fuzz run is weekly, plus a manual trigger. The
+  player review runs at the end of every phase, beside the seed's
+  review, with this prompt, approved word for word:
+
+  > You are playing a browser game you have never seen. You may not read
+  > the source code, the docs, the tests or the git history. You only get
+  > what a player gets: the screen.
+  >
+  > The game is at http://localhost:5173 (the dev server is running).
+  > Drive it with the scripts in tools/browser/ (read only
+  > tools/README.md and those scripts, to learn how to click and take
+  > screenshots).
+  >
+  > Start at the level select screen. Try to beat every level you can
+  > reach, in order, by reading the briefing and the HUD. Retry a level
+  > up to 3 times before moving on.
+  >
+  > Write docs/reviews/<today>-<phase>-player.md:
+  > 1. Per level: won or lost, tries, and what you thought the level
+  >    wanted you to learn.
+  > 2. Confusing: what you couldn't work out from the screen.
+  > 3. Obvious: what you understood right away.
+  > 4. Dull: where nothing interesting happened or the choice didn't
+  >    matter.
+  > 5. Stuck: where you got stuck, and what you tried.
+  > 6. Screenshots of each problem, saved next to the review and linked
+  >    from it.
+  >
+  > Write for the game's designer. Do not change any code.
+
 ## Simulation numbers
 
 - **Seed 2026.** Fixed, so the same play gives the same game. Restart
