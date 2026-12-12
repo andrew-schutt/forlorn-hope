@@ -17,7 +17,10 @@ Gauntlet) and waves (level 15, Reinforcements). The review
 and the level runner. The rest of the Phase 6 menu is still open.
 An audit on 2026-12-12 (`docs/audits/2026-12-12-state-of-the-game.md`)
 led to Phases 7–12 in the roadmap (safety net, see the battle, ship it,
-decisions in the assault, campaign depth, juice); none is started.
+decisions in the assault, campaign depth, juice). Phase 7 (safety net:
+all-levels fuzzing, CI, the weekly long fuzz run, a quick local check,
+the player review and a playtest log) is built on `phase7-safety-net`
+and in review; Phases 8–12 are not started.
 
 ## Read first
 

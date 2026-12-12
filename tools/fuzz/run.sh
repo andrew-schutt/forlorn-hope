@@ -11,6 +11,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 runs="${1:-2000}"
+if ! [[ "$runs" =~ ^[1-9][0-9]*$ ]]; then
+  echo "runs must be a positive whole number, not '$runs'" >&2
+  exit 2
+fi
 
 target=tests/LongFuzzTest.elm
 if [ -e "$target" ]; then

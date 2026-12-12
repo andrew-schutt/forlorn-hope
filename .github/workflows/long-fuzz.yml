@@ -30,4 +30,8 @@ jobs:
           path: ~/.elm
           key: elm-${{ runner.os }}-${{ hashFiles('elm.json', 'review/elm.json') }}
       - run: npm ci
-      - run: tools/fuzz/run.sh "${{ inputs.runs || '2000' }}"
+      # Through an environment variable, not pasted into the script, so
+      # the input can't become shell code; run.sh checks it's a number.
+      - env:
+          RUNS: ${{ inputs.runs || '2000' }}
+        run: tools/fuzz/run.sh "$RUNS"

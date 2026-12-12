@@ -26,6 +26,10 @@ input (both marked).
 | 2026-12-10 | `NoRenderingInGame` also forbids `Game.*` from importing `LevelInPlay` and `FrameReadout` | The rule matched import prefixes only, so a game module could reach rendering through the app's own wiring modules. A tightening, with a new rule test. Phase 2 review | "Tighten the rendering rule; small review fixes" |
 | 2026-12-11 | **Loosens a fuzzer's input:** GameTest's campaign fuzzer ("in games played to the end") plays its level with a budget of 230 instead of 200. Every assertion and all three distribution floors are unchanged | With the war priest among the fuzzed units, random armies won 19% of games, under the 20% victory floor, and the run stalled. At 230 the mix is back to 34% victory, 59% defeat, 64% a tower destroyed. The owner chose this over lowering the floor. The Phase 6 review notes the next weak unit may hit the floor again; weighting the fuzzer's unit mix would avoid that | `7004fc9` |
 | 2026-12-11 | The HUD tests (`MainProgramTest`, and MainTest's rams-only and wave levels) run on Two Roads with its real ram limit again, not a copy with the limit removed (`uncapped`, added in `227fe40` without a recorded approval) | The Phase 6 review flagged the move to `uncapped` as a narrowing. The owner chose to move the tests back rather than approve it. Button labels now read "Ram (cost 30, 4 left)"; the "unaffordable" test uses footmen, because rams hit their limit before the money runs out (with the affordability check removed, it fails) | "Fixes from the Phase 6 review" |
+| 2026-12-12 | **Adds** `tests/Game/AllLevelsFuzzTest.elm`: the game's invariants on every shipped level, and a distribution check that random games reach combat | The audit found the game-wide fuzzers ran on one level only. Owner's Phase 7 plan | `464a9c1` |
+| 2026-12-12 | **Adds** CI (`.github/workflows/check.yml`): `npm run check` and the level runner on every push and pull request. `npm run check` itself is unchanged | Owner's Phase 7 answer. Merges aren't blocked by GitHub yet (branch protection needs GitHub Pro); see OPEN-QUESTIONS | `16d65f2` |
+| 2026-12-12 | GameTest's two fuzz groups **moved unchanged** to `tests/GameFuzzTest.elm`; **adds** `npm run check:quick`, a shortcut that is not the definition of done | So the quick check can leave the slow tests out. The Phase 7 review diffed the move and confirmed nothing changed | `ef06ad7` |
+| 2026-12-12 | `tools/check.sh` **also** format-checks `tools/fuzz` and compiles `tools/fuzz/LongFuzzTest.elm`; **adds** the weekly long fuzz run (`.github/workflows/long-fuzz.yml`) | So the weekly run's tests can't rot between runs. Owner's Phase 7 answer (weekly) | `d085180` |
 
 ## Where the project departs from the seed
 
@@ -819,6 +823,14 @@ input (both marked).
   and `npm run check:quick` (about 5 s) runs everything else plus
   compile, review and format. The full check is still done.
 - **Playtest log:** `docs/PLAYTESTS.md`, one entry per human playtest.
+- **Skipping a wave is allowed** (recorded at the Phase 7 review, which
+  asked for it in writing; the rule dates from Phase 6). A wave ends the
+  tick its field is clear, so starting wave 1 with nothing ordered goes
+  straight to the break and banks wave 2's budget. That is on purpose:
+  holding everything back is a gamble the player may take. `WaveTest`
+  ("the field clearing in wave 1 with money left is a break, not a
+  stall") and `ParArmyTest` ("holding everything back for wave 2 is a
+  gamble") guard it.
 
 ## Simulation numbers
 

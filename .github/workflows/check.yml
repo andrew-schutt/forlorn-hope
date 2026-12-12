@@ -1,7 +1,9 @@
 # Runs the definition of done (`npm run check`) on every push and pull
-# request, then plays every level in headless Chrome. A red run blocks
-# merges to main through branch protection (owner's decision, Phase 7;
-# see docs/DECISIONS.md).
+# request, and plays every level in headless Chrome. The owner chose to
+# have a red run block merges to main, but GitHub refuses branch
+# protection on this private repo without GitHub Pro, so for now it is a
+# working rule: never merge a branch whose last run isn't green (see
+# docs/DECISIONS.md and docs/OPEN-QUESTIONS.md, Phase 7).
 name: check
 
 on:

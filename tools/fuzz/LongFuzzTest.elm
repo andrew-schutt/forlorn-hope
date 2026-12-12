@@ -6,7 +6,10 @@ this file into `tests/` for one run, beside every other test (which that
 run plays with `--fuzz 2000`).
 
 It checks the same invariants as `Game.AllLevelsFuzzTest`
-(`Support.Invariants`), in two kinds of game on every shipped level:
+(`Support.Invariants`): in 300 games on each level with waves
+(Reinforcements, and `GameFuzzTest`'s three-wave level, whose own wave
+tests fix their runs at 30, which `--fuzz` can't raise), and in two kinds
+of game on every shipped level:
 
   - **Rich:** a budget for 240 of the level's cheapest unit, and 9000
     ticks a wave. Random games on the shipped levels never put more than
@@ -28,6 +31,7 @@ predictable.
 import Expect
 import Game
 import Game.Level as Level exposing (Level)
+import Game.Tower as Tower
 import Game.Unit as Unit
 import Random
 import Support.Invariants as Invariants exposing (Campaign)
@@ -38,7 +42,34 @@ import Test.Distribution
 suite : Test
 suite =
     Test.describe "long fuzz run"
-        [ Test.describe "rich games: invariants hold in every state"
+        [ Test.test "the sieges are built as meant: no towers, unbreakable gates on every road (the fallback isn't used)" <|
+            \_ ->
+                gateLevels
+                    |> List.map siege
+                    |> List.filter
+                        (\level ->
+                            not (List.isEmpty (Level.towers level))
+                                || List.any (\gate -> gate.hp /= 100000) (Level.gates level)
+                                || List.length (Level.lanes level)
+                                /= List.length (Level.gates level)
+                        )
+                    |> List.map Level.name
+                    |> Expect.equal []
+        , Test.test "the wave level is built as meant (the fallback isn't used)" <|
+            \_ ->
+                ( List.length (Level.waves waveLevel), Level.units waveLevel )
+                    |> Expect.equal ( 2, Unit.all )
+        , Test.describe "waves: invariants hold in every state, across the breaks, in many games"
+            (List.map
+                (\level ->
+                    Test.fuzzWith { runs = 300, distribution = Test.noDistribution } (Invariants.campaignFuzzer 3000 level) (Level.name level) <|
+                        \campaign ->
+                            Invariants.firstProblem level campaign
+                                |> Expect.equal Nothing
+                )
+                (waveLevel :: List.filter (\level -> not (List.isEmpty (Level.waves level))) Level.all)
+            )
+        , Test.describe "rich games: invariants hold in every state"
             (List.map
                 (\level ->
                     Test.fuzzWith { runs = 10, distribution = Test.noDistribution } (Invariants.campaignFuzzer 9000 (rich level)) (Level.name level) <|
@@ -56,9 +87,36 @@ suite =
                             Invariants.firstProblem (siege level) campaign
                                 |> Expect.equal Nothing
                 )
-                (List.filter (\level -> not (List.isEmpty (Level.gates level))) Level.all)
+                gateLevels
             )
         ]
+
+
+gateLevels : List Level
+gateLevels =
+    List.filter (\level -> not (List.isEmpty (Level.gates level))) Level.all
+
+
+{-| `GameFuzzTest`'s three-wave level (Two Roads with every unit, two tar
+pits, and two more waves of towers), here with many more games: its own
+wave tests set their runs (30), so `--fuzz` can't raise them.
+-}
+waveLevel : Level
+waveLevel =
+    Level.definition Level.level
+        |> (\definition ->
+                Level.fromDefinition
+                    { definition
+                        | name = "Two Roads, three waves"
+                        , units = Unit.all
+                        , tarPits = [ ( 4, 7 ), ( 5, 2 ) ]
+                        , waves =
+                            [ { budget = 80, towers = [ { tile = ( 1, 4 ), kind = Tower.Ballista }, { tile = ( 12, 4 ), kind = Tower.Archer } ] }
+                            , { budget = 40, towers = [ { tile = ( 13, 7 ), kind = Tower.Archer } ] }
+                            ]
+                    }
+           )
+        |> Result.withDefault Level.level
 
 
 rich : Level -> Level

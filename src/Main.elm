@@ -247,8 +247,8 @@ updateSession msg session =
                     { session | clock = Clock.pause Clock.TabHidden session.clock }
 
                 _ ->
-                    -- Nothing is moving while planning or after the end, so
-                    -- there is nothing to protect by pausing.
+                    -- Nothing is moving while planning, between waves or
+                    -- after the end, so there is nothing to protect by pausing.
                     session
 
         TabVisibilityChanged Visible ->

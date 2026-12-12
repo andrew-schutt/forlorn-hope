@@ -172,7 +172,7 @@ lanes, units and keep HP from there, and the renderer draws it:
 | --- | --- | --- |
 | `ChooseLevel level` | a level's button on the list is clicked (locked levels' buttons are disabled), or "Next level: …" is clicked after a victory | If `Campaign.canPlay level`: a new `Session` on it (`Playing`), from the current random state (see above). A locked level, or one not in the campaign, does nothing |
 | `ReturnToLevelSelect` | "Back to levels" is clicked (always shown while playing) | Leaves the level, even mid-assault, with no confirmation, like Restart: `ChoosingLevel` with the game's random state. The session (clock, pause, hover, selection) is dropped with it |
-| `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)", or "Ram (cost 30, 2 left)" on a level that limits rams) is clicked. Only the units the level offers get a button | sets the session's `selectedUnit`; the HUD shows that unit's description |
+| `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)", or "Ram (cost 30, 2 left)" on a level that limits rams) is clicked. Only the units the level offers get a button | sets the session's `selectedUnit`; the HUD shows that unit's description. `update` doesn't check the kind against the level (only buttons send it); `Game.deploy` refuses a kind the level doesn't offer |
 | `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane`. It pays and orders the unit if the level offers it, it's affordable, it's under the level's limit, the lane is one of the level's, and the game isn't over. The buttons are disabled when `Game.canDeploy` is false |
 | `StartAssault` | "Start assault" is clicked (shown while planning), or "Start wave N" (shown between waves) | `Game.startAssault` |
 | `PauseGame` | "Pause" is clicked (shown during the assault when not paused) | `Clock.pause PlayerPaused`, **only during the assault**; otherwise nothing. The status line reads "Paused." |
@@ -310,10 +310,14 @@ type alias Defences =          -- what carries over between waves
     tick, and the queue keeps its order. The cap is the number the
     performance check measured; a level's budget may buy more, and the rest
     wait.
-  - `nextUnitId` numbers units so tests can follow one unit over time.
+  - `nextUnitId` numbers units so tests can follow one unit over time. In a
+    real game the first unit is 0 (`startAssault` starts the count at 0);
+    the test fixture below numbers from 1. Ids only break ties (lowest
+    wins), so nothing depends on where they start.
   - `towers : List Tower`: `Tower` is `{ tile, kind : TowerKind, condition : TowerCondition }`.
-    They are created from the level's towers when the assault starts, all
-    standing at full HP and ready.
+    In wave 1 they are created from the level's towers when the assault
+    starts, all standing at full HP and ready; from wave 2 they come from
+    the break's `Defences`.
 
     ```elm
     type TowerCondition

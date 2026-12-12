@@ -298,12 +298,13 @@ entry says what was chosen for now and why.
   huge budget and tight spawn spacing put 200 units on the field. Headless
   Chrome on an Apple M4 GPU (Metal) held 60 fps (16.7 ms average, 18 ms
   worst). Software rendering (SwiftShader) managed 47 fps. Normal play can't
-  reach 200 units (the budget buys at most 20). Since Phase 1 each level
+  reach 200 units (the shipped budgets buy at most 30, on Drawing Fire). Since Phase 1 each level
   sets its own budget, so the game caps the field at 200 units
   (`Game.maxUnitsOnField`); further orders wait. `tools/browser/stress.sh`
   applies the stress settings temporarily and restores `src/` afterwards.
   A built-in dev-only mode is open.
-- **No manual pause button**, no menus, no settings, no sound.
+- **No menus, no settings, no sound.** (Pause and 2x speed arrived in
+  Phase 6.)
 
 ## Engineering items deferred from the final review
 
@@ -367,3 +368,26 @@ entry says what was chosen for now and why.
   195 s) only to prove it still compiles and produces a table. Running
   it with one seed would prove the same in seconds, but it changes a
   check command, so it needs the owner's approval.
+- **Deferred from the Phase 7 review** (it changed no game code, so these
+  wait for a phase that touches the game; none is a bug today):
+  - `Main.runningStatusText` and `Main.viewDefenders` work out wave facts
+    from `Level.waves` themselves, with a different indexing from
+    `Game.step` (review 4.3). A `Game.comingWave` and a `Game.Level`
+    function for "first wave each tower kind appears in" would give one
+    source. Natural to do in Phase 8, which reworks the HUD.
+  - "Stalled" is a `Bool` beside `Status`; `Main` combines them by hand
+    in two places (2.2). An `Assault Running | Assault Stalled` status
+    would remove that.
+  - `Session.selectedUnit` can name a unit the level doesn't offer, and
+    `SelectUnitType` isn't checked against the level (1.2, 2.3);
+    `Game.deploy` refuses such a kind, so no rule breaks.
+  - The wave number is a plain `Int` inside `Game` (2.1), guarded by the
+    all-levels fuzz test's "the wave left 1 to the level's count" rather
+    than by a type; `abilityCooldown` and a lookout's cooldown exist for
+    kinds that never use them (2.4).
+  - Real games number units from 0, the test fixture from 1 (1.1); STATE
+    now says so. Nothing depends on it.
+  - The weekly sieges (200 units at a gate, hundreds waiting) are the
+    heaviest load the simulation has seen; `spawnWaiting` rescans the
+    field per waiting order each tick (7.7). Time a siege game when the
+    tick's list-building is next touched.
