@@ -391,3 +391,42 @@ entry says what was chosen for now and why.
     heaviest load the simulation has seen; `spawnWaiting` rescans the
     field per waiting order each tick (7.7). Time a siege game when the
     tick's list-building is next touched.
+
+## From the first player review (Phase 7)
+
+`docs/reviews/2026-12-12-phase7-safety-net-player.md`: an agent played
+from the screen only, won 13 of 15 levels. None of this was changed in
+Phase 7 (no game code); each item names the phase meant to take it.
+
+- **Kill Zone (level 4) stopped the player: lost 4 of 4** (best: keep at
+  30/120). Footmen outran the rams, and with no health shown it couldn't
+  tell why. Level 5 stays locked until Kill Zone is won, so a real player
+  would be stuck at level 4. **Needs the owner's call before Phase 8:**
+  retune Kill Zone, say more in its briefing, or wait for Phase 8's
+  health bars and ranges.
+- **Reinforcements lost 4 of 4** (best: keep at 35). The briefing doesn't
+  say wave 2 adds 120 budget; footmen outran the catapults; two new
+  towers near the keep survived. Phase 10 (briefings), Phase 11.
+- **Lessons that didn't land:** Two Roads (the same army wins on either
+  lane), Shield Wall (rams and footmen won without shieldbearers), Tar
+  Road and The Lookout (both played like Sappers' Road again). Phase 11
+  (campaign depth); par-army tests only show the lesson's army wins, so
+  add "the army without the idea loses" tests where a level exists to
+  teach one (as CLAUDE.md already asks).
+- **Readability:** at 1000×800 the board and the buttons don't fit
+  together (the lower lane is off-screen); units show no health; unit
+  speeds aren't stated; the gate looks like a ram; healing has no visible
+  effect; the lookout's speed-up can't be seen, and nothing says you can
+  hover. Phase 8 (fit the board, ranges, health bars), Phase 12
+  (effects).
+- **HUD:** "N ordered" doesn't show the queue's order and Restart is the
+  only undo; The Gatehouse's briefing says "the south road" but the
+  buttons say "Open" and "Gated". Phase 10 (briefings), Phase 8 (HUD).
+- **The blue badge in every dev-server screenshot is Elm's debugger**,
+  which `vite-plugin-elm` turns on in development. Production builds
+  don't have it. Player reviews could turn it off for clearer
+  screenshots, but that changes `vite.config.mjs`.
+- **Method notes for the next player review:** a fresh browser each run
+  loses progress, so the agent opened later levels with the dev-only
+  `?level=` link; it also played "control" armies to test each lesson,
+  which proved the most useful part.
