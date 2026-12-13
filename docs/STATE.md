@@ -24,7 +24,7 @@ type Screen
 type alias Session =
     { play : LevelInPlay           -- the game, and the board meshes built for its level
     , clock : Clock                -- turns frame times into simulation ticks
-    , selectedUnit : UnitKind      -- which unit the deploy buttons/clicks send
+    , unitChoice : UnitChoice      -- which of the level's units the deploy buttons/clicks send
     , hoveredTile : Maybe Tile     -- tile under the mouse, if any
     }
 ```
@@ -76,6 +76,13 @@ and a 1280 × 720 window at 1× until `init` puts in the real one.
 A new `Session` (`Main.startSession level seed`) is a new game on the level
 from that seed, a running clock, nothing hovered, and the level's first
 unit selected.
+
+`UnitChoice` (in `src/UnitChoice.elm`, Phase 9) is opaque: the level's
+units split around the selected one (those before it, it, those after
+it). It is made only from a level (`UnitChoice.forLevel`, the first unit
+selected), and `select` moves the selection only to a unit in it, so the
+selected unit is always one the level offers. `UnitChoice.selected` reads
+it.
 
 - `Campaign` (in `Game.Campaign`) is opaque. Inside, it is the levels in
   order and **how many have been won**. Levels must be beaten in order, so
@@ -195,7 +202,7 @@ lanes, units and keep HP from there, and the renderer draws it:
 | --- | --- | --- |
 | `ChooseLevel level` | a level's button on the list is clicked (locked levels' buttons are disabled), or "Next level: …" is clicked after a victory | If `Campaign.canPlay level`: a new `Session` on it (`Playing`), from the current random state (see above). A locked level, or one not in the campaign, does nothing |
 | `ReturnToLevelSelect` | "Back to levels" is clicked (always shown while playing) | Leaves the level, even mid-assault, with no confirmation, like Restart: `ChoosingLevel` with the game's random state. The session (clock, pause, hover, selection) is dropped with it |
-| `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)", or "Ram (cost 30, 2 left)" on a level that limits rams) is clicked. Only the units the level offers get a button | sets the session's `selectedUnit`; the HUD shows that unit's description. `update` doesn't check the kind against the level (only buttons send it); `Game.deploy` refuses a kind the level doesn't offer |
+| `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)", or "Ram (cost 30, 2 left)" on a level that limits rams) is clicked. Only the units the level offers get a button | `UnitChoice.select kind`: selects it if the level offers it, and otherwise keeps the selection (Phase 9; only offered units have buttons). The HUD shows the selected unit's description |
 | `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane`. It pays and orders the unit if the level offers it, it's affordable, it's under the level's limit, the lane is one of the level's, and the game isn't over. The buttons are disabled when `Game.canDeploy` is false |
 | `StartAssault` | "Start assault" is clicked (shown while planning), or "Start wave N" (shown between waves) | `Game.startAssault` |
 | `PauseGame` | "Pause" is clicked (shown during the assault when not paused) | `Clock.pause PlayerPaused`, **only during the assault**; otherwise nothing. The status line reads "Paused." |

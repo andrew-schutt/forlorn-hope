@@ -34,6 +34,7 @@ import Render.Structures
 import Render.Units
 import Scene3d
 import Scene3d.Light as Light
+import UnitChoice exposing (UnitChoice)
 
 
 
@@ -73,7 +74,7 @@ the unit the deploy buttons send, and the tile under the mouse.
 type alias Session =
     { play : LevelInPlay
     , clock : Clock
-    , selectedUnit : UnitKind
+    , unitChoice : UnitChoice
     , hoveredTile : Maybe Tile
     }
 
@@ -192,7 +193,7 @@ startSession : Level -> Random.Seed -> Session
 startSession level seed =
     { play = LevelInPlay.start level seed
     , clock = Clock.start
-    , selectedUnit = Level.firstUnit level
+    , unitChoice = UnitChoice.forLevel level
     , hoveredTile = Nothing
     }
 
@@ -335,10 +336,10 @@ updatePlaying msg session model =
             { model | frameReadout = FrameReadout.toggle model.frameReadout }
 
         SelectUnitType kind ->
-            withSession { session | selectedUnit = kind }
+            withSession { session | unitChoice = UnitChoice.select kind session.unitChoice }
 
         DeployToLane lane ->
-            withSession (changeGame (Game.deploy session.selectedUnit lane) session)
+            withSession (changeGame (Game.deploy (UnitChoice.selected session.unitChoice) lane) session)
 
         StartAssault ->
             withSession (changeGame Game.startAssault session)
@@ -372,7 +373,7 @@ updatePlaying msg session model =
                 (changeGame Game.restart
                     { session
                         | clock = Clock.restart session.clock
-                        , selectedUnit = Level.firstUnit (gameOf session |> Game.level)
+                        , unitChoice = UnitChoice.forLevel (Game.level (gameOf session))
                     }
                 )
 
@@ -602,11 +603,11 @@ viewHud model session =
             ]
         , Html.div [ Html.Attributes.class "row" ]
             [ Html.div [ Html.Attributes.class "group" ]
-                (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton game session.selectedUnit) (Level.units (Game.level game)))
+                (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton game (UnitChoice.selected session.unitChoice)) (Level.units (Game.level game)))
             , Html.div [ Html.Attributes.class "group" ]
-                (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton session.selectedUnit game) (Level.lanes (Game.level game)))
+                (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton (UnitChoice.selected session.unitChoice) game) (Level.lanes (Game.level game)))
             ]
-        , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (Unit.stats session.selectedUnit).description ]
+        , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (Unit.stats (UnitChoice.selected session.unitChoice)).description ]
         , viewDefenders (Game.level game)
         , Html.div [ Html.Attributes.class "row" ]
             [ case Game.status game of

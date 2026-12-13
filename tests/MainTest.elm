@@ -21,6 +21,7 @@ import Support.Levels exposing (first, second, threeLevels)
 import Test exposing (Test)
 import Test.Html.Query as Query
 import Test.Html.Selector as Selector
+import UnitChoice
 
 
 suite : Test
@@ -38,7 +39,7 @@ suite =
                         playing ramsOnly
                 in
                 Expect.all
-                    [ \_ -> sessionOf model |> Maybe.map .selectedUnit |> Expect.equal (Just Ram)
+                    [ \_ -> sessionOf model |> Maybe.map (.unitChoice >> UnitChoice.selected) |> Expect.equal (Just Ram)
                     , \_ -> Main.view model |> Query.fromHtml |> Query.has [ Selector.text "Ram (cost 30, 4 left)" ]
                     , \_ -> Main.view model |> Query.fromHtml |> Query.hasNot [ Selector.text "Footman (cost 10)" ]
                     ]
@@ -245,12 +246,19 @@ pauseAndSpeed =
             \_ ->
                 updates [ ChangeSpeed Clock.Double ] initial
                     |> Expect.equal initial
+        , Test.test "selecting a unit the level doesn't offer keeps the selection (only offered units have buttons)" <|
+            \_ ->
+                initial
+                    |> updates [ SelectUnitType Ram, SelectUnitType Scout ]
+                    |> sessionOf
+                    |> Maybe.map (.unitChoice >> UnitChoice.selected)
+                    |> Expect.equal (Just Ram)
         , Test.test "Restart selects the level's first unit again, as a fresh level does (the owner's choice after the Phase 8 player review)" <|
             \_ ->
                 initial
                     |> updates [ SelectUnitType Ram, RestartGame ]
                     |> sessionOf
-                    |> Maybe.map .selectedUnit
+                    |> Maybe.map (.unitChoice >> UnitChoice.selected)
                     |> Expect.equal (Just Footman)
         , Test.test "Restart keeps the chosen speed for the next assault" <|
             \_ ->
