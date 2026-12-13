@@ -887,6 +887,12 @@ input (both marked).
   2: a 3× screen would draw nine times the pixels for little gain. At 1×
   the scene still multisamples, as `Scene3d.sunny` did. The ratio is read
   once at the start (no port); see OPEN-QUESTIONS.
+- **Range rings: "planning" includes the break between waves**, since
+  the player orders the next wave then. After the end it is the
+  battle's rule (hover only). A ring is one shared flat mesh scaled to
+  the range, so a longer range has a slightly wider line (4% of the
+  radius); a ring may run past the board's edge, which is where the
+  tower's reach really ends.
 - **The layout check reads pixels.** `tools/browser/layout.mjs` decodes
   a screenshot of the canvas in the page and measures the box around
   everything that isn't the background, so it checks the board as drawn,

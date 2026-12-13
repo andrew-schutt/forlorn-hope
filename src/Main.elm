@@ -1,4 +1,4 @@
-module Main exposing (Flags, Model, Msg(..), Screen(..), Session, init, keyDecoder, main, startCampaign, update, view, wantsAnimationFrames)
+module Main exposing (Flags, Model, Msg(..), Ring, Screen(..), Session, init, keyDecoder, main, rangeRings, startCampaign, update, view, wantsAnimationFrames)
 
 import Angle
 import Browser
@@ -27,6 +27,7 @@ import Render.Board
 import Render.Camera
 import Render.Layout as Layout exposing (Window)
 import Render.Picking as Picking
+import Render.Rings
 import Render.Shots
 import Render.Structures
 import Render.Units
@@ -932,6 +933,7 @@ scene model session =
             Render.Board.entity (LevelInPlay.board session.play)
                 :: Render.Structures.entity (Game.level game) (Game.towers game) (Game.gates game)
                 :: Render.Board.hoverHighlight session.hoveredTile
+                :: Scene3d.group (Render.Rings.entities (rangeRings game session.hoveredTile))
                 :: Render.Board.outlines
                     (case session.hoveredTile of
                         Just tile ->
@@ -942,6 +944,44 @@ scene model session =
                     )
                 :: battleEntities game
         }
+
+
+{-| A tower's range ring: centred on its tile, as wide as its kind's
+range (how far it shoots, or for a lookout how far its speed-up reaches).
+-}
+type alias Ring =
+    { tile : Tile
+    , kind : Tower.TowerKind
+    , radius : Length.Length
+    }
+
+
+{-| Which towers' range rings to draw (the owner's choice in Phase 8):
+every standing tower's while the player plans, before the assault and
+between waves; during the battle and after the end, only the hovered
+tower's. Rubble has none.
+-}
+rangeRings : Game -> Maybe Tile -> List Ring
+rangeRings game hovered =
+    let
+        planning : Bool
+        planning =
+            case Game.status game of
+                Planning ->
+                    True
+
+                BetweenWaves ->
+                    True
+
+                Assault ->
+                    False
+
+                Over _ ->
+                    False
+    in
+    Game.towers game
+        |> List.filter (\tower -> tower.condition /= Game.Destroyed && (planning || Just tower.tile == hovered))
+        |> List.map (\tower -> { tile = tower.tile, kind = tower.kind, radius = (Tower.stats tower.kind).range })
 
 
 {-| Units are drawn during the assault and frozen after the end; bolts only

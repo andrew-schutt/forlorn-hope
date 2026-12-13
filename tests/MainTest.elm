@@ -4,6 +4,7 @@ import Browser.Events exposing (Visibility(..))
 import Expect
 import FrameReadout
 import Game exposing (Game)
+import Game.Board exposing (Tile)
 import Game.Campaign as Campaign exposing (Standing(..))
 import Game.Clock as Clock
 import Game.Level as Level
@@ -26,6 +27,7 @@ suite =
     Test.describe "Main.update wiring of the game loop"
         [ choosingLevels
         , theWindow
+        , rangeRings
         , Test.test "on a level that offers only rams, the ram starts selected and is the only unit button" <|
             \_ ->
                 let
@@ -596,6 +598,81 @@ nearlyWon level game =
         , waiting = []
         , shots = []
         }
+
+
+rangeRings : Test
+rangeRings =
+    let
+        ringed : Maybe Tile -> Main.Model -> Maybe (List ( Int, Int ))
+        ringed hovered model =
+            gameOf model |> Maybe.map (\game -> Main.rangeRings game hovered |> List.map .tile)
+
+        allSix : List ( Int, Int )
+        allSix =
+            [ ( 3, 6 ), ( 3, 2 ), ( 7, 4 ), ( 10, 4 ), ( 11, 6 ), ( 11, 2 ) ]
+    in
+    Test.describe "range rings (the owner's choice: every tower's while planning, the hovered tower's in battle)"
+        [ Test.test "while planning, every tower has its ring, hovered or not" <|
+            \_ ->
+                ( ringed Nothing initial, ringed (Just ( 0, 0 )) initial )
+                    |> Expect.equal ( Just allSix, Just allSix )
+        , Test.test "during the assault, nothing hovered: no rings" <|
+            \_ ->
+                ringed Nothing assaultUnderWay
+                    |> Expect.equal (Just [])
+        , Test.test "during the assault, only the hovered tower has its ring" <|
+            \_ ->
+                ringed (Just ( 7, 4 )) assaultUnderWay
+                    |> Expect.equal (Just [ ( 7, 4 ) ])
+        , Test.test "during the assault, hovering a tile with no tower shows no ring" <|
+            \_ ->
+                ringed (Just ( 7, 5 )) assaultUnderWay
+                    |> Expect.equal (Just [])
+        , Test.test "a destroyed tower has no ring, even hovered" <|
+            \_ ->
+                assaultUnderWay
+                    |> withGame (Game.setTowerHp ( 7, 4 ) 0)
+                    |> ringed (Just ( 7, 4 ))
+                    |> Expect.equal (Just [])
+        , Test.test "between waves the player plans again: every standing tower has its ring, the new wave's included" <|
+            \_ ->
+                playing waveLevel
+                    |> updates [ StartAssault, FrameElapsed 50 ]
+                    |> ringed Nothing
+                    |> Maybe.map (List.member ( 1, 4 ))
+                    |> Expect.equal (Just True)
+        , Test.test "after the end, only the hovered tower has its ring" <|
+            \_ ->
+                let
+                    won : Main.Model
+                    won =
+                        initial |> withGame (nearlyWon Level.level) |> updates [ FrameElapsed 50 ]
+                in
+                ( won |> gameOf |> Maybe.map Game.status, ringed Nothing won, ringed (Just ( 3, 6 )) won )
+                    |> Expect.equal ( Just (Game.Over Game.Victory), Just [], Just [ ( 3, 6 ) ] )
+        , Test.test "each ring's radius is its tower kind's range" <|
+            \_ ->
+                Main.rangeRings (Game.init lookoutLevel (Random.initialSeed 1)) Nothing
+                    |> List.map (\ring -> ( ring.kind, Length.inMeters ring.radius ))
+                    |> Expect.equal [ ( Archer, 2.5 ), ( Lookout, 2 ), ( Ballista, 3.5 ), ( Cauldron, 1.5 ) ]
+        ]
+
+
+{-| Two Roads with a lookout, a ballista and a cauldron added, after its
+six archers.
+-}
+lookoutLevel : Level.Level
+lookoutLevel =
+    Level.definition Level.level
+        |> (\definition ->
+                Level.fromDefinition
+                    { definition
+                        | towers =
+                            List.take 1 definition.towers
+                                ++ [ { tile = ( 6, 6 ), kind = Lookout }, { tile = ( 8, 2 ), kind = Ballista }, { tile = ( 1, 4 ), kind = Cauldron } ]
+                    }
+           )
+        |> Result.withDefault Level.level
 
 
 theWindow : Test

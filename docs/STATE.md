@@ -230,6 +230,13 @@ ground behind the camera. The listeners sit on the wrapper `div.board`. The
 canvas fills it exactly, and `offsetX`/`offsetY` are measured from the
 canvas (the event target).
 
+**Range rings** (Phase 8). `Main.rangeRings game hoveredTile` decides
+which towers get a ring on the ground as wide as their range (how far
+they shoot, or how far a lookout's speed-up reaches): every standing
+tower while planning and between waves, and during the battle and after
+the end only the hovered tower. Rubble has none. `Render.Rings` draws
+them (cream for shooters, yellow for lookouts).
+
 **Keys.** `Main.keyDecoder` turns only a plain F (either case) into a
 message. F with Ctrl, Cmd or Alt (for example the browser's Find), and
 auto-repeat from a held key, produce nothing.
