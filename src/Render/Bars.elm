@@ -41,9 +41,10 @@ type alias Bar =
 
 
 {-| The bars to draw: hurt units first, then damaged standing towers,
-then damaged standing gates. Units' bars float 0.25 m over their heads,
-towers' and gates' 0.3 m over their full height, so a bar doesn't move
-as a tower shrinks with damage.
+then damaged standing gates. Units' bars float 0.12 m over their heads,
+towers' and gates' 0.15 m over their full height, so a bar doesn't move
+as a tower shrinks with damage. (At first 0.25 and 0.3 m: the Phase 8
+player review saw tower bars float a tile above their towers.)
 -}
 bars : Game -> List Bar
 bars game =
@@ -68,7 +69,7 @@ bars game =
                     Point2d.toMeters (Game.unitPosition unit)
             in
             if unit.hp < maxHp then
-                Just { center = Point3d.meters at.x at.y (Render.Units.height unit.kind + 0.25), width = 0.5, fraction = share unit.hp maxHp }
+                Just { center = Point3d.meters at.x at.y (Render.Units.height unit.kind + 0.12), width = 0.5, fraction = share unit.hp maxHp }
 
             else
                 Nothing
@@ -87,7 +88,7 @@ bars game =
                             over tower.tile
                     in
                     if hp < maxHp then
-                        Just { center = Point3d.meters at.x at.y (Render.Structures.fullHeight tower.kind + 0.3), width = 0.8, fraction = share hp maxHp }
+                        Just { center = Point3d.meters at.x at.y (Render.Structures.fullHeight tower.kind + 0.15), width = 0.8, fraction = share hp maxHp }
 
                     else
                         Nothing
@@ -103,7 +104,7 @@ bars game =
                     over gate.tile
             in
             if gate.hp < gate.maxHp then
-                Just { center = Point3d.meters at.x at.y (Render.Structures.gatePostHeight + 0.3), width = 0.8, fraction = share gate.hp gate.maxHp }
+                Just { center = Point3d.meters at.x at.y (Render.Structures.gatePostHeight + 0.15), width = 0.8, fraction = share gate.hp gate.maxHp }
 
             else
                 Nothing

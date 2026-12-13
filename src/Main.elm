@@ -521,16 +521,6 @@ viewHud model session =
             ]
         , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (Unit.stats session.selectedUnit).description ]
         , viewDefenders (Game.level game)
-        , -- The line is always there, empty when nothing is hovered, so the
-          -- board below doesn't jump when the mouse moves onto a tower.
-          Html.p [ Html.Attributes.class "hover-line" ]
-            [ case session.hoveredTile |> Maybe.andThen (hoverText game) of
-                Just text ->
-                    Html.span [ Html.Attributes.class "hover-info" ] [ Html.text text ]
-
-                Nothing ->
-                    Html.text ""
-            ]
         , Html.div [ Html.Attributes.class "row" ]
             [ case Game.status game of
                 Planning ->
@@ -586,6 +576,17 @@ viewHud model session =
             , case FrameReadout.summary model.frameReadout of
                 Just text ->
                     Html.p [ Html.Attributes.class "readout" ] [ Html.text text ]
+
+                Nothing ->
+                    Html.text ""
+            ]
+        , -- Last in the panel, so when it grows (a long tower description
+          -- wraps to two or three lines) it pushes nothing down: the Phase 8
+          -- player review saw it push Pause and Restart down mid-battle.
+          Html.p [ Html.Attributes.class "hover-line" ]
+            [ case session.hoveredTile |> Maybe.andThen (hoverText game) of
+                Just text ->
+                    Html.span [ Html.Attributes.class "hover-info" ] [ Html.text text ]
 
                 Nothing ->
                     Html.text ""

@@ -406,6 +406,42 @@ entry says what was chosen for now and why.
     field per waiting order each tick (7.7). Time a siege game when the
     tick's list-building is next touched.
 
+## From the Phase 8 player review
+
+`docs/reviews/2026-12-13-phase8-see-the-battle-player.md`: an agent played
+from the screen only, at 1280×713, and won all 15 levels (14 first try,
+Reinforcements on the second). Range rings, hover-in-battle, unit shapes
+and health bars were all called out as working. Fixed in Phase 8: health
+bars floated a tile above towers (now 0.15 m over the top, 0.12 m over a
+unit), and the hover line pushed Pause and Restart down mid-battle (it is
+now last in the panel). Open, each with the phase meant to take it:
+
+- **Nothing says units can be sent during the assault**, and Boiling Oil
+  and Reinforcements were only won by doing it (holding footmen back
+  until the rams or catapults were spent). The planning line reads as
+  if ordering ends at "Start assault". A question for the owner: say so
+  in the status line now, or in Phase 10's briefings?
+- **Restart keeps the selected unit**, by design (STATE); the player
+  expected the first unit back and sent 15 scouts by mistake. A
+  question for the owner.
+- **The queue's order is invisible** ("N ordered") though Kill Zone,
+  Drawing Fire, Shield Wall and The Gauntlet depend on it, and Restart is
+  the only undo. Phase 10 (decisions in the assault) or a HUD round.
+- **Lessons not enforced:** Shield Wall won with 4 rams and 12 footmen,
+  no shieldbearers; Two Roads' lane choice doesn't matter (the same army
+  wins either lane). Phase 11.
+- **No visible oil pour**, and the gate and cauldrons hide units behind
+  them. Phase 12.
+- **No campaign ending** after the last level. Phase 9 (the level select
+  rework).
+- **Text:** unit stats (HP, speed, damage) aren't shown; "within 2 m"
+  means little without the ring; The Gatehouse's lanes are "Open" and
+  "Gated" while its briefing says "the south road". Phase 10.
+- **Range rings spill past the board's edge** on some levels. Kept on
+  purpose (DECISIONS): that is where the reach ends.
+- **The blue counter badge** is the dev server's Elm debugger (see the
+  Phase 7 note below).
+
 ## From the first player review (Phase 7)
 
 `docs/reviews/2026-12-12-phase7-safety-net-player.md`: an agent played
