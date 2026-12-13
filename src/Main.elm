@@ -156,9 +156,17 @@ startSession : Level -> Random.Seed -> Session
 startSession level seed =
     { play = LevelInPlay.start level seed
     , clock = Clock.start
-    , selectedUnit = Level.units level |> List.head |> Maybe.withDefault Footman
+    , selectedUnit = firstUnit level
     , hoveredTile = Nothing
     }
+
+
+{-| The unit selected when a level starts or restarts: the level's first
+(a level always offers at least one, so the fallback is never used).
+-}
+firstUnit : Level -> UnitKind
+firstUnit level =
+    Level.units level |> List.head |> Maybe.withDefault Footman
 
 
 
@@ -274,8 +282,15 @@ updateSession msg session =
 
         RestartGame ->
             -- A pause belongs to the assault it interrupted, not to the new
-            -- game; the chosen speed is the player's, so it stays.
-            changeGame Game.restart { session | clock = Clock.restart session.clock }
+            -- game; the chosen speed is the player's, so it stays. The
+            -- selected unit goes back to the level's first, as on a fresh
+            -- level (the owner's choice: a player once restarted and sent
+            -- 15 scouts thinking footmen were selected).
+            changeGame Game.restart
+                { session
+                    | clock = Clock.restart session.clock
+                    , selectedUnit = firstUnit (gameOf session |> Game.level)
+                }
 
         PointAtTile tile ->
             { session | hoveredTile = tile }

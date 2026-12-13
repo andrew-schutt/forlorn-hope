@@ -244,6 +244,13 @@ pauseAndSpeed =
             \_ ->
                 updates [ ChangeSpeed Clock.Double ] initial
                     |> Expect.equal initial
+        , Test.test "Restart selects the level's first unit again, as a fresh level does (the owner's choice after the Phase 8 player review)" <|
+            \_ ->
+                initial
+                    |> updates [ SelectUnitType Ram, RestartGame ]
+                    |> sessionOf
+                    |> Maybe.map .selectedUnit
+                    |> Expect.equal (Just Footman)
         , Test.test "Restart keeps the chosen speed for the next assault" <|
             \_ ->
                 assaultUnderWay

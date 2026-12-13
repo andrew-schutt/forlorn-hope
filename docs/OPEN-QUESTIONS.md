@@ -421,9 +421,9 @@ now last in the panel). Open, each with the phase meant to take it:
   until the rams or catapults were spent). The planning line reads as
   if ordering ends at "Start assault". A question for the owner: say so
   in the status line now, or in Phase 10's briefings?
-- **Restart keeps the selected unit**, by design (STATE); the player
-  expected the first unit back and sent 15 scouts by mistake. A
-  question for the owner.
+- **Restart kept the selected unit**; the player expected the first unit
+  back and sent 15 scouts by mistake. **Done:** the owner chose to have
+  Restart select the level's first unit again.
 - **The queue's order is invisible** ("N ordered") though Kill Zone,
   Drawing Fire, Shield Wall and The Gauntlet depend on it, and Restart is
   the only undo. Phase 10 (decisions in the assault) or a HUD round.

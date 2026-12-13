@@ -31,7 +31,7 @@ input (both marked).
 | 2026-12-12 | GameTest's two fuzz groups **moved unchanged** to `tests/GameFuzzTest.elm`; **adds** `npm run check:quick`, a shortcut that is not the definition of done | So the quick check can leave the slow tests out. The Phase 7 review diffed the move and confirmed nothing changed | `ef06ad7` |
 | 2026-12-12 | `tools/check.sh` **also** format-checks `tools/fuzz` and compiles `tools/fuzz/LongFuzzTest.elm`; **adds** the weekly long fuzz run (`.github/workflows/long-fuzz.yml`) | So the weekly run's tests can't rot between runs. Owner's Phase 7 answer (weekly) | `d085180` |
 | 2026-12-13 | **Narrows** CI: the level runner job runs only for pull requests into `main`, pushes to `main` and manual runs, not on every push. `npm run check` still runs on every push and pull request | Owner's choice, to save CI minutes (recorded late: the Phase 8 review found it missing here) | `d6d2465` |
-| 2026-12-13 | **Loosens a test because the design changed (awaiting the owner's approval):** PickingTest's "the center of the screen picks the tile the camera is aimed at" became "picks a tile near the middle of the board (within a fifth of its length, or one tile)" | Phase 8's camera centres the picture rather than aiming at the board's middle, and in perspective that moves the aim south on a long board (two rows on a 5 x 21 board). Every other picking test still checks exact tiles, and the new framing tests check the picture is centred to 1% | `3919657` |
+| 2026-12-13 | **Loosens a test because the design changed (approved by the owner, 2026-12-13):** PickingTest's "the center of the screen picks the tile the camera is aimed at" became "picks a tile near the middle of the board (within a fifth of its length, or one tile)" | Phase 8's camera centres the picture rather than aiming at the board's middle, and in perspective that moves the aim south on a long board (two rows on a 5 x 21 board). Every other picking test still checks exact tiles, and the new framing tests check the picture is centred to 1% | `3919657` |
 | 2026-12-13 | **Adds** the layout check (`tools/browser/layout.mjs`) to CI's level runner job | So the fold problem can't come back unnoticed. Phase 8 review | "Fixes from the Phase 8 review" |
 
 ## Where the project departs from the seed
@@ -910,6 +910,10 @@ input (both marked).
 - **A unit faces the way it walks**, worked out from its lane around its
   position, so the ram's log and the shield point ahead on lanes that
   turn north or south.
+- **Restart selects the level's first unit again** (owner's choice
+  after the Phase 8 player review, which restarted and sent 15 scouts
+  thinking footmen were selected). Before, Restart kept the selection.
+  The speed is still kept: that's a preference, not a per-game choice.
 - **The layout check reads pixels.** `tools/browser/layout.mjs` decodes
   a screenshot of the canvas in the page and measures the box around
   everything that isn't the background, so it checks the board as drawn,
