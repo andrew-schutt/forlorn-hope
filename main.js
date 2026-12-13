@@ -28,21 +28,42 @@ function saveProgress(progress) {
   }
 }
 
-// The window's size (the game follows later resizes itself), the screen's
-// pixel ratio, and the saved progress, read once at the start.
-const app = Elm.Main.init({
-  node: document.getElementById("app"),
-  flags: {
-    testLevel,
-    window: { width: window.innerWidth, height: window.innerHeight },
-    pixelRatio: window.devicePixelRatio || 1,
-    savedProgress: loadProgress(),
-    // The frame-time button: shown on the dev server only (the owner's
-    // choice; the F key works everywhere).
-    devControls: import.meta.env.DEV,
-  },
-});
+// Every level is drawn with WebGL. If the browser can't give the page a
+// WebGL context (turned off, or blocked by the graphics driver), show the
+// plain message in index.html instead of a game with a blank board.
+function canDrawWebGL() {
+  try {
+    const canvas = document.createElement("canvas");
+    return Boolean(canvas.getContext("webgl") || canvas.getContext("experimental-webgl"));
+  } catch {
+    return false;
+  }
+}
 
-// The game's one port (hard rule 5; the owner approved it in Phase 9): it
-// sends the progress whenever the won levels change.
-app.ports.saveProgress.subscribe(saveProgress);
+if (canDrawWebGL()) {
+  startGame();
+} else {
+  document.getElementById("app").remove();
+  document.getElementById("no-webgl").hidden = false;
+}
+
+function startGame() {
+  // The window's size (the game follows later resizes itself), the screen's
+  // pixel ratio, and the saved progress, read once at the start.
+  const app = Elm.Main.init({
+    node: document.getElementById("app"),
+    flags: {
+      testLevel,
+      window: { width: window.innerWidth, height: window.innerHeight },
+      pixelRatio: window.devicePixelRatio || 1,
+      savedProgress: loadProgress(),
+      // The frame-time button: shown on the dev server only (the owner's
+      // choice; the F key works everywhere).
+      devControls: import.meta.env.DEV,
+    },
+  });
+
+  // The game's one port (hard rule 5; the owner approved it in Phase 9): it
+  // sends the progress whenever the won levels change.
+  app.ports.saveProgress.subscribe(saveProgress);
+}

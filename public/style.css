@@ -55,3 +55,5 @@ html, body { margin: 0; background: #1d1f24; color: #e8e4d8; font-family: system
 .levels .how-to-play { margin: 0 0 10px; color: #b8b2a2; font-size: 14px; }
 .levels .how-to-play summary { cursor: pointer; color: #e8e4d8; }
 .levels .how-to-play ol { margin: 6px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 2px; }
+.no-game { max-width: 640px; margin: 48px auto; padding: 0 16px; line-height: 1.5; }
+.no-game h1 { font-size: 24px; letter-spacing: 0.04em; }

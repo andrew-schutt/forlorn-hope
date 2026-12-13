@@ -77,6 +77,12 @@ jobs:
         env:
           CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
         run: node tools/browser/progress.mjs
+      # A browser without WebGL gets a plain message, not a blank board.
+      - name: Check the no-WebGL message (no-webgl.mjs)
+        if: success() || failure()
+        env:
+          CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
+        run: node tools/browser/no-webgl.mjs
       - if: always()
         uses: actions/upload-artifact@v4
         with:

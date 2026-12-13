@@ -20,6 +20,20 @@
   </head>
   <body>
     <div id="app"></div>
+    <!-- Shown by main.js instead of the game when the browser can't draw
+         3D (WebGL turned off or failing), and by the browser when
+         JavaScript is off. -->
+    <section id="no-webgl" class="no-game" hidden>
+      <h1>Forlorn Hope</h1>
+      <p>This game draws its battlefield in 3D with WebGL, and your browser couldn't start it.</p>
+      <p>WebGL may be turned off in your browser's settings, or your graphics driver may block it. A recent Chrome, Firefox, Edge or Safari on a desktop or laptop usually works.</p>
+    </section>
+    <noscript>
+      <section class="no-game">
+        <h1>Forlorn Hope</h1>
+        <p>This game needs JavaScript. Turn it on for this page and reload.</p>
+      </section>
+    </noscript>
     <script type="module" src="/main.js"></script>
   </body>
 </html>

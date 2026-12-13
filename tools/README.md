@@ -183,6 +183,18 @@ as won. Prints a line per step and exits 1 if any failed. CI runs it for
 pull requests into `main`. It passed on the dev server and on a
 production build (`vite preview`) when it was written.
 
+### Without WebGL: `no-webgl.mjs`
+
+```sh
+node tools/browser/no-webgl.mjs
+```
+
+Starts Chrome once with WebGL turned off (`--disable-3d-apis`) and checks
+the page shows the plain "couldn't start WebGL" message from
+`index.html` and doesn't start the game; then once as usual and checks the
+game starts with the message hidden (Phase 9). CI runs it for pull
+requests into `main`.
+
 ### Is the whole board on screen? `layout.mjs`
 
 ```sh

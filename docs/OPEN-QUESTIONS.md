@@ -56,6 +56,10 @@ entry says what was chosen for now and why.
   it doesn't follow the player to another browser or device, and clearing
   site data loses it. A private window saves nothing past the window.
   There is no export or import.
+- **A WebGL context lost mid-game isn't handled** (Phase 9): the start-up
+  check catches WebGL being off, but if the browser drops the context
+  later (a driver reset, too many tabs) the board freezes with no message.
+  A `webglcontextlost` listener in `main.js` could show the same message.
 - **Touch support is deferred** (owner, Phase 9): the game says it is
   desktop only for now. Tap to deploy works, but hover (tower
   descriptions, range rings during the battle) has no touch equivalent.
