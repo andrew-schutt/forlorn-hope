@@ -5,7 +5,9 @@ looks like, and speed.
 
 `npm run check` includes `tools/check.sh`, which runs the balance report for
 real (so it must compile against the current game) and syntax-checks the
-browser scripts. The browser scripts need Chrome and a running dev server,
+browser scripts, and `tools/ci/deploy-guard.mjs` checks that the GitHub
+Pages deploy in `.github/workflows/check.yml` still waits for both checks
+and runs only for pushes to `main`. The browser scripts need Chrome and a running dev server,
 so the check can't run them. If you change HUD button labels, update the
 scenarios and run them by hand.
 

@@ -3,7 +3,8 @@
 # (pull requests into main, and pushes to main): the owner's choice, to
 # save CI minutes. Branch protection on main requires both jobs to pass
 # before anything reaches it (the owner made the repo public for this;
-# see docs/DECISIONS.md, Phase 7).
+# see docs/DECISIONS.md, Phase 7). After both pass on a push to main, the
+# game is deployed to GitHub Pages (Phase 9).
 name: check
 
 on:
@@ -86,3 +87,40 @@ jobs:
             layout-shots/
             dev-server.log
           if-no-files-found: ignore
+
+  # The hosted game (Phase 9): https://andrew-schutt.github.io/forlorn-hope/
+  # Only for pushes to main, and only after both checks above passed
+  # (`needs`), so a red check never reaches the hosted game.
+  # tools/check.sh checks this job keeps those conditions.
+  deploy:
+    name: deploy to GitHub Pages
+    needs: [check, levels]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: ~/.elm
+          key: elm-${{ runner.os }}-${{ hashFiles('elm.json', 'review/elm.json') }}
+      - run: npm ci
+      # The site lives under /forlorn-hope/, so every link gets that prefix.
+      - run: npx vite build --base /forlorn-hope/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4

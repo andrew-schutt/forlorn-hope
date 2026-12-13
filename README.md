@@ -5,6 +5,10 @@ siege force; the computer holds the towers. Get enough units through to the keep
 
 Written in Elm, rendered with `ianmackenzie/elm-3d-scene` (pure Elm on WebGL).
 
+**Play it:** https://andrew-schutt.github.io/forlorn-hope/ (desktop browsers;
+your progress is saved in the browser). It is deployed from CI after every
+change to `main` that passes all the checks.
+
 ## Requirements
 
 - Node.js (tested with v24) and npm. Everything else — the Elm compiler,

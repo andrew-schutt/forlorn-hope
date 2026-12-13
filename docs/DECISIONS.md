@@ -947,6 +947,14 @@ input (both marked).
   requests into `main`, beside the level runner and layout check): the
   port and `main.js` can't be seen by elm-test. A new check, not a change
   to an existing one.
+- **Hosting: GitHub Pages, deployed by the `check` workflow.** A `deploy`
+  job `needs` both the check and the browser-checks job and runs only for
+  pushes to `main`, so only a change that passed everything goes live;
+  `tools/ci/deploy-guard.mjs` (part of `tools/check.sh`) fails if the job
+  loses either condition. The build passes `--base /forlorn-hope/` (the
+  site's path); local builds keep `/`. `localStorage` is per origin, and
+  `andrew-schutt.github.io` is shared by all the owner's Pages sites, so
+  the key is `forlorn-hope.progress`, not a bare `progress`.
 - **Test fixtures can't fall back** (Phase 9 groundwork). Every fixture
   level used to be built with `Level.fromDefinition ... |>
   Result.withDefault someShippedLevel`, so a rejected definition quietly
