@@ -62,6 +62,14 @@ jobs:
         env:
           CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
         run: node tools/browser/levels.mjs --speed 2 --jobs 2 --timeout 400 --out levels-results.json --shots level-shots
+      # The whole board on screen at every supported window size and density
+      # (Phase 8). Runs even if a level was lost, so both are reported. The
+      # job keeps its name: branch protection requires it by that name.
+      - name: Check the whole board is on screen (layout.mjs)
+        if: success() || failure()
+        env:
+          CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
+        run: node tools/browser/layout.mjs --jobs 2 --shots layout-shots
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -69,5 +77,6 @@ jobs:
           path: |
             levels-results.json
             level-shots/
+            layout-shots/
             dev-server.log
           if-no-files-found: ignore

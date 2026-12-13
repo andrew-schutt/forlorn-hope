@@ -16,7 +16,8 @@ import Test exposing (Test)
 suite : Test
 suite =
     Test.describe "Render.Bars (health bars: over hurt units, towers and gates, as the owner chose)"
-        [ Test.test "while planning nothing is hurt, so there are no bars" <|
+        [ fixturesAccepted
+        , Test.test "while planning nothing is hurt, so there are no bars" <|
             \_ ->
                 Game.init gatedLevel (Random.initialSeed 1)
                     |> Render.Bars.bars
@@ -152,3 +153,20 @@ gatedLevel =
     in
     Level.fromDefinition { base | name = "Gated", gates = [ { tile = ( 4, 7 ), hp = 300 } ] }
         |> Result.withDefault Level.level
+
+
+{-| Every fixture level built here was accepted by `Level.fromDefinition`.
+A rejected one falls back to a shipped level (`Result.withDefault`), and
+the tests using it could then pass for the wrong reason (Phase 8 review).
+An accepted fixture always differs from its fallback, because it changes
+something.
+-}
+fixturesAccepted : Test
+fixturesAccepted =
+    Test.test "every fixture level here was accepted (none fell back to the level it was built from)" <|
+        \_ ->
+            [ ( "gatedLevel", gatedLevel /= Level.level )
+            ]
+                |> List.filter (Tuple.second >> not)
+                |> List.map Tuple.first
+                |> Expect.equal []

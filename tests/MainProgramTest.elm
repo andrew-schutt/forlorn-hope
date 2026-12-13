@@ -30,7 +30,8 @@ import Test.Html.Selector as Selector
 suite : Test
 suite =
     Test.describe "Main"
-        [ Test.test "the page shows the title, the budget and the board" <|
+        [ fixturesAccepted
+        , Test.test "the page shows the title, the budget and the board" <|
             \_ ->
                 start
                     |> ProgramTest.expectViewHas
@@ -560,3 +561,21 @@ onScreen window tile =
                 (Point2d.xy viewport.width Quantity.zero)
             )
         |> Point2d.toPixels
+
+
+{-| Every fixture level built here was accepted by `Level.fromDefinition`.
+A rejected one falls back to a shipped level (`Result.withDefault`), and
+the tests using it could then pass for the wrong reason (Phase 8 review).
+An accepted fixture always differs from its fallback, because it changes
+something.
+-}
+fixturesAccepted : Test
+fixturesAccepted =
+    Test.test "every fixture level here was accepted (none fell back to the level it was built from)" <|
+        \_ ->
+            [ ( "gatedLevel", gatedLevel /= Level.level )
+            , ( "ramLimited", ramLimited /= Level.level )
+            ]
+                |> List.filter (Tuple.second >> not)
+                |> List.map Tuple.first
+                |> Expect.equal []

@@ -4,6 +4,7 @@ import Angle
 import Camera3d exposing (Camera3d)
 import Direction3d
 import Expect
+import Fuzz
 import Game.Board as Board exposing (Tile)
 import Game.Level as Level exposing (Level)
 import Game.World exposing (WorldCoordinates)
@@ -25,9 +26,12 @@ suite : Test
 suite =
     Test.describe "Render.Picking"
         [ Test.describe "board shapes, on the board's share of the smallest window (1280 x 720)"
-            (List.map (\size -> Test.describe (sizeName size) (pickingOn size [] smallest)) boardShapes)
+            (List.map (\size -> Test.describe (sizeName size) (pickingOn size (keepHighCorners size) smallest)) boardShapes)
         , Test.describe "the 15 x 9 board on other window shapes"
-            (List.map (\( name, viewport ) -> Test.describe name (pickingOn standard [] viewport)) viewports)
+            (List.map (\( name, viewport ) -> Test.describe name (pickingOn standard (keepHighCorners standard) viewport)) viewports)
+        , Test.fuzz2 (Fuzz.intRange 400 4000) (Fuzz.intRange 300 2400) "on any window from 400 x 300 to 4000 x 2400, Two Roads' picture is framed: on screen, filling 94% of the binding side, centred, all to 1%" <|
+            \width height ->
+                framing Level.level (Render.Layout.boardViewport { width = width, height = height })
         , Test.describe "every shipped level, on every window shape: the camera frames the board and its structures"
             (List.concatMap (\level -> List.map (framingTest level) (( "1280 x 720", smallest ) :: viewports)) Level.all)
         , Test.test "today's board: screen y grows downwards (the middle of the top half is north of the middle of the bottom half)" <|
@@ -162,51 +166,68 @@ binds, give or take 1%) with its middle at the middle of the screen.
 framingTest : Level -> ( String, Viewport ) -> Test
 framingTest level ( viewportName, viewport ) =
     Test.test (Level.name level ++ " on " ++ viewportName) <|
-        \_ ->
-            let
-                camera : Camera3d Meters WorldCoordinates
-                camera =
-                    Render.Camera.forLevel level viewport
+        \_ -> framing level viewport
 
-                onScreen : List { x : Float, y : Float }
-                onScreen =
-                    List.map (screenPoint3d camera viewport >> Point2d.toPixels) (picture level)
 
-                width : Float
-                width =
-                    Pixels.toFloat viewport.width
+framing : Level -> Viewport -> Expect.Expectation
+framing level viewport =
+    let
+        camera : Camera3d Meters WorldCoordinates
+        camera =
+            Render.Camera.forLevel level viewport
 
-                height : Float
-                height =
-                    Pixels.toFloat viewport.height
+        onScreen : List { x : Float, y : Float }
+        onScreen =
+            List.map (screenPoint3d camera viewport >> Point2d.toPixels) (picture level)
 
-                left : Float
-                left =
-                    List.map .x onScreen |> List.minimum |> Maybe.withDefault 0
+        width : Float
+        width =
+            Pixels.toFloat viewport.width
 
-                right : Float
-                right =
-                    List.map .x onScreen |> List.maximum |> Maybe.withDefault 0
+        height : Float
+        height =
+            Pixels.toFloat viewport.height
 
-                top : Float
-                top =
-                    List.map .y onScreen |> List.minimum |> Maybe.withDefault 0
+        left : Float
+        left =
+            List.map .x onScreen |> List.minimum |> Maybe.withDefault 0
 
-                bottom : Float
-                bottom =
-                    List.map .y onScreen |> List.maximum |> Maybe.withDefault 0
+        right : Float
+        right =
+            List.map .x onScreen |> List.maximum |> Maybe.withDefault 0
 
-                fill : Float
-                fill =
-                    max ((right - left) / width) ((bottom - top) / height)
-            in
-            Expect.all
-                [ \_ -> ( left >= 0 && right <= width, top >= 0 && bottom <= height ) |> Expect.equal ( True, True )
-                , \_ -> fill |> Expect.within (Expect.Absolute 0.01) 0.94
-                , \_ -> ((left + right) / 2 - width / 2) / width |> Expect.within (Expect.Absolute 0.01) 0
-                , \_ -> ((top + bottom) / 2 - height / 2) / height |> Expect.within (Expect.Absolute 0.01) 0
-                ]
-                ()
+        top : Float
+        top =
+            List.map .y onScreen |> List.minimum |> Maybe.withDefault 0
+
+        bottom : Float
+        bottom =
+            List.map .y onScreen |> List.maximum |> Maybe.withDefault 0
+
+        fill : Float
+        fill =
+            max ((right - left) / width) ((bottom - top) / height)
+    in
+    Expect.all
+        [ \_ -> ( left >= 0 && right <= width, top >= 0 && bottom <= height ) |> Expect.equal ( True, True )
+        , \_ -> fill |> Expect.within (Expect.Absolute 0.01) 0.94
+        , \_ -> ((left + right) / 2 - width / 2) / width |> Expect.within (Expect.Absolute 0.01) 0
+        , \_ -> ((top + bottom) / 2 - height / 2) / height |> Expect.within (Expect.Absolute 0.01) 0
+        ]
+        ()
+
+
+{-| The corners of the board at the keep's height (2.4 m), for the board
+shape tests, which have no level: a structure as tall as the keep could
+stand anywhere on the board.
+-}
+keepHighCorners : Board.Size -> List (Point3d Meters WorldCoordinates)
+keepHighCorners size =
+    [ Point3d.meters 0 0 2.4
+    , Point3d.meters (toFloat size.columns) 0 2.4
+    , Point3d.meters 0 (toFloat size.rows) 2.4
+    , Point3d.meters (toFloat size.columns) (toFloat size.rows) 2.4
+    ]
 
 
 {-| The picking tests for one board size and canvas. Sizes are odd, so
@@ -236,9 +257,9 @@ pickingOn size tops viewport =
         towards =
             Point2d.interpolateFrom middle >> (\at -> at 0.75)
     in
-    [ Test.test "the whole board and its rim of ground are on screen" <|
+    [ Test.test "the whole board and its rim of ground are on screen, and so are its corners at the keep's height (2.4 m)" <|
         \_ ->
-            groundCorners size
+            (groundCorners size ++ List.map (Point3d.toMeters >> (\p -> ( p.x, p.y, p.z ))) tops)
                 |> List.filter
                     (\corner ->
                         let

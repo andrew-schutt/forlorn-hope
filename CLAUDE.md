@@ -20,8 +20,11 @@ led to Phases 7–12 in the roadmap (safety net, see the battle, ship it,
 decisions in the assault, campaign depth, juice). Phase 7 (safety net:
 all-levels fuzzing, CI, the weekly long fuzz run, a quick local check,
 the player review and a playtest log, plus a Kill Zone retune after the
-player review) is done, reviewed and merged; Phases 8–12 are not
-started. The repo is public, and `main` is protected: changes reach it
+player review) is done, reviewed and merged. Phase 8 (see the battle:
+the board fills the window beside a HUD side panel, a fitted camera,
+high-DPI drawing, range rings, health bars, unit shapes with checked
+colours, and the layout check) is built and reviewed on branch
+`phase-8-see-the-battle`; Phases 9–12 are not started. The repo is public, and `main` is protected: changes reach it
 through a pull request whose CI is green.
 
 ## Read first

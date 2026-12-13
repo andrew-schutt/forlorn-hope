@@ -22,7 +22,8 @@ import Test.Distribution
 suite : Test
 suite =
     Test.describe "Game"
-        [ invariants
+        [ fixturesAccepted
+        , invariants
         , waveInvariants
         ]
 
@@ -489,3 +490,21 @@ fuzzLevel =
 units : Game -> List Unit
 units =
     Game.units
+
+
+{-| Every fixture level built here was accepted by `Level.fromDefinition`.
+A rejected one falls back to a shipped level (`Result.withDefault`), and
+the tests using it could then pass for the wrong reason (Phase 8 review).
+An accepted fixture always differs from its fallback, because it changes
+something.
+-}
+fixturesAccepted : Test
+fixturesAccepted =
+    Test.test "every fixture level here was accepted (none fell back to the level it was built from)" <|
+        \_ ->
+            [ ( "waveFuzzLevel", waveFuzzLevel /= fuzzLevel )
+            , ( "fuzzLevel", fuzzLevel /= Level.level )
+            ]
+                |> List.filter (Tuple.second >> not)
+                |> List.map Tuple.first
+                |> Expect.equal []

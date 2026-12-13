@@ -18,7 +18,8 @@ import Test exposing (Test)
 suite : Test
 suite =
     Test.describe "units a level offers"
-        [ Test.test "the test level really offers only rams (guards the fallback below)" <|
+        [ fixturesAccepted
+        , Test.test "the test level really offers only rams (guards the fallback below)" <|
             \_ ->
                 Level.units ramsOnly
                     |> Expect.equal [ Ram ]
@@ -96,3 +97,20 @@ north =
         |> List.filter (\lane -> lane.name == "North")
         |> List.head
         |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
+
+
+{-| Every fixture level built here was accepted by `Level.fromDefinition`.
+A rejected one falls back to a shipped level (`Result.withDefault`), and
+the tests using it could then pass for the wrong reason (Phase 8 review).
+An accepted fixture always differs from its fallback, because it changes
+something.
+-}
+fixturesAccepted : Test
+fixturesAccepted =
+    Test.test "every fixture level here was accepted (none fell back to the level it was built from)" <|
+        \_ ->
+            [ ( "ramsOnly", ramsOnly /= Level.level )
+            ]
+                |> List.filter (Tuple.second >> not)
+                |> List.map Tuple.first
+                |> Expect.equal []

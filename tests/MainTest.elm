@@ -25,7 +25,8 @@ import Test.Html.Selector as Selector
 suite : Test
 suite =
     Test.describe "Main.update wiring of the game loop"
-        [ choosingLevels
+        [ fixturesAccepted
+        , choosingLevels
         , theWindow
         , rangeRings
         , Test.test "on a level that offers only rams, the ram starts selected and is the only unit button" <|
@@ -871,3 +872,24 @@ assaultUnderWay =
 stepsDirectly : Int -> Main.Model -> ( Main.Model, Cmd Msg )
 stepsDirectly n model =
     ( withGame (Game.steps n) model, Cmd.none )
+
+
+{-| Every fixture level built here was accepted by `Level.fromDefinition`.
+A rejected one falls back to a shipped level (`Result.withDefault`), and
+the tests using it could then pass for the wrong reason (Phase 8 review).
+An accepted fixture always differs from its fallback, because it changes
+something.
+-}
+fixturesAccepted : Test
+fixturesAccepted =
+    Test.test "every fixture level here was accepted (none fell back to the level it was built from)" <|
+        \_ ->
+            [ ( "waveLevel", waveLevel /= Level.level )
+            , ( "budgetOnlyWaveLevel", budgetOnlyWaveLevel /= Level.level )
+            , ( "weakGateLevel", weakGateLevel /= Level.level )
+            , ( "ramsOnly", ramsOnly /= Level.level )
+            , ( "lookoutLevel", lookoutLevel /= Level.level )
+            ]
+                |> List.filter (Tuple.second >> not)
+                |> List.map Tuple.first
+                |> Expect.equal []

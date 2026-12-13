@@ -24,7 +24,8 @@ import Test exposing (Test)
 suite : Test
 suite =
     Test.describe "par armies"
-        [ Test.describe "each level" (List.map parArmyTests parArmies)
+        [ fixturesAccepted
+        , Test.describe "each level" (List.map parArmyTests parArmies)
         , Test.test "The Gatehouse: 20 footmen never break the gate (it still stands at the end on all 20 seeds)" <|
             \_ ->
                 seeds
@@ -58,7 +59,11 @@ suite =
                 \_ ->
                     Siege.winsOver seeds Level.killZone (List.repeat 5 ( Ram, "North" ) ++ List.repeat 9 ( Footman, "South" ))
                         |> Expect.equal 0
-            , Test.test "footmen are limited to 20: 24 split across both roads won 12 of 50 seeds once the rows were mirrored" <|
+
+            -- Why 20: before the limit, 24 footmen split across both roads
+            -- won 12 of 50 seeds once the tower rows were mirrored
+            -- (DECISIONS, Kill Zone retune). This test checks only the limit.
+            , Test.test "footmen are limited to 20" <|
                 \_ ->
                     Level.unitLimit Footman Level.killZone
                         |> Expect.equal (Just 20)
@@ -897,3 +902,24 @@ parArmyTests { description, level, wins, loses } =
 seeds : List Int
 seeds =
     List.range 1 20
+
+
+{-| Every fixture level built here was accepted by `Level.fromDefinition`.
+A rejected one falls back to a shipped level (`Result.withDefault`), and
+the tests using it could then pass for the wrong reason (Phase 8 review).
+An accepted fixture always differs from its fallback, because it changes
+something.
+-}
+fixturesAccepted : Test
+fixturesAccepted =
+    Test.test "every fixture level here was accepted (none fell back to the level it was built from)" <|
+        \_ ->
+            [ ( "heavyBoltsWithArchers", heavyBoltsWithArchers /= Level.approach )
+            , ( "boilingOilWithArchers", boilingOilWithArchers /= Level.approach )
+            , ( "tarRoadWithoutTar", tarRoadWithoutTar /= Level.approach )
+            , ( "reinforcementsWithoutNewTowers", reinforcementsWithoutNewTowers /= Level.reinforcements )
+            , ( "lookoutRemoved", lookoutRemoved /= Level.approach )
+            ]
+                |> List.filter (Tuple.second >> not)
+                |> List.map Tuple.first
+                |> Expect.equal []

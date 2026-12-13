@@ -230,7 +230,10 @@ ground behind the camera. The listeners sit on the wrapper `div.board`. The
 canvas fills it exactly, and `offsetX`/`offsetY` are measured from the
 canvas (the event target).
 
-**Range rings** (Phase 8). `Main.rangeRings game hoveredTile` decides
+**Range rings** (Phase 8). `Main.rangeRings game hoveredTile` returns a
+list of `Main.Ring` records, `{ tile, kind, radius }` (the tower's tile,
+its kind, and its kind's range, which `Render.Rings` scales its ring
+mesh to), and decides
 which towers get a ring on the ground as wide as their range (how far
 they shoot, or how far a lookout's speed-up reaches): every standing
 tower while planning and between waves, and during the battle and after
@@ -240,7 +243,8 @@ them (cream for shooters, yellow for lookouts).
 **Health bars** (Phase 8). `Render.Bars.bars game` lists a bar over
 every hurt unit, damaged standing tower and damaged standing gate, as
 full as its share of HP left; nothing at full HP has one. They are drawn
-from the assault on (while planning nothing is hurt).
+from the assault on, including the break between waves (rubble stays,
+and a damaged tower keeps its bar); while planning nothing is hurt.
 
 **Keys.** `Main.keyDecoder` turns only a plain F (either case) into a
 message. F with Ctrl, Cmd or Alt (for example the browser's Find), and

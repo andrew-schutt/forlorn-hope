@@ -12,7 +12,8 @@ import Test exposing (Test)
 suite : Test
 suite =
     Test.describe "LevelInPlay: a game and the board drawn for it, always the same level"
-        [ Test.test "starting a level builds that level's board, not the default one" <|
+        [ fixturesAccepted
+        , Test.test "starting a level builds that level's board, not the default one" <|
             \_ ->
                 let
                     play : LevelInPlay.LevelInPlay
@@ -54,3 +55,20 @@ otherLevel =
     in
     Level.fromDefinition { base | size = { columns = 17, rows = 11 } }
         |> Result.withDefault Level.level
+
+
+{-| Every fixture level built here was accepted by `Level.fromDefinition`.
+A rejected one falls back to a shipped level (`Result.withDefault`), and
+the tests using it could then pass for the wrong reason (Phase 8 review).
+An accepted fixture always differs from its fallback, because it changes
+something.
+-}
+fixturesAccepted : Test
+fixturesAccepted =
+    Test.test "every fixture level here was accepted (none fell back to the level it was built from)" <|
+        \_ ->
+            [ ( "otherLevel", otherLevel /= Level.level )
+            ]
+                |> List.filter (Tuple.second >> not)
+                |> List.map Tuple.first
+                |> Expect.equal []

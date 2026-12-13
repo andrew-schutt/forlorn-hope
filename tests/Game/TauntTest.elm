@@ -19,7 +19,8 @@ import Test exposing (Test)
 suite : Test
 suite =
     Test.describe "the shieldbearer's taunt"
-        [ Test.test "the test level offers shieldbearers and has its one tower (the fallback isn't used)" <|
+        [ fixturesAccepted
+        , Test.test "the test level offers shieldbearers and has its one tower (the fallback isn't used)" <|
             \_ ->
                 ( Level.units oneTower, List.map .tile (Level.towers oneTower) )
                     |> Expect.equal ( [ Footman, Ram, Shieldbearer ], [ ( 3, 6 ) ] )
@@ -160,3 +161,20 @@ unitsFuzzer =
             (Fuzz.oneOfValues [ Footman, Ram, Shieldbearer ])
             (Fuzz.oneOf [ Fuzz.floatRange 0 0.5, Fuzz.floatRange 0.9 5.1, Fuzz.floatRange 5.5 7 ])
         )
+
+
+{-| Every fixture level built here was accepted by `Level.fromDefinition`.
+A rejected one falls back to a shipped level (`Result.withDefault`), and
+the tests using it could then pass for the wrong reason (Phase 8 review).
+An accepted fixture always differs from its fallback, because it changes
+something.
+-}
+fixturesAccepted : Test
+fixturesAccepted =
+    Test.test "every fixture level here was accepted (none fell back to the level it was built from)" <|
+        \_ ->
+            [ ( "oneTower", oneTower /= Level.level )
+            ]
+                |> List.filter (Tuple.second >> not)
+                |> List.map Tuple.first
+                |> Expect.equal []

@@ -316,10 +316,35 @@ entry says what was chosen for now and why.
   at 1× and 2× with 200 units or 177 priests. The heal step shows the
   fix if it's ever needed (positions once per tick, `::` then one
   `List.reverse`).
-- **The keep and the towers are about 20 separate draw calls.** elm-3d-scene
-  reuses one shared mesh per primitive, so it's cheap. The worst case is
-  about 80 draw calls, and the 200-unit stress test held 60 fps. Merging
-  them into one mesh per material is easy if it's ever needed.
+- **Units, bars, rings and structures are separate draw calls.**
+  elm-3d-scene reuses one shared mesh per primitive and only places it,
+  so each is cheap, but since Phase 8 a unit is 3 or 4 draw calls and a
+  health bar 2. The worst case is about 1,300 (200 units with bars, plus
+  towers, rings and bolts). Bars have no cap of their own: there is one
+  at most per unit, tower and gate, so the 200-unit field cap bounds
+  them. Measured on an Apple M4 GPU: 200 units all showing bars held
+  16.7 ms at 1440×900@2. Merging them into one mesh per material per
+  frame is the fix if a slower machine needs it.
+- **The camera fit is recomputed on every draw and mouse event** (20
+  steps projecting about 60 points), though it only changes with the
+  level and the window. It costs well under a millisecond; caching it
+  per level and window in the session would remove it, at the price of
+  one more thing to keep in step. Not done yet.
+- **Fixture levels built by functions aren't guarded yet.** Phase 8 added
+  a "none fell back" test for every fixture level that is a plain value
+  (21 of them). Fixtures built by a function of an argument
+  (`withWaves`, `towerOnly`, `withTowers`, `gated`, GateTest's
+  `fuzzLevel`, `offeringEveryUnit`, `offerAll`, `withTarPits`,
+  `Support.Levels.named` and one inline in GateTest) still fall back
+  silently if rejected.
+- **A footman or sapper on a spawn tile is harder to see for protanopes.**
+  The colour test covers the lane and tar; against the red spawn tile,
+  simulated protanopia puts the footman 10 apart and the sapper 13 (the
+  test wants 15). Units cross a spawn tile in under a second, so it was
+  left; changing the spawn tile's colour would fix it.
+- **The balance tool and `check:quick` can't run at once**: the balance
+  run copies `BalanceReport.elm` into `tests/`, which elm-review then
+  sees. Run them one after the other.
 - **No render interpolation.** The simulation runs at a fixed 60 Hz and the
   view shows the latest tick, so motion can judder on 120 Hz displays.
 - **Lane paths are recomputed on demand** (well over a thousand times per
@@ -405,7 +430,10 @@ meant to take it; only Kill Zone was changed in Phase 7.
   speeds aren't stated; the gate looks like a ram; healing has no visible
   effect; the lookout's speed-up can't be seen, and nothing says you can
   hover. Phase 8 (fit the board, ranges, health bars), Phase 12
-  (effects).
+  (effects). **Done in Phase 8:** the board fits beside the HUD at
+  1280×720 and up (the scripts' default 1000×800 is below that; use
+  `WINDOW`), health bars, range rings (the lookout's shows its reach),
+  and a gate no longer shares its look with the ram's new shape.
 - **HUD:** "N ordered" doesn't show the queue's order and Restart is the
   only undo; The Gatehouse's briefing says "the south road" but the
   buttons say "Open" and "Gated". Phase 10 (briefings), Phase 8 (HUD).
