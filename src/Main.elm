@@ -1,4 +1,4 @@
-module Main exposing (Model, Msg(..), Screen(..), Session, init, keyDecoder, main, startCampaign, update, view, wantsAnimationFrames)
+module Main exposing (Flags, Model, Msg(..), Screen(..), Session, init, keyDecoder, main, startCampaign, update, view, wantsAnimationFrames)
 
 import Angle
 import Browser
@@ -17,6 +17,7 @@ import Game.World exposing (WorldCoordinates)
 import Html exposing (Html)
 import Html.Attributes
 import Html.Events
+import Illuminance
 import Json.Decode as Decode exposing (Decoder)
 import Length
 import LevelInPlay exposing (LevelInPlay)
@@ -24,21 +25,29 @@ import Point2d
 import Random
 import Render.Board
 import Render.Camera
+import Render.Layout as Layout exposing (Window)
 import Render.Picking as Picking
 import Render.Shots
 import Render.Structures
 import Render.Units
 import Scene3d
+import Scene3d.Light as Light
 
 
 
 -- MODEL
 
 
+{-| `window` is the browser window's inner size in CSS pixels, kept up to
+date as it is resized; the board takes what the side panel leaves.
+`pixelRatio` is the screen's `devicePixelRatio` when the page loaded.
+-}
 type alias Model =
     { campaign : Campaign
     , screen : Screen
     , frameReadout : FrameReadout
+    , window : Window
+    , pixelRatio : Float
     }
 
 
@@ -81,15 +90,26 @@ type Msg
     | PointAtTile (Maybe Tile)
     | FrameElapsed Float
     | TabVisibilityChanged Visibility
+    | WindowResized Int Int
 
 
-{-| The built-in campaign, on the list of levels. For test runs only, the
-dev server passes the page's `?level=` name (`main.js` passes `null`, so
-`Nothing`, in a production build): a built-in level with that name starts
+{-| What `main.js` passes at the start: the window's inner size and the
+screen's pixel ratio, and, for test runs only, the page's `?level=` name
+(`null`, so `Nothing`, in a production build).
+-}
+type alias Flags =
+    { testLevel : Maybe String
+    , window : Window
+    , pixelRatio : Float
+    }
+
+
+{-| The built-in campaign, on the list of levels, in the window `main.js`
+measured. On the dev server a built-in level named by `testLevel` starts
 being played at once, locked or not. Any other name is ignored.
 -}
-init : Maybe String -> ( Model, Cmd Msg )
-init testLevel =
+init : Flags -> ( Model, Cmd Msg )
+init flags =
     let
         seed : Random.Seed
         seed =
@@ -98,8 +118,9 @@ init testLevel =
         campaignStart : Model
         campaignStart =
             startCampaign Level.all seed
+                |> (\model -> { model | window = flags.window, pixelRatio = flags.pixelRatio })
     in
-    case List.filter (\level -> Just (Level.name level) == testLevel) Level.all of
+    case List.filter (\level -> Just (Level.name level) == flags.testLevel) Level.all of
         level :: _ ->
             ( { campaignStart | screen = Playing (startSession level seed) }, Cmd.none )
 
@@ -108,8 +129,8 @@ init testLevel =
 
 
 {-| The app at the start of a campaign over these levels: on the list of
-levels, nothing won. `seed` is the random state the first level chosen
-starts from.
+levels, nothing won, in the smallest window the game supports at 1x.
+`seed` is the random state the first level chosen starts from.
 
 @test-helper: tests start campaigns of their own levels; the game starts
 the built-in one through `init`.
@@ -120,6 +141,8 @@ startCampaign levels seed =
     { campaign = Campaign.start levels
     , screen = ChoosingLevel seed
     , frameReadout = FrameReadout.hidden
+    , window = Layout.smallestWindow
+    , pixelRatio = 1
     }
 
 
@@ -174,6 +197,9 @@ updateModel msg model =
 
             else
                 model
+
+        ( WindowResized width height, _ ) ->
+            { model | window = { width = width, height = height } }
 
         ( ReturnToLevelSelect, Playing session ) ->
             { model | screen = ChoosingLevel (Game.seed (gameOf session)) }
@@ -267,6 +293,9 @@ updateSession msg session =
         ToggleFrameTimeReadout ->
             session
 
+        WindowResized _ _ ->
+            session
+
 
 gameOf : Session -> Game
 gameOf session =
@@ -301,6 +330,7 @@ subscriptions model =
     Sub.batch
         [ Browser.Events.onVisibilityChange TabVisibilityChanged
         , Browser.Events.onKeyDown keyDecoder
+        , Browser.Events.onResize WindowResized
         , if wantsAnimationFrames model then
             Browser.Events.onAnimationFrameDelta FrameElapsed
 
@@ -366,16 +396,21 @@ flag name =
 
 view : Model -> Html Msg
 view model =
-    Html.main_ [ Html.Attributes.class "layout" ]
-        (Html.h1 [] [ Html.text "Forlorn Hope" ]
-            :: (case model.screen of
-                    ChoosingLevel _ ->
-                        [ viewLevelSelect model.campaign ]
+    case model.screen of
+        ChoosingLevel _ ->
+            Html.main_ [ Html.Attributes.class "layout" ]
+                [ title, viewLevelSelect model.campaign ]
 
-                    Playing session ->
-                        viewPlaying model session
-               )
-        )
+        Playing session ->
+            -- The HUD in a side panel and the board filling the rest of
+            -- the window (Render.Layout), so nothing needs a scroll.
+            Html.main_ [ Html.Attributes.class "playing" ]
+                (viewPlaying model session)
+
+
+title : Html msg
+title =
+    Html.h1 [] [ Html.text "Forlorn Hope" ]
 
 
 viewLevelSelect : Campaign -> Html Msg
@@ -420,11 +455,11 @@ viewPlaying model session =
     [ viewHud model session
     , Html.div
         [ Html.Attributes.class "board"
-        , Html.Events.on "mousemove" (Decode.map PointAtTile (tileUnderMouse level))
+        , Html.Events.on "mousemove" (Decode.map PointAtTile (tileUnderMouse level model.window))
         , Html.Events.on "mouseleave" (Decode.succeed (PointAtTile Nothing))
-        , Html.Events.on "click" (laneClick level)
+        , Html.Events.on "click" (laneClick level model.window)
         ]
-        [ scene session ]
+        [ scene model session ]
     ]
 
 
@@ -435,8 +470,12 @@ viewHud model session =
         game =
             gameOf session
     in
-    Html.section [ Html.Attributes.class "hud" ]
-        [ Html.h2 [] [ Html.text (Level.name (Game.level game)) ]
+    Html.section
+        [ Html.Attributes.class "hud"
+        , Html.Attributes.style "width" (String.fromInt Layout.panelWidth ++ "px")
+        ]
+        [ title
+        , Html.h2 [] [ Html.text (Level.name (Game.level game)) ]
         , Html.p [ Html.Attributes.class "briefing" ] [ Html.text (Level.briefing (Game.level game)) ]
         , Html.p [ Html.Attributes.class "status" ] [ Html.text (statusText session.clock game) ]
         , Html.div [ Html.Attributes.class "row" ]
@@ -810,12 +849,18 @@ deployButton selected game lane =
 
 {-| Mouse position relative to the canvas, in CSS pixels, turned into a tile.
 `offsetX`/`offsetY` are relative to the event's target element, which is the
-canvas (it fills this wrapper exactly).
+canvas (it fills this wrapper exactly). The camera is the one `scene` draws
+with in a window of this size.
 -}
-tileUnderMouse : Level -> Decoder (Maybe Tile)
-tileUnderMouse level =
+tileUnderMouse : Level -> Window -> Decoder (Maybe Tile)
+tileUnderMouse level window =
+    let
+        viewport : Picking.Viewport
+        viewport =
+            Layout.boardViewport window
+    in
     Decode.map2
-        (\x y -> Picking.tileAt (Level.size level) (Render.Camera.camera (Level.size level)) Render.Camera.viewport (Point2d.pixels x y))
+        (\x y -> Picking.tileAt (Level.size level) (Render.Camera.forLevel level viewport) viewport (Point2d.pixels x y))
         (Decode.field "offsetX" Decode.float)
         (Decode.field "offsetY" Decode.float)
 
@@ -823,9 +868,9 @@ tileUnderMouse level =
 {-| A click on a lane tile deploys the selected unit there. Clicks anywhere
 else produce no message at all.
 -}
-laneClick : Level -> Decoder Msg
-laneClick level =
-    tileUnderMouse level
+laneClick : Level -> Window -> Decoder Msg
+laneClick level window =
+    tileUnderMouse level window
         |> Decode.andThen
             (\tile ->
                 case Maybe.andThen (Level.laneAt level) tile of
@@ -837,19 +882,50 @@ laneClick level =
             )
 
 
-scene : Session -> Html Msg
-scene session =
+{-| The board, drawn with the lights `Scene3d.sunny` uses. It is built
+with `Scene3d.custom` only to choose the antialiasing: on a high-DPI
+screen the canvas draws at the screen's resolution (supersampling by the
+pixel ratio, which also smooths edges) while keeping its size in CSS
+pixels, so the mouse still works in CSS pixels; at 1x it multisamples,
+as `sunny` does.
+-}
+scene : Model -> Session -> Html Msg
+scene model session =
     let
         game : Game
         game =
             gameOf session
+
+        upDirection : Direction3d.Direction3d WorldCoordinates
+        upDirection =
+            Direction3d.positiveZ
+
+        scale : Float
+        scale =
+            Layout.drawingScale model.pixelRatio
     in
-    Scene3d.sunny
-        { upDirection = Direction3d.positiveZ
-        , sunlightDirection = Direction3d.xyZ (Angle.degrees 60) (Angle.degrees -50)
-        , shadows = False
-        , dimensions = ( Render.Camera.viewportWidth, Render.Camera.viewportHeight )
-        , camera = Render.Camera.camera (Level.size (Game.level game))
+    Scene3d.custom
+        { lights =
+            Scene3d.threeLights
+                (Light.directional (Light.castsShadows False)
+                    { direction = Direction3d.xyZ (Angle.degrees 60) (Angle.degrees -50)
+                    , intensity = Illuminance.lux 80000
+                    , chromaticity = Light.sunlight
+                    }
+                )
+                (Light.overhead { upDirection = upDirection, chromaticity = Light.skylight, intensity = Illuminance.lux 20000 })
+                (Light.overhead { upDirection = Direction3d.reverse upDirection, chromaticity = Light.daylight, intensity = Illuminance.lux 15000 })
+        , exposure = Scene3d.exposureValue 15
+        , toneMapping = Scene3d.noToneMapping
+        , whiteBalance = Light.daylight
+        , antialiasing =
+            if scale > 1 then
+                Scene3d.supersampling scale
+
+            else
+                Scene3d.multisampling
+        , dimensions = Layout.boardDimensions model.window
+        , camera = Render.Camera.forLevel (Game.level game) (Layout.boardViewport model.window)
         , clipDepth = Length.meters 0.1
         , background = Scene3d.backgroundColor (Color.rgb255 29 31 36)
         , entities =
@@ -881,7 +957,7 @@ battleEntities game =
             Render.Units.entities (Game.units game)
 
 
-main : Program (Maybe String) Model Msg
+main : Program Flags Model Msg
 main =
     Browser.element
         { init = init

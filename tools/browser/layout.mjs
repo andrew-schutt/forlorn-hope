@@ -169,6 +169,16 @@ async function check(level, size, port) {
     // The board on the canvas: only the part inside the window can be
     // captured, so this runs only when the canvas is wholly inside it.
     if (inWindow) {
+      // Hide whatever isn't the game (the dev server's Elm debugger puts a
+      // badge in the bottom-right corner, over the board) so only the board
+      // is measured.
+      // (The debugger draws it inside the app's own node, beside main.)
+      await browser.evaluate(`(() => {
+        for (let inside = document.querySelector("main"); inside && inside !== document.body; inside = inside.parentElement) {
+          for (const sibling of inside.parentElement.children) if (sibling !== inside) sibling.style.visibility = "hidden";
+        }
+        return true;
+      })()`);
       const shot = await browser.send("Page.captureScreenshot", {
         format: "png",
         clip: { x: c.left, y: c.top, width: c.width, height: c.height, scale: 1 },

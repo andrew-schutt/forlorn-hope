@@ -1,4 +1,4 @@
-module Render.Structures exposing (entity, isRubble, towerHealth)
+module Render.Structures exposing (entity, isRubble, tops, towerHealth)
 
 {-| The keep, the defenders' towers and the gates of a level. A tower the
 game says is destroyed is drawn as rubble, and a damaged one shorter. A gate
@@ -20,9 +20,9 @@ import Game.Board as Board exposing (Tile)
 import Game.Level as Level exposing (Keep, Level)
 import Game.Tower exposing (TowerKind(..))
 import Game.World exposing (WorldCoordinates)
-import Length
+import Length exposing (Meters)
 import Point2d
-import Point3d
+import Point3d exposing (Point3d)
 import Scene3d exposing (Entity)
 import Scene3d.Material as Material
 
@@ -45,6 +45,58 @@ entity level towers gates =
                 towers
             ++ List.map gate gates
         )
+
+
+{-| The high points of a level's keep, towers and gates as they stand at
+full HP: the top corners of a box around each, so the camera can keep
+them all in view. Every wave's towers are included, so the camera doesn't
+move when reinforcements appear. Keep these in step with the drawing
+functions below.
+-}
+tops : Level -> List (Point3d Meters WorldCoordinates)
+tops level =
+    let
+        box : ( Float, Float ) -> Float -> Float -> List (Point3d Meters WorldCoordinates)
+        box ( x, y ) halfWidth height =
+            [ Point3d.meters (x - halfWidth) (y - halfWidth) height
+            , Point3d.meters (x + halfWidth) (y - halfWidth) height
+            , Point3d.meters (x - halfWidth) (y + halfWidth) height
+            , Point3d.meters (x + halfWidth) (y + halfWidth) height
+            ]
+
+        center : Tile -> ( Float, Float )
+        center tile =
+            Point2d.toMeters (Board.tileCenter tile) |> (\{ x, y } -> ( x, y ))
+
+        { southWest, northEast } =
+            Level.keep level
+
+        keepTop : List (Point3d Meters WorldCoordinates)
+        keepTop =
+            [ Point3d.meters (toFloat (Tuple.first southWest)) (toFloat (Tuple.second southWest)) 2.4
+            , Point3d.meters (toFloat (Tuple.first northEast + 1)) (toFloat (Tuple.second southWest)) 2.4
+            , Point3d.meters (toFloat (Tuple.first southWest)) (toFloat (Tuple.second northEast + 1)) 2.4
+            , Point3d.meters (toFloat (Tuple.first northEast + 1)) (toFloat (Tuple.second northEast + 1)) 2.4
+            ]
+
+        towerTop : Level.TowerSite -> List (Point3d Meters WorldCoordinates)
+        towerTop site =
+            case site.kind of
+                Archer ->
+                    box (center site.tile) 0.4 1.55
+
+                Ballista ->
+                    box (center site.tile) 0.42 0.88
+
+                Cauldron ->
+                    box (center site.tile) 0.4 0.83
+
+                Lookout ->
+                    box (center site.tile) 0.3 2.05
+    in
+    keepTop
+        ++ List.concatMap towerTop (Level.towers level ++ List.concatMap .towers (Level.waves level))
+        ++ List.concatMap (\site -> box (center site.tile) 0.5 1.1) (Level.gates level)
 
 
 {-| Two stone posts at opposite corners of the tile and a wooden barrier

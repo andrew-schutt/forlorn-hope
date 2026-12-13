@@ -19,6 +19,8 @@ import Quantity
 import Random
 import Rectangle2d
 import Render.Camera
+import Render.Layout
+import Render.Picking
 import Support.Levels exposing (first, threeLevels)
 import Test exposing (Test)
 import Test.Html.Query as Query
@@ -291,27 +293,51 @@ hudFlows =
 mouseOverBoard : Test
 mouseOverBoard =
     Test.describe "mouse over the board (event decoding: offsetX/offsetY -> tile)"
-        [ Test.test "moving the mouse to the canvas center hovers the tile the camera is aimed at" <|
+        [ Test.test "moving the mouse onto a tile's center hovers that tile" <|
             \_ ->
                 start
-                    |> mouseOnBoard "mousemove" 480 300
+                    |> mouseOnBoard "mousemove" (onScreen Render.Layout.smallestWindow ( 7, 4 )).x (onScreen Render.Layout.smallestWindow ( 7, 4 )).y
                     |> ProgramTest.expectModel (hoveredTile >> Expect.equal (Just (Just ( 7, 4 ))))
         , Test.test "moving the mouse over empty space hovers nothing" <|
             \_ ->
                 start
-                    |> mouseOnBoard "mousemove" 480 300
+                    |> mouseOnBoard "mousemove" 460 360
                     |> mouseOnBoard "mousemove" 1 1
                     |> ProgramTest.expectModel (hoveredTile >> Expect.equal (Just Nothing))
         , Test.test "leaving the canvas clears the hover" <|
             \_ ->
                 start
-                    |> mouseOnBoard "mousemove" 480 300
+                    |> mouseOnBoard "mousemove" 460 360
                     |> ProgramTest.simulateDomEvent (Query.find [ Selector.class "board" ]) ( "mouseleave", Encode.object [] )
                     |> ProgramTest.expectModel (hoveredTile >> Expect.equal (Just Nothing))
         , Test.test "clicking a South lane tile deploys the selected unit to the South lane" <|
             \_ ->
                 start
-                    |> clickTile ( 7, 3 )
+                    |> clickTile Render.Layout.smallestWindow ( 7, 3 )
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 190", Selector.text "1 ordered" ]
+        , Test.test "after the window grows, the mouse picks tiles on the bigger canvas: the corner tiles are where the new camera draws them" <|
+            \_ ->
+                let
+                    big : Render.Layout.Window
+                    big =
+                        { width = 1920, height = 1080 }
+
+                    -- Where the corner tiles were in the smallest window
+                    -- isn't where they are now, so a decoder that ignored
+                    -- the new size would pick other tiles.
+                    moved : Bool
+                    moved =
+                        onScreen big ( 0, 0 ) /= onScreen Render.Layout.smallestWindow ( 0, 0 )
+                in
+                start
+                    |> ProgramTest.update (WindowResized big.width big.height)
+                    |> mouseOnBoard "mousemove" (onScreen big ( 0, 0 )).x (onScreen big ( 0, 0 )).y
+                    |> ProgramTest.expectModel (hoveredTile >> (\tile -> ( moved, tile )) >> Expect.equal ( True, Just (Just ( 0, 0 )) ))
+        , Test.test "after the window grows, clicking a South lane tile still deploys there" <|
+            \_ ->
+                start
+                    |> ProgramTest.update (WindowResized 1920 1080)
+                    |> clickTile { width = 1920, height = 1080 } ( 10, 3 )
                     |> ProgramTest.expectViewHas [ Selector.text "Budget: 190", Selector.text "1 ordered" ]
         ]
 
@@ -505,23 +531,32 @@ mouseOnBoard eventName x y =
         ( eventName, Encode.object [ ( "offsetX", Encode.float x ), ( "offsetY", Encode.float y ) ] )
 
 
-{-| Click where a tile's center appears on the canvas.
+{-| Click where a tile's center appears on the canvas, in a window of
+this size.
 -}
-clickTile : Tile -> Program -> Program
-clickTile tile =
+clickTile : Render.Layout.Window -> Tile -> Program -> Program
+clickTile window tile =
+    mouseOnBoard "click" (onScreen window tile).x (onScreen window tile).y
+
+
+{-| Where a tile's center appears on today's level's canvas, in a window
+of this size.
+-}
+onScreen : Render.Layout.Window -> Tile -> { x : Float, y : Float }
+onScreen window tile =
     let
         center : { x : Float, y : Float }
         center =
             Point2d.toMeters (Board.tileCenter tile)
 
-        onScreen : { x : Float, y : Float }
-        onScreen =
-            Point3d.meters center.x center.y 0
-                |> Point3d.Projection.toScreenSpace (Render.Camera.camera (Level.size Level.level))
-                    (Rectangle2d.from
-                        (Point2d.xy Quantity.zero Render.Camera.viewport.height)
-                        (Point2d.xy Render.Camera.viewport.width Quantity.zero)
-                    )
-                |> Point2d.toPixels
+        viewport : Render.Picking.Viewport
+        viewport =
+            Render.Layout.boardViewport window
     in
-    mouseOnBoard "click" onScreen.x onScreen.y
+    Point3d.meters center.x center.y 0
+        |> Point3d.Projection.toScreenSpace (Render.Camera.forLevel Level.level viewport)
+            (Rectangle2d.from
+                (Point2d.xy Quantity.zero viewport.height)
+                (Point2d.xy viewport.width Quantity.zero)
+            )
+        |> Point2d.toPixels

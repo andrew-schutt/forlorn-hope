@@ -189,7 +189,7 @@ the width and 62% of the height, 5% below the middle.
 ### Check picking by eye
 
 ```sh
-node tools/browser/hover.mjs hover 480,300 5,5 955,595
+node tools/browser/hover.mjs hover 320,400 5,5 635,795
 ```
 
 Moves the mouse to each point (CSS pixels from the canvas's top-left corner)

@@ -13,6 +13,8 @@ type alias Model =
     { campaign : Campaign          -- which levels are won, open or locked
     , screen : Screen              -- the list of levels, or a level being played
     , frameReadout : FrameReadout  -- the frame-time readout (shown only while playing)
+    , window : Window              -- the browser window's inner size, CSS pixels: { width, height }
+    , pixelRatio : Float           -- the screen's devicePixelRatio when the page loaded
     }
 
 type Screen
@@ -34,12 +36,28 @@ the seed lives only on the list. So the list of levels has no game, clock
 or hovered tile to go stale, and entering or leaving a level builds a fresh
 record: there is nothing to remember to reset.
 
-The app starts on the list of levels (`Main.init Nothing`). For test runs
-only, `main.js` on the dev server passes the page's `?level=` name as
-Elm's start-up value ("flags", like a constructor argument; not a port):
-`Main.init (Just "Tar Road")` starts playing that built-in level at once,
-locked or not, and an unknown name is ignored. A production build always
-passes `null` (`Nothing`).
+`main.js` passes Elm's start-up value ("flags", like a constructor
+argument; not a port), a `Main.Flags` record:
+`{ testLevel, window: { width, height }, pixelRatio }`, read once from
+`window.innerWidth`/`innerHeight` and `window.devicePixelRatio`. The app
+starts on the list of levels in that window. For test runs only, the dev
+server sets `testLevel` to the page's `?level=` name: that built-in level
+starts being played at once, locked or not, and an unknown name is
+ignored. A production build always passes `null` (`Nothing`).
+
+**The window and the layout** (Phase 8). While a level is played, the HUD
+is a side panel 360 px wide down the left (`Render.Layout.panelWidth`; the
+game sets its width, not the CSS) and the canvas takes the rest of the
+window (`Render.Layout.boardDimensions`), so nothing scrolls. `window`
+follows resizes (`WindowResized`). The camera is fitted to the canvas's
+shape and the level each time it is drawn (`Render.Camera.forLevel`). The
+canvas keeps its size in CSS pixels, so mouse positions stay in CSS
+pixels, but on a high-DPI screen it draws more pixels: its drawing buffer
+is its size times `Render.Layout.drawingScale pixelRatio` (the ratio, kept
+between 1 and 2). `pixelRatio` isn't updated after the start: moving the
+window to a screen with another ratio keeps the old sharpness until a
+reload. Tests' campaigns (`Main.startCampaign`) start in the smallest
+window the game supports, 1280 × 720, at 1×.
 
 The frame-time readout stays at the top because it is the player's
 preference across levels: switched on in one level, it is still on in the
@@ -47,7 +65,8 @@ next. It is drawn and fed with frames only while playing.
 
 Initial state: `Main.startCampaign Level.all (Random.initialSeed 2026)`.
 That is a new campaign over every built-in level with nothing won, the list
-of levels on screen (holding seed 2026), and the frame-time readout hidden.
+of levels on screen (holding seed 2026), the frame-time readout hidden,
+and a 1280 × 720 window at 1× until `init` puts in the real one.
 (`startCampaign` is also how tests start campaigns of their own levels.)
 
 A new `Session` (`Main.startSession level seed`) is a new game on the level
@@ -182,9 +201,11 @@ lanes, units and keep HP from there, and the renderer draws it:
 | `ToggleFrameTimeReadout` | the F key is pressed, or the "Show/Hide frame time (F)" button is clicked | `FrameReadout.toggle` while playing. On the list of levels it does nothing, because there is no readout to show there |
 | `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`) | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP and description ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line keeps its space when empty so the board doesn't move |
 | `FrameElapsed ms` | every browser animation frame, while subscribed (see below) | `Clock.advance` decides how many fixed ticks to run (0–5, or 0–10 at 2× speed), and `Game.steps n` runs them. The raw delta is also recorded in the readout (if shown) |
+| `WindowResized width height` | the browser window is resized (`Browser.Events.onResize`, in CSS pixels) | sets `window`, on either screen. Nothing in the game changes; the canvas, the camera and mouse picking follow it at the next draw |
 | `TabVisibilityChanged v` | the tab is hidden or shown | `Hidden` pauses the clock (`TabHidden`) **only during the assault**; if the player had already paused, the pause stays the player's. While planning, between waves or after the end, nothing moves, so it does nothing. `Visible` never does anything: the player resumes with the button |
 
-On the list of levels, every message except `ChooseLevel` changes nothing:
+On the list of levels, every message except `ChooseLevel` and
+`WindowResized` changes nothing:
 there is no game to deploy to, start, restart, resume, tick or pause, and
 no readout to toggle or feed. Animation frames aren't subscribed to there
 at all (see below).
@@ -201,8 +222,9 @@ at all**, because the event decoder fails on purpose.
 **Mouse positions.** These are `offsetX`/`offsetY` from the canvas, in CSS
 pixels. The decoder `Main.tileUnderMouse` passes them to
 `Render.Picking.tileAt`, which casts a ray from the camera onto the ground.
-The camera (`Render.Camera.camera`) and the board's edges both come from
-the level's board size (`Level.size`).
+The camera (`Render.Camera.forLevel`, for the level and the current
+window) and the board's edges (`Level.size`) are the same ones the scene
+is drawn with.
 It returns `Nothing` off the board, and also when the ray could only hit the
 ground behind the camera. The listeners sit on the wrapper `div.board`. The
 canvas fills it exactly, and `offsetX`/`offsetY` are measured from the
@@ -215,7 +237,8 @@ auto-repeat from a held key, produce nothing.
 **Subscriptions.** These are always on:
 
 - the tab-visibility event;
-- key presses.
+- key presses;
+- window resizes.
 
 Animation frames are subscribed to only when `Main.wantsAnimationFrames` is
 true: a level is being played, its clock is not paused, and either its

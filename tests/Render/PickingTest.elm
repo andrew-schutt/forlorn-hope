@@ -5,38 +5,42 @@ import Camera3d exposing (Camera3d)
 import Direction3d
 import Expect
 import Game.Board as Board exposing (Tile)
+import Game.Level as Level exposing (Level)
 import Game.World exposing (WorldCoordinates)
 import Length exposing (Meters)
 import Pixels exposing (Pixels)
 import Point2d exposing (Point2d)
-import Point3d
+import Point3d exposing (Point3d)
 import Point3d.Projection
 import Quantity
 import Rectangle2d
 import Render.Camera
-import Render.Picking as Picking exposing (ScreenCoordinates)
+import Render.Layout
+import Render.Picking as Picking exposing (ScreenCoordinates, Viewport)
+import Render.Structures
 import Test exposing (Test)
 
 
 suite : Test
 suite =
     Test.describe "Render.Picking"
-        [ Test.describe "with the camera framing a 15 x 9 board (today's level)" (pickingOn { columns = 15, rows = 9 })
-        , Test.describe "with the camera framing a 9 x 5 board" (pickingOn { columns = 9, rows = 5 })
-        , Test.describe "with the camera framing a 25 x 15 board" (pickingOn { columns = 25, rows = 15 })
-        , Test.describe "with the camera framing a wide 31 x 3 board" (pickingOn { columns = 31, rows = 3 })
-        , Test.describe "with the camera framing a tall 5 x 21 board" (pickingOn { columns = 5, rows = 21 })
-        , Test.test "today's board: screen y grows downwards (480,200 is north of 480,400)" <|
+        [ Test.describe "board shapes, on the board's share of the smallest window (1280 x 720)"
+            (List.map (\size -> Test.describe (sizeName size) (pickingOn size [] smallest)) boardShapes)
+        , Test.describe "the 15 x 9 board on other window shapes"
+            (List.map (\( name, viewport ) -> Test.describe name (pickingOn standard [] viewport)) viewports)
+        , Test.describe "every shipped level, on every window shape: the camera frames the board and its structures"
+            (List.concatMap (\level -> List.map (framingTest level) (( "1280 x 720", smallest ) :: viewports)) Level.all)
+        , Test.test "today's board: screen y grows downwards (the middle of the top half is north of the middle of the bottom half)" <|
             \_ ->
-                case ( pickStandard (Point2d.pixels 480 200), pickStandard (Point2d.pixels 480 400) ) of
+                case ( pickStandard (Point2d.pixels 460 220), pickStandard (Point2d.pixels 460 500) ) of
                     ( Just ( _, upperRow ), Just ( _, lowerRow ) ) ->
                         lowerRow |> Expect.lessThan upperRow
 
                     _ ->
                         Expect.fail "expected both screen points to be on the board"
-        , Test.test "today's board: screen x grows to the right (300,300 is west of 660,300)" <|
+        , Test.test "today's board: screen x grows to the right (300,360 is west of 620,360)" <|
             \_ ->
-                case ( pickStandard (Point2d.pixels 300 300), pickStandard (Point2d.pixels 660 300) ) of
+                case ( pickStandard (Point2d.pixels 300 360), pickStandard (Point2d.pixels 620 360) ) of
                     ( Just ( leftColumn, _ ), Just ( rightColumn, _ ) ) ->
                         leftColumn |> Expect.lessThan rightColumn
 
@@ -46,13 +50,21 @@ suite =
             \_ ->
                 -- Extended backwards, this ray would meet the ground at
                 -- about x = 6.1, y = 4.5: tile (6, 4).
-                Picking.tileAt standard groundLevelCamera Render.Camera.viewport (Point2d.pixels 480 2)
+                Picking.tileAt standard groundLevelCamera oldViewport (Point2d.pixels 480 2)
                     |> Expect.equal Nothing
         , Test.test "with the same ground-level camera, pointing below the horizon picks the tile in front" <|
             \_ ->
                 -- 20 degrees down from 0.5 m up lands at about x = 8.9.
-                Picking.tileAt standard groundLevelCamera Render.Camera.viewport (Point2d.pixels 480 598)
+                Picking.tileAt standard groundLevelCamera oldViewport (Point2d.pixels 480 598)
                     |> Expect.equal (Just ( 8, 4 ))
+        , Test.test "the board's share of the smallest window: the window less the side panel" <|
+            \_ ->
+                smallest
+                    |> Expect.equal { width = Pixels.float (1280 - toFloat Render.Layout.panelWidth), height = Pixels.float 720 }
+        , Test.test "a window narrower than the panel still leaves the board a pixel, so the camera has a shape to fit" <|
+            \_ ->
+                Render.Layout.boardViewport { width = 200, height = 0 }
+                    |> Expect.equal { width = Pixels.float 1, height = Pixels.float 1 }
         ]
 
 
@@ -61,55 +73,196 @@ standard =
     { columns = 15, rows = 9 }
 
 
+boardShapes : List Board.Size
+boardShapes =
+    [ standard, { columns = 11, rows = 7 }, { columns = 9, rows = 5 }, { columns = 25, rows = 15 }, { columns = 31, rows = 3 }, { columns = 5, rows = 21 } ]
+
+
+sizeName : Board.Size -> String
+sizeName size =
+    "a " ++ String.fromInt size.columns ++ " x " ++ String.fromInt size.rows ++ " board"
+
+
+{-| The board's share of the smallest window the game supports.
+-}
+smallest : Viewport
+smallest =
+    Render.Layout.boardViewport Render.Layout.smallestWindow
+
+
+{-| The board's share of other windows: common sizes, and a narrow and a
+very wide one.
+-}
+viewports : List ( String, Viewport )
+viewports =
+    [ ( "1440 x 900", Render.Layout.boardViewport { width = 1440, height = 900 } )
+    , ( "1920 x 1080", Render.Layout.boardViewport { width = 1920, height = 1080 } )
+    , ( "2560 x 1440", Render.Layout.boardViewport { width = 2560, height = 1440 } )
+    , ( "a narrow 900 x 1000", Render.Layout.boardViewport { width = 900, height = 1000 } )
+    , ( "a very wide 2400 x 600", Render.Layout.boardViewport { width = 2400, height = 600 } )
+    ]
+
+
+{-| The canvas the camera tests before Phase 8 used, kept for the
+ground-level camera tests, which don't depend on the window.
+-}
+oldViewport : Viewport
+oldViewport =
+    { width = Pixels.float 960, height = Pixels.float 600 }
+
+
 pickStandard : Point2d Pixels ScreenCoordinates -> Maybe Tile
 pickStandard =
-    Picking.tileAt standard (Render.Camera.camera standard) Render.Camera.viewport
+    Picking.tileAt standard (Render.Camera.camera standard [] smallest) smallest
 
 
-{-| The picking tests for one board size. Sizes are odd, so the camera's aim
-point (the middle of the board) is the center of a tile.
+{-| The ground the camera must keep in view: the board and the 0.5 m rim
+of ground drawn around it.
 -}
-pickingOn : Board.Size -> List Test
-pickingOn size =
+groundCorners : Board.Size -> List ( Float, Float, Float )
+groundCorners size =
     let
-        pick : Point2d Pixels ScreenCoordinates -> Maybe Tile
-        pick =
-            Picking.tileAt size (Render.Camera.camera size) Render.Camera.viewport
+        w : Float
+        w =
+            toFloat size.columns
 
-        screenPointOf : ( Float, Float ) -> Point2d Pixels ScreenCoordinates
-        screenPointOf =
-            screenPointWith (Render.Camera.camera size)
+        h : Float
+        h =
+            toFloat size.rows
     in
-    [ Test.test "the whole board is on screen, up to the height of the keep (2.4 m)" <|
+    [ ( -0.5, -0.5, 0 ), ( w + 0.5, -0.5, 0 ), ( -0.5, h + 0.5, 0 ), ( w + 0.5, h + 0.5, 0 ) ]
+
+
+{-| A level's whole picture, which the camera must fit and fill: its
+ground, the top of its keep (worked out here from the level, not taken
+from `Render.Structures`), and the high points `Render.Structures` says
+its towers and gates reach.
+-}
+picture : Level -> List ( Float, Float, Float )
+picture level =
+    let
+        { southWest, northEast } =
+            Level.keep level
+
+        ( x0, y0 ) =
+            Tuple.mapBoth toFloat toFloat southWest
+
+        ( x1, y1 ) =
+            Tuple.mapBoth (\x -> toFloat x + 1) (\y -> toFloat y + 1) northEast
+    in
+    groundCorners (Level.size level)
+        ++ [ ( x0, y0, 2.4 ), ( x1, y0, 2.4 ), ( x0, y1, 2.4 ), ( x1, y1, 2.4 ) ]
+        ++ List.map (Point3d.toMeters >> (\p -> ( p.x, p.y, p.z ))) (Render.Structures.tops level)
+
+
+{-| A shipped level's camera on one window shape: its whole picture is on
+screen, and fills the frame (94% of the width or the height, whichever
+binds, give or take 1%) with its middle at the middle of the screen.
+-}
+framingTest : Level -> ( String, Viewport ) -> Test
+framingTest level ( viewportName, viewport ) =
+    Test.test (Level.name level ++ " on " ++ viewportName) <|
         \_ ->
             let
-                w : Float
-                w =
-                    toFloat size.columns
+                camera : Camera3d Meters WorldCoordinates
+                camera =
+                    Render.Camera.forLevel level viewport
 
-                h : Float
-                h =
-                    toFloat size.rows
+                onScreen : List { x : Float, y : Float }
+                onScreen =
+                    List.map (screenPoint3d camera viewport >> Point2d.toPixels) (picture level)
 
-                offScreen : List ( Float, Float, Float )
-                offScreen =
-                    [ 0, 2.4 ]
-                        |> List.concatMap (\z -> [ ( 0, 0, z ), ( w, 0, z ), ( 0, h, z ), ( w, h, z ) ])
-                        |> List.filter
-                            (\corner ->
-                                let
-                                    onScreen : { x : Float, y : Float }
-                                    onScreen =
-                                        Point2d.toPixels (screenPoint3d (Render.Camera.camera size) corner)
-                                in
-                                onScreen.x < 0 || onScreen.x > 960 || onScreen.y < 0 || onScreen.y > 600
-                            )
+                width : Float
+                width =
+                    Pixels.toFloat viewport.width
+
+                height : Float
+                height =
+                    Pixels.toFloat viewport.height
+
+                left : Float
+                left =
+                    List.map .x onScreen |> List.minimum |> Maybe.withDefault 0
+
+                right : Float
+                right =
+                    List.map .x onScreen |> List.maximum |> Maybe.withDefault 0
+
+                top : Float
+                top =
+                    List.map .y onScreen |> List.minimum |> Maybe.withDefault 0
+
+                bottom : Float
+                bottom =
+                    List.map .y onScreen |> List.maximum |> Maybe.withDefault 0
+
+                fill : Float
+                fill =
+                    max ((right - left) / width) ((bottom - top) / height)
             in
-            offScreen |> Expect.equal []
-    , Test.test "the center of the screen picks the tile the camera is aimed at" <|
+            Expect.all
+                [ \_ -> ( left >= 0 && right <= width, top >= 0 && bottom <= height ) |> Expect.equal ( True, True )
+                , \_ -> fill |> Expect.within (Expect.Absolute 0.01) 0.94
+                , \_ -> ((left + right) / 2 - width / 2) / width |> Expect.within (Expect.Absolute 0.01) 0
+                , \_ -> ((top + bottom) / 2 - height / 2) / height |> Expect.within (Expect.Absolute 0.01) 0
+                ]
+                ()
+
+
+{-| The picking tests for one board size and canvas. Sizes are odd, so
+the middle of the board is the center of a tile.
+-}
+pickingOn : Board.Size -> List (Point3d Meters WorldCoordinates) -> Viewport -> List Test
+pickingOn size tops viewport =
+    let
+        camera : Camera3d Meters WorldCoordinates
+        camera =
+            Render.Camera.camera size tops viewport
+
+        pick : Point2d Pixels ScreenCoordinates -> Maybe Tile
+        pick =
+            Picking.tileAt size camera viewport
+
+        screenPointOf : ( Float, Float ) -> Point2d Pixels ScreenCoordinates
+        screenPointOf ( x, y ) =
+            screenPoint3d camera viewport ( x, y, 0 )
+
+        middle : Point2d Pixels ScreenCoordinates
+        middle =
+            Point2d.xy (Quantity.half viewport.width) (Quantity.half viewport.height)
+
+        -- Three quarters of the way from the screen center to a point.
+        towards : Point2d Pixels ScreenCoordinates -> Point2d Pixels ScreenCoordinates
+        towards =
+            Point2d.interpolateFrom middle >> (\at -> at 0.75)
+    in
+    [ Test.test "the whole board and its rim of ground are on screen" <|
         \_ ->
-            pick (Point2d.pixels 480 300)
-                |> Expect.equal (Just ( size.columns // 2, size.rows // 2 ))
+            groundCorners size
+                |> List.filter
+                    (\corner ->
+                        let
+                            at : { x : Float, y : Float }
+                            at =
+                                Point2d.toPixels (screenPoint3d camera viewport corner)
+                        in
+                        at.x < 0 || at.x > Pixels.toFloat viewport.width || at.y < 0 || at.y > Pixels.toFloat viewport.height
+                    )
+                |> Expect.equal []
+    , Test.test "the center of the screen picks a tile near the middle of the board (within a fifth of its length, or one tile)" <|
+        \_ ->
+            case pick middle of
+                Just ( column, row ) ->
+                    -- Not exactly the middle: the camera centres the
+                    -- picture, and in perspective the near rows look
+                    -- bigger, so on a long board the aim moves south.
+                    ( abs (column - size.columns // 2) <= max 1 (size.columns // 5)
+                    , abs (row - size.rows // 2) <= max 1 (size.rows // 5)
+                    )
+                        |> Expect.equal ( True, True )
+
+                Nothing ->
+                    Expect.fail "the middle of the screen picked nothing"
     , Test.test "every tile: its center, projected onto the screen and picked there, gives back that tile" <|
         \_ ->
             Board.allTiles size
@@ -141,8 +294,6 @@ pickingOn size =
     , Test.test "screen y grows downwards: of two points above each other, the lower one picks a more southern tile" <|
         \_ ->
             let
-                -- Three quarters of the way from the screen center towards
-                -- the middle tile of the south and the north edge.
                 towardsSouth : Point2d Pixels ScreenCoordinates
                 towardsSouth =
                     towards (screenPointOf (centerOf ( size.columns // 2, 0 )))
@@ -191,13 +342,6 @@ pickingOn size =
     ]
 
 
-{-| Three quarters of the way from the screen center to a point.
--}
-towards : Point2d Pixels ScreenCoordinates -> Point2d Pixels ScreenCoordinates
-towards =
-    Point2d.interpolateFrom (Point2d.pixels 480 300) >> (\at -> at 0.75)
-
-
 centerOf : Tile -> ( Float, Float )
 centerOf tile =
     let
@@ -207,21 +351,16 @@ centerOf tile =
     ( x, y )
 
 
-{-| Where a ground point appears on screen, in the same DOM convention as
-mouse offsets: (0, 0) top-left, y down.
+{-| Where a point appears on screen, in the same DOM convention as mouse
+offsets: (0, 0) top-left, y down.
 -}
-screenPointWith : Camera3d Meters WorldCoordinates -> ( Float, Float ) -> Point2d Pixels ScreenCoordinates
-screenPointWith camera ( x, y ) =
-    screenPoint3d camera ( x, y, 0 )
-
-
-screenPoint3d : Camera3d Meters WorldCoordinates -> ( Float, Float, Float ) -> Point2d Pixels ScreenCoordinates
-screenPoint3d camera ( x, y, z ) =
+screenPoint3d : Camera3d Meters WorldCoordinates -> Viewport -> ( Float, Float, Float ) -> Point2d Pixels ScreenCoordinates
+screenPoint3d camera viewport ( x, y, z ) =
     Point3d.meters x y z
         |> Point3d.Projection.toScreenSpace camera
             (Rectangle2d.from
-                (Point2d.xy Quantity.zero Render.Camera.viewport.height)
-                (Point2d.xy Render.Camera.viewport.width Quantity.zero)
+                (Point2d.xy Quantity.zero viewport.height)
+                (Point2d.xy viewport.width Quantity.zero)
             )
 
 

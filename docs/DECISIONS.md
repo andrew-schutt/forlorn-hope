@@ -856,6 +856,43 @@ input (both marked).
   (par army wins on North too; footmen first loses on either road; rams
   and footmen on different roads lose; the footman limit).
 
+## Phase 8: see the battle
+
+- **The owner's answers to the Phase 8 design questions (2026-12-13).**
+  The HUD goes in a side panel beside the board, not over it. Range rings
+  show for every tower while planning and only for the hovered tower
+  during the battle. The smallest window the game supports is 1280 × 720.
+  Health bars show over hurt units, towers and gates (only once
+  something has taken damage).
+- **The panel is on the left, 360 px wide, set by the game.** Left puts
+  the deploy buttons next to the spawn edge. The width lives in
+  `Render.Layout.panelWidth` and is written into the panel's style, so
+  the canvas's size and the panel can't disagree. The game's title moved
+  into the top of the panel; the list of levels keeps its old layout and
+  may scroll.
+- **The camera is fitted, not tuned by eye.** It keeps the 55° tilt and
+  40° field of view, and is aimed and pulled back step by step so the
+  board, its rim of ground and the tops of the keep, towers (every
+  wave's) and gates span 94% of the canvas's width or height and sit at
+  its middle. A camera that ignores the window's shape can't fill
+  windows of different shapes. One test changed because of it: "the
+  center of the screen picks the tile the camera is aimed at" became
+  "picks a tile near the middle of the board (within a fifth of its
+  length, or one tile)", because centring the picture moves the aim
+  south on a long board.
+- **High DPI through supersampling, capped at 2×.** elm-3d-scene's
+  supersampling draws a bigger buffer while keeping the canvas's CSS
+  size, which is exactly "draw at the device's resolution, keep the mouse
+  in CSS pixels". The scale is the device pixel ratio kept between 1 and
+  2: a 3× screen would draw nine times the pixels for little gain. At 1×
+  the scene still multisamples, as `Scene3d.sunny` did. The ratio is read
+  once at the start (no port); see OPEN-QUESTIONS.
+- **The layout check reads pixels.** `tools/browser/layout.mjs` decodes
+  a screenshot of the canvas in the page and measures the box around
+  everything that isn't the background, so it checks the board as drawn,
+  not the camera's own sums. It hides the dev server's Elm debugger
+  badge first, which sits over the board's corner.
+
 ## Simulation numbers
 
 - **Seed 2026.** Fixed, so the same play gives the same game. Restart

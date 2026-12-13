@@ -1,13 +1,19 @@
 html, body { margin: 0; background: #1d1f24; color: #e8e4d8; font-family: system-ui, sans-serif; }
 .layout { max-width: 960px; margin: 0 auto; padding: 16px; }
 .layout h1 { margin: 0 0 12px; font-size: 24px; letter-spacing: 0.04em; }
-.board { display: inline-block; border-radius: 6px; overflow: hidden; }
-.hud { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; font-size: 14px; }
+/* Playing a level: the HUD in a side panel (its width is set by the game,
+   Render.Layout.panelWidth) and the board filling the rest of the window
+   (the game sizes the canvas), so nothing needs a scroll. */
+.playing { display: flex; height: 100vh; overflow: hidden; }
+.playing .board { flex: 1 1 auto; overflow: hidden; }
+.hud { box-sizing: border-box; flex: none; height: 100vh; overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; font-size: 13px; border-right: 1px solid #343842; }
+.hud h1 { margin: 0; font-size: 16px; letter-spacing: 0.04em; color: #9a958a; }
 .hud p { margin: 0; }
 .hud .status { color: #f3d98b; font-size: 15px; }
 .hud .row { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
 .hud .stat { font-weight: 600; }
-.hud .group { display: flex; gap: 6px; align-items: center; }
+.hud .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.hud .group button { white-space: nowrap; }
 .hud .readout { font-family: ui-monospace, monospace; font-size: 12px; color: #9fb4c8; }
 .hud button { font: inherit; padding: 6px 10px; border-radius: 4px; border: 1px solid #5a5f6b; background: #2c3038; color: inherit; cursor: pointer; }
 .hud button:hover:not(:disabled) { background: #3a3f4a; }

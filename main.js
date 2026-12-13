@@ -4,4 +4,14 @@ import { Elm } from "./src/Main.elm";
 // once (tools/browser/levels.mjs uses it). A production build passes null.
 const testLevel = import.meta.env.DEV ? new URLSearchParams(window.location.search).get("level") : null;
 
-Elm.Main.init({ node: document.getElementById("app"), flags: testLevel });
+// The window's size (the game follows later resizes itself) and the
+// screen's pixel ratio, so the board fills the window and draws sharply on
+// high-DPI screens. No ports: these are read once, at the start.
+Elm.Main.init({
+  node: document.getElementById("app"),
+  flags: {
+    testLevel,
+    window: { width: window.innerWidth, height: window.innerHeight },
+    pixelRatio: window.devicePixelRatio || 1,
+  },
+});

@@ -22,15 +22,10 @@ entry says what was chosen for now and why.
   lanes, lanes that merge or branch.
 - **Lanes never share tiles.** This keeps "click a lane tile to deploy there"
   unambiguous. Merging lanes would need another way to choose a lane.
-- **The board can fall below the fold.** The HUD gained two lines in
-  Phase 2 (the level's name and briefing), so in a browser window about
-  800 px tall the bottom rows of the board need a scroll. A window-sized
-  canvas (roadmap Phase 6) would fix it.
-- **Fixed canvas size, 960 × 600 CSS pixels**, and a camera the player
-  can't move. The camera frames the level's board: it aims at the middle
-  and pulls back in proportion to the board (the 15 × 9 view, scaled by
-  whichever side needs more room). Resizing with the window and moving the
-  camera are open.
+- **The canvas fills the window beside the HUD panel** (Phase 8), and
+  the camera is fitted to it; the player still can't move the camera.
+  Below 1280 × 720 the HUD may need its own scroll; the board still fits.
+  Moving the camera is open.
 - **The level rules don't check that a level can be won.** A level whose
   budget can't buy any unit it offers passes `Level.fromDefinition` and is
   lost the moment the assault starts (Phase 2 review, 2.4). Built-in
@@ -49,9 +44,11 @@ entry says what was chosen for now and why.
   roadmap leaves placement open, so the rule wasn't added). Open: spawns
   on other edges, lanes that merge, towers that share a tile with
   something, a maximum board size.
-- **High-DPI screens render at 1× resolution** (slightly blurry). Getting
-  `devicePixelRatio` would need a flag passed from JS, and supersampling
-  costs fill rate. Deferred until the slice works.
+- **High-DPI screens draw at their resolution, up to 2×** (Phase 8). The
+  pixel ratio is read once at the start: dragging the window to a screen
+  with another ratio keeps the old sharpness until a reload. Following it
+  live would need a `matchMedia` listener, which means a port; not worth
+  it yet.
 
 ## Campaign
 

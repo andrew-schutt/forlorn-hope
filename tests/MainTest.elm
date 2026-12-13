@@ -25,6 +25,7 @@ suite : Test
 suite =
     Test.describe "Main.update wiring of the game loop"
         [ choosingLevels
+        , theWindow
         , Test.test "on a level that offers only rams, the ram starts selected and is the only unit button" <|
             \_ ->
                 let
@@ -515,6 +516,13 @@ initial =
     playing Level.level
 
 
+{-| The flags `main.js` passes, in the smallest window at 1x.
+-}
+withTestLevel : Maybe String -> Main.Flags
+withTestLevel testLevel =
+    { testLevel = testLevel, window = { width = 1280, height = 720 }, pixelRatio = 1 }
+
+
 {-| The app on a one-level campaign, with that level chosen.
 -}
 playing : Level.Level -> Main.Model
@@ -590,6 +598,70 @@ nearlyWon level game =
         }
 
 
+theWindow : Test
+theWindow =
+    let
+        flags : Main.Flags
+        flags =
+            { testLevel = Nothing, window = { width = 1600, height = 900 }, pixelRatio = 2 }
+
+        canvasWrapperWidths : Main.Model -> Expect.Expectation
+        canvasWrapperWidths model =
+            -- elm-3d-scene wraps the canvas in a div sized in CSS pixels
+            -- (Test.Html can't see the canvas itself).
+            Main.view model
+                |> Query.fromHtml
+                |> Query.find [ Selector.class "board" ]
+                |> Query.findAll [ Selector.style "width" "1240px", Selector.style "height" "900px" ]
+                |> Query.count (Expect.equal 1)
+    in
+    Test.describe "the window"
+        [ Test.test "the page starts with the window size and pixel ratio main.js passes" <|
+            \_ ->
+                Main.init flags
+                    |> Tuple.first
+                    |> (\model -> ( model.window, model.pixelRatio ))
+                    |> Expect.equal ( { width = 1600, height = 900 }, 2 )
+        , Test.test "tests' campaigns start in the smallest window the game supports, at 1x" <|
+            \_ ->
+                Main.startCampaign threeLevels (Random.initialSeed 2026)
+                    |> (\model -> ( model.window, model.pixelRatio ))
+                    |> Expect.equal ( { width = 1280, height = 720 }, 1 )
+        , Test.test "a resize is remembered on the list of levels" <|
+            \_ ->
+                Main.startCampaign threeLevels (Random.initialSeed 2026)
+                    |> Main.update (WindowResized 1600 900)
+                    |> Tuple.first
+                    |> .window
+                    |> Expect.equal { width = 1600, height = 900 }
+        , Test.test "a resize while playing changes the window and nothing in the game" <|
+            \_ ->
+                let
+                    ( resized, _ ) =
+                        Main.update (WindowResized 1600 900) assaultUnderWay
+                in
+                ( resized.window, resized.screen == assaultUnderWay.screen )
+                    |> Expect.equal ( { width = 1600, height = 900 }, True )
+        , Test.test "the canvas takes the window less the side panel: 1600 x 900 gives 1240 x 900" <|
+            \_ ->
+                playing Level.level
+                    |> Main.update (WindowResized 1600 900)
+                    |> Tuple.first
+                    |> canvasWrapperWidths
+        , Test.test "the canvas follows the window main.js passes at the start" <|
+            \_ ->
+                Main.init { flags | testLevel = Just (Level.name Level.level) }
+                    |> Tuple.first
+                    |> canvasWrapperWidths
+        , Test.test "the side panel is as wide as Render.Layout says, so the canvas's size and the panel agree" <|
+            \_ ->
+                Main.view (playing Level.level)
+                    |> Query.fromHtml
+                    |> Query.find [ Selector.class "hud" ]
+                    |> Query.has [ Selector.style "width" "360px" ]
+        ]
+
+
 choosingLevels : Test
 choosingLevels =
     let
@@ -604,11 +676,11 @@ choosingLevels =
     Test.describe "choosing levels"
         [ Test.test "the app starts on the list of levels, with no level being played" <|
             \_ ->
-                ( Main.init Nothing |> Tuple.first |> onList, onList campaign )
+                ( Main.init (withTestLevel Nothing) |> Tuple.first |> onList, onList campaign )
                     |> Expect.equal ( True, True )
         , Test.test "given a level name (the dev server's ?level=, for test runs), the app starts playing that level, locked or not" <|
             \_ ->
-                Main.init (Just "Tar Road")
+                Main.init (withTestLevel (Just "Tar Road"))
                     |> Tuple.first
                     |> gameOf
                     |> Maybe.map (\game -> ( Game.level game, Game.status game ))
@@ -616,18 +688,18 @@ choosingLevels =
         , Test.test "every built-in level can be started by name" <|
             \_ ->
                 Level.all
-                    |> List.filter (\level -> (Main.init (Just (Level.name level)) |> Tuple.first |> gameOf |> Maybe.map Game.level) /= Just level)
+                    |> List.filter (\level -> (Main.init (withTestLevel (Just (Level.name level))) |> Tuple.first |> gameOf |> Maybe.map Game.level) /= Just level)
                     |> List.map Level.name
                     |> Expect.equal []
         , Test.test "an unknown level name is ignored: the app starts on the list of levels" <|
             \_ ->
-                Main.init (Just "No Such Level")
+                Main.init (withTestLevel (Just "No Such Level"))
                     |> Tuple.first
                     |> onList
                     |> Expect.equal True
         , Test.test "the built-in campaign is every built-in level, in order" <|
             \_ ->
-                Main.init Nothing
+                Main.init (withTestLevel Nothing)
                     |> Tuple.first
                     |> .campaign
                     |> Campaign.levels
