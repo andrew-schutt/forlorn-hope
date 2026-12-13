@@ -15,6 +15,7 @@ type alias Model =
     , frameReadout : FrameReadout  -- the frame-time readout (shown only while playing)
     , window : Window              -- the browser window's inner size, CSS pixels: { width, height }
     , pixelRatio : Float           -- the screen's devicePixelRatio when the page loaded
+    , devControls : Bool           -- show the frame-time button (dev server only)
     }
 
 type Screen
@@ -43,12 +44,14 @@ record: there is nothing to remember to reset.
 
 `main.js` passes Elm's start-up value ("flags", like a constructor
 argument; not a port), a JSON object:
-`{ testLevel, window: { width, height }, pixelRatio, savedProgress }`, read
+`{ testLevel, window: { width, height }, pixelRatio, savedProgress,
+devControls }` (`devControls` is true on the dev server only), read
 once from `window.innerWidth`/`innerHeight`, `window.devicePixelRatio` and
 `localStorage` (`savedProgress`: what was stored, or `null`).
 `Main.init` takes it as raw JSON and decodes each field on its own into a
 `Main.Flags` record (Phase 9): a missing or malformed field falls back to
-its default (no test level, 1280 × 720, a ratio of 1, nothing won) and the
+its default (no test level, 1280 × 720, a ratio of 1, nothing won, no
+developer controls) and the
 others are kept, so a wrong shape starts the game instead of throwing. The
 campaign starts with the saved levels won (`Campaign.restore`). The app
 starts on the list of levels in that window. For test runs only, the dev

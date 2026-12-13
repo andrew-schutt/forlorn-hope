@@ -37,6 +37,9 @@ const app = Elm.Main.init({
     window: { width: window.innerWidth, height: window.innerHeight },
     pixelRatio: window.devicePixelRatio || 1,
     savedProgress: loadProgress(),
+    // The frame-time button: shown on the dev server only (the owner's
+    // choice; the F key works everywhere).
+    devControls: import.meta.env.DEV,
   },
 });
 

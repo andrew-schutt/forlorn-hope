@@ -46,6 +46,8 @@ import UnitChoice exposing (UnitChoice)
 {-| `window` is the browser window's inner size in CSS pixels, kept up to
 date as it is resized; the board takes what the side panel leaves.
 `pixelRatio` is the screen's `devicePixelRatio` when the page loaded.
+`devControls` shows the frame-time button: on for the dev server, off in
+the hosted game (the owner's choice, Phase 9; the F key works in both).
 -}
 type alias Model =
     { campaign : Campaign
@@ -53,6 +55,7 @@ type alias Model =
     , frameReadout : FrameReadout
     , window : Window
     , pixelRatio : Float
+    , devControls : Bool
     }
 
 
@@ -138,6 +141,7 @@ type alias Flags =
     , window : Window
     , pixelRatio : Float
     , savedProgress : List String
+    , devControls : Bool
     }
 
 
@@ -148,7 +152,7 @@ from `main.js` starts the game anyway instead of throwing at start-up.
 -}
 flagsDecoder : Decoder Flags
 flagsDecoder =
-    Decode.map4 Flags
+    Decode.map5 Flags
         (withDefault defaultFlags.testLevel (Decode.field "testLevel" (Decode.nullable Decode.string)))
         (withDefault defaultFlags.window
             (Decode.field "window"
@@ -160,13 +164,14 @@ flagsDecoder =
         )
         (withDefault defaultFlags.pixelRatio (Decode.field "pixelRatio" Decode.float))
         (withDefault defaultFlags.savedProgress (Decode.field "savedProgress" SavedProgress.decoder))
+        (withDefault defaultFlags.devControls (Decode.field "devControls" Decode.bool))
 
 
 {-| What a flag is when `main.js` leaves it out or passes the wrong shape.
 -}
 defaultFlags : Flags
 defaultFlags =
-    { testLevel = Nothing, window = Layout.smallestWindow, pixelRatio = 1, savedProgress = [] }
+    { testLevel = Nothing, window = Layout.smallestWindow, pixelRatio = 1, savedProgress = [], devControls = False }
 
 
 withDefault : a -> Decoder a -> Decoder a
@@ -197,6 +202,7 @@ init json =
                         { model
                             | window = flags.window
                             , pixelRatio = flags.pixelRatio
+                            , devControls = flags.devControls
                             , campaign = Campaign.restore flags.savedProgress model.campaign
                         }
                    )
@@ -224,6 +230,7 @@ startCampaign levels seed =
     , frameReadout = FrameReadout.hidden
     , window = Layout.smallestWindow
     , pixelRatio = 1
+    , devControls = False
     }
 
 
@@ -639,6 +646,7 @@ viewLevelSelect list campaign =
     Html.section [ Html.Attributes.class "levels" ]
         [ Html.p [ Html.Attributes.class "intro" ]
             [ Html.text "You command the siege. Choose your units, send them down the roads past the defenders' towers, and take the keep." ]
+        , howToPlay
         , Html.div [ Html.Attributes.class "heading" ]
             [ Html.h2 [] [ Html.text "Choose a level" ]
             , Html.p [ Html.Attributes.class "won-count" ] [ Html.text (String.fromInt wonCount ++ " of " ++ String.fromInt total ++ " won") ]
@@ -658,6 +666,25 @@ viewLevelSelect list campaign =
                     Html.text ""
         , Html.div [ Html.Attributes.class "chapters" ] (List.map viewChapter (byChapter standings))
         , viewReset list campaign
+        ]
+
+
+{-| A few lines on how to play, folded away so the list still fits the
+window.
+-}
+howToPlay : Html msg
+howToPlay =
+    Html.details [ Html.Attributes.class "how-to-play" ]
+        [ Html.summary [] [ Html.text "How to play" ]
+        , Html.ol []
+            (List.map (\line -> Html.li [] [ Html.text line ])
+                [ "Pick a level. Its briefing says what it teaches."
+                , "Choose a unit, then send it down a road: press \"Deploy to … lane\" or click the road on the board. Each unit costs budget."
+                , "Press \"Start assault\". Your units march on the keep while the towers shoot them. You can send more while budget lasts."
+                , "Bring the keep's HP to 0 to win. You lose if your army is gone and you can't afford another unit."
+                , "Hover over a tower to see how far it reaches and what it does."
+                ]
+            )
         ]
 
 
@@ -882,16 +909,20 @@ viewHud model session =
                 Html.text ""
             , Html.button [ Html.Events.onClick RestartGame ] [ Html.text "Restart" ]
             , Html.button [ Html.Events.onClick ReturnToLevelSelect ] [ Html.text "Back to levels" ]
-            , Html.button [ Html.Events.onClick ToggleFrameTimeReadout ]
-                [ Html.text
-                    (case FrameReadout.summary model.frameReadout of
-                        Just _ ->
-                            "Hide frame time (F)"
+            , if model.devControls then
+                Html.button [ Html.Events.onClick ToggleFrameTimeReadout ]
+                    [ Html.text
+                        (case FrameReadout.summary model.frameReadout of
+                            Just _ ->
+                                "Hide frame time (F)"
 
-                        Nothing ->
-                            "Show frame time (F)"
-                    )
-                ]
+                            Nothing ->
+                                "Show frame time (F)"
+                        )
+                    ]
+
+              else
+                Html.text ""
             , case FrameReadout.summary model.frameReadout of
                 Just text ->
                     Html.p [ Html.Attributes.class "readout" ] [ Html.text text ]

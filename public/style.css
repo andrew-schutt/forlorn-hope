@@ -52,3 +52,6 @@ html, body { margin: 0; background: #1d1f24; color: #e8e4d8; font-family: system
 .hud .defenders ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
 .hud .hover-line { min-height: 1.3em; font-size: 13px; }
 .hud .campaign-won { color: #f3d98b; font-weight: 600; }
+.levels .how-to-play { margin: 0 0 10px; color: #b8b2a2; font-size: 14px; }
+.levels .how-to-play summary { cursor: pointer; color: #e8e4d8; }
+.levels .how-to-play ol { margin: 6px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 2px; }

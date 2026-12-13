@@ -261,9 +261,13 @@ hudFlows =
                 startWith (withGame (endedIn Defeat))
                     |> ProgramTest.clickButton "Restart"
                     |> ProgramTest.expectViewHas [ Selector.text "Budget: 200", Selector.text "Start assault" ]
-        , Test.test "the frame-time readout is hidden at first and toggled by its button" <|
+        , Test.test "the frame-time button is a developer control: not shown in the hosted game" <|
             \_ ->
                 start
+                    |> ProgramTest.expectViewHasNot [ Selector.text "Show frame time (F)" ]
+        , Test.test "with developer controls (the dev server), the frame-time readout is hidden at first and toggled by its button" <|
+            \_ ->
+                startWith (\model -> { model | devControls = True })
                     |> Expect.all
                         [ ProgramTest.expectViewHasNot [ Selector.text "Frame time:" ]
                         , ProgramTest.clickButton "Show frame time (F)"

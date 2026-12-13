@@ -766,6 +766,20 @@ theWindow =
                 ]
                     |> List.map (Main.init >> Tuple.first >> (\model -> ( model.window, model.pixelRatio )))
                     |> Expect.equal (List.repeat 2 ( { width = 1600, height = 900 }, 1 ))
+        , Test.test "developer controls are off unless main.js says the dev server is running" <|
+            \_ ->
+                [ Encode.object []
+                , Encode.object [ ( "devControls", Encode.string "yes" ) ]
+                , Encode.object [ ( "devControls", Encode.bool False ) ]
+                , Encode.object [ ( "devControls", Encode.bool True ) ]
+                ]
+                    |> List.map (Main.init >> Tuple.first >> .devControls)
+                    |> Expect.equal [ False, False, False, True ]
+        , Test.test "without developer controls the F key still shows the frame-time readout" <|
+            \_ ->
+                playing Level.level
+                    |> updates [ ToggleFrameTimeReadout ]
+                    |> viewHas [ Selector.text "Frame time: waiting for frames…" ] [ Selector.text "Hide frame time (F)" ]
         , Test.test "a missing or malformed test level is ignored: the app starts on the list of levels" <|
             \_ ->
                 [ Encode.object []
@@ -1091,6 +1105,16 @@ levelList =
             \_ ->
                 builtInWith []
                     |> viewHas [ Selector.text "You command the siege" ] []
+        , Test.test "it has a short how to play, folded away until opened" <|
+            \_ ->
+                Main.view (builtInWith [])
+                    |> Query.fromHtml
+                    |> Query.find [ Selector.tag "details", Selector.class "how-to-play" ]
+                    |> Expect.all
+                        [ Query.has [ Selector.tag "summary", Selector.text "How to play" ]
+                        , Query.has [ Selector.text "Start assault" ]
+                        , Query.hasNot [ Selector.attribute (Html.Attributes.attribute "open" "") ]
+                        ]
         , Test.test "it says how many levels are won, of how many" <|
             \_ ->
                 ( builtInWith [], builtInWith [ "The Approach", "Two Roads" ] )

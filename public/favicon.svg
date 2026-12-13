@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- A keep with three battlements and a gate, in the game's gold on dark. -->
+  <rect width="64" height="64" rx="12" fill="#1d1f24"/>
+  <path fill="#c9a945" d="M12 54V22h8v-8h8v8h8v-8h8v8h8v32H38V40a6 6 0 0 0-12 0v14z"/>
+</svg>

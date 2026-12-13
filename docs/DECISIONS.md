@@ -955,6 +955,14 @@ input (both marked).
   site's path); local builds keep `/`. `localStorage` is per origin, and
   `andrew-schutt.github.io` is shared by all the owner's Pages sites, so
   the key is `forlorn-hope.progress`, not a bare `progress`.
+- **Page polish.** The hosted game hides the frame-time button through a
+  `devControls` flag that `main.js` sets only on the dev server; missing or
+  wrong, it is off, so the safe default is the hosted one. The favicon is
+  a hand-drawn SVG keep. The link-preview image (`public/social-preview.png`)
+  is a 1280 × 720 screenshot of Two Roads mid-assault, taken in headless
+  Chrome with the dev-only badge and button hidden; retake it when the
+  game's look changes. "How to play" is five lines folded under a
+  `<details>` on the list, so the list still fits the window.
 - **Test fixtures can't fall back** (Phase 9 groundwork). Every fixture
   level used to be built with `Level.fromDefinition ... |>
   Result.withDefault someShippedLevel`, so a rejected definition quietly
