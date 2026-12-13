@@ -795,11 +795,17 @@ input (both marked).
   CI passes it through `tools/ci/chrome.sh` so the browser scripts stay
   as they are. The 200-unit stress check isn't run in CI: it measures
   frame rate, and CI has no GPU and shared machines.
-- **Branch protection isn't available yet.** GitHub refuses branch
-  protection and rulesets on this private repo without GitHub Pro
-  (checked 2026-12-12, HTTP 403), so the owner's "a red CI blocks
-  merges" can't be enforced by GitHub as things stand; see
-  OPEN-QUESTIONS.
+- **Branch protection: the repo is public** (owner's choice, 2026-12-13).
+  GitHub refused branch protection on the private repo without GitHub
+  Pro, so the owner made it public; history was scanned first (no
+  secrets in any of the 112 commits). `main` now requires both CI jobs
+  ("npm run check" and "every level won (levels.mjs)") to pass on an
+  up-to-date branch, for admins too, with no force pushes or deletion.
+- **The level runner runs only for merges into main** (owner's choice,
+  2026-12-13, to save CI minutes): pull requests into `main`, pushes to
+  `main` and manual runs. `npm run check` still runs on every push.
+- **The full check keeps the balance report at 50 seeds** (owner's
+  choice, 2026-12-13), though it is most of the check's 5 minutes.
 - **The weekly long fuzz run** (`.github/workflows/long-fuzz.yml`,
   `tools/fuzz/run.sh`). Every test with `--fuzz 2000` and the longer
   games in `tools/fuzz/LongFuzzTest.elm`: rich games (a budget for 240

@@ -354,24 +354,12 @@ entry says what was chosen for now and why.
 
 ## Safety net (Phase 7)
 
-- **A red CI can't block merges yet.** The owner chose to have red CI
-  block merges to `main`, but GitHub refuses branch protection and
-  rulesets on this private repo without GitHub Pro (checked 2026-12-12).
-  Options: upgrade to Pro, make the repo public, or keep it a working
-  rule (never merge a branch whose last CI run isn't green). Until the
-  owner decides, the working rule applies.
-- **CI minutes.** One push costs about 31 billed minutes (check 19, level
-  runner 12); the weekly long fuzz run more (see DECISIONS). If that's
-  too much for the plan's monthly minutes: run the level runner only on
-  pull requests and `main`, or skip the balance report's full run in
-  CI.
-- **The full check is 5 minutes, mostly the balance report.**
-  `tools/check.sh` runs the whole report (132 armies, 50 seeds, about
-  195 s) only to prove it still compiles and produces a table. Running
-  it with one seed would prove the same in seconds, but it changes a
-  check command, so it needs the owner's approval.
-- **Deferred from the Phase 7 review** (it changed no game code, so these
-  wait for a phase that touches the game; none is a bug today):
+- **Settled 2026-12-13:** the repo is public so branch protection works;
+  the level runner runs only for merges into `main`; the balance report
+  keeps its 50 seeds in the full check (see DECISIONS, Phase 7).
+- **Deferred from the Phase 7 review** (Phase 7 changed no game code but
+  Kill Zone's level, so these wait for a phase that works on the game;
+  none is a bug today):
   - `Main.runningStatusText` and `Main.viewDefenders` work out wave facts
     from `Level.waves` themselves, with a different indexing from
     `Game.step` (review 4.3). A `Game.comingWave` and a `Game.Level`

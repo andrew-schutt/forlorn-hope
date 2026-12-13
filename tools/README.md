@@ -61,10 +61,11 @@ way to scale.
 
 ## Continuous integration
 
-`.github/workflows/check.yml` runs on every push and pull request: one
-job runs `npm run check`, the other starts the dev server and plays every
-level with its par army (`levels.mjs --speed 2`) in headless Chrome,
-uploading the results and screenshots. On GitHub's Ubuntu runners Chrome
+`.github/workflows/check.yml` runs `npm run check` on every push and pull
+request. For pull requests into `main`, pushes to `main` and manual runs,
+a second job starts the dev server and plays every level with its par
+army (`levels.mjs --speed 2`) in headless Chrome, uploading the results
+and screenshots. Branch protection on `main` requires both. On GitHub's Ubuntu runners Chrome
 needs `--no-sandbox`, so CI sets `CHROME=tools/ci/chrome.sh`. The
 200-unit stress check (`stress.sh`) isn't run in CI: it measures frame
 rate, which CI's software renderer on shared machines can't say

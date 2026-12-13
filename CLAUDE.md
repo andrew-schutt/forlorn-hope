@@ -19,8 +19,10 @@ An audit on 2026-12-12 (`docs/audits/2026-12-12-state-of-the-game.md`)
 led to Phases 7–12 in the roadmap (safety net, see the battle, ship it,
 decisions in the assault, campaign depth, juice). Phase 7 (safety net:
 all-levels fuzzing, CI, the weekly long fuzz run, a quick local check,
-the player review and a playtest log) is built on `phase7-safety-net`
-and in review; Phases 8–12 are not started.
+the player review and a playtest log, plus a Kill Zone retune after the
+player review) is done, reviewed and merged; Phases 8–12 are not
+started. The repo is public, and `main` is protected: changes reach it
+through a pull request whose CI is green.
 
 ## Read first
 
@@ -123,9 +125,11 @@ what was verified and how.
   server running and the phase name filled in; it must not read source
   or docs. Address both reviews' findings.
 - `npm run check:quick` (about 5 s) while working; `npm run check` (about
-  5 minutes) is still done. CI runs the full check and every level on
-  each push; a weekly long fuzz run (`tools/fuzz/run.sh`) explores long
-  and crowded games. Human playtests go in `docs/PLAYTESTS.md`.
+  5 minutes) is still done. CI runs the full check on every push, and
+  plays every level for pull requests into `main`; both must pass before
+  `main` accepts a change. A weekly long fuzz run (`tools/fuzz/run.sh`)
+  explores long and crowded games. Human playtests go in
+  `docs/PLAYTESTS.md`.
 - Rastro, the owner's analytics tool, comes later. Don't build it until
   asked. Keep HUD controls as real `<button>`s and `Msg` names
   intent-shaped.
