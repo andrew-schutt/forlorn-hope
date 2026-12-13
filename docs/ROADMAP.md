@@ -618,6 +618,31 @@ Design questions:
 
 What turns a local project into an online game.
 
+0. **Elm groundwork** (first, test-first, no change in behaviour; see
+   "Bringing in Elm idioms" below). This phase reworks `Main`, the
+   flags and the level select, so:
+   - **No catch-all branches in `Main`.** `updateModel`'s
+     `( _, ChoosingLevel _ ) -> model` silently ignores any new message
+     on the level list (`WindowResized` nearly fell into it in Phase 8).
+     List every message, so a new one is a compile error until each
+     screen says what it does.
+   - **Flags decoded, with defaults.** `Main.init` takes
+     `Json.Decode.Value` and decodes the window, the pixel ratio, the
+     test level and (new this phase) saved progress, falling back to
+     defaults instead of throwing at start-up if `main.js` passes the
+     wrong shape. The saved-progress decoder gets the round-trip test.
+   - **Non-empty from validation.** `Level.fromDefinition` produces a
+     level whose units and lanes are non-empty by type (a first element
+     and the rest), so `Main.firstUnit`'s "never used" fallback and its
+     kind disappear.
+   - **The selected unit is one the level offers**, by construction
+     (for example an index into the level's non-empty units), not by
+     `Game.deploy` refusing it later.
+   - **Test fixtures that can't fall back.** A `Support.Levels.build`
+     that fails the test when `Level.fromDefinition` rejects a
+     definition, replacing `Result.withDefault` in every test (Phase 8
+     found gate tests passing with no gate; 10 function-built fixtures
+     are still unguarded).
 1. **Saved progress.** Two ways:
    - `localStorage` through a port (about 10 lines of JS). The standard
      answer, and Rastro will need ports anyway. **Needs your sign-off
@@ -647,7 +672,9 @@ What turns a local project into an online game.
    campaign on a real low-end laptop, and in Firefox and Safari. Record
    the results in OPEN-QUESTIONS.
 
-Tests that guard it: save and load round-trip; campaign tests for reset;
+Tests that guard it: the groundwork's own tests (decoding bad flags
+falls back; a rejected fixture fails its test; a new `Msg` with no
+branch doesn't compile, checked by trying it); save and load round-trip; campaign tests for reset;
 HUD tests for the level select screen (locked levels show no briefing,
 the won count); the deploy runs only after a green check.
 
@@ -666,6 +693,27 @@ Today every decision is made before the first unit moves, assaults last
 the player choices while the assault runs and makes them work out what
 to send.
 
+0. **Elm groundwork** (first, test-first, no change in behaviour). This
+   phase changes the assault's flow and adds timed abilities, so:
+   - **"Stalled" joins the status.** Today it is a `Bool`
+     (`Game.isStalled`) beside `Status`, combined by hand in `Main`.
+     Make it a case of the status (for example
+     `Assault Running | Assault Stalled`), as `Phase` already does for
+     the rest.
+   - **Cooldowns live with what they belong to.** Every unit carries an
+     `abilityCooldown` that only catapults and priests use; move it into
+     the ability's own state, so a unit with no ability has no cooldown.
+     Commander abilities (smoke holds tower cooldowns) then build on it.
+   - **A `Ticks` type** for cooldowns and durations, so a count of ticks
+     can't be mixed up with HP or budget, and "never negative" is the
+     type's job (smoke's fuzz invariant gets simpler).
+   - **No catch-all branches on custom types in `Game`** (`canDeploy`,
+     the spotting rule and others: 10 in `Game.elm` today), so each new
+     ability or status case is a compile error until handled.
+   - **Complete `all` lists.** `Unit.all` and `Tower.all` are kept by
+     hand, and the commander abilities add a third. Pair each with a
+     function that `case`s over every kind and a test that the list
+     holds them all, so a new kind can't be left out.
 1. **Rewrite every briefing** to describe the threat, not the answer
    ("The towers stand back from the road, out of a sapper's reach"
    rather than "send catapults first"). Unit descriptions keep the
@@ -692,7 +740,8 @@ to send.
    of fixed tiles. Small, and it makes "the computer holds the towers"
    an opponent.
 
-Tests that guard it: per-ability rule tests and fuzz invariants; par
+Tests that guard it: the groundwork's tests (a unit with no ability has
+no cooldown to read; the `all` lists are complete); per-ability rule tests and fuzz invariants; par
 armies and naive armies re-run with abilities available; the all-levels
 fuzz test (Phase 7) with ability actions added to its random actions.
 
@@ -710,6 +759,25 @@ mechanics, and a level is either solved (50 of 50 seeds) or not (0 of
 50), with no reason to replay. The ram is the best value in HP, keep
 damage and gate damage at once, which is why six levels cap it.
 
+0. **Elm groundwork** (first, test-first, no change in behaviour). New
+   layouts, crossings and exam levels lean hardest on tiles, lanes and
+   the defenders' records, so:
+   - **`Tile` becomes a record** `{ column, row }` (today a bare
+     `( Int, Int )`, which can be swapped or mistaken for any other
+     pair).
+   - **`Hp` and `WaveNumber` types** whose only constructors keep them
+     in range (damage and heal clamp; a wave number only comes from
+     `Level.laterWave`), so the ranges the all-levels fuzz test checks
+     become the types' guarantee.
+   - **Towers and gates get ids**, as units already have, kept in a map
+     rather than found with `List.filter` by tile. A unit attacking a
+     gate then holds a gate id, which can only name a gate that exists.
+     `unitLimits` becomes a real map too (custom types can't be `Dict`
+     keys, so this needs a package such as `assoc-list`: **a design
+     question**).
+   - **Lanes are worked out once.** Lane paths are recomputed over a
+     thousand times a tick (OPEN-QUESTIONS); a validated level can hold
+     its lanes' paths, which branching lanes will need anyway.
 1. **Look at the ram's numbers first,** since new levels are balanced
    against them. For example, less keep damage (rams are for gates), or
    ballistas on more levels. Re-run every par army and `SpamTest`; the
@@ -744,11 +812,22 @@ Design questions:
 - Stars, a budget target, or another kind of optional goal? Saved with
   progress (needs Phase 9)?
 - Branching lanes now, or still later?
+- Which package (if any) for maps keyed by custom types, such as
+  `assoc-list`?
 
 ## Phase 12: Juice
 
 Visual feedback, within the effect cap. Each item is small.
 
+0. **Elm groundwork** (first, test-first, no change in behaviour):
+   - **Effects and shots as custom types.** A `Shot` says who fired it
+     (`Arrow | Bolt | Shell | Pour`), and effects (a falling unit, a
+     heal, a keep shake) are one type with a case each and one shared
+     cap. Drawing them is then a `case` with no catch-all, so a new
+     effect can't go undrawn.
+   - **Render constants from one place**, as Phase 8 did for tower
+     heights (`Render.Structures.towerTop`): an effect's size and
+     timing are defined once and used by both its drawing and its cap.
 1. **Units fall over** instead of vanishing (a short, capped effect).
 2. **Distinct shots:** an arcing catapult shell, a heavy ballista bolt,
    a splash for the cauldron's pour. A `Shot` that says who fired
@@ -769,6 +848,36 @@ Design questions:
 - Which effects, and is sound wanted (it needs a port)?
 
 ---
+
+## Bringing in Elm idioms
+
+The owner asked (2026-12-13) for the code to move gradually towards
+idiomatic Elm and stronger types, a step in each phase rather than one
+big rewrite. Each phase from 9 to 12 starts with its "Elm groundwork"
+step, chosen because it touches the code that phase changes anyway. The
+rules for that step:
+
+- **First, and on its own.** Groundwork commits come before the
+  phase's features and change no behaviour: every existing test passes
+  unchanged (apart from tests that only construct values, which follow
+  the new types, said in the commit message), and `levels.mjs` still
+  wins every level.
+- **Test-first where a guarantee moves into a type.** Before removing a
+  check that a type now makes impossible, show the test or fuzz
+  invariant that guarded it, and keep it unless the case can no longer
+  be written (say so in the commit; it is a check change for the
+  owner's table).
+- **Make the compiler the checklist.** No new catch-all `_ ->` branches
+  on the game's custom types; `Maybe.withDefault` only where a missing
+  value is a real case, not "can't happen".
+- **Record each change in STATE.md** in the same commit, since these
+  steps change `Model`, `Msg` and `Game`.
+
+The list behind these steps (from a review of the code against
+idiomatic Elm on 2026-12-13): catch-all branches; "can't happen"
+fallbacks; bare `Int`s and tuples for HP, ticks, waves and tiles; lists
+used as maps and tiles used as references; fields only some cases use;
+hand-kept `all` lists; and typed flags.
 
 ## Things every phase must keep doing
 

@@ -381,7 +381,9 @@ entry says what was chosen for now and why.
   keeps its 50 seeds in the full check (see DECISIONS, Phase 7).
 - **Deferred from the Phase 7 review** (Phase 7 changed no game code but
   Kill Zone's level, so these wait for a phase that works on the game;
-  none is a bug today):
+  none is a bug today). **Now planned** in the roadmap's "Elm
+  groundwork" steps: the selected unit (Phase 9), stalled and the
+  ability cooldowns (Phase 10), the wave number (Phase 11):
   - `Main.runningStatusText` and `Main.viewDefenders` work out wave facts
     from `Level.waves` themselves, with a different indexing from
     `Game.step` (review 4.3). A `Game.comingWave` and a `Game.Level`

@@ -133,6 +133,11 @@ what was verified and how.
   `main` accepts a change. A weekly long fuzz run (`tools/fuzz/run.sh`)
   explores long and crowded games. Human playtests go in
   `docs/PLAYTESTS.md`.
+- Phases 9–12 each start with an "Elm groundwork" step (ROADMAP,
+  "Bringing in Elm idioms"): the owner wants the code moved gradually
+  towards idiomatic Elm and stronger types. Do it first, with no change
+  in behaviour, and add no new catch-all `_ ->` branches on the game's
+  custom types or "can't happen" `Maybe.withDefault`s.
 - Rastro, the owner's analytics tool, comes later. Don't build it until
   asked. Keep HUD controls as real `<button>`s and `Msg` names
   intent-shaped.
