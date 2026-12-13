@@ -37,9 +37,13 @@ or hovered tile to go stale, and entering or leaving a level builds a fresh
 record: there is nothing to remember to reset.
 
 `main.js` passes Elm's start-up value ("flags", like a constructor
-argument; not a port), a `Main.Flags` record:
+argument; not a port), a JSON object:
 `{ testLevel, window: { width, height }, pixelRatio }`, read once from
-`window.innerWidth`/`innerHeight` and `window.devicePixelRatio`. The app
+`window.innerWidth`/`innerHeight` and `window.devicePixelRatio`.
+`Main.init` takes it as raw JSON and decodes each field on its own into a
+`Main.Flags` record (Phase 9): a missing or malformed field falls back to
+its default (no test level, 1280 × 720, a ratio of 1) and the others are
+kept, so a wrong shape starts the game instead of throwing. The app
 starts on the list of levels in that window. For test runs only, the dev
 server sets `testLevel` to the page's `?level=` name: that built-in level
 starts being played at once, locked or not, and an unknown name is

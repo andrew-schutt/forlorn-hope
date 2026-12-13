@@ -11,6 +11,7 @@ import Game.Level as Level
 import Game.Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
 import Json.Decode as Decode
+import Json.Encode as Encode
 import Length
 import LevelInPlay
 import Main exposing (Msg(..), Screen(..))
@@ -528,9 +529,20 @@ initial =
 
 {-| The flags `main.js` passes, in the smallest window at 1x.
 -}
-withTestLevel : Maybe String -> Main.Flags
+withTestLevel : Maybe String -> Encode.Value
 withTestLevel testLevel =
-    { testLevel = testLevel, window = { width = 1280, height = 720 }, pixelRatio = 1 }
+    encodeFlags { testLevel = testLevel, window = { width = 1280, height = 720 }, pixelRatio = 1 }
+
+
+{-| The flags as `main.js` passes them: a JSON object.
+-}
+encodeFlags : { testLevel : Maybe String, window : { width : Int, height : Int }, pixelRatio : Float } -> Encode.Value
+encodeFlags flags =
+    Encode.object
+        [ ( "testLevel", flags.testLevel |> Maybe.map Encode.string |> Maybe.withDefault Encode.null )
+        , ( "window", Encode.object [ ( "width", Encode.int flags.window.width ), ( "height", Encode.int flags.window.height ) ] )
+        , ( "pixelRatio", Encode.float flags.pixelRatio )
+        ]
 
 
 {-| The app on a one-level campaign, with that level chosen.
@@ -686,7 +698,7 @@ lookoutLevel =
 theWindow : Test
 theWindow =
     let
-        flags : Main.Flags
+        flags : { testLevel : Maybe String, window : { width : Int, height : Int }, pixelRatio : Float }
         flags =
             { testLevel = Nothing, window = { width = 1600, height = 900 }, pixelRatio = 2 }
 
@@ -703,10 +715,38 @@ theWindow =
     Test.describe "the window"
         [ Test.test "the page starts with the window size and pixel ratio main.js passes" <|
             \_ ->
-                Main.init flags
+                Main.init (encodeFlags flags)
                     |> Tuple.first
                     |> (\model -> ( model.window, model.pixelRatio ))
                     |> Expect.equal ( { width = 1600, height = 900 }, 2 )
+        , Test.test "flags that aren't an object start the campaign on the list of levels, in the smallest window, at 1x" <|
+            \_ ->
+                Main.init Encode.null
+                    |> Tuple.first
+                    |> (\model -> ( onList model, model.window, model.pixelRatio ))
+                    |> Expect.equal ( True, { width = 1280, height = 720 }, 1 )
+        , Test.test "a missing or malformed window falls back to the smallest window, keeping the other flags" <|
+            \_ ->
+                [ Encode.object [ ( "pixelRatio", Encode.float 2 ) ]
+                , Encode.object [ ( "window", Encode.string "big" ), ( "pixelRatio", Encode.float 2 ) ]
+                , Encode.object [ ( "window", Encode.object [ ( "width", Encode.string "1600" ), ( "height", Encode.int 900 ) ] ), ( "pixelRatio", Encode.float 2 ) ]
+                ]
+                    |> List.map (Main.init >> Tuple.first >> (\model -> ( model.window, model.pixelRatio )))
+                    |> Expect.equal (List.repeat 3 ( { width = 1280, height = 720 }, 2 ))
+        , Test.test "a missing or malformed pixel ratio falls back to 1, keeping the other flags" <|
+            \_ ->
+                [ Encode.object [ ( "window", Encode.object [ ( "width", Encode.int 1600 ), ( "height", Encode.int 900 ) ] ) ]
+                , Encode.object [ ( "window", Encode.object [ ( "width", Encode.int 1600 ), ( "height", Encode.int 900 ) ] ), ( "pixelRatio", Encode.string "2" ) ]
+                ]
+                    |> List.map (Main.init >> Tuple.first >> (\model -> ( model.window, model.pixelRatio )))
+                    |> Expect.equal (List.repeat 2 ( { width = 1600, height = 900 }, 1 ))
+        , Test.test "a missing or malformed test level is ignored: the app starts on the list of levels" <|
+            \_ ->
+                [ Encode.object []
+                , Encode.object [ ( "testLevel", Encode.int 5 ) ]
+                ]
+                    |> List.map (Main.init >> Tuple.first >> onList)
+                    |> Expect.equal [ True, True ]
         , Test.test "tests' campaigns start in the smallest window the game supports, at 1x" <|
             \_ ->
                 Main.startCampaign threeLevels (Random.initialSeed 2026)
@@ -742,7 +782,7 @@ theWindow =
                     |> canvasWrapperWidths
         , Test.test "the canvas follows the window main.js passes at the start" <|
             \_ ->
-                Main.init { flags | testLevel = Just (Level.name Level.level) }
+                Main.init (encodeFlags { flags | testLevel = Just (Level.name Level.level) })
                     |> Tuple.first
                     |> canvasWrapperWidths
         , Test.test "the side panel is as wide as Render.Layout says, so the canvas's size and the panel agree" <|

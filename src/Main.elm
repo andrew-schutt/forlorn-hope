@@ -1,4 +1,4 @@
-module Main exposing (Flags, Model, Msg(..), Ring, Screen(..), Session, init, keyDecoder, main, rangeRings, startCampaign, update, view, wantsAnimationFrames)
+module Main exposing (Model, Msg(..), Ring, Screen(..), Session, init, keyDecoder, main, rangeRings, startCampaign, update, view, wantsAnimationFrames)
 
 import Angle
 import Browser
@@ -106,13 +106,50 @@ type alias Flags =
     }
 
 
+{-| The flags, each field decoded on its own: a missing or malformed field
+falls back to its default (no test level, the smallest window the game
+supports, a pixel ratio of 1) and leaves the others alone. So a wrong shape
+from `main.js` starts the game anyway instead of throwing at start-up.
+-}
+flagsDecoder : Decoder Flags
+flagsDecoder =
+    Decode.map3 Flags
+        (withDefault defaultFlags.testLevel (Decode.field "testLevel" (Decode.nullable Decode.string)))
+        (withDefault defaultFlags.window
+            (Decode.field "window"
+                (Decode.map2 Window
+                    (Decode.field "width" Decode.int)
+                    (Decode.field "height" Decode.int)
+                )
+            )
+        )
+        (withDefault defaultFlags.pixelRatio (Decode.field "pixelRatio" Decode.float))
+
+
+{-| What a flag is when `main.js` leaves it out or passes the wrong shape.
+-}
+defaultFlags : Flags
+defaultFlags =
+    { testLevel = Nothing, window = Layout.smallestWindow, pixelRatio = 1 }
+
+
+withDefault : a -> Decoder a -> Decoder a
+withDefault fallback decoder =
+    Decode.oneOf [ decoder, Decode.succeed fallback ]
+
+
 {-| The built-in campaign, on the list of levels, in the window `main.js`
 measured. On the dev server a built-in level named by `testLevel` starts
 being played at once, locked or not. Any other name is ignored.
 -}
-init : Flags -> ( Model, Cmd Msg )
-init flags =
+init : Decode.Value -> ( Model, Cmd Msg )
+init json =
     let
+        flags : Flags
+        flags =
+            Decode.decodeValue flagsDecoder json
+                |> Result.withDefault defaultFlags
+
         seed : Random.Seed
         seed =
             Random.initialSeed 2026
@@ -1066,7 +1103,7 @@ stillEntities game =
     Render.Units.entities (Game.units game) ++ Render.Bars.entities (Render.Bars.bars game)
 
 
-main : Program Flags Model Msg
+main : Program Decode.Value Model Msg
 main =
     Browser.element
         { init = init
