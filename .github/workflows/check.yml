@@ -89,6 +89,12 @@ jobs:
         env:
           CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
         run: node tools/browser/desktop-only.mjs
+      # Keyboard focus is visible on the list and in the HUD.
+      - name: Check keyboard focus is visible (focus.mjs)
+        if: success() || failure()
+        env:
+          CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
+        run: node tools/browser/focus.mjs
       - if: always()
         uses: actions/upload-artifact@v4
         with:

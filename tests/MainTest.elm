@@ -1105,6 +1105,15 @@ levelList =
             \_ ->
                 builtInWith []
                     |> viewHas [ Selector.text "You command the siege" ] []
+        , Test.test "while playing, the status line is a polite live region, so screen readers announce its changes" <|
+            \_ ->
+                Main.view (playing Level.level)
+                    |> Query.fromHtml
+                    |> Query.find [ Selector.class "status" ]
+                    |> Query.has
+                        [ Selector.attribute (Html.Attributes.attribute "role" "status")
+                        , Selector.attribute (Html.Attributes.attribute "aria-live" "polite")
+                        ]
         , Test.test "it has a short how to play, folded away until opened" <|
             \_ ->
                 Main.view (builtInWith [])

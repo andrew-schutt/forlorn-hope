@@ -260,6 +260,13 @@ won, `update` records the win in the campaign (`Campaign.recordWin`).
 Recording a win twice changes nothing, so this is safe to repeat. Losing
 records nothing.
 
+**Accessibility** (Phase 9). The HUD's status line is a polite live
+region (`role="status"`, `aria-live="polite"`): screen readers announce
+it when it changes, which is only when the game's phase or the clock's
+state changes, never every frame. Every button and the "How to play"
+summary show a gold outline when focused from the keyboard
+(`style.css`, `:focus-visible`).
+
 **Board clicks.** A click on a lane tile becomes `DeployToLane lane`, using
 `Main.laneClick`, which asks `Level.laneAt` of the level being played. A click anywhere else produces **no message
 at all**, because the event decoder fails on purpose.

@@ -207,6 +207,16 @@ screen (a 1366 × 1024 tablet, so the touch rule is tested on its own);
 hidden by its Close button; and the game starts every time. CI runs it
 for pull requests into `main`.
 
+### Keyboard focus: `focus.mjs`
+
+```sh
+node tools/browser/focus.mjs
+```
+
+Presses Tab on the list of levels and in a level, and checks focus lands
+on a button drawn with a visible outline (at least 2 px; Phase 9). CI runs
+it for pull requests into `main`.
+
 ### Is the whole board on screen? `layout.mjs`
 
 ```sh

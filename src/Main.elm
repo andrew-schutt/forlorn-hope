@@ -836,7 +836,14 @@ viewHud model session =
         [ title
         , Html.h2 [] [ Html.text (Level.name (Game.level game)) ]
         , Html.p [ Html.Attributes.class "briefing" ] [ Html.text (Level.briefing (Game.level game)) ]
-        , Html.p [ Html.Attributes.class "status" ] [ Html.text (statusText session.clock game) ]
+        , -- A live region: screen readers announce each change (it changes
+          -- only when the game's phase or the clock's state does).
+          Html.p
+            [ Html.Attributes.class "status"
+            , Html.Attributes.attribute "role" "status"
+            , Html.Attributes.attribute "aria-live" "polite"
+            ]
+            [ Html.text (statusText session.clock game) ]
         , Html.div [ Html.Attributes.class "row" ]
             [ Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Budget: " ++ String.fromInt (Game.budget game)) ]
             , Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Keep HP: " ++ String.fromInt (Game.keepHp game)) ]
