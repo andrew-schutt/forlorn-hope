@@ -14,9 +14,10 @@ import Json.Decode as Decode
 import Json.Encode as Encode
 import Length
 import LevelInPlay
-import Main exposing (Msg(..), Screen(..))
+import Main exposing (Effect(..), Msg(..), Screen(..))
 import Quantity
 import Random
+import SavedProgress
 import Support.Levels as Levels exposing (first, second, threeLevels)
 import Test exposing (Test)
 import Test.Html.Query as Query
@@ -31,6 +32,7 @@ suite =
         , choosingLevels
         , theWindow
         , rangeRings
+        , savingProgress
         , Test.test "on a level that offers only rams, the ram starts selected and is the only unit button" <|
             \_ ->
                 Levels.build ramsOnlyDefinition <|
@@ -822,10 +824,6 @@ choosingLevels =
         campaign : Main.Model
         campaign =
             Main.startCampaign threeLevels (Random.initialSeed 2026)
-
-        standings : Main.Model -> List Standing
-        standings model =
-            Campaign.levels model.campaign |> List.map Tuple.second
     in
     Test.describe "choosing levels"
         [ Test.test "the app starts on the list of levels, with no level being played" <|
@@ -960,3 +958,110 @@ fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
         \_ -> Levels.accepted [ waveLevelDefinition, budgetOnlyWaveLevelDefinition, weakGateLevelDefinition, ramsOnlyDefinition, lookoutLevelDefinition ]
+
+
+savingProgress : Test
+savingProgress =
+    let
+        campaign : Main.Model
+        campaign =
+            Main.startCampaign threeLevels (Random.initialSeed 2026)
+
+        aboutToWin : Level.Level -> Main.Model -> Main.Model
+        aboutToWin level model =
+            updates [ ChooseLevel level ] model |> withGame (nearlyWon level)
+
+        effectOf : Msg -> Main.Model -> Effect
+        effectOf msg model =
+            Main.updateWithEffect msg model |> Tuple.second
+
+        withSaved : Encode.Value -> Encode.Value
+        withSaved saved =
+            Encode.object
+                [ ( "window", Encode.object [ ( "width", Encode.int 1280 ), ( "height", Encode.int 720 ) ] )
+                , ( "pixelRatio", Encode.int 1 )
+                , ( "savedProgress", saved )
+                ]
+
+        builtInStandings : Main.Model -> List Standing
+        builtInStandings model =
+            Campaign.levels model.campaign |> List.take 3 |> List.map Tuple.second
+    in
+    Test.describe "saved progress (the owner's choice: localStorage through a port)"
+        [ Test.test "winning the open level saves the won levels' names" <|
+            \_ ->
+                campaign
+                    |> aboutToWin first
+                    |> effectOf (FrameElapsed 50)
+                    |> Expect.equal (SaveProgress [ "First" ])
+        , Test.test "winning a level already won saves nothing, since nothing changed" <|
+            \_ ->
+                campaign
+                    |> aboutToWin first
+                    |> updates [ FrameElapsed 50, ReturnToLevelSelect ]
+                    |> aboutToWin first
+                    |> effectOf (FrameElapsed 50)
+                    |> Expect.equal NoEffect
+        , Test.test "playing without winning saves nothing" <|
+            \_ ->
+                campaign
+                    |> updates [ ChooseLevel first ]
+                    |> effectOf (FrameElapsed 50)
+                    |> Expect.equal NoEffect
+        , Test.test "the game starts with the progress main.js read from the browser" <|
+            \_ ->
+                Main.init (withSaved (SavedProgress.encode [ "The Approach", "Two Roads" ]))
+                    |> Tuple.first
+                    |> builtInStandings
+                    |> Expect.equal [ Won, Won, Open ]
+        , Test.test "no saved progress, or progress that can't be read, starts with nothing won, keeping the other flags" <|
+            \_ ->
+                [ Encode.null, Encode.string "garbage", Encode.object [ ( "version", Encode.int 99 ) ] ]
+                    |> List.map (withSaved >> Main.init >> Tuple.first >> (\model -> ( builtInStandings model, model.window )))
+                    |> Expect.equal (List.repeat 3 ( [ Open, Locked, Locked ], { width = 1280, height = 720 } ))
+        , Test.test "reset progress asks first, and keeping progress changes nothing" <|
+            \_ ->
+                campaign
+                    |> aboutToWin first
+                    |> updates [ FrameElapsed 50, ReturnToLevelSelect, AskToResetProgress, KeepProgress ]
+                    |> (\model -> ( standings model, Main.updateWithEffect KeepProgress model |> Tuple.second ))
+                    |> Expect.equal ( [ Won, Open, Locked ], NoEffect )
+        , Test.test "confirming the reset forgets every win and saves that" <|
+            \_ ->
+                campaign
+                    |> aboutToWin first
+                    |> updates [ FrameElapsed 50, ReturnToLevelSelect, AskToResetProgress ]
+                    |> Main.updateWithEffect ResetProgress
+                    |> Tuple.mapFirst standings
+                    |> Expect.equal ( [ Open, Locked, Locked ], SaveProgress [] )
+        , Test.test "a reset that wasn't asked for first does nothing" <|
+            \_ ->
+                campaign
+                    |> aboutToWin first
+                    |> updates [ FrameElapsed 50, ReturnToLevelSelect ]
+                    |> Main.updateWithEffect ResetProgress
+                    |> Tuple.mapFirst standings
+                    |> Expect.equal ( [ Won, Open, Locked ], NoEffect )
+        , Test.test "the list asks to reset only once something is won, and the question shows only after asking" <|
+            \_ ->
+                ( campaign
+                , campaign |> aboutToWin first |> updates [ FrameElapsed 50, ReturnToLevelSelect ]
+                , campaign |> aboutToWin first |> updates [ FrameElapsed 50, ReturnToLevelSelect, AskToResetProgress ]
+                )
+                    |> Expect.all
+                        [ \( none, _, _ ) -> viewHas [] [ Selector.text "Reset progress" ] none
+                        , \( _, won, _ ) -> viewHas [ Selector.text "Reset progress" ] [ Selector.text "Yes, forget my progress" ] won
+                        , \( _, _, asked ) -> viewHas [ Selector.text "Yes, forget my progress", Selector.text "Keep my progress" ] [] asked
+                        ]
+        , Test.test "leaving the list and coming back forgets the question" <|
+            \_ ->
+                campaign
+                    |> aboutToWin first
+                    |> updates [ FrameElapsed 50, ReturnToLevelSelect, AskToResetProgress, ChooseLevel first, ReturnToLevelSelect ]
+                    |> viewHas [ Selector.text "Reset progress" ] [ Selector.text "Yes, forget my progress" ]
+        ]
+
+
+standings : Main.Model -> List Standing
+standings model =
+    Campaign.levels model.campaign |> List.map Tuple.second

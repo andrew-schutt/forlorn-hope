@@ -1,8 +1,8 @@
-module Game.Campaign exposing (Campaign, Standing(..), canPlay, levels, next, recordWin, standing, start)
+module Game.Campaign exposing (Campaign, Standing(..), canPlay, levels, next, recordWin, reset, restore, standing, start, wonNames)
 
 {-| The campaign: levels played in order. The first level is open; winning a
-level opens the next one. Progress lives only as long as the page (the
-owner chose not to save it; see DECISIONS.md).
+level opens the next one. Progress is saved between visits as the won
+levels' names (`wonNames`, `restore`; Phase 9).
 
 Levels are told apart by equality. `start` keeps only the first copy of a
 level listed twice, so every level in a campaign can be told apart and the
@@ -10,7 +10,7 @@ campaign can always be finished.
 
 -}
 
-import Game.Level exposing (Level)
+import Game.Level as Level exposing (Level)
 
 
 {-| The levels in order, and how many of them have been won. Because levels
@@ -112,6 +112,44 @@ recordWin level (Campaign campaign) =
 
     else
         Campaign campaign
+
+
+{-| The names of the won levels, in campaign order: what is saved.
+-}
+wonNames : Campaign -> List String
+wonNames (Campaign campaign) =
+    List.take campaign.wonCount campaign.levels |> List.map Level.name
+
+
+{-| The campaign with the levels these names say were won. Levels are won in
+order, so only the levels before the first one not named count; names of
+levels not in the campaign are ignored, and their order doesn't matter.
+What was won before is replaced.
+-}
+restore : List String -> Campaign -> Campaign
+restore names (Campaign campaign) =
+    let
+        wonInOrder : List Level -> Int
+        wonInOrder remaining =
+            case remaining of
+                level :: rest ->
+                    if List.member (Level.name level) names then
+                        1 + wonInOrder rest
+
+                    else
+                        0
+
+                [] ->
+                    0
+    in
+    Campaign { campaign | wonCount = wonInOrder campaign.levels }
+
+
+{-| The same levels with nothing won.
+-}
+reset : Campaign -> Campaign
+reset (Campaign campaign) =
+    Campaign { campaign | wonCount = 0 }
 
 
 standingAt : Int -> Int -> Standing

@@ -70,6 +70,12 @@ jobs:
         env:
           CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
         run: node tools/browser/layout.mjs --jobs 2 --shots layout-shots
+      # Saved progress through main.js, the port and localStorage (Phase 9).
+      - name: Check saved progress (progress.mjs)
+        if: success() || failure()
+        env:
+          CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
+        run: node tools/browser/progress.mjs
       - if: always()
         uses: actions/upload-artifact@v4
         with:

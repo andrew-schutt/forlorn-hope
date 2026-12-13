@@ -1,4 +1,4 @@
-module Main exposing (Model, Msg(..), Ring, Screen(..), Session, init, keyDecoder, main, rangeRings, startCampaign, update, view, wantsAnimationFrames)
+port module Main exposing (Effect(..), LevelList, Model, Msg(..), Ring, Screen(..), Session, init, keyDecoder, main, rangeRings, startCampaign, update, updateWithEffect, view, wantsAnimationFrames)
 
 import Angle
 import Browser
@@ -19,6 +19,7 @@ import Html.Attributes
 import Html.Events
 import Illuminance
 import Json.Decode as Decode exposing (Decoder)
+import Json.Encode as Encode
 import Length
 import LevelInPlay exposing (LevelInPlay)
 import Point2d
@@ -32,6 +33,7 @@ import Render.Rings
 import Render.Shots
 import Render.Structures
 import Render.Units
+import SavedProgress
 import Scene3d
 import Scene3d.Light as Light
 import UnitChoice exposing (UnitChoice)
@@ -56,16 +58,42 @@ type alias Model =
 
 {-| What the player is looking at.
 
-  - `ChoosingLevel seed`: the list of levels. `seed` is the random state the
-    next level chosen starts from.
+  - `ChoosingLevel list`: the list of levels (`LevelList`).
   - `Playing session`: a level being played. Everything that only makes
     sense while playing lives in the session, so entering or leaving a
     level builds a fresh one and nothing stale can carry over.
 
 -}
 type Screen
-    = ChoosingLevel Random.Seed
+    = ChoosingLevel LevelList
     | Playing Session
+
+
+{-| The list of levels: `seed` is the random state the next level chosen
+starts from; `confirmingReset` is whether it is asking "forget your
+progress?" after "Reset progress" was clicked. Leaving the list forgets
+the question.
+-}
+type alias LevelList =
+    { seed : Random.Seed
+    , confirmingReset : Bool
+    }
+
+
+{-| What the page is asked to do outside the app after a message. Saved
+progress is the only one: whenever the won levels change (a first win, or
+a reset), their names go to `main.js` through the `saveProgress` port to
+be kept in `localStorage`. A value, not a `Cmd`, so tests can see it.
+-}
+type Effect
+    = NoEffect
+    | SaveProgress (List String)
+
+
+{-| The page's one port (the owner approved it under hard rule 5, Phase 9):
+`main.js` stores what it is given in `localStorage`.
+-}
+port saveProgress : Encode.Value -> Cmd msg
 
 
 {-| A level being played: the game and its board, the clock that ticks it,
@@ -94,16 +122,22 @@ type Msg
     | FrameElapsed Float
     | TabVisibilityChanged Visibility
     | WindowResized Int Int
+    | AskToResetProgress
+    | ResetProgress
+    | KeepProgress
 
 
 {-| What `main.js` passes at the start: the window's inner size and the
-screen's pixel ratio, and, for test runs only, the page's `?level=` name
-(`null`, so `Nothing`, in a production build).
+screen's pixel ratio, the progress it read from `localStorage` (the won
+levels' names; nothing won if there was none or it can't be read), and,
+for test runs only, the page's `?level=` name (`null`, so `Nothing`, in a
+production build).
 -}
 type alias Flags =
     { testLevel : Maybe String
     , window : Window
     , pixelRatio : Float
+    , savedProgress : List String
     }
 
 
@@ -114,7 +148,7 @@ from `main.js` starts the game anyway instead of throwing at start-up.
 -}
 flagsDecoder : Decoder Flags
 flagsDecoder =
-    Decode.map3 Flags
+    Decode.map4 Flags
         (withDefault defaultFlags.testLevel (Decode.field "testLevel" (Decode.nullable Decode.string)))
         (withDefault defaultFlags.window
             (Decode.field "window"
@@ -125,13 +159,14 @@ flagsDecoder =
             )
         )
         (withDefault defaultFlags.pixelRatio (Decode.field "pixelRatio" Decode.float))
+        (withDefault defaultFlags.savedProgress (Decode.field "savedProgress" SavedProgress.decoder))
 
 
 {-| What a flag is when `main.js` leaves it out or passes the wrong shape.
 -}
 defaultFlags : Flags
 defaultFlags =
-    { testLevel = Nothing, window = Layout.smallestWindow, pixelRatio = 1 }
+    { testLevel = Nothing, window = Layout.smallestWindow, pixelRatio = 1, savedProgress = [] }
 
 
 withDefault : a -> Decoder a -> Decoder a
@@ -158,7 +193,13 @@ init json =
         campaignStart : Model
         campaignStart =
             startCampaign Level.all seed
-                |> (\model -> { model | window = flags.window, pixelRatio = flags.pixelRatio })
+                |> (\model ->
+                        { model
+                            | window = flags.window
+                            , pixelRatio = flags.pixelRatio
+                            , campaign = Campaign.restore flags.savedProgress model.campaign
+                        }
+                   )
     in
     case List.filter (\level -> Just (Level.name level) == flags.testLevel) Level.all of
         level :: _ ->
@@ -179,7 +220,7 @@ the built-in one through `init`.
 startCampaign : List Level -> Random.Seed -> Model
 startCampaign levels seed =
     { campaign = Campaign.start levels
-    , screen = ChoosingLevel seed
+    , screen = ChoosingLevel { seed = seed, confirmingReset = False }
     , frameReadout = FrameReadout.hidden
     , window = Layout.smallestWindow
     , pixelRatio = 1
@@ -204,7 +245,39 @@ startSession level seed =
 
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
-    ( recordVictory (updateModel msg model), Cmd.none )
+    updateWithEffect msg model
+        |> Tuple.mapSecond perform
+
+
+{-| `update`, with what it asks of the page as a value tests can check.
+Progress is saved whenever the won levels change, and only then.
+-}
+updateWithEffect : Msg -> Model -> ( Model, Effect )
+updateWithEffect msg model =
+    let
+        updated : Model
+        updated =
+            recordVictory (updateModel msg model)
+
+        won : List String
+        won =
+            Campaign.wonNames updated.campaign
+    in
+    if won /= Campaign.wonNames model.campaign then
+        ( updated, SaveProgress won )
+
+    else
+        ( updated, NoEffect )
+
+
+perform : Effect -> Cmd Msg
+perform effect =
+    case effect of
+        NoEffect ->
+            Cmd.none
+
+        SaveProgress won ->
+            saveProgress (SavedProgress.encode won)
 
 
 {-| If the level being played has just been won, note it in the campaign.
@@ -237,8 +310,8 @@ recordVictory model =
 updateModel : Msg -> Model -> Model
 updateModel msg model =
     case model.screen of
-        ChoosingLevel seed ->
-            updateLevelSelect msg seed model
+        ChoosingLevel list ->
+            updateLevelSelect msg list model
 
         Playing session ->
             updatePlaying msg session model
@@ -249,11 +322,28 @@ everything but choosing a level and resizing the window is ignored here.
 Every message is listed, so a new one is a compile error until this screen
 says what it does.
 -}
-updateLevelSelect : Msg -> Random.Seed -> Model -> Model
-updateLevelSelect msg seed model =
+updateLevelSelect : Msg -> LevelList -> Model -> Model
+updateLevelSelect msg list model =
     case msg of
         ChooseLevel level ->
-            chooseLevel level seed model
+            chooseLevel level list.seed model
+
+        AskToResetProgress ->
+            { model | screen = ChoosingLevel { list | confirmingReset = True } }
+
+        ResetProgress ->
+            -- Only as the answer to "forget your progress?".
+            if list.confirmingReset then
+                { model
+                    | campaign = Campaign.reset model.campaign
+                    , screen = ChoosingLevel { list | confirmingReset = False }
+                }
+
+            else
+                model
+
+        KeepProgress ->
+            { model | screen = ChoosingLevel { list | confirmingReset = False } }
 
         WindowResized width height ->
             { model | window = { width = width, height = height } }
@@ -312,7 +402,7 @@ updatePlaying msg session model =
             chooseLevel level (Game.seed (gameOf session)) model
 
         ReturnToLevelSelect ->
-            { model | screen = ChoosingLevel (Game.seed (gameOf session)) }
+            { model | screen = ChoosingLevel { seed = Game.seed (gameOf session), confirmingReset = False } }
 
         WindowResized width height ->
             -- The board moved under the mouse, so the hovered tile is
@@ -397,6 +487,16 @@ updatePlaying msg session model =
                     model
 
         TabVisibilityChanged Visible ->
+            model
+
+        -- Progress is reset from the list of levels only.
+        AskToResetProgress ->
+            model
+
+        ResetProgress ->
+            model
+
+        KeepProgress ->
             model
 
 
@@ -498,9 +598,9 @@ flag name =
 view : Model -> Html Msg
 view model =
     case model.screen of
-        ChoosingLevel _ ->
+        ChoosingLevel list ->
             Html.main_ [ Html.Attributes.class "layout" ]
-                [ title, viewLevelSelect model.campaign ]
+                [ title, viewLevelSelect list model.campaign ]
 
         Playing session ->
             -- The HUD in a side panel and the board filling the rest of
@@ -514,12 +614,48 @@ title =
     Html.h1 [] [ Html.text "Forlorn Hope" ]
 
 
-viewLevelSelect : Campaign -> Html Msg
-viewLevelSelect campaign =
+viewLevelSelect : LevelList -> Campaign -> Html Msg
+viewLevelSelect list campaign =
     Html.section [ Html.Attributes.class "levels" ]
         [ Html.h2 [] [ Html.text "Choose a level" ]
         , Html.ol [] (List.map viewLevelChoice (Campaign.levels campaign))
+        , viewReset list campaign
         ]
+
+
+{-| "Reset progress", once something is won; it asks before forgetting.
+-}
+viewReset : LevelList -> Campaign -> Html Msg
+viewReset list campaign =
+    let
+        wonCount : Int
+        wonCount =
+            List.length (Campaign.wonNames campaign)
+    in
+    if wonCount == 0 then
+        Html.text ""
+
+    else if list.confirmingReset then
+        Html.div [ Html.Attributes.class "reset" ]
+            [ Html.p []
+                [ Html.text
+                    ("Forget the "
+                        ++ String.fromInt wonCount
+                        ++ (if wonCount == 1 then
+                                " level you have won?"
+
+                            else
+                                " levels you have won?"
+                           )
+                    )
+                ]
+            , Html.button [ Html.Events.onClick ResetProgress ] [ Html.text "Yes, forget my progress" ]
+            , Html.button [ Html.Attributes.class "primary", Html.Events.onClick KeepProgress ] [ Html.text "Keep my progress" ]
+            ]
+
+    else
+        Html.div [ Html.Attributes.class "reset" ]
+            [ Html.button [ Html.Events.onClick AskToResetProgress ] [ Html.text "Reset progress" ] ]
 
 
 {-| One level on the list: a button to play it (disabled while locked), its

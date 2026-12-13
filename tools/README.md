@@ -165,6 +165,22 @@ Each level's par army, in campaign order: `[{ "name": "<level>",
 are the armies `tests/Game/ParArmyTest.elm` says should win; when a level
 is added or a par army changes, change both.
 
+### Does saved progress work? `progress.mjs`
+
+```sh
+node tools/browser/progress.mjs
+```
+
+Checks saved progress in the real page (Phase 9): `main.js`, the
+`saveProgress` port and `localStorage` together, which elm-test can't
+see. In one fresh Chrome profile it reloads the page with nothing stored,
+with something unreadable stored, and with The Approach stored as won;
+wins Two Roads through the HUD and checks both names are stored and still
+shown after a reload; then resets progress and checks nothing is stored
+as won. Prints a line per step and exits 1 if any failed. CI runs it for
+pull requests into `main`. It passed on the dev server and on a
+production build (`vite preview`) when it was written.
+
 ### Is the whole board on screen? `layout.mjs`
 
 ```sh

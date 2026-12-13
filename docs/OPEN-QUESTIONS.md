@@ -52,16 +52,20 @@ entry says what was chosen for now and why.
 
 ## Campaign
 
-- **Progress is lost on reload.** The owner chose this for Phase 2; saving
-  it would need `localStorage` and so a port (hard rule 5).
+- **Saved progress lives in one browser** (Phase 9): `localStorage`, so
+  it doesn't follow the player to another browser or device, and clearing
+  site data loses it. A private window saves nothing past the window.
+  There is no export or import.
 - **Touch support is deferred** (owner, Phase 9): the game says it is
   desktop only for now. Tap to deploy works, but hover (tower
   descriptions, range rings during the battle) has no touch equivalent.
 - **No score or stars.** A level is won or not.
 - **Levels are beaten in order.** Won levels can be replayed. There is no
-  way to skip a level or reset progress (other than reloading).
+  way to skip a level; "Reset progress" (on the list, once something is
+  won, with a question first) forgets every win.
 - **Leaving a level ("Back to levels") has no confirmation**, like
-  Restart. Nothing is saved, so nothing is lost but the game in progress.
+  Restart. Only wins are saved, so nothing is lost but the game in
+  progress.
 
 ## Player and units
 

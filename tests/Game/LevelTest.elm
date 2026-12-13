@@ -128,6 +128,10 @@ checkingDefinitions =
                 , List.member Level.level Level.all
                 )
                     |> Expect.equal ( 0, True )
+        , Test.test "every built-in level has its own name, since saved progress names the levels won" <|
+            \_ ->
+                List.length (uniqueStrings (List.map Level.name Level.all))
+                    |> Expect.equal (List.length Level.all)
         , Test.test "a level's first unit is the first it lists, on every built-in level and an accepted definition" <|
             \_ ->
                 (Level.fromDefinition { base | units = [ Ram, Footman ] } :: List.map Ok Level.all)

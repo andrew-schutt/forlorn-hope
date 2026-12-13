@@ -932,6 +932,21 @@ input (both marked).
   support comes later (OPEN-QUESTIONS). The hosted build hides the
   frame-time readout button; the F key still turns the readout on.
 
+- **Saved progress is the won levels' names**, stored as
+  `{"version":1,"won":[...]}` under `forlorn-hope.progress`. Names, not a
+  count, so adding or reordering levels later doesn't shift what a save
+  means; the version lets a later format be refused rather than misread.
+  An unreadable or missing save means nothing won. Saving happens whenever
+  the won names change, so it needs no "save" button. `update` returns an
+  `Effect` value (turned into the port's `Cmd` at the edge) because a
+  `Cmd` can't be inspected in tests.
+- **"Reset progress" asks first** ("Yes, forget my progress" / "Keep my
+  progress"): unlike Restart or Back to levels, it destroys something that
+  took hours. It shows only once something is won.
+- **The saved-progress browser check runs in CI** (`progress.mjs`, for pull
+  requests into `main`, beside the level runner and layout check): the
+  port and `main.js` can't be seen by elm-test. A new check, not a change
+  to an existing one.
 - **Test fixtures can't fall back** (Phase 9 groundwork). Every fixture
   level used to be built with `Level.fromDefinition ... |>
   Result.withDefault someShippedLevel`, so a rejected definition quietly

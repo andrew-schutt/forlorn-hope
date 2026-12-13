@@ -121,6 +121,59 @@ suite =
                         names
                     )
                     |> Expect.equal (List.length names)
+        , saving
+        ]
+
+
+{-| What is saved between visits: the names of the won levels (names, so a
+save still means the same levels if levels are added or reordered later).
+-}
+saving : Test
+saving =
+    let
+        campaignAfter : List Level -> Campaign
+        campaignAfter wins =
+            List.foldl Campaign.recordWin (Campaign.start threeLevels) wins
+    in
+    Test.describe "saving and restoring"
+        [ Test.test "the won levels' names, in campaign order" <|
+            \_ ->
+                campaignAfter [ first, second ]
+                    |> Campaign.wonNames
+                    |> Expect.equal [ "First", "Second" ]
+        , Test.test "nothing won saves no names" <|
+            \_ ->
+                Campaign.start threeLevels
+                    |> Campaign.wonNames
+                    |> Expect.equal []
+        , Test.fuzz winsFuzzer "restoring a fresh campaign from the saved names gives the same campaign" <|
+            \wins ->
+                Campaign.start threeLevels
+                    |> Campaign.restore (Campaign.wonNames (campaignAfter wins))
+                    |> Expect.equal (campaignAfter wins)
+        , Test.test "levels are won in order, so names after a gap are ignored" <|
+            \_ ->
+                Campaign.start threeLevels
+                    |> Campaign.restore [ "First", "Third" ]
+                    |> standings
+                    |> Expect.equal [ Won, Open, Locked ]
+        , Test.test "names of levels not in the campaign are ignored, and the order of the names doesn't matter" <|
+            \_ ->
+                Campaign.start threeLevels
+                    |> Campaign.restore [ "No Such Level", "Second", "First" ]
+                    |> standings
+                    |> Expect.equal [ Won, Won, Open ]
+        , Test.test "restoring replaces what was won" <|
+            \_ ->
+                campaignAfter [ first, second, third ]
+                    |> Campaign.restore [ "First" ]
+                    |> standings
+                    |> Expect.equal [ Won, Open, Locked ]
+        , Test.fuzz winsFuzzer "reset leaves the same levels with nothing won" <|
+            \wins ->
+                campaignAfter wins
+                    |> Campaign.reset
+                    |> Expect.equal (Campaign.start threeLevels)
         ]
 
 

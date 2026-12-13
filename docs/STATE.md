@@ -18,8 +18,13 @@ type alias Model =
     }
 
 type Screen
-    = ChoosingLevel Random.Seed    -- the list of levels; the seed the next level starts from
+    = ChoosingLevel LevelList      -- the list of levels
     | Playing Session              -- a level being played
+
+type alias LevelList =
+    { seed : Random.Seed           -- the seed the next level chosen starts from
+    , confirmingReset : Bool       -- asking "forget your progress?" after "Reset progress"
+    }
 
 type alias Session =
     { play : LevelInPlay           -- the game, and the board meshes built for its level
@@ -38,12 +43,14 @@ record: there is nothing to remember to reset.
 
 `main.js` passes Elm's start-up value ("flags", like a constructor
 argument; not a port), a JSON object:
-`{ testLevel, window: { width, height }, pixelRatio }`, read once from
-`window.innerWidth`/`innerHeight` and `window.devicePixelRatio`.
+`{ testLevel, window: { width, height }, pixelRatio, savedProgress }`, read
+once from `window.innerWidth`/`innerHeight`, `window.devicePixelRatio` and
+`localStorage` (`savedProgress`: what was stored, or `null`).
 `Main.init` takes it as raw JSON and decodes each field on its own into a
 `Main.Flags` record (Phase 9): a missing or malformed field falls back to
-its default (no test level, 1280 × 720, a ratio of 1) and the others are
-kept, so a wrong shape starts the game instead of throwing. The app
+its default (no test level, 1280 × 720, a ratio of 1, nothing won) and the
+others are kept, so a wrong shape starts the game instead of throwing. The
+campaign starts with the saved levels won (`Campaign.restore`). The app
 starts on the list of levels in that window. For test runs only, the dev
 server sets `testLevel` to the page's `?level=` name: that built-in level
 starts being played at once, locked or not, and an unknown name is
@@ -196,6 +203,24 @@ lanes, units and keep HP from there, and the renderer draws it:
   elm-3d-scene's shared primitives, which cost nothing to build, though
   each block is still its own draw call (about 25 for The Gatehouse).
 
+## Saved progress and the port (Phase 9)
+
+Progress is kept in the browser's `localStorage` under
+`forlorn-hope.progress`, as `{"version":1,"won":[level names]}`
+(`src/SavedProgress.elm`). Names, not a count, so a save keeps meaning the
+same levels if levels are added or reordered; `Campaign.restore` counts
+the levels won in order, ignoring unknown names. The page has **one port**,
+`saveProgress` (an outgoing message to `main.js`, which stores it; the
+owner approved it under hard rule 5). Nothing comes back through a port:
+saved progress comes in once, through the flags.
+
+`Main.update` returns `( Model, Cmd Msg )` as Elm requires, but is built
+on `Main.updateWithEffect : Msg -> Model -> ( Model, Effect )`, where
+`Effect` is `NoEffect | SaveProgress (List String)`. A `Cmd` can't be
+looked inside, so tests check the `Effect`. After every message, if the
+won levels' names changed (a first win, or a reset), the effect is
+`SaveProgress` with the new names; otherwise `NoEffect`.
+
 ## `Main.Msg`: what can happen
 
 | Message | Sent when | What `update` does |
@@ -213,10 +238,13 @@ lanes, units and keep HP from there, and the renderer draws it:
 | `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`) | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP and description ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line keeps its space when empty so the board doesn't move |
 | `FrameElapsed ms` | every browser animation frame, while subscribed (see below) | `Clock.advance` decides how many fixed ticks to run (0–5, or 0–10 at 2× speed), and `Game.steps n` runs them. The raw delta is also recorded in the readout (if shown) |
 | `WindowResized width height` | the browser window is resized (`Browser.Events.onResize`, in CSS pixels) | sets `window`, on either screen, and forgets the hovered tile (the board moved under the mouse; the next mouse move picks again). Nothing in the game changes; the canvas, the camera and mouse picking follow it at the next draw |
+| `AskToResetProgress` | "Reset progress" is clicked (shown on the list of levels once something is won) | sets `confirmingReset`: the list asks "Forget the N levels you have won?" with "Yes, forget my progress" and "Keep my progress". Ignored while playing |
+| `ResetProgress` | "Yes, forget my progress" is clicked | only while `confirmingReset`: `Campaign.reset` (nothing won), the question goes, and the effect saves nothing won. Otherwise nothing. Ignored while playing |
+| `KeepProgress` | "Keep my progress" is clicked | the question goes; nothing changes. Ignored while playing |
 | `TabVisibilityChanged v` | the tab is hidden or shown | `Hidden` pauses the clock (`TabHidden`) **only during the assault**; if the player had already paused, the pause stays the player's. While planning, between waves or after the end, nothing moves, so it does nothing. `Visible` never does anything: the player resumes with the button |
 
-On the list of levels, every message except `ChooseLevel` and
-`WindowResized` changes nothing:
+On the list of levels, every message except `ChooseLevel`,
+`WindowResized` and the three reset messages changes nothing:
 there is no game to deploy to, start, restart, resume, tick or pause, and
 no readout to toggle or feed. Animation frames aren't subscribed to there
 at all (see below). `update` has one function per screen

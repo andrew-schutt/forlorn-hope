@@ -75,6 +75,25 @@ levelSelect =
                         [ ProgramTest.expectViewHas [ Selector.text "Choose a level" ]
                         , ProgramTest.expectViewHasNot [ Selector.class "board" ]
                         ]
+        , Test.test "Reset progress asks first; keeping progress keeps the win, and forgetting it locks the second level again" <|
+            \_ ->
+                Expect.all
+                    [ \_ ->
+                        onCampaign threeLevels (winLevel first >> Main.update ReturnToLevelSelect >> Tuple.first)
+                            |> ProgramTest.clickButton "Reset progress"
+                            |> ProgramTest.clickButton "Keep my progress"
+                            |> Expect.all [ expectLevelButton "Second" False, ProgramTest.expectViewHas [ Selector.text "Reset progress" ] ]
+                    , \_ ->
+                        onCampaign threeLevels (winLevel first >> Main.update ReturnToLevelSelect >> Tuple.first)
+                            |> ProgramTest.clickButton "Reset progress"
+                            |> ProgramTest.expectViewHas [ Selector.text "Forget the 1 level you have won?" ]
+                    , \_ ->
+                        onCampaign threeLevels (winLevel first >> Main.update ReturnToLevelSelect >> Tuple.first)
+                            |> ProgramTest.clickButton "Reset progress"
+                            |> ProgramTest.clickButton "Yes, forget my progress"
+                            |> Expect.all [ expectLevelButton "Second" True, ProgramTest.expectViewHasNot [ Selector.text "Reset progress" ] ]
+                    ]
+                    ()
         , Test.test "after winning the open level, the list shows it won and the next one can be chosen" <|
             \_ ->
                 onCampaign threeLevels (winLevel first)
