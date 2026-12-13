@@ -893,6 +893,20 @@ input (both marked).
   the range, so a longer range has a slightly wider line (4% of the
   radius); a ring may run past the board's edge, which is where the
   tower's reach really ends.
+- **Health bars read by length and brightness.** A light fill on a dark
+  strip, not green on red, so colour-blind players read them. They sit
+  over a tower's full height, so a bar doesn't sink as the tower shrinks.
+- **Units stopped fading to grey when hurt.** The bar shows that now,
+  and fading would undo the colour check (a hurt footman faded towards
+  the ram's dark brown).
+- **Unit colours are checked by a test**, not by eye: `Render.UnitsTest`
+  simulates protanopia, deuteranopia and tritanopia (Machado 2009) and
+  wants every two kinds at least 15 apart in CIELAB, and every kind 15
+  from the lane and tar. The threshold is a judgement call: 15 is
+  plainly different side by side; the shapes carry the rest.
+- **A unit faces the way it walks**, worked out from its lane around its
+  position, so the ram's log and the shield point ahead on lanes that
+  turn north or south.
 - **The layout check reads pixels.** `tools/browser/layout.mjs` decodes
   a screenshot of the canvas in the page and measures the box around
   everything that isn't the background, so it checks the board as drawn,
@@ -1009,6 +1023,15 @@ These come from running the real game, with the scripts in `tools/`.
   limits (with the new par armies; the HUD reads "Ram (cost 30, 0 left)"
   once the cap is used up). In Phase 6, all fifteen in 278 s, with
   Reinforcements' second wave ordered and started at the break.
+- **Phase 8 was checked in the real game** (2026-12-13, GPU, Apple M4):
+  `layout.mjs` passed all 75 layouts (15 levels at 1280×720, 1440×900
+  and 1920×1080 at 1×, and 1280×720 and 1440×900 at 2×); `levels.mjs
+  --speed 2` won all fifteen; `stress.sh` averaged 16.7 ms with 200
+  footmen and with 177 priests, each at 1× and at 1440×900@2, and with
+  every one of 200 units showing a bar (a throwaway change) at 2×. By
+  eye: range rings on The Lookout and Heavy Bolts while planning;
+  health bars over hurt rams and footmen on Two Roads; the new unit
+  shapes on The Gauntlet, Out of Reach, Drawing Fire and Two Roads.
 - **Reinforcements was checked in the real game** (2026-12-11, GPU): the
   break showed "Wave 1 is over and new towers stand", "Wave 2 of 2",
   budget 120, keep 60, four rubble sites on the road, the three new

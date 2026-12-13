@@ -237,6 +237,11 @@ tower while planning and between waves, and during the battle and after
 the end only the hovered tower. Rubble has none. `Render.Rings` draws
 them (cream for shooters, yellow for lookouts).
 
+**Health bars** (Phase 8). `Render.Bars.bars game` lists a bar over
+every hurt unit, damaged standing tower and damaged standing gate, as
+full as its share of HP left; nothing at full HP has one. They are drawn
+from the assault on (while planning nothing is hurt).
+
 **Keys.** `Main.keyDecoder` turns only a plain F (either case) into a
 message. F with Ctrl, Cmd or Alt (for example the browser's Find), and
 auto-repeat from a held key, produce nothing.

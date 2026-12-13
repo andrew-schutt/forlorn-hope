@@ -81,8 +81,9 @@ the JavaScript side stays a one-line `Elm.Main.init` (see `main.js`).
   type). The `NoRenderingInGame` review rule keeps these modules free of
   rendering, browser and HTML imports.
 - `src/Render/*` — turns game state into 3D entities (`Board`, `Structures`,
-  `Units`, `Shots`), sets up the camera (`Camera`), and maps the mouse to
-  tiles (`Picking`).
+  `Units`, `Shots`, range `Rings`, health `Bars`), lays out the page
+  (`Layout`: the HUD panel and the canvas), fits the camera to the canvas
+  (`Camera`), and maps the mouse to tiles (`Picking`).
 - `src/LevelInPlay.elm` — the game being played together with the board
   meshes built for its level, so the two always match.
 - `src/FrameReadout.elm` — the HUD's frame-time readout.
