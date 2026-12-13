@@ -772,9 +772,14 @@ damage and gate damage at once, which is why six levels cap it.
    - **Towers and gates get ids**, as units already have, kept in a map
      rather than found with `List.filter` by tile. A unit attacking a
      gate then holds a gate id, which can only name a gate that exists.
-     `unitLimits` becomes a real map too (custom types can't be `Dict`
-     keys, so this needs a package such as `assoc-list`: **a design
-     question**).
+     Towers' and gates' ids are numbers, so Elm's own `Dict` holds them.
+   - **Unit limits become a record with a field per unit kind**
+     (`{ footman = Nothing, ram = Just 4, … }`), not a list of pairs,
+     which can name a kind twice. Custom types can't be `Dict` keys, and
+     the owner chose this over a package such as `assoc-list` or
+     string keys (2026-12-13): adding a unit kind then makes the
+     compiler ask every level for its limit. A `noLimits` record keeps
+     each level short (`{ noLimits | ram = Just 4 }`).
    - **Lanes are worked out once.** Lane paths are recomputed over a
      thousand times a tick (OPEN-QUESTIONS); a validated level can hold
      its lanes' paths, which branching lanes will need anyway.
@@ -812,8 +817,6 @@ Design questions:
 - Stars, a budget target, or another kind of optional goal? Saved with
   progress (needs Phase 9)?
 - Branching lanes now, or still later?
-- Which package (if any) for maps keyed by custom types, such as
-  `assoc-list`?
 
 ## Phase 12: Juice
 

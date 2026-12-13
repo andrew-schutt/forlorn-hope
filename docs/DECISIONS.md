@@ -920,6 +920,17 @@ input (both marked).
   not the camera's own sums. It hides the dev server's Elm debugger
   badge first, which sits over the board's corner.
 
+## Elm idioms, gradually (2026-12-13)
+
+- **Each phase from 9 to 12 starts with an "Elm groundwork" step**
+  (ROADMAP, "Bringing in Elm idioms"), so the code moves towards
+  idiomatic Elm and stronger types in the parts each phase touches
+  anyway, rather than in one rewrite.
+- **Maps keyed by a custom type are records with a field per case**, not
+  a package (`assoc-list`) or string keys: Elm's `Dict` can't take a
+  custom type as a key, and a record makes the compiler ask for every
+  case when one is added. First use: unit limits, in Phase 11.
+
 ## Simulation numbers
 
 - **Seed 2026.** Fixed, so the same play gives the same game. Restart
