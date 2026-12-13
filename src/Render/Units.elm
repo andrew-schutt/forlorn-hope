@@ -1,18 +1,46 @@
-module Render.Units exposing (entities, height)
+module Render.Units exposing (colorOf, entities, height, outline)
 
-{-| Attacking units. Each unit is one `Scene3d.block`, which reuses
-elm-3d-scene's single shared block mesh and only moves it into place.
+{-| Attacking units, each a distinct low-poly shape of a few parts, so
+kinds can be told apart without colour (Phase 8):
+
+  - footman: a red tunic, a grey helmet and a tall spear;
+  - ram: a log on a low cart, with an iron head at the front;
+  - scout: slim, with a yellow pennant on a pole;
+  - shieldbearer: a steel body behind a big blue shield;
+  - sapper: squat and teal, with a T-shaped pick;
+  - catapult: a grey cart with a throwing arm tilted back and a bucket;
+  - priest: a white robe with a gold staff.
+
+A unit faces the way it walks along its lane (the ram's log points
+ahead, the shield is in front). Its colour (`colorOf`) is chosen to stay
+apart from the other kinds' and from the ground under the three common
+kinds of colour-blindness (`Render.UnitsTest`). Wounds show in the health
+bar (`Render.Bars`), not by darkening the unit, so the colours stay true.
+
+Parts are `Scene3d.block`s and `Scene3d.cylinder`s, which reuse
+elm-3d-scene's shared meshes and only place them: 3 or 4 draw calls a
+unit.
+
 -}
 
+import Angle
+import Axis3d
 import Block3d
-import Color
+import Color exposing (Color)
+import Cylinder3d
+import Direction3d
 import Game exposing (Unit)
+import Game.Level as Level
 import Game.Unit exposing (UnitKind(..))
 import Game.World exposing (WorldCoordinates)
+import Length
 import Point2d
 import Point3d
+import Quantity
 import Scene3d exposing (Entity)
 import Scene3d.Material as Material
+import Vector2d
+import Vector3d
 
 
 entities : List Unit -> List (Entity WorldCoordinates)
@@ -20,73 +48,245 @@ entities units =
     List.map unitEntity units
 
 
+{-| A part of a unit's shape, in the unit's own frame: x ahead, y to its
+left, z up, the origin on the ground under its middle.
+
+  - `Box`: a block from one corner to the other.
+  - `Post`: an upright cylinder standing at (x, y).
+  - `Tilted`: a box leaned back by `degrees` about the line across the
+    unit (along y) through `pivotX`, `pivotZ`.
+
+-}
+type Part
+    = Box ( Float, Float, Float ) ( Float, Float, Float ) Color
+    | Post { x : Float, y : Float, radius : Float, bottom : Float, top : Float } Color
+    | Tilted { pivotX : Float, pivotZ : Float, degrees : Float } ( Float, Float, Float ) ( Float, Float, Float ) Color
+
+
+{-| The kind's own colour: the biggest or most telling part of its shape.
+-}
+colorOf : UnitKind -> Color
+colorOf kind =
+    case kind of
+        Footman ->
+            Color.rgb255 214 70 56
+
+        Ram ->
+            Color.rgb255 84 52 30
+
+        Scout ->
+            Color.rgb255 240 204 70
+
+        Shieldbearer ->
+            Color.rgb255 60 100 210
+
+        Sapper ->
+            Color.rgb255 40 110 96
+
+        Catapult ->
+            Color.rgb255 128 132 146
+
+        Priest ->
+            Color.rgb255 244 240 226
+
+
+steel : Color
+steel =
+    Color.rgb255 150 152 162
+
+
+iron : Color
+iron =
+    Color.rgb255 48 48 56
+
+
+wood : Color
+wood =
+    Color.rgb255 110 78 50
+
+
+gold : Color
+gold =
+    Color.rgb255 236 196 70
+
+
+parts : UnitKind -> List Part
+parts kind =
+    let
+        own : Color
+        own =
+            colorOf kind
+    in
+    case kind of
+        Footman ->
+            [ Box ( -0.1, -0.12, 0 ) ( 0.1, 0.12, 0.36 ) own
+            , Box ( -0.08, -0.08, 0.36 ) ( 0.08, 0.08, 0.48 ) steel
+            , Box ( 0.1, -0.17, 0 ) ( 0.14, -0.13, 0.72 ) wood
+            ]
+
+        Ram ->
+            [ Box ( -0.3, -0.18, 0 ) ( 0.28, 0.18, 0.14 ) wood
+            , Box ( -0.38, -0.11, 0.14 ) ( 0.38, 0.11, 0.36 ) own
+            , Box ( 0.38, -0.13, 0.12 ) ( 0.48, 0.13, 0.38 ) iron
+            ]
+
+        Scout ->
+            [ Box ( -0.07, -0.07, 0 ) ( 0.07, 0.07, 0.34 ) own
+            , Box ( -0.11, 0.08, 0 ) ( -0.08, 0.11, 0.66 ) wood
+            , Box ( -0.11, 0.09, 0.48 ) ( 0.12, 0.1, 0.64 ) own
+            ]
+
+        Shieldbearer ->
+            [ Box ( -0.14, -0.13, 0 ) ( 0.1, 0.13, 0.44 ) steel
+            , Box ( -0.08, -0.08, 0.44 ) ( 0.08, 0.08, 0.56 ) steel
+            , Box ( 0.11, -0.24, 0.04 ) ( 0.25, 0.24, 0.5 ) own
+            ]
+
+        Sapper ->
+            [ Box ( -0.13, -0.13, 0 ) ( 0.11, 0.13, 0.26 ) own
+            , Box ( 0.13, -0.03, 0 ) ( 0.17, 0.01, 0.44 ) wood
+            , Box ( 0.03, -0.04, 0.42 ) ( 0.27, 0.02, 0.48 ) iron
+            ]
+
+        Catapult ->
+            [ Box ( -0.3, -0.22, 0 ) ( 0.3, 0.22, 0.16 ) own
+            , Tilted { pivotX = 0.12, pivotZ = 0.16, degrees = 40 } ( 0.08, -0.04, 0.16 ) ( 0.16, 0.04, 0.66 ) wood
+            , Tilted { pivotX = 0.12, pivotZ = 0.16, degrees = 40 } ( 0.04, -0.09, 0.6 ) ( 0.2, 0.09, 0.7 ) iron
+            ]
+
+        Priest ->
+            [ Post { x = 0, y = 0, radius = 0.13, bottom = 0, top = 0.5 } own
+            , Box ( -0.07, -0.07, 0.5 ) ( 0.07, 0.07, 0.62 ) own
+            , Box ( 0.06, 0.13, 0 ) ( 0.09, 0.16, 0.78 ) gold
+            , Box ( 0.03, 0.1, 0.78 ) ( 0.12, 0.19, 0.84 ) gold
+            ]
+
+
 unitEntity : Unit -> Entity WorldCoordinates
 unitEntity unit =
     let
-        { x, y } =
+        at : { x : Float, y : Float }
+        at =
             Point2d.toMeters (Game.unitPosition unit)
-
-        ( halfWidth, ( r, g, b ) ) =
-            case unit.kind of
-                Footman ->
-                    ( 0.14, ( 196, 62, 52 ) )
-
-                Ram ->
-                    ( 0.3, ( 120, 78, 44 ) )
-
-                Scout ->
-                    ( 0.1, ( 226, 186, 72 ) )
-
-                Shieldbearer ->
-                    ( 0.2, ( 70, 110, 190 ) )
-
-                Sapper ->
-                    ( 0.16, ( 70, 140, 80 ) )
-
-                Catapult ->
-                    ( 0.28, ( 96, 100, 116 ) )
-
-                Priest ->
-                    ( 0.12, ( 236, 230, 210 ) )
-
-        -- Wounded units fade towards dark grey.
-        health : Float
-        health =
-            toFloat unit.hp / toFloat (Game.Unit.stats unit.kind).maxHp
-
-        shade : Int -> Float
-        shade channel =
-            (40 + (toFloat channel - 40) * (0.35 + 0.65 * health)) / 255
     in
-    Scene3d.block (Material.matte (Color.rgb (shade r) (shade g) (shade b)))
-        (Block3d.from
-            (Point3d.meters (x - halfWidth) (y - halfWidth) 0)
-            (Point3d.meters (x + halfWidth) (y + halfWidth) (height unit.kind))
-        )
+    Scene3d.group (List.map partEntity (parts unit.kind))
+        |> Scene3d.rotateAround Axis3d.z (Angle.radians (heading unit))
+        |> Scene3d.translateBy (Vector3d.meters at.x at.y 0)
 
 
-{-| How tall a unit of this kind is drawn, in meters.
+{-| Which way the unit walks, as an angle from east (anticlockwise), from
+its lane's direction just around where it is.
+-}
+heading : Unit -> Float
+heading unit =
+    let
+        near : Float -> Point2d.Point2d Length.Meters WorldCoordinates
+        near offset =
+            Level.pointOnLane unit.lane (unit.progress |> Quantity.plus (Length.meters offset) |> Quantity.max Quantity.zero)
+
+        direction : { x : Float, y : Float }
+        direction =
+            Vector2d.from (near -0.05) (near 0.05) |> Vector2d.toMeters
+    in
+    if direction.x == 0 && direction.y == 0 then
+        0
+
+    else
+        atan2 direction.y direction.x
+
+
+partEntity : Part -> Entity WorldCoordinates
+partEntity part =
+    let
+        block : ( Float, Float, Float ) -> ( Float, Float, Float ) -> Color -> Entity WorldCoordinates
+        block ( x0, y0, z0 ) ( x1, y1, z1 ) color =
+            Scene3d.block (Material.matte color)
+                (Block3d.from (Point3d.meters x0 y0 z0) (Point3d.meters x1 y1 z1))
+    in
+    case part of
+        Box from to color ->
+            block from to color
+
+        Post { x, y, radius, bottom, top } color ->
+            Scene3d.cylinder (Material.matte color)
+                (Cylinder3d.startingAt (Point3d.meters x y bottom)
+                    Direction3d.positiveZ
+                    { radius = Length.meters radius, length = Length.meters (top - bottom) }
+                )
+
+        Tilted { pivotX, pivotZ, degrees } from to color ->
+            block from to color
+                |> Scene3d.rotateAround
+                    (Axis3d.through (Point3d.meters pivotX 0 pivotZ) Direction3d.y)
+                    (Angle.degrees -degrees)
+
+
+{-| How long (ahead), wide (across) and tall a unit of this kind is
+drawn, in meters: the box around all its parts.
+
+@test-helper: tests check no two kinds share an outline; the game uses
+`height`.
+
+-}
+outline : UnitKind -> { length : Float, width : Float, height : Float }
+outline kind =
+    let
+        corners : List ( Float, Float, Float )
+        corners =
+            List.concatMap partCorners (parts kind)
+
+        span : (( Float, Float, Float ) -> Float) -> Float
+        span coordinate =
+            let
+                values : List Float
+                values =
+                    List.map coordinate corners
+            in
+            Maybe.map2 (-) (List.maximum values) (List.minimum values) |> Maybe.withDefault 0
+    in
+    { length = span (\( x, _, _ ) -> x)
+    , width = span (\( _, y, _ ) -> y)
+    , height = List.map (\( _, _, z ) -> z) corners |> List.maximum |> Maybe.withDefault 0
+    }
+
+
+{-| The corners of the box around a part, in the unit's frame. A tilted
+part leans back: turning about +y by -degrees moves its top towards -x,
+the same turn `partEntity` makes.
+-}
+partCorners : Part -> List ( Float, Float, Float )
+partCorners part =
+    let
+        boxCorners : ( Float, Float, Float ) -> ( Float, Float, Float ) -> List ( Float, Float, Float )
+        boxCorners ( x0, y0, z0 ) ( x1, y1, z1 ) =
+            List.concatMap (\x -> List.concatMap (\y -> List.map (\z -> ( x, y, z )) [ z0, z1 ]) [ y0, y1 ]) [ x0, x1 ]
+    in
+    case part of
+        Box from to _ ->
+            boxCorners from to
+
+        Post { x, y, radius, bottom, top } _ ->
+            boxCorners ( x - radius, y - radius, bottom ) ( x + radius, y + radius, top )
+
+        Tilted { pivotX, pivotZ, degrees } from to _ ->
+            let
+                turn : Float
+                turn =
+                    Angle.inRadians (Angle.degrees degrees)
+            in
+            boxCorners from to
+                |> List.map
+                    (\( x, y, z ) ->
+                        ( pivotX + (x - pivotX) * cos turn - (z - pivotZ) * sin turn
+                        , y
+                        , pivotZ + (x - pivotX) * sin turn + (z - pivotZ) * cos turn
+                        )
+                    )
+
+
+{-| How tall a unit of this kind is drawn, in meters, so its health bar
+can float above it.
 -}
 height : UnitKind -> Float
 height kind =
-    case kind of
-        Footman ->
-            0.45
-
-        Ram ->
-            0.4
-
-        Scout ->
-            0.32
-
-        Shieldbearer ->
-            0.5
-
-        Sapper ->
-            0.3
-
-        Catapult ->
-            0.32
-
-        Priest ->
-            0.6
+    (outline kind).height
