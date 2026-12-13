@@ -656,6 +656,16 @@ Built-in levels are written with the private constructor directly,
 not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.
 
+`Level.chapters` groups the built-in levels by what they teach, in
+campaign order ("Learning the siege", "Your new troops", "Their new
+defences", "The hard road"), and `Level.chapter level` names a level's
+chapter; the list of levels shows them that way (Phase 9). The list shows
+each level as a card with its number, standing ("Won", "Next" or
+"Locked") and a button named exactly as the level; the next level's
+briefing is shown above the grid, a won level's is its card's tooltip,
+and a locked level's isn't shown at all. It also says "N of M won", and
+"Every level won" once they are.
+
 Reading a level: `definition`, `name`, `briefing`, `units`, `firstUnit`, `size`, `lanes`, `keep`, `keepHp`, `budget`, `gates`,
 `towers`, `tarPits`, `waves` (the assaults after the first), `unitLimit`, `keepTiles`, `laneAt`,
 and the HUD's lines `gateDescription` and `tarPitDescription`. Lane geometry: `laneTiles` (the tiles a lane

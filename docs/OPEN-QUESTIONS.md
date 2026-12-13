@@ -435,8 +435,10 @@ now last in the panel). Open, each with the phase meant to take it:
   wins either lane). Phase 11.
 - **No visible oil pour**, and the gate and cauldrons hide units behind
   them. Phase 12.
-- **No campaign ending** after the last level. Phase 9 (the level select
-  rework).
+- **The campaign's ending is a line of text** (Phase 9): "That was the
+  last level: you have won every level." in the HUD, and "Every level
+  won" on the list. No screen or celebration; Phase 12 (juice) could add
+  one.
 - **Text:** unit stats (HP, speed, damage) aren't shown; "within 2 m"
   means little without the ring; The Gatehouse's lanes are "Open" and
   "Gated" while its briefing says "the south road". Phase 10.

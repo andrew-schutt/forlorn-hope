@@ -74,7 +74,7 @@ async function gameLevels(port) {
     await browser.send("Page.navigate", { url: baseUrl });
     for (let i = 0; i < 50; i++) {
       const names = await browser.evaluate(
-        `[...document.querySelectorAll("main button")].map((b) => b.textContent.trim()).filter((t) => t && !t.startsWith("Show") && !t.startsWith("Hide"))`,
+        `[...document.querySelectorAll("li.level button")].map((b) => b.textContent.trim())`,
       );
       if (names.length) return names;
       await sleep(200);

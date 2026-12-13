@@ -614,12 +614,87 @@ title =
     Html.h1 [] [ Html.text "Forlorn Hope" ]
 
 
+{-| The list of levels (Phase 9): what the game is, how many levels are
+won, the next level's briefing (or that every level is won), and the
+levels as a compact grid of cards grouped by chapter, small enough for a
+1280 x 720 window. A locked level shows its name but never its briefing,
+which could give away its answer; a won level's briefing is its card's
+tooltip.
+-}
 viewLevelSelect : LevelList -> Campaign -> Html Msg
 viewLevelSelect list campaign =
+    let
+        standings : List ( Level, Standing )
+        standings =
+            Campaign.levels campaign
+
+        wonCount : Int
+        wonCount =
+            List.length (Campaign.wonNames campaign)
+
+        total : Int
+        total =
+            List.length standings
+    in
     Html.section [ Html.Attributes.class "levels" ]
-        [ Html.h2 [] [ Html.text "Choose a level" ]
-        , Html.ol [] (List.map viewLevelChoice (Campaign.levels campaign))
+        [ Html.p [ Html.Attributes.class "intro" ]
+            [ Html.text "You command the siege. Choose your units, send them down the roads past the defenders' towers, and take the keep." ]
+        , Html.div [ Html.Attributes.class "heading" ]
+            [ Html.h2 [] [ Html.text "Choose a level" ]
+            , Html.p [ Html.Attributes.class "won-count" ] [ Html.text (String.fromInt wonCount ++ " of " ++ String.fromInt total ++ " won") ]
+            ]
+        , case List.filter (\( _, standing ) -> standing == Open) standings of
+            ( next, _ ) :: _ ->
+                Html.p [ Html.Attributes.class "next" ]
+                    [ Html.span [ Html.Attributes.class "next-label" ] [ Html.text ("Next: " ++ Level.name next) ]
+                    , Html.text (" " ++ Level.briefing next)
+                    ]
+
+            [] ->
+                if total > 0 && wonCount == total then
+                    Html.p [ Html.Attributes.class "campaign-won" ] [ Html.text "Every level won: the siege is over. Play any level again." ]
+
+                else
+                    Html.text ""
+        , Html.div [ Html.Attributes.class "chapters" ] (List.map viewChapter (byChapter standings))
         , viewReset list campaign
+        ]
+
+
+{-| The levels in order, numbered from 1, in runs that share a chapter.
+Levels in no built-in chapter (test campaigns) are under "Levels".
+-}
+byChapter : List ( Level, Standing ) -> List ( String, List ( Int, ( Level, Standing ) ) )
+byChapter standings =
+    let
+        titleOf : Level -> String
+        titleOf level =
+            Level.chapter level |> Maybe.withDefault "Levels"
+
+        add : ( Int, ( Level, Standing ) ) -> List ( String, List ( Int, ( Level, Standing ) ) ) -> List ( String, List ( Int, ( Level, Standing ) ) )
+        add (( _, ( level, _ ) ) as entry) groups =
+            case groups of
+                ( groupTitle, entries ) :: earlier ->
+                    if groupTitle == titleOf level then
+                        ( groupTitle, entry :: entries ) :: earlier
+
+                    else
+                        ( titleOf level, [ entry ] ) :: groups
+
+                [] ->
+                    [ ( titleOf level, [ entry ] ) ]
+    in
+    List.indexedMap (\index choice -> ( index + 1, choice )) standings
+        |> List.foldl add []
+        |> List.map (Tuple.mapSecond List.reverse)
+        |> List.reverse
+
+
+viewChapter : ( String, List ( Int, ( Level, Standing ) ) ) -> Html Msg
+viewChapter ( chapterTitle, entries ) =
+    Html.section [ Html.Attributes.class "chapter-group" ]
+        [ Html.h3 [ Html.Attributes.class "chapter" ] [ Html.text chapterTitle ]
+        , Html.ol [ Html.Attributes.class "level-grid" ] (List.map viewLevelChoice entries)
         ]
 
 
@@ -658,27 +733,47 @@ viewReset list campaign =
             [ Html.button [ Html.Events.onClick AskToResetProgress ] [ Html.text "Reset progress" ] ]
 
 
-{-| One level on the list: a button to play it (disabled while locked), its
-briefing, and whether it is won or locked.
+{-| One level's card: its number, its standing, and a button to play it
+(disabled while locked) whose text is just the level's name. A won
+level's briefing is the card's tooltip; the open level's is shown above
+the grid; a locked level's isn't anywhere.
 -}
-viewLevelChoice : ( Level, Standing ) -> Html Msg
-viewLevelChoice ( level, standing ) =
-    Html.li [ Html.Attributes.class "level" ]
-        [ Html.button
+viewLevelChoice : ( Int, ( Level, Standing ) ) -> Html Msg
+viewLevelChoice ( number, ( level, standing ) ) =
+    let
+        ( standingClass, standingText ) =
+            case standing of
+                Won ->
+                    ( "won", "Won" )
+
+                Open ->
+                    ( "open", "Next" )
+
+                Locked ->
+                    ( "locked", "Locked" )
+    in
+    Html.li
+        (Html.Attributes.class ("level " ++ standingClass)
+            :: (case standing of
+                    Won ->
+                        [ Html.Attributes.title (Level.briefing level) ]
+
+                    Open ->
+                        []
+
+                    Locked ->
+                        []
+               )
+        )
+        [ Html.div [ Html.Attributes.class "card-top" ]
+            [ Html.span [ Html.Attributes.class "number" ] [ Html.text (String.fromInt number) ]
+            , Html.span [ Html.Attributes.class ("standing " ++ standingClass) ] [ Html.text standingText ]
+            ]
+        , Html.button
             [ Html.Events.onClick (ChooseLevel level)
             , Html.Attributes.disabled (standing == Locked)
             ]
             [ Html.text (Level.name level) ]
-        , case standing of
-            Won ->
-                Html.span [ Html.Attributes.class "standing won" ] [ Html.text "Won" ]
-
-            Open ->
-                Html.text ""
-
-            Locked ->
-                Html.span [ Html.Attributes.class "standing" ] [ Html.text "Locked: win the level before it first" ]
-        , Html.p [ Html.Attributes.class "briefing" ] [ Html.text (Level.briefing level) ]
         ]
 
 
@@ -760,7 +855,7 @@ viewHud model session =
                                 [ Html.text ("Next level: " ++ Level.name nextLevel) ]
 
                         Nothing ->
-                            Html.text ""
+                            Html.p [ Html.Attributes.class "campaign-won" ] [ Html.text "That was the last level: you have won every level." ]
 
                 Assault ->
                     Html.text ""

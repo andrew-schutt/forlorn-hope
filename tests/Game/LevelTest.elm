@@ -128,6 +128,21 @@ checkingDefinitions =
                 , List.member Level.level Level.all
                 )
                     |> Expect.equal ( 0, True )
+        , Test.test "the chapters hold every built-in level once, in campaign order, each under a title" <|
+            \_ ->
+                ( List.concatMap .levels Level.chapters
+                , List.filter (\chapter -> String.isEmpty chapter.title || List.isEmpty chapter.levels) Level.chapters |> List.length
+                )
+                    |> Expect.equal ( Level.all, 0 )
+        , Test.test "a level's chapter is the one that holds it; a level in none has none" <|
+            \_ ->
+                ( List.map Level.chapter [ Level.approach, Level.drawingFire, Level.heavyBolts, Level.reinforcements ]
+                , Level.fromDefinition { base | name = "Not Built In" } |> Result.map Level.chapter
+                )
+                    |> Expect.equal
+                        ( [ Just "Learning the siege", Just "Your new troops", Just "Their new defences", Just "The hard road" ]
+                        , Ok Nothing
+                        )
         , Test.test "every built-in level has its own name, since saved progress names the levels won" <|
             \_ ->
                 List.length (uniqueStrings (List.map Level.name Level.all))

@@ -28,9 +28,9 @@ const load = async () => {
   await browser.send("Page.navigate", { url });
   await sleep(2000);
 };
-// Each level on the list with its standing ("Won", "Locked: ...", or "").
+// Each level on the list with its standing ("Won", "Next" or "Locked").
 const standings = () =>
-  browser.evaluate(`[...document.querySelectorAll("li.level")].map((li) => [li.querySelector("button").textContent.trim(), li.querySelector(".standing")?.textContent.trim() || ""])`);
+  browser.evaluate(`[...document.querySelectorAll("li.level")].map((li) => [li.querySelector("button").textContent.trim(), li.querySelector(".standing").textContent.trim()])`);
 const wonNames = async () => (await standings()).filter(([, standing]) => standing === "Won").map(([name]) => name);
 const click = (label) =>
   browser.evaluate(`(() => { const b = [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === ${JSON.stringify(label)}); if (b && !b.disabled) { b.click(); return true; } return false; })()`);
@@ -55,7 +55,7 @@ try {
 
   await store(JSON.stringify({ version: 1, won: ["The Approach"] }));
   await load();
-  check("stored progress is shown", (await standings()).slice(0, 2), [["The Approach", "Won"], ["Two Roads", ""]]);
+  check("stored progress is shown", (await standings()).slice(0, 2), [["The Approach", "Won"], ["Two Roads", "Next"]]);
 
   // Two Roads' par army: 4 rams, then 8 footmen, down the North lane.
   await click("Two Roads");

@@ -13,6 +13,8 @@ module Game.Level exposing
     , boilingOil
     , briefing
     , budget
+    , chapter
+    , chapters
     , definition
     , describeProblem
     , drawingFire
@@ -246,6 +248,28 @@ levels here.
 all : List Level
 all =
     [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil, tarRoad, lookout, gauntlet, reinforcements ]
+
+
+{-| The built-in levels grouped by what they teach, in campaign order, for
+the list of levels. A test checks they hold `all`, each level once.
+-}
+chapters : List { title : String, levels : List Level }
+chapters =
+    [ { title = "Learning the siege", levels = [ approach, level, longWay, killZone, gatehouse ] }
+    , { title = "Your new troops", levels = [ drawingFire, shieldWall, sappersRoad, outOfReach ] }
+    , { title = "Their new defences", levels = [ heavyBolts, boilingOil, tarRoad, lookout ] }
+    , { title = "The hard road", levels = [ gauntlet, reinforcements ] }
+    ]
+
+
+{-| The title of the chapter holding this level, if a built-in one does.
+-}
+chapter : Level -> Maybe String
+chapter given =
+    chapters
+        |> List.filter (\candidate -> List.member given candidate.levels)
+        |> List.head
+        |> Maybe.map .title
 
 
 {-| Level 1. One straight road and two towers, footmen only: the player

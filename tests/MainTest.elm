@@ -10,6 +10,7 @@ import Game.Clock as Clock
 import Game.Level as Level
 import Game.Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
+import Html.Attributes
 import Json.Decode as Decode
 import Json.Encode as Encode
 import Length
@@ -18,7 +19,7 @@ import Main exposing (Effect(..), Msg(..), Screen(..))
 import Quantity
 import Random
 import SavedProgress
-import Support.Levels as Levels exposing (first, second, threeLevels)
+import Support.Levels as Levels exposing (first, second, third, threeLevels)
 import Test exposing (Test)
 import Test.Html.Query as Query
 import Test.Html.Selector as Selector
@@ -33,6 +34,7 @@ suite =
         , theWindow
         , rangeRings
         , savingProgress
+        , levelList
         , Test.test "on a level that offers only rams, the ram starts selected and is the only unit button" <|
             \_ ->
                 Levels.build ramsOnlyDefinition <|
@@ -1065,3 +1067,86 @@ savingProgress =
 standings : Main.Model -> List Standing
 standings model =
     Campaign.levels model.campaign |> List.map Tuple.second
+
+
+levelList : Test
+levelList =
+    let
+        builtInWith : List String -> Main.Model
+        builtInWith won =
+            Main.init
+                (Encode.object
+                    [ ( "window", Encode.object [ ( "width", Encode.int 1280 ), ( "height", Encode.int 720 ) ] )
+                    , ( "savedProgress", SavedProgress.encode won )
+                    ]
+                )
+                |> Tuple.first
+
+        allNames : List String
+        allNames =
+            List.map Level.name Level.all
+    in
+    Test.describe "the list of levels (Phase 9)"
+        [ Test.test "it says what the game is" <|
+            \_ ->
+                builtInWith []
+                    |> viewHas [ Selector.text "You command the siege" ] []
+        , Test.test "it says how many levels are won, of how many" <|
+            \_ ->
+                ( builtInWith [], builtInWith [ "The Approach", "Two Roads" ] )
+                    |> Expect.all
+                        [ Tuple.first >> viewHas [ Selector.text "0 of 15 won" ] []
+                        , Tuple.second >> viewHas [ Selector.text "2 of 15 won" ] []
+                        ]
+        , Test.test "the next level is named with its briefing; locked levels' briefings are nowhere, not even as tooltips" <|
+            \_ ->
+                builtInWith [ "The Approach" ]
+                    |> Expect.all
+                        [ viewHas
+                            [ Selector.text "Next: Two Roads", Selector.text (Level.briefing Level.level) ]
+                            [ Selector.text (Level.briefing Level.longWay), Selector.text (Level.briefing Level.reinforcements) ]
+                        , Main.view
+                            >> Query.fromHtml
+                            >> Query.findAll [ Selector.attribute (Html.Attributes.title (Level.briefing Level.longWay)) ]
+                            >> Query.count (Expect.equal 0)
+                        ]
+        , Test.test "a won level's briefing is its card's tooltip" <|
+            \_ ->
+                Main.view (builtInWith [ "The Approach" ])
+                    |> Query.fromHtml
+                    |> Query.findAll [ Selector.class "level", Selector.attribute (Html.Attributes.title (Level.briefing Level.approach)) ]
+                    |> Query.count (Expect.equal 1)
+        , Test.test "a locked level still shows its name, on a disabled button" <|
+            \_ ->
+                Main.view (builtInWith [])
+                    |> Query.fromHtml
+                    |> Query.find [ Selector.tag "button", Selector.containing [ Selector.text "Reinforcements" ] ]
+                    |> Query.has [ Selector.disabled True ]
+        , Test.test "the built-in levels are grouped under their chapters' titles, in order" <|
+            \_ ->
+                Main.view (builtInWith [])
+                    |> Query.fromHtml
+                    |> Query.findAll [ Selector.class "chapter", Selector.tag "h3" ]
+                    |> Expect.all
+                        (List.indexedMap (\i chapter -> Query.index i >> Query.has [ Selector.text chapter.title ]) Level.chapters
+                            ++ [ Query.count (Expect.equal (List.length Level.chapters)) ]
+                        )
+        , Test.test "once every level is won, the list says the campaign is won" <|
+            \_ ->
+                ( builtInWith allNames, builtInWith (List.take 14 allNames) )
+                    |> Expect.all
+                        [ Tuple.first >> viewHas [ Selector.text "Every level won" ] [ Selector.text "Next:" ]
+                        , Tuple.second >> viewHas [ Selector.text "Next: Reinforcements" ] [ Selector.text "Every level won" ]
+                        ]
+        , Test.test "winning the last level says the campaign is won instead of offering a next level" <|
+            \_ ->
+                Main.startCampaign threeLevels (Random.initialSeed 2026)
+                    |> updates [ ChooseLevel first ]
+                    |> withGame (nearlyWon first)
+                    |> updates [ FrameElapsed 50, ReturnToLevelSelect, ChooseLevel second ]
+                    |> withGame (nearlyWon second)
+                    |> updates [ FrameElapsed 50, ReturnToLevelSelect, ChooseLevel third ]
+                    |> withGame (nearlyWon third)
+                    |> updates [ FrameElapsed 50 ]
+                    |> viewHas [ Selector.text "That was the last level: you have won every level." ] [ Selector.text "Next level" ]
+        ]

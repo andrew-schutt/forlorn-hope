@@ -22,15 +22,33 @@ html, body { margin: 0; background: #1d1f24; color: #e8e4d8; font-family: system
 .hud button:disabled { opacity: 0.45; cursor: not-allowed; }
 .hud h2 { margin: 0; font-size: 18px; }
 .hud .briefing { color: #b8b2a2; font-style: italic; }
-.levels h2 { margin: 0 0 8px; font-size: 18px; }
-.levels ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.levels .level { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; align-items: center; }
-.levels .level .briefing { grid-column: 1 / -1; margin: 0; color: #b8b2a2; font-style: italic; font-size: 14px; }
-.levels .standing { font-size: 13px; color: #9a958a; }
+/* The list of levels (Phase 9): a compact grid of level cards grouped by
+   chapter, meant to fit a 1280 x 720 window without scrolling. */
+.levels .intro { margin: 0 0 10px; color: #b8b2a2; font-size: 15px; }
+.levels .heading { display: flex; align-items: baseline; gap: 16px; margin-bottom: 6px; }
+.levels h2 { margin: 0; font-size: 18px; }
+.levels .won-count { margin: 0; color: #9fd18b; font-weight: 600; }
+.levels .next { margin: 0 0 10px; padding: 8px 10px; border-left: 3px solid #c9a945; background: #2d2a20; color: #b8b2a2; font-style: italic; }
+.levels .next-label { color: #f3d98b; font-style: normal; font-weight: 600; }
+.levels .campaign-won { margin: 0 0 8px; color: #f3d98b; font-weight: 600; }
+.levels .chapters { display: flex; flex-direction: column; gap: 10px; }
+.levels h3.chapter { margin: 0 0 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #9a958a; }
+.levels .level-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.levels .level { box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-radius: 6px; border: 1px solid #343842; background: #24272d; }
+.levels .level.open { border-color: #c9a945; background: #2d2a20; }
+.levels .level.locked { opacity: 0.6; }
+.levels .card-top { display: flex; justify-content: space-between; font-size: 12px; color: #9a958a; }
 .levels .standing.won { color: #9fd18b; font-weight: 600; }
-.levels button { font: inherit; font-size: 15px; padding: 8px 14px; border-radius: 4px; border: 1px solid #c9a945; background: #5a4a1e; color: inherit; cursor: pointer; min-width: 160px; text-align: left; }
+.levels .standing.open { color: #f3d98b; font-weight: 600; }
+.levels button { font: inherit; font-size: 14px; font-weight: 600; padding: 4px 8px; border-radius: 4px; border: 1px solid #c9a945; background: #5a4a1e; color: inherit; cursor: pointer; text-align: left; }
 .levels button:hover:not(:disabled) { background: #6b5926; }
-.levels button:disabled { border-color: #5a5f6b; background: #2c3038; opacity: 0.5; cursor: not-allowed; }
+.levels button:disabled { border-color: #5a5f6b; background: #2c3038; cursor: not-allowed; }
+.levels .reset { margin-top: 12px; display: flex; align-items: center; gap: 10px; }
+.levels .reset p { margin: 0; }
+.levels .reset button { font-weight: 400; border-color: #5a5f6b; background: #2c3038; }
+.levels .reset button.primary { border-color: #c9a945; background: #5a4a1e; }
+.layout { max-width: 1100px; }
 .hud .defenders { display: flex; gap: 8px; font-size: 13px; color: #b8b2a2; }
 .hud .defenders ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
 .hud .hover-line { min-height: 1.3em; font-size: 13px; }
+.hud .campaign-won { color: #f3d98b; font-weight: 600; }
