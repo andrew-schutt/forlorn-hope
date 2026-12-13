@@ -1,4 +1,4 @@
-module Render.Camera exposing (camera, forLevel)
+module Render.Camera exposing (camera, elevationInRadians, forLevel)
 
 {-| The camera: it looks north over the board from the south, tilted 55°
 down, so the spawn edge is on the left of the screen and the keep on the
@@ -89,6 +89,14 @@ type alias Aim =
 elevation : Angle
 elevation =
     Angle.degrees 55
+
+
+{-| How far the camera looks down from the horizon, so things that should
+face it (health bars) can be tilted to match.
+-}
+elevationInRadians : Float
+elevationInRadians =
+    Angle.inRadians elevation
 
 
 fieldOfView : Angle

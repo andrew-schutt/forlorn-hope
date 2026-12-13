@@ -1,4 +1,4 @@
-module Render.Structures exposing (entity, isRubble, tops, towerHealth)
+module Render.Structures exposing (entity, fullHeight, isRubble, tops, towerHealth)
 
 {-| The keep, the defenders' towers and the gates of a level. A tower the
 game says is destroyed is drawn as rubble, and a damaged one shorter. A gate
@@ -81,22 +81,48 @@ tops level =
 
         towerTop : Level.TowerSite -> List (Point3d Meters WorldCoordinates)
         towerTop site =
-            case site.kind of
-                Archer ->
-                    box (center site.tile) 0.4 1.55
+            box (center site.tile)
+                (case site.kind of
+                    Archer ->
+                        0.4
 
-                Ballista ->
-                    box (center site.tile) 0.42 0.88
+                    Ballista ->
+                        0.42
 
-                Cauldron ->
-                    box (center site.tile) 0.4 0.83
+                    Cauldron ->
+                        0.4
 
-                Lookout ->
-                    box (center site.tile) 0.3 2.05
+                    Lookout ->
+                        0.3
+                )
+                (fullHeight site.kind)
     in
     keepTop
         ++ List.concatMap towerTop (Level.towers level ++ List.concatMap .towers (Level.waves level))
         ++ List.concatMap (\site -> box (center site.tile) 0.5 1.1) (Level.gates level)
+
+
+{-| How tall a tower of this kind is drawn at full HP, in meters (see
+each kind's drawing below).
+-}
+fullHeight : TowerKind -> Float
+fullHeight kind =
+    case kind of
+        Archer ->
+            -- base 0.3, shaft 1.1, cap 0.15
+            1.55
+
+        Ballista ->
+            -- platform 0.7, bow 0.18
+            0.88
+
+        Cauldron ->
+            -- wall 0.5, pot 0.3, oil 0.03
+            0.83
+
+        Lookout ->
+            -- base 0.2, post 1.6, beacon 0.25
+            2.05
 
 
 {-| Two stone posts at opposite corners of the tile and a wooden barrier

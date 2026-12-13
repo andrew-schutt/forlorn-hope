@@ -1,4 +1,4 @@
-module Render.Units exposing (entities)
+module Render.Units exposing (entities, height)
 
 {-| Attacking units. Each unit is one `Scene3d.block`, which reuses
 elm-3d-scene's single shared block mesh and only moves it into place.
@@ -26,28 +26,28 @@ unitEntity unit =
         { x, y } =
             Point2d.toMeters (Game.unitPosition unit)
 
-        ( halfWidth, height, ( r, g, b ) ) =
+        ( halfWidth, ( r, g, b ) ) =
             case unit.kind of
                 Footman ->
-                    ( 0.14, 0.45, ( 196, 62, 52 ) )
+                    ( 0.14, ( 196, 62, 52 ) )
 
                 Ram ->
-                    ( 0.3, 0.4, ( 120, 78, 44 ) )
+                    ( 0.3, ( 120, 78, 44 ) )
 
                 Scout ->
-                    ( 0.1, 0.32, ( 226, 186, 72 ) )
+                    ( 0.1, ( 226, 186, 72 ) )
 
                 Shieldbearer ->
-                    ( 0.2, 0.5, ( 70, 110, 190 ) )
+                    ( 0.2, ( 70, 110, 190 ) )
 
                 Sapper ->
-                    ( 0.16, 0.3, ( 70, 140, 80 ) )
+                    ( 0.16, ( 70, 140, 80 ) )
 
                 Catapult ->
-                    ( 0.28, 0.32, ( 96, 100, 116 ) )
+                    ( 0.28, ( 96, 100, 116 ) )
 
                 Priest ->
-                    ( 0.12, 0.6, ( 236, 230, 210 ) )
+                    ( 0.12, ( 236, 230, 210 ) )
 
         -- Wounded units fade towards dark grey.
         health : Float
@@ -61,5 +61,32 @@ unitEntity unit =
     Scene3d.block (Material.matte (Color.rgb (shade r) (shade g) (shade b)))
         (Block3d.from
             (Point3d.meters (x - halfWidth) (y - halfWidth) 0)
-            (Point3d.meters (x + halfWidth) (y + halfWidth) height)
+            (Point3d.meters (x + halfWidth) (y + halfWidth) (height unit.kind))
         )
+
+
+{-| How tall a unit of this kind is drawn, in meters.
+-}
+height : UnitKind -> Float
+height kind =
+    case kind of
+        Footman ->
+            0.45
+
+        Ram ->
+            0.4
+
+        Scout ->
+            0.32
+
+        Shieldbearer ->
+            0.5
+
+        Sapper ->
+            0.3
+
+        Catapult ->
+            0.32
+
+        Priest ->
+            0.6

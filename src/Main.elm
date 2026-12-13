@@ -23,6 +23,7 @@ import Length
 import LevelInPlay exposing (LevelInPlay)
 import Point2d
 import Random
+import Render.Bars
 import Render.Board
 import Render.Camera
 import Render.Layout as Layout exposing (Window)
@@ -985,16 +986,18 @@ rangeRings game hovered =
 
 
 {-| Units are drawn during the assault and frozen after the end; bolts only
-while the assault runs. Nothing is on the field while planning.
+while the assault runs. Nothing is on the field while planning. Health
+bars (`Render.Bars`) go over whatever is hurt, units, towers and gates,
+from the assault on; while planning nothing is hurt.
 -}
 battleEntities : Game -> List (Scene3d.Entity WorldCoordinates)
 battleEntities game =
     case Game.status game of
         Assault ->
-            Render.Units.entities (Game.units game) ++ Render.Shots.entities (Game.shots game)
+            Render.Units.entities (Game.units game) ++ Render.Shots.entities (Game.shots game) ++ Render.Bars.entities (Render.Bars.bars game)
 
         _ ->
-            Render.Units.entities (Game.units game)
+            Render.Units.entities (Game.units game) ++ Render.Bars.entities (Render.Bars.bars game)
 
 
 main : Program Flags Model Msg
