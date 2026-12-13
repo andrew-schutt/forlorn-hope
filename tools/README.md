@@ -214,6 +214,11 @@ average more than 18 ms (60 fps is 16.7 ms), so use the GPU. It restores
 `src/` with `git checkout` afterwards, even on failure, so it refuses to
 run while `src/` has uncommitted changes.
 
+Since Phase 8 the canvas draws at the screen's pixel ratio, so also run
+it on a high-DPI window: `WINDOW=1440x900@2` (any `WxH@ratio`; passed to
+`drive.mjs`). On an Apple M4 in Phase 8 both footmen at 1440×900@2 and
+priests at 1920×1080@2 averaged 16.7 ms.
+
 ```sh
 GL=--use-angle=metal tools/browser/stress.sh stress.png priests
 ```

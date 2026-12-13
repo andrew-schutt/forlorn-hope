@@ -12,6 +12,9 @@
 //      SPEED   2 sets window.speedUp = true before the scenario runs; the
 //              stress scenarios then press "Speed up (2×)" once the
 //              assault has started
+//      WINDOW  the window's size and pixel ratio, e.g. 1440x900@2 (default:
+//              Chrome's 1000x800 at 1x); stress.sh passes it through, so
+//              the 200-unit check can run on a high-DPI window
 //      GL, CHROME: see cdp.mjs
 import { readFileSync, writeFileSync } from "node:fs";
 import { openBrowser, rendererExpression, sleep } from "./cdp.mjs";
@@ -26,6 +29,11 @@ const parArmies = readFileSync(new URL("./par-armies.json", import.meta.url), "u
 const browser = await openBrowser(process.env.PORT || "9334");
 
 try {
+  if (process.env.WINDOW) {
+    const match = process.env.WINDOW.match(/^(\d+)x(\d+)@([\d.]+)$/);
+    if (!match) throw new Error(`WINDOW must look like 1440x900@2, not ${process.env.WINDOW}`);
+    await browser.send("Emulation.setDeviceMetricsOverride", { width: Number(match[1]), height: Number(match[2]), deviceScaleFactor: Number(match[3]), mobile: false });
+  }
   await browser.send("Page.navigate", { url: process.env.URL || "http://localhost:5173/" });
   await sleep(2500);
   await browser.evaluate(`window.parArmies = ${parArmies}; window.speedUp = ${process.env.SPEED === "2"}; true`);
