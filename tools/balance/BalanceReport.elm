@@ -104,8 +104,9 @@ levels =
     , { name = "Kill Zone"
       , level = Level.killZone
       , armies =
-            [ ( "24 footmen, split", List.concat (List.repeat 12 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
-            , ( "24 footmen, North", List.repeat 24 ( Footman, "North" ) )
+            [ ( "20 footmen (limit), split", List.concat (List.repeat 10 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
+            , ( "20 footmen (limit), North", List.repeat 20 ( Footman, "North" ) )
+            , ( "9 ftm then 5 rams, North", List.repeat 9 ( Footman, "North" ) ++ List.repeat 5 ( Ram, "North" ) )
             , ( "5 rams (limit) + 9 ftm, South", List.repeat 5 ( Ram, "South" ) ++ List.repeat 9 ( Footman, "South" ) )
             , ( "5 rams (limit) + 9 ftm, North", List.repeat 5 ( Ram, "North" ) ++ List.repeat 9 ( Footman, "North" ) )
             , ( "4 rams + 12 footmen, North", List.repeat 4 ( Ram, "North" ) ++ List.repeat 12 ( Footman, "North" ) )

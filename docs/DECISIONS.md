@@ -832,6 +832,24 @@ input (both marked).
   stall") and `ParArmyTest` ("holding everything back for wave 2 is a
   gamble") guard it.
 
+- **Kill Zone retune (owner's choice after the player review,
+  2026-12-13).** The player lost Kill Zone 4 times with the right idea
+  (5 rams, then 9 footmen) on the North road, where that army won only
+  8 of 20 seeds against 20 of 20 on South: the north row of towers stood
+  one tile further from the keep than the south row. The north row moved
+  to (8, 6), (10, 6), (12, 6), level with the south row; the par army now
+  wins 50 of 50 on either road. Level rows let 24 footmen split across
+  both roads win 12 of 50, so footmen are limited to 20 (22 still won
+  none). Budget and keep HP are unchanged. The briefing gained "in
+  front" ("Send something that can take a beating, in front."), since
+  the player's other tries sent footmen first or mixed in. Tests:
+  ParArmyTest's naive army became "20 footmen (the level's limit) split"
+  (24 can no longer be bought), and its whole-budget helper now buys
+  each kind up to the level's limit before the next cheapest (on every
+  other level it buys the same units as before). New: a Kill Zone group
+  (par army wins on North too; footmen first loses on either road; rams
+  and footmen on different roads lose; the footman limit).
+
 ## Simulation numbers
 
 - **Seed 2026.** Fixed, so the same play gives the same game. Restart

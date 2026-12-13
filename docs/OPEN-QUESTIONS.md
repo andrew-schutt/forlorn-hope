@@ -188,10 +188,12 @@ entry says what was chosen for now and why.
     on the Long lane win 50. The same armies on the Short lane, or split,
     never win; nor do 10 footmen, or 4 rams alone, on the Long lane.
   - *Kill Zone* (budget 240, keep 120; both lanes between two rows of
-    three towers; at most 5 rams): 5 rams plus 9 footmen on the South lane
-    win 50, on the North lane 16; 4 rams plus 12 footmen on the North lane
-    37. Rams alone, armies split across both lanes, and footman swarms
-    never win.
+    three towers, level with each other since the Phase 7 retune; at most
+    5 rams and 20 footmen): 5 rams then 9 footmen win 50 on either lane;
+    4 rams then 12 footmen 40 on North, 44 on South. Footmen first, rams
+    on one lane and footmen on the other, rams alone, armies split across
+    both lanes, and footman swarms never win. (Before the retune the par
+    army won only 16 of 50 on North.)
   - *The Gatehouse* (budget 200, keep 120; a 500 HP gate on the Gated
     lane covered by two towers, (6, 4) and (8, 2), a third at (10, 4)
     over the stretch after it and the Open lane, and five along the Open
@@ -395,15 +397,15 @@ entry says what was chosen for now and why.
 ## From the first player review (Phase 7)
 
 `docs/reviews/2026-12-12-phase7-safety-net-player.md`: an agent played
-from the screen only, won 13 of 15 levels. None of this was changed in
-Phase 7 (no game code); each item names the phase meant to take it.
+from the screen only, won 13 of 15 levels. Each item names the phase
+meant to take it; only Kill Zone was changed in Phase 7.
 
 - **Kill Zone (level 4) stopped the player: lost 4 of 4** (best: keep at
   30/120). Footmen outran the rams, and with no health shown it couldn't
   tell why. Level 5 stays locked until Kill Zone is won, so a real player
-  would be stuck at level 4. **Needs the owner's call before Phase 8:**
-  retune Kill Zone, say more in its briefing, or wait for Phase 8's
-  health bars and ranges.
+  would be stuck at level 4. **Done:** the owner chose a retune (see
+  DECISIONS, "Kill Zone retune"); the player's best army now wins 50 of
+  50.
 - **Reinforcements lost 4 of 4** (best: keep at 35). The briefing doesn't
   say wave 2 adds 120 budget; footmen outran the catapults; two new
   towers near the keep survived. Phase 10 (briefings), Phase 11.

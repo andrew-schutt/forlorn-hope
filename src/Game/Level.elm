@@ -321,16 +321,20 @@ longWay =
         }
 
 
-{-| Level 4. Both lanes run side by side between two rows of three towers.
-Footmen are shot to pieces there; rams can take it. Rams are limited to 5:
-5 rams with 9 footmen down the South lane win; rams alone, footmen alone,
-and armies split across both lanes lose.
+{-| Level 4. Both lanes run side by side between two rows of three towers,
+level with each other, so either road plays the same. Footmen are shot to
+pieces there; rams can take it. Rams are limited to 5 and footmen to 20:
+5 rams then 9 footmen down either road win; footmen first, rams alone,
+footmen alone, and armies split across both roads lose. (Phase 7 retune:
+the north row stood one tile further from the keep, and the par army won
+only 8 of 20 on the North road; with the rows level, 24 footmen split
+across both roads won 12 of 50, hence the footman limit.)
 -}
 killZone : Level
 killZone =
     Level
         { name = "Kill Zone"
-        , briefing = "Both roads run through a gauntlet of six towers. Send something that can take a beating."
+        , briefing = "Both roads run through a gauntlet of six towers. Send something that can take a beating, in front."
         , units = [ Footman, Ram ]
         , size = { columns = 15, rows = 9 }
         , lanes =
@@ -341,16 +345,16 @@ killZone =
         , keepHp = 120
         , budget = 240
         , towers =
-            [ { tile = ( 7, 6 ), kind = Archer }
-            , { tile = ( 9, 6 ), kind = Archer }
-            , { tile = ( 11, 6 ), kind = Archer }
+            [ { tile = ( 8, 6 ), kind = Archer }
+            , { tile = ( 10, 6 ), kind = Archer }
+            , { tile = ( 12, 6 ), kind = Archer }
             , { tile = ( 8, 3 ), kind = Archer }
             , { tile = ( 10, 3 ), kind = Archer }
             , { tile = ( 12, 3 ), kind = Archer }
             ]
         , gates = []
         , tarPits = []
-        , unitLimits = [ ( Ram, 5 ) ]
+        , unitLimits = [ ( Ram, 5 ), ( Footman, 20 ) ]
         , waves = []
         }
 

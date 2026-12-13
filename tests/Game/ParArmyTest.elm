@@ -41,6 +41,28 @@ suite =
                 -- army (the ram limit stops rams winning alone).
                 Siege.winsOver seeds Level.level (List.concat (List.repeat 2 [ ( Ram, "North" ), ( Ram, "South" ) ]) ++ List.concat (List.repeat 4 [ ( Footman, "North" ), ( Footman, "South" ) ]))
                     |> Expect.equal 0
+        , Test.describe "Kill Zone: rams in front take the arrows, on either road"
+            [ Test.test "the par army (5 rams, then 9 footmen) wins on at least 18 of 20 seeds on the North road too, not only the South" <|
+                \_ ->
+                    -- The first player review lost here four times on the
+                    -- North road, where this army won 8 of 20: the two rows
+                    -- of towers were offset (Phase 7 retune).
+                    Siege.winsOver seeds Level.killZone (List.repeat 5 ( Ram, "North" ) ++ List.repeat 9 ( Footman, "North" ))
+                        |> Expect.atLeast 18
+            , Test.test "the par army's units with the footmen sent first win on none of 20 seeds, on either road" <|
+                \_ ->
+                    [ "North", "South" ]
+                        |> List.map (\road -> Siege.winsOver seeds Level.killZone (List.repeat 9 ( Footman, road ) ++ List.repeat 5 ( Ram, road )))
+                        |> Expect.equal [ 0, 0 ]
+            , Test.test "the par army's rams on one road and footmen on the other win on none of 20 seeds" <|
+                \_ ->
+                    Siege.winsOver seeds Level.killZone (List.repeat 5 ( Ram, "North" ) ++ List.repeat 9 ( Footman, "South" ))
+                        |> Expect.equal 0
+            , Test.test "footmen are limited to 20: 24 split across both roads won 12 of 50 seeds once the rows were mirrored" <|
+                \_ ->
+                    Level.unitLimit Footman Level.killZone
+                        |> Expect.equal (Just 20)
+            ]
         , Test.describe "Drawing Fire: scouts win by drawing fire, and only when they follow the footmen"
             [ Test.test "10 footmen alone win on none of 20 seeds" <|
                 \_ ->
@@ -467,7 +489,7 @@ parArmies =
     , { description = "Kill Zone (teaches sending rams to soak fire)"
       , level = Level.killZone
       , wins = ( "5 rams (the level's limit) and 9 footmen on the South lane", [ List.repeat 5 ( Ram, "South" ) ++ List.repeat 9 ( Footman, "South" ) ] )
-      , loses = ( "24 footmen split across both lanes", [ List.concat (List.repeat 12 [ ( Footman, "North" ), ( Footman, "South" ) ]) ] )
+      , loses = ( "20 footmen (the level's limit) split across both lanes", [ List.concat (List.repeat 10 [ ( Footman, "North" ), ( Footman, "South" ) ]) ] )
       }
     , { description = "The Gatehouse (teaches that a gate needs a ram)"
       , level = Level.gatehouse
@@ -825,31 +847,31 @@ shieldedTicks seed =
     check 20000 start []
 
 
-{-| The cheapest unit the level offers, as many as the budget buys, sent
-round-robin across its lanes.
+{-| As many units as the budget buys, cheapest kind first: each kind up to
+the level's limit for it (or as many as the budget buys), then the next
+cheapest, sent round-robin across the lanes. Orders the budget or a limit
+refuses are skipped when played. (Before Kill Zone limited footmen in
+Phase 7 this was the cheapest kind alone; on every other level it still
+buys the same units.)
 -}
 wholeBudget : Level -> Army
 wholeBudget level =
     let
-        cheapest : UnitKind
-        cheapest =
-            Level.units level
-                |> List.sortBy (\kind -> (Unit.stats kind).cost)
-                |> List.head
-                |> Maybe.withDefault Footman
-
         laneNames : List String
         laneNames =
             List.map .name (Level.lanes level)
 
-        count : Int
-        count =
-            Level.budget level // (Unit.stats cheapest).cost
+        upTo : UnitKind -> Int
+        upTo kind =
+            Level.unitLimit kind level
+                |> Maybe.withDefault (Level.budget level // (Unit.stats kind).cost)
     in
-    List.range 0 (count - 1)
-        |> List.map
-            (\i ->
-                ( cheapest
+    Level.units level
+        |> List.sortBy (\kind -> (Unit.stats kind).cost)
+        |> List.concatMap (\kind -> List.repeat (upTo kind) kind)
+        |> List.indexedMap
+            (\i kind ->
+                ( kind
                 , List.drop (modBy (max 1 (List.length laneNames)) i) laneNames |> List.head |> Maybe.withDefault ""
                 )
             )
