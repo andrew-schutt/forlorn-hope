@@ -200,8 +200,19 @@ updateModel msg model =
             else
                 model
 
-        ( WindowResized width height, _ ) ->
-            { model | window = { width = width, height = height } }
+        ( WindowResized width height, screen ) ->
+            { model
+                | window = { width = width, height = height }
+                , screen =
+                    -- The board moved under the mouse, so the hovered tile
+                    -- is stale; the next mouse move picks again.
+                    case screen of
+                        Playing session ->
+                            Playing { session | hoveredTile = Nothing }
+
+                        ChoosingLevel _ ->
+                            screen
+            }
 
         ( ReturnToLevelSelect, Playing session ) ->
             { model | screen = ChoosingLevel (Game.seed (gameOf session)) }
@@ -611,9 +622,7 @@ runningStatusText clock game =
                 -- only budget).
                 newTowers : Bool
                 newTowers =
-                    Level.waves (Game.level game)
-                        |> List.drop (next - 2)
-                        |> List.head
+                    Level.laterWave next (Game.level game)
                         |> Maybe.map (\coming -> not (List.isEmpty coming.towers))
                         |> Maybe.withDefault False
             in
@@ -655,23 +664,9 @@ has any, saying what each does.
 viewDefenders : Level -> Html Msg
 viewDefenders level =
     let
-        -- Each wave's tower sites, wave 1 first.
-        sitesByWave : List (List Level.TowerSite)
-        sitesByWave =
-            Level.towers level :: List.map .towers (Level.waves level)
-
-        -- The first wave a kind's tower appears in, if any.
-        firstWave : Tower.TowerKind -> Maybe Int
-        firstWave kind =
-            sitesByWave
-                |> List.indexedMap (\index sites -> ( index + 1, List.any (\site -> site.kind == kind) sites ))
-                |> List.filter Tuple.second
-                |> List.head
-                |> Maybe.map Tuple.first
-
         towerLine : Tower.TowerKind -> Maybe (Html Msg)
         towerLine kind =
-            firstWave kind
+            Level.firstWaveOf kind level
                 |> Maybe.map
                     (\waveNumber ->
                         line

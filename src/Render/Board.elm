@@ -1,4 +1,4 @@
-module Render.Board exposing (Meshes, builtFor, entity, hoverHighlight, meshes, outlines)
+module Render.Board exposing (Meshes, builtFor, entity, hoverHighlight, laneColor, meshes, outlines, tarColor)
 
 {-| Static board geometry, plus the hover highlight and tile outlines.
 
@@ -84,8 +84,8 @@ entity (Meshes board) =
     Scene3d.group
         [ Scene3d.mesh (Material.matte (Color.rgb255 52 58 48)) board.ground
         , Scene3d.mesh (Material.matte (Color.rgb255 112 142 86)) board.grass
-        , Scene3d.mesh (Material.matte (Color.rgb255 176 150 104)) board.lane
-        , Scene3d.mesh (Material.matte (Color.rgb255 34 28 26)) board.tar
+        , Scene3d.mesh (Material.matte laneColor) board.lane
+        , Scene3d.mesh (Material.matte tarColor) board.tar
         , Scene3d.mesh (Material.matte (Color.rgb255 170 84 70)) board.spawn
         ]
 
@@ -165,6 +165,21 @@ outlines tiles =
 outlineColor : Color
 outlineColor =
     Color.rgb255 245 245 240
+
+
+{-| The colour of lane tiles, which units walk on (`Render.UnitsTest`
+checks unit colours stand out from it).
+-}
+laneColor : Color
+laneColor =
+    Color.rgb255 176 150 104
+
+
+{-| The colour of tar tiles, which units also walk on.
+-}
+tarColor : Color
+tarColor =
+    Color.rgb255 34 28 26
 
 
 highlightColor : Color

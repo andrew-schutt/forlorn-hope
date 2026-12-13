@@ -16,6 +16,7 @@ module Game.Level exposing
     , definition
     , describeProblem
     , drawingFire
+    , firstWaveOf
     , fromDefinition
     , gateDescription
     , gateStop
@@ -32,6 +33,7 @@ module Game.Level exposing
     , laneLength
     , laneTiles
     , lanes
+    , laterWave
     , level
     , longWay
     , lookout
@@ -1152,6 +1154,30 @@ towers (Level given) =
 waves : Level -> List Wave
 waves (Level given) =
     given.waves
+
+
+{-| A later wave by its number, counting the first assault as wave 1:
+wave 2 is the first of `waves`. Nothing for wave 1, or past the last.
+-}
+laterWave : Int -> Level -> Maybe Wave
+laterWave number given =
+    if number < 2 then
+        Nothing
+
+    else
+        List.head (List.drop (number - 2) (waves given))
+
+
+{-| The first wave a kind of tower stands in (1 for the first assault),
+or nothing if the level never has one.
+-}
+firstWaveOf : TowerKind -> Level -> Maybe Int
+firstWaveOf kind given =
+    (towers given :: List.map .towers (waves given))
+        |> List.indexedMap (\index sites -> ( index + 1, List.any (\site -> site.kind == kind) sites ))
+        |> List.filter Tuple.second
+        |> List.head
+        |> Maybe.map Tuple.first
 
 
 gates : Level -> List GateSite

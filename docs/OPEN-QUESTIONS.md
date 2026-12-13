@@ -386,7 +386,9 @@ entry says what was chosen for now and why.
     from `Level.waves` themselves, with a different indexing from
     `Game.step` (review 4.3). A `Game.comingWave` and a `Game.Level`
     function for "first wave each tower kind appears in" would give one
-    source. Natural to do in Phase 8, which reworks the HUD.
+    source. Natural to do in Phase 8, which reworks the HUD. **Done in
+    Phase 8** (after its review): `Level.laterWave` and
+    `Level.firstWaveOf`, used by `Game.step` and `Main` alike.
   - "Stalled" is a `Bool` beside `Status`; `Main` combines them by hand
     in two places (2.2). An `Assault Running | Assault Stalled` status
     would remove that.

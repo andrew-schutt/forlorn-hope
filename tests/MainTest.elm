@@ -720,6 +720,13 @@ theWindow =
                 in
                 ( resized.window, resized.screen == assaultUnderWay.screen )
                     |> Expect.equal ( { width = 1600, height = 900 }, True )
+        , Test.test "a resize forgets the hovered tile: the board moved under the mouse, and the next mouse move picks again" <|
+            \_ ->
+                playing Level.level
+                    |> updates [ PointAtTile (Just ( 7, 4 )), WindowResized 1600 900 ]
+                    |> sessionOf
+                    |> Maybe.map .hoveredTile
+                    |> Expect.equal (Just Nothing)
         , Test.test "the canvas takes the window less the side panel: 1600 x 900 gives 1240 x 900" <|
             \_ ->
                 playing Level.level

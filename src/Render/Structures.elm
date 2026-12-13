@@ -1,4 +1,4 @@
-module Render.Structures exposing (entity, fullHeight, isRubble, tops, towerHealth)
+module Render.Structures exposing (entity, fullHeight, gatePostHeight, isRubble, tops, towerHealth)
 
 {-| The keep, the defenders' towers and the gates of a level. A tower the
 game says is destroyed is drawn as rubble, and a damaged one shorter. A gate
@@ -73,14 +73,14 @@ tops level =
 
         keepTop : List (Point3d Meters WorldCoordinates)
         keepTop =
-            [ Point3d.meters (toFloat (Tuple.first southWest)) (toFloat (Tuple.second southWest)) 2.4
-            , Point3d.meters (toFloat (Tuple.first northEast + 1)) (toFloat (Tuple.second southWest)) 2.4
-            , Point3d.meters (toFloat (Tuple.first southWest)) (toFloat (Tuple.second northEast + 1)) 2.4
-            , Point3d.meters (toFloat (Tuple.first northEast + 1)) (toFloat (Tuple.second northEast + 1)) 2.4
+            [ Point3d.meters (toFloat (Tuple.first southWest)) (toFloat (Tuple.second southWest)) keepHeight
+            , Point3d.meters (toFloat (Tuple.first northEast + 1)) (toFloat (Tuple.second southWest)) keepHeight
+            , Point3d.meters (toFloat (Tuple.first southWest)) (toFloat (Tuple.second northEast + 1)) keepHeight
+            , Point3d.meters (toFloat (Tuple.first northEast + 1)) (toFloat (Tuple.second northEast + 1)) keepHeight
             ]
 
-        towerTop : Level.TowerSite -> List (Point3d Meters WorldCoordinates)
-        towerTop site =
+        siteTop : Level.TowerSite -> List (Point3d Meters WorldCoordinates)
+        siteTop site =
             box (center site.tile)
                 (case site.kind of
                     Archer ->
@@ -98,31 +98,59 @@ tops level =
                 (fullHeight site.kind)
     in
     keepTop
-        ++ List.concatMap towerTop (Level.towers level ++ List.concatMap .towers (Level.waves level))
-        ++ List.concatMap (\site -> box (center site.tile) 0.5 1.1) (Level.gates level)
+        ++ List.concatMap siteTop (Level.towers level ++ List.concatMap .towers (Level.waves level))
+        ++ List.concatMap (\site -> box (center site.tile) 0.5 gatePostHeight) (Level.gates level)
 
 
-{-| How tall a tower of this kind is drawn at full HP, in meters (see
-each kind's drawing below).
+{-| How tall a tower of this kind is drawn at full HP, in meters.
 -}
 fullHeight : TowerKind -> Float
 fullHeight kind =
+    towerTop kind 1
+
+
+{-| The height of a tower's highest part when it has this share of its
+HP left (0 to 1). Each tower's drawing below builds its parts down from
+this, so `fullHeight`, `tops` and the health bars can't disagree with
+the drawing.
+-}
+towerTop : TowerKind -> Float -> Float
+towerTop kind health =
+    let
+        h : Float
+        h =
+            clamp 0 1 health
+    in
     case kind of
         Archer ->
-            -- base 0.3, shaft 1.1, cap 0.15
-            1.55
+            -- base 0.3, a shaft from 0.3 to 1.1 m, cap 0.15
+            0.3 + (0.3 + 0.8 * h) + 0.15
 
         Ballista ->
-            -- platform 0.7, bow 0.18
-            0.88
+            -- a platform from 0.25 to 0.7 m, the bow 0.18 above it
+            (0.25 + 0.45 * h) + 0.18
 
         Cauldron ->
-            -- wall 0.5, pot 0.3, oil 0.03
-            0.83
+            -- a wall from 0.15 to 0.5 m, the pot 0.3, the oil 0.03
+            (0.15 + 0.35 * h) + 0.33
 
         Lookout ->
-            -- base 0.2, post 1.6, beacon 0.25
-            2.05
+            -- base 0.2, a post from 0.4 to 1.6 m, the beacon 0.25
+            0.2 + (0.4 + 1.2 * h) + 0.25
+
+
+{-| How tall a gate's stone posts are, in meters.
+-}
+gatePostHeight : Float
+gatePostHeight =
+    1.1
+
+
+{-| How tall the keep is, to the top of its tower, in meters.
+-}
+keepHeight : Float
+keepHeight =
+    2.4
 
 
 {-| Two stone posts at opposite corners of the tile and a wooden barrier
@@ -142,7 +170,7 @@ gate { tile, hp, maxHp } =
         post : Float -> Float -> Entity WorldCoordinates
         post dx dy =
             Scene3d.block (Material.matte (Color.rgb255 110 106 116))
-                (Block3d.from (Point3d.meters (x + dx - 0.1) (y + dy - 0.1) 0) (Point3d.meters (x + dx + 0.1) (y + dy + 0.1) 1.1))
+                (Block3d.from (Point3d.meters (x + dx - 0.1) (y + dy - 0.1) 0) (Point3d.meters (x + dx + 0.1) (y + dy + 0.1) gatePostHeight))
     in
     Scene3d.group
         [ Scene3d.block (Material.matte (Color.rgb255 120 78 40))
@@ -220,7 +248,7 @@ keep corners =
         -- today's 1 x 3 keep), but never more than leaves 0.2 m of tower,
         -- so a smaller keep doesn't turn the block inside out.
         , Scene3d.block (Material.matte (Color.rgb255 92 70 110))
-            (Block3d.from (Point3d.meters (x0 + insetX) (y0 + insetY) 1.6) (Point3d.meters (x1 - insetX) (y1 - insetY) 2.4))
+            (Block3d.from (Point3d.meters (x0 + insetX) (y0 + insetY) 1.6) (Point3d.meters (x1 - insetX) (y1 - insetY) keepHeight))
         ]
 
 
@@ -252,9 +280,10 @@ ballista tile health =
         { x, y } =
             Point2d.toMeters (Board.tileCenter tile)
 
+        -- The platform's top; the bow reaches `towerTop`.
         top : Float
         top =
-            0.25 + 0.45 * clamp 0 1 health
+            towerTop Ballista health - 0.18
     in
     Scene3d.group
         [ Scene3d.block (Material.matte (Color.rgb255 104 98 104))
@@ -277,9 +306,10 @@ cauldron tile health =
         { x, y } =
             Point2d.toMeters (Board.tileCenter tile)
 
+        -- The pot and oil (0.33 m) sit on the wall and reach `towerTop`.
         wall : Float
         wall =
-            0.15 + 0.35 * clamp 0 1 health
+            towerTop Cauldron health - 0.33
     in
     Scene3d.group
         [ Scene3d.cylinder (Material.matte (Color.rgb255 100 96 102))
@@ -311,9 +341,10 @@ lookout tile health =
         { x, y } =
             Point2d.toMeters (Board.tileCenter tile)
 
+        -- The base (0.2 m), the post, then the beacon (0.25 m) to `towerTop`.
         post : Float
         post =
-            0.4 + 1.2 * clamp 0 1 health
+            towerTop Lookout health - 0.45
     in
     Scene3d.group
         [ Scene3d.block (Material.matte (Color.rgb255 96 92 100))
@@ -356,9 +387,10 @@ archerTower tile health =
         { x, y } =
             Point2d.toMeters (Board.tileCenter tile)
 
+        -- The base (0.3 m), the shaft, then the cap (0.15 m) to `towerTop`.
         shaft : Float
         shaft =
-            0.3 + 0.8 * clamp 0 1 health
+            towerTop Archer health - 0.45
     in
     Scene3d.group
         [ Scene3d.block (Material.matte (Color.rgb255 96 92 100))

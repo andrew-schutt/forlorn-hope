@@ -103,8 +103,7 @@ bars game =
                     over gate.tile
             in
             if gate.hp < gate.maxHp then
-                -- The gate's posts are 1.1 m tall.
-                Just { center = Point3d.meters at.x at.y 1.4, width = 0.8, fraction = share gate.hp gate.maxHp }
+                Just { center = Point3d.meters at.x at.y (Render.Structures.gatePostHeight + 0.3), width = 0.8, fraction = share gate.hp gate.maxHp }
 
             else
                 Nothing

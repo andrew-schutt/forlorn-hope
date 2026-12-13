@@ -24,7 +24,23 @@ import Test exposing (Test)
 suite : Test
 suite =
     Test.describe "waves"
-        [ Test.test "the test level has two waves, the second adding a ballista at (1, 4) and 60 budget (the fallback isn't used)" <|
+        [ Test.describe "wave facts from the level (one source for the game and the HUD)"
+            [ Test.test "laterWave: wave 1 is the first assault, not a later wave; wave 2 is the first later wave; past the last there is none" <|
+                \_ ->
+                    [ 1, 2, 3 ]
+                        |> List.map (\number -> Level.laterWave number waveLevel |> Maybe.map .budget)
+                        |> Expect.equal [ Nothing, Just 60, Nothing ]
+            , Test.test "firstWaveOf: archers stand from wave 1, the ballista only from wave 2, a kind the level lacks never" <|
+                \_ ->
+                    [ Archer, Ballista, Cauldron ]
+                        |> List.map (\kind -> Level.firstWaveOf kind waveLevel)
+                        |> Expect.equal [ Just 1, Just 2, Nothing ]
+            , Test.test "a single-assault level has no later wave" <|
+                \_ ->
+                    Level.laterWave 2 Level.level
+                        |> Expect.equal Nothing
+            ]
+        , Test.test "the test level has two waves, the second adding a ballista at (1, 4) and 60 budget (the fallback isn't used)" <|
             \_ ->
                 ( Level.name waveLevel, Level.waves waveLevel )
                     |> Expect.equal ( "Two Waves", [ { budget = 60, towers = [ { tile = newTowerTile, kind = Ballista } ] } ] )

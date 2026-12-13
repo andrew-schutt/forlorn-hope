@@ -3,6 +3,7 @@ module Render.UnitsTest exposing (suite)
 import Color exposing (Color)
 import Expect
 import Game.Unit as Unit
+import Render.Board
 import Render.Units
 import Test exposing (Test)
 
@@ -55,11 +56,13 @@ visions =
     ]
 
 
-{-| The ground units walk on: the lane and tar (Render.Board's colors).
+{-| The ground units walk on: the lane and tar, as `Render.Board` draws
+them. (Not the spawn tile, which units cross in under a second; see
+OPEN-QUESTIONS.)
 -}
 ground : List ( String, Color )
 ground =
-    [ ( "lane", Color.rgb255 176 150 104 ), ( "tar", Color.rgb255 34 28 26 ) ]
+    [ ( "lane", Render.Board.laneColor ), ( "tar", Render.Board.tarColor ) ]
 
 
 colorTest : Vision -> Test

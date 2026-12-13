@@ -617,7 +617,7 @@ step (Game game) =
                 fieldIsClear =
                     List.isEmpty next.units && List.isEmpty next.waiting
             in
-            case ( next.keepHp <= 0, fieldIsClear, List.head (List.drop (current - 1) (Level.waves game.level)) ) of
+            case ( next.keepHp <= 0, fieldIsClear, Level.laterWave (current + 1) game.level ) of
                 ( True, _, _ ) ->
                     Game { game | seed = nextSeed, phase = OverPhase Victory current next }
 
