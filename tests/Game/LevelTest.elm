@@ -128,6 +128,12 @@ checkingDefinitions =
                 , List.member Level.level Level.all
                 )
                     |> Expect.equal ( 0, True )
+        , Test.test "a level's first unit is the first it lists, on every built-in level and an accepted definition" <|
+            \_ ->
+                (Level.fromDefinition { base | units = [ Ram, Footman ] } :: List.map Ok Level.all)
+                    |> List.map (Result.map (\accepted -> ( Level.firstUnit accepted, List.head (Level.units accepted) )))
+                    |> List.filter (\result -> Result.map (\( first, listed ) -> Just first /= listed) result /= Ok False)
+                    |> Expect.equal []
         , Test.test "accepts a budget of 0 and keep HP of 1 (the smallest allowed)" <|
             \_ ->
                 Level.fromDefinition { base | budget = 0, keepHp = 1 }

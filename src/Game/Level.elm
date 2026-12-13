@@ -16,6 +16,7 @@ module Game.Level exposing
     , definition
     , describeProblem
     , drawingFire
+    , firstUnit
     , firstWaveOf
     , fromDefinition
     , gateDescription
@@ -79,7 +80,28 @@ import Quantity
 {-| A level that passed `fromDefinition`'s checks.
 -}
 type Level
-    = Level Definition
+    = Level Checked
+
+
+{-| A `Definition` that passed the checks. The same fields, except that the
+units and lanes are a first one and the rest, so a level with none can't
+be written.
+-}
+type alias Checked =
+    { name : String
+    , briefing : String
+    , units : ( UnitKind, List UnitKind )
+    , size : Board.Size
+    , lanes : ( Lane, List Lane )
+    , keep : Keep
+    , keepHp : Int
+    , budget : Int
+    , towers : List TowerSite
+    , gates : List GateSite
+    , tarPits : List Tile
+    , unitLimits : List ( UnitKind, Int )
+    , waves : List Wave
+    }
 
 
 {-| A level written out as plain data. `name` and `briefing` (one line on
@@ -234,9 +256,9 @@ approach =
     Level
         { name = "The Approach"
         , briefing = "One road, two towers. Pick footmen, send them down the road, then start the assault."
-        , units = [ Footman ]
+        , units = ( Footman, [] )
         , size = { columns = 11, rows = 7 }
-        , lanes = [ { name = "Road", start = ( 0, 3 ), legs = [ ( East, 9 ) ] } ]
+        , lanes = ( { name = "Road", start = ( 0, 3 ), legs = [ ( East, 9 ) ] }, [] )
         , keep = { southWest = ( 10, 2 ), northEast = ( 10, 4 ) }
         , keepHp = 50
         , budget = 100
@@ -261,12 +283,12 @@ level =
     Level
         { name = "Two Roads"
         , briefing = "Two lanes, six towers. Choose where to strike."
-        , units = [ Footman, Ram ]
+        , units = ( Footman, [ Ram ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
-            [ { name = "North", start = ( 0, 7 ), legs = [ ( East, 8 ), ( South, 2 ), ( East, 5 ) ] }
-            , { name = "South", start = ( 0, 1 ), legs = [ ( East, 5 ), ( North, 2 ), ( East, 8 ) ] }
-            ]
+            ( { name = "North", start = ( 0, 7 ), legs = [ ( East, 8 ), ( South, 2 ), ( East, 5 ) ] }
+            , [ { name = "South", start = ( 0, 1 ), legs = [ ( East, 5 ), ( North, 2 ), ( East, 8 ) ] } ]
+            )
         , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
         , keepHp = 120
         , budget = 200
@@ -295,15 +317,16 @@ longWay =
     Level
         { name = "The Long Way"
         , briefing = "The short road runs past five towers. The long road winds past two."
-        , units = [ Footman, Ram ]
+        , units = ( Footman, [ Ram ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
-            [ { name = "Short", start = ( 0, 5 ), legs = [ ( East, 13 ) ] }
-            , { name = "Long"
-              , start = ( 0, 2 )
-              , legs = [ ( East, 3 ), ( South, 2 ), ( East, 4 ), ( North, 2 ), ( East, 3 ), ( South, 2 ), ( East, 3 ), ( North, 4 ) ]
-              }
-            ]
+            ( { name = "Short", start = ( 0, 5 ), legs = [ ( East, 13 ) ] }
+            , [ { name = "Long"
+                , start = ( 0, 2 )
+                , legs = [ ( East, 3 ), ( South, 2 ), ( East, 4 ), ( North, 2 ), ( East, 3 ), ( South, 2 ), ( East, 3 ), ( North, 4 ) ]
+                }
+              ]
+            )
         , keep = { southWest = ( 14, 4 ), northEast = ( 14, 6 ) }
         , keepHp = 120
         , budget = 200
@@ -337,12 +360,12 @@ killZone =
     Level
         { name = "Kill Zone"
         , briefing = "Both roads run through a gauntlet of six towers. Send something that can take a beating, in front."
-        , units = [ Footman, Ram ]
+        , units = ( Footman, [ Ram ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
-            [ { name = "North", start = ( 0, 7 ), legs = [ ( East, 5 ), ( South, 2 ), ( East, 8 ) ] }
-            , { name = "South", start = ( 0, 1 ), legs = [ ( East, 5 ), ( North, 3 ), ( East, 8 ) ] }
-            ]
+            ( { name = "North", start = ( 0, 7 ), legs = [ ( East, 5 ), ( South, 2 ), ( East, 8 ) ] }
+            , [ { name = "South", start = ( 0, 1 ), legs = [ ( East, 5 ), ( North, 3 ), ( East, 8 ) ] } ]
+            )
         , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
         , keepHp = 120
         , budget = 240
@@ -373,12 +396,12 @@ gatehouse =
     Level
         { name = "The Gatehouse"
         , briefing = "A gate bars the south road. Footmen alone won't break it; rams will."
-        , units = [ Footman, Ram ]
+        , units = ( Footman, [ Ram ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
-            [ { name = "Open", start = ( 0, 7 ), legs = [ ( East, 8 ), ( South, 2 ), ( East, 5 ) ] }
-            , { name = "Gated", start = ( 0, 1 ), legs = [ ( East, 5 ), ( North, 2 ), ( East, 8 ) ] }
-            ]
+            ( { name = "Open", start = ( 0, 7 ), legs = [ ( East, 8 ), ( South, 2 ), ( East, 5 ) ] }
+            , [ { name = "Gated", start = ( 0, 1 ), legs = [ ( East, 5 ), ( North, 2 ), ( East, 8 ) ] } ]
+            )
         , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
         , keepHp = 120
         , budget = 200
@@ -410,9 +433,9 @@ drawingFire =
     Level
         { name = "Drawing Fire"
         , briefing = "Scouts are fast and cheap. Send them after your footmen: they catch up at the towers and draw the arrows."
-        , units = [ Footman, Scout ]
+        , units = ( Footman, [ Scout ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = [ { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
         , keepHp = 40
         , budget = 150
@@ -443,9 +466,9 @@ shieldWall =
     Level
         { name = "Shield Wall"
         , briefing = "Towers must shoot a shieldbearer in range. Send shieldbearers behind your rams to take the arrows at the gate."
-        , units = [ Footman, Ram, Shieldbearer ]
+        , units = ( Footman, [ Ram, Shieldbearer ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = [ { name = "Gated", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , lanes = ( { name = "Gated", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
         , keepHp = 60
         , budget = 240
@@ -475,9 +498,9 @@ sappersRoad =
     Level
         { name = "Sappers' Road"
         , briefing = "Every tower stands right beside the road. Send sappers first to tear them down; footmen follow through the gaps."
-        , units = [ Footman, Scout, Shieldbearer, Sapper ]
+        , units = ( Footman, [ Scout, Shieldbearer, Sapper ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = [ { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
         , keepHp = 60
         , budget = 200
@@ -508,9 +531,9 @@ outOfReach =
     Level
         { name = "Out of Reach"
         , briefing = "The towers stand back from the road, where sappers can't get at them. Catapults outrange them: send catapults first."
-        , units = [ Footman, Scout, Shieldbearer, Sapper, Catapult ]
+        , units = ( Footman, [ Scout, Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = [ { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
         , keepHp = 60
         , budget = 250
@@ -542,9 +565,9 @@ heavyBolts =
     Level
         { name = "Heavy Bolts"
         , briefing = "Ballistas take half of any unit's strength with every bolt, so a ram falls as fast as a footman. Bring numbers, not rams."
-        , units = [ Footman, Ram, Scout, Shieldbearer, Sapper, Catapult ]
+        , units = ( Footman, [ Ram, Scout, Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = [ { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
         , keepHp = 80
         , budget = 200
@@ -577,9 +600,9 @@ boilingOil =
     Level
         { name = "Boiling Oil"
         , briefing = "Cauldrons pour on everyone near them at once. Footmen crowding at the gate get boiled: let rams break it, and keep the crowd small."
-        , units = [ Footman, Ram, Scout, Shieldbearer ]
+        , units = ( Footman, [ Ram, Scout, Shieldbearer ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = [ { name = "Gated", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , lanes = ( { name = "Gated", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
         , keepHp = 60
         , budget = 240
@@ -612,9 +635,9 @@ tarRoad =
     Level
         { name = "Tar Road"
         , briefing = "Tar slows everyone to half speed, right under the archers. Walking through means twice the arrows: bring the towers down first."
-        , units = [ Footman, Scout, Shieldbearer, Sapper, Catapult ]
+        , units = ( Footman, [ Scout, Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = [ { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
         , keepHp = 45
         , budget = 200
@@ -645,9 +668,9 @@ lookout =
     Level
         { name = "The Lookout"
         , briefing = "A lookout spots for the archers around it: they shoot 25% faster while it stands. Send sappers first to tear it down."
-        , units = [ Footman, Scout, Shieldbearer, Sapper, Catapult ]
+        , units = ( Footman, [ Scout, Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = [ { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
         , keepHp = 60
         , budget = 200
@@ -682,9 +705,9 @@ gauntlet =
     Level
         { name = "The Gauntlet"
         , briefing = "Seven archers line the road and wear down anyone who walks it. Send a war priest right behind each shieldbearer to keep them standing."
-        , units = [ Footman, Shieldbearer, Priest ]
+        , units = ( Footman, [ Shieldbearer, Priest ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = [ { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
         , keepHp = 60
         , budget = 240
@@ -720,9 +743,9 @@ reinforcements =
     Level
         { name = "Reinforcements"
         , briefing = "Two waves. Wave 1 can't take the keep: send sappers to clear the road and keep some budget. Before wave 2 the defender raises three towers back from the road."
-        , units = [ Footman, Shieldbearer, Sapper, Catapult ]
+        , units = ( Footman, [ Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = [ { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] } ]
+        , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
         , keepHp = 120
         , budget = 160
@@ -780,11 +803,29 @@ valid level has:
 -}
 fromDefinition : Definition -> Result (List Problem) Level
 fromDefinition given =
-    case problems given of
-        [] ->
-            Ok (Level given)
+    case ( given.units, given.lanes, problems given ) of
+        ( oneUnit :: otherUnits, oneLane :: otherLanes, [] ) ->
+            Ok
+                (Level
+                    { name = given.name
+                    , briefing = given.briefing
+                    , units = ( oneUnit, otherUnits )
+                    , size = given.size
+                    , lanes = ( oneLane, otherLanes )
+                    , keep = given.keep
+                    , keepHp = given.keepHp
+                    , budget = given.budget
+                    , towers = given.towers
+                    , gates = given.gates
+                    , tarPits = given.tarPits
+                    , unitLimits = given.unitLimits
+                    , waves = given.waves
+                    }
+                )
 
-        found ->
+        ( _, _, found ) ->
+            -- No units or no lanes is among the problems (`NoUnits`,
+            -- `NoLanes`), so `found` is never empty here.
             Err found
 
 
@@ -1094,7 +1135,25 @@ rectangle corners =
 -}
 definition : Level -> Definition
 definition (Level given) =
-    given
+    { name = given.name
+    , briefing = given.briefing
+    , units = toList given.units
+    , size = given.size
+    , lanes = toList given.lanes
+    , keep = given.keep
+    , keepHp = given.keepHp
+    , budget = given.budget
+    , towers = given.towers
+    , gates = given.gates
+    , tarPits = given.tarPits
+    , unitLimits = given.unitLimits
+    , waves = given.waves
+    }
+
+
+toList : ( a, List a ) -> List a
+toList ( first, rest ) =
+    first :: rest
 
 
 name : Level -> String
@@ -1110,11 +1169,18 @@ briefing (Level given) =
 
 
 {-| The kinds of unit the player may deploy here, in display order. Never
-empty.
+empty: see `firstUnit`.
 -}
 units : Level -> List UnitKind
 units (Level given) =
-    given.units
+    toList given.units
+
+
+{-| The first kind of unit `units` lists. Every level offers at least one.
+-}
+firstUnit : Level -> UnitKind
+firstUnit (Level given) =
+    Tuple.first given.units
 
 
 size : Level -> Board.Size
@@ -1122,9 +1188,11 @@ size (Level given) =
     given.size
 
 
+{-| Never empty.
+-}
 lanes : Level -> List Lane
 lanes (Level given) =
-    given.lanes
+    toList given.lanes
 
 
 keep : Level -> Keep
@@ -1303,7 +1371,7 @@ tileAt lane distance =
 -}
 laneAt : Level -> Tile -> Maybe Lane
 laneAt (Level given) tile =
-    given.lanes
+    toList given.lanes
         |> List.filter (\lane -> List.member tile (laneTiles lane))
         |> List.head
 

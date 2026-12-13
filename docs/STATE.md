@@ -553,7 +553,10 @@ A `Level` is **opaque**, like `Game`. The only way to make one is
 `Level.fromDefinition`, which takes a `Definition` (plain data) and returns
 either `Ok level` or `Err problems`. In TS terms:
 `(d: Definition) => { ok: true, level: Level } | { ok: false, problems: Problem[] }`.
-So the game can trust any `Level` it's given.
+So the game can trust any `Level` it's given. Inside, a checked level
+keeps its units and lanes as a first one and the rest (Phase 9), so a
+level with no units or no lanes can't be written, and `Level.firstUnit`
+needs no fallback; `units` and `lanes` still give plain lists.
 
 ```elm
 type alias Definition =
@@ -618,7 +621,7 @@ Built-in levels are written with the private constructor directly,
 not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.
 
-Reading a level: `definition`, `name`, `briefing`, `units`, `size`, `lanes`, `keep`, `keepHp`, `budget`, `gates`,
+Reading a level: `definition`, `name`, `briefing`, `units`, `firstUnit`, `size`, `lanes`, `keep`, `keepHp`, `budget`, `gates`,
 `towers`, `tarPits`, `waves` (the assaults after the first), `unitLimit`, `keepTiles`, `laneAt`,
 and the HUD's lines `gateDescription` and `tarPitDescription`. Lane geometry: `laneTiles` (the tiles a lane
 covers, in walking order), `laneLength`, `pointOnLane` (the point a

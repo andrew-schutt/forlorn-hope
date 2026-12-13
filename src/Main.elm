@@ -12,7 +12,7 @@ import Game.Campaign as Campaign exposing (Campaign, Standing(..))
 import Game.Clock as Clock exposing (Clock)
 import Game.Level as Level exposing (Lane, Level)
 import Game.Tower as Tower
-import Game.Unit as Unit exposing (UnitKind(..))
+import Game.Unit as Unit exposing (UnitKind)
 import Game.World exposing (WorldCoordinates)
 import Html exposing (Html)
 import Html.Attributes
@@ -186,24 +186,15 @@ startCampaign levels seed =
 
 
 {-| A fresh session on a level: a new game from `seed`, a running clock,
-nothing hovered, and the level's first unit selected (a level always offers
-at least one, so the fallback is never used).
+nothing hovered, and the level's first unit selected.
 -}
 startSession : Level -> Random.Seed -> Session
 startSession level seed =
     { play = LevelInPlay.start level seed
     , clock = Clock.start
-    , selectedUnit = firstUnit level
+    , selectedUnit = Level.firstUnit level
     , hoveredTile = Nothing
     }
-
-
-{-| The unit selected when a level starts or restarts: the level's first
-(a level always offers at least one, so the fallback is never used).
--}
-firstUnit : Level -> UnitKind
-firstUnit level =
-    Level.units level |> List.head |> Maybe.withDefault Footman
 
 
 
@@ -381,7 +372,7 @@ updatePlaying msg session model =
                 (changeGame Game.restart
                     { session
                         | clock = Clock.restart session.clock
-                        , selectedUnit = firstUnit (gameOf session |> Game.level)
+                        , selectedUnit = Level.firstUnit (gameOf session |> Game.level)
                     }
                 )
 
