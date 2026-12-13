@@ -920,6 +920,18 @@ input (both marked).
   not the camera's own sums. It hides the dev server's Elm debugger
   badge first, which sits over the board's corner.
 
+## Phase 9: ship it
+
+- **The owner's answers to the Phase 9 design questions (2026-12-13).**
+  Saved progress goes in `localStorage` through a port: **the owner
+  approved one port under hard rule 5** (the game sends the progress
+  out to be saved; saved progress comes in once, through the flags at
+  start). The game is hosted on GitHub Pages at
+  `https://andrew-schutt.github.io/forlorn-hope/`, deployed from CI. It
+  is desktop only for now and says so on touch and small screens; touch
+  support comes later (OPEN-QUESTIONS). The hosted build hides the
+  frame-time readout button; the F key still turns the readout on.
+
 ## Elm idioms, gradually (2026-12-13)
 
 - **Each phase from 9 to 12 starts with an "Elm groundwork" step**

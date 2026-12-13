@@ -678,13 +678,15 @@ branch doesn't compile, checked by trying it); save and load round-trip; campaig
 HUD tests for the level select screen (locked levels show no briefing,
 the won count); the deploy runs only after a green check.
 
-Design questions:
+Design questions (answered 2026-12-13; see DECISIONS, "Phase 9"):
 
-- Saved progress: a port for `localStorage`, or the URL?
-- Where to host, and under what name and address?
-- Desktop only, or touch support?
+- Saved progress: a port for `localStorage`, or the URL? **A port
+  (approved under hard rule 5).**
+- Where to host, and under what name and address? **GitHub Pages,
+  `andrew-schutt.github.io/forlorn-hope/`.**
+- Desktop only, or touch support? **Desktop only for now; touch later.**
 - Should a hosted build show the frame-time readout button, or keep it
-  behind the F key only?
+  behind the F key only? **F key only.**
 
 ## Phase 10: Decisions in the assault
 

@@ -54,6 +54,9 @@ entry says what was chosen for now and why.
 
 - **Progress is lost on reload.** The owner chose this for Phase 2; saving
   it would need `localStorage` and so a port (hard rule 5).
+- **Touch support is deferred** (owner, Phase 9): the game says it is
+  desktop only for now. Tap to deploy works, but hover (tower
+  descriptions, range rings during the battle) has no touch equivalent.
 - **No score or stars.** A level is won or not.
 - **Levels are beaten in order.** Won levels can be replayed. There is no
   way to skip a level or reset progress (other than reloading).
