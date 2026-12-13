@@ -164,6 +164,28 @@ Each level's par army, in campaign order: `[{ "name": "<level>",
 are the armies `tests/Game/ParArmyTest.elm` says should win; when a level
 is added or a par army changes, change both.
 
+### Is the whole board on screen? `layout.mjs`
+
+```sh
+GL=--use-angle=metal node tools/browser/layout.mjs [--levels "A,B"] [--sizes "1280x720@1,1280x720@2"] [--shots DIR]
+```
+
+Opens every level (or those given) in headless Chrome at each window
+size and pixel density (default 1280×720, 1440×900 and 1920×1080 at 1×,
+and 1280×720 and 1440×900 at 2×; 1280×720 is the smallest window the
+game supports) and checks that the page doesn't scroll, the HUD fits its
+panel, the canvas lies inside the window and draws at the device's
+resolution, and the board drawn on it isn't cut off at any edge, fills at
+least 90% of its width or height, and sits within 3% of its middle. The
+last two read the pixels of a screenshot. Prints a line per level and
+size and exits 1 if any check failed. Run it after changing the HUD, the
+CSS or the camera.
+
+It was written first in Phase 8 and failed on the layout before it: the
+page scrolled at 1280×720 and 1440×900, the canvas ran below the window,
+it drew at 1× on a 2× screen, and at 1920×1080 the board filled 87% of
+the width and 62% of the height, 5% below the middle.
+
 ### Check picking by eye
 
 ```sh

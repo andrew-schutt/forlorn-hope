@@ -1,0 +1,226 @@
+// Check that the whole board is on screen, at a few common window sizes and
+// pixel densities, so the fold problem (Phase 8: the board started halfway
+// down a 720 px window with its bottom rows cut off) can't come back.
+//
+// usage: node tools/browser/layout.mjs [options]
+//
+//   --levels "A,B"   only these levels (default: every level in the game)
+//   --sizes  "WxH@D,..."  window sizes in CSS pixels, with the device pixel
+//                    ratio after @ (default
+//                    "1280x720@1,1440x900@1,1920x1080@1,1280x720@2,1440x900@2")
+//   --jobs N         pages checked at once (default 4)
+//   --shots DIR      save a screenshot per level and size into DIR
+//
+// For each level and size it opens the level at ?level=<name> (dev server
+// only) in a headless Chrome whose window is set to that size and density,
+// waits for the board to be drawn, and checks:
+//
+//   1. the page doesn't scroll, either way;
+//   2. the side panel's content fits in it (nothing in the HUD needs a
+//      scroll either);
+//   3. the canvas lies wholly inside the window;
+//   4. the canvas draws at the device's resolution: its drawing buffer is
+//      its CSS size times the pixel ratio (to within a pixel);
+//   5. the board itself is on the canvas: a screenshot of the canvas is
+//      decoded in the page and the box around every pixel that isn't the
+//      background colour must not touch the canvas's edge (if it did, part
+//      of the board would be cut off);
+//   6. the board fills the frame: that box is at least 90% of the canvas's
+//      width or 90% of its height, and its middle is within 3% of the
+//      canvas's middle, both ways (before Phase 8 the board filled 86% of
+//      the width and 63% of the height, 5% below the middle).
+//
+// It prints one line per level and size and exits 0 only if every check
+// passed (1 otherwise, 2 for bad usage). Needs `npm run dev` running and
+// Node 22+. env: URL (default http://localhost:5173/), PORT (first DevTools
+// port, default 9500), GL, CHROME (see cdp.mjs).
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { openBrowser, sleep } from "./cdp.mjs";
+
+const args = process.argv.slice(2);
+const option = (name, fallback) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 && i + 1 < args.length ? args[i + 1] : fallback;
+};
+const known = new Set(["levels", "sizes", "jobs", "shots"]);
+for (let i = 0; i < args.length; i += 2) {
+  if (!args[i].startsWith("--") || !known.has(args[i].slice(2)) || i + 1 >= args.length) {
+    console.error(`unknown or incomplete option: ${args[i]} (see the top of tools/browser/layout.mjs)`);
+    process.exit(2);
+  }
+}
+const sizes = option("sizes", "1280x720@1,1440x900@1,1920x1080@1,1280x720@2,1440x900@2")
+  .split(",")
+  .map((text) => {
+    const match = text.trim().match(/^(\d+)x(\d+)@([\d.]+)$/);
+    if (!match) {
+      console.error(`bad size: ${text} (expected e.g. 1280x720@2)`);
+      process.exit(2);
+    }
+    return { width: Number(match[1]), height: Number(match[2]), ratio: Number(match[3]) };
+  });
+const jobs = Math.max(1, Number(option("jobs", "4")));
+const shotsDir = option("shots", null);
+const baseUrl = process.env.URL || "http://localhost:5173/";
+const firstPort = Number(process.env.PORT || "9500");
+if (shotsDir) mkdirSync(shotsDir, { recursive: true });
+
+// The background colour of the canvas (Main.scene) and of the page.
+const background = [29, 31, 36];
+const minFill = 0.9;
+const maxOffCentre = 0.03;
+
+async function gameLevels(port) {
+  const browser = await openBrowser(port);
+  try {
+    await browser.send("Page.navigate", { url: baseUrl });
+    for (let i = 0; i < 50; i++) {
+      const names = await browser.evaluate(`[...document.querySelectorAll(".levels li button")].map((b) => b.textContent.trim())`);
+      if (names.length) return names;
+      await sleep(200);
+    }
+    throw new Error("the level list never appeared");
+  } finally {
+    await browser.close();
+  }
+}
+
+// What the page says about its own layout, in CSS pixels.
+const measure = `(() => {
+  const canvas = document.querySelector(".board canvas");
+  const panel = document.querySelector(".hud");
+  const root = document.scrollingElement || document.documentElement;
+  const rect = canvas ? canvas.getBoundingClientRect() : null;
+  return {
+    window: { width: innerWidth, height: innerHeight, ratio: devicePixelRatio },
+    page: { scrollWidth: root.scrollWidth, scrollHeight: root.scrollHeight },
+    panel: panel ? { scrollHeight: panel.scrollHeight, clientHeight: panel.clientHeight, scrollWidth: panel.scrollWidth, clientWidth: panel.clientWidth } : null,
+    canvas: rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height, bufferWidth: canvas.width, bufferHeight: canvas.height } : null,
+  };
+})()`;
+
+// Decode a PNG screenshot of the canvas in the page and return the box, in
+// screenshot pixels, around every pixel that isn't the background colour.
+const contentBox = (base64) => `(async () => {
+  const image = new Image();
+  image.src = "data:image/png;base64,${base64}";
+  await image.decode();
+  const c = document.createElement("canvas");
+  c.width = image.width;
+  c.height = image.height;
+  const g = c.getContext("2d");
+  g.drawImage(image, 0, 0);
+  const { data } = g.getImageData(0, 0, c.width, c.height);
+  const bg = ${JSON.stringify(background)};
+  let left = c.width, right = -1, top = c.height, bottom = -1;
+  for (let y = 0; y < c.height; y++) {
+    for (let x = 0; x < c.width; x++) {
+      const i = (y * c.width + x) * 4;
+      const diff = Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]);
+      if (diff > 24) {
+        if (x < left) left = x;
+        if (x > right) right = x;
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+      }
+    }
+  }
+  return { width: c.width, height: c.height, box: right < 0 ? null : { left, right, top, bottom } };
+})()`;
+
+async function check(level, size, port) {
+  const label = `${level} @ ${size.width}x${size.height}@${size.ratio}`;
+  const failures = [];
+  const browser = await openBrowser(port);
+  try {
+    await browser.send("Emulation.setDeviceMetricsOverride", { width: size.width, height: size.height, deviceScaleFactor: size.ratio, mobile: false });
+    await browser.send("Page.navigate", { url: `${baseUrl}?level=${encodeURIComponent(level)}` });
+    let found = false;
+    for (let i = 0; i < 75 && !found; i++) {
+      await sleep(200);
+      found = await browser.evaluate(`Boolean(document.querySelector(".board canvas")) && (document.querySelector(".hud")?.innerText || "").includes(${JSON.stringify(level)})`);
+    }
+    if (!found) throw new Error(`the page didn't open "${level}" with a board (is this the dev server?)`);
+    // Let a few frames draw.
+    await browser.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 200))))`);
+    const m = await browser.evaluate(measure);
+
+    if (m.window.width !== size.width || m.window.height !== size.height || m.window.ratio !== size.ratio) {
+      failures.push(`the window is ${m.window.width}x${m.window.height}@${m.window.ratio}, not the size asked for`);
+    }
+    if (m.page.scrollWidth > m.window.width || m.page.scrollHeight > m.window.height) {
+      failures.push(`the page scrolls: it is ${m.page.scrollWidth}x${m.page.scrollHeight} in a ${m.window.width}x${m.window.height} window`);
+    }
+    if (!m.panel) {
+      failures.push("there is no HUD panel");
+    } else if (m.panel.scrollHeight > m.panel.clientHeight + 1 || m.panel.scrollWidth > m.panel.clientWidth + 1) {
+      failures.push(`the HUD doesn't fit its panel: ${m.panel.scrollWidth}x${m.panel.scrollHeight} of content in ${m.panel.clientWidth}x${m.panel.clientHeight}`);
+    }
+    const c = m.canvas;
+    const inWindow = c.left >= 0 && c.top >= 0 && c.left + c.width <= m.window.width + 0.5 && c.top + c.height <= m.window.height + 0.5;
+    if (!inWindow) {
+      failures.push(`the canvas (${Math.round(c.width)}x${Math.round(c.height)} at ${Math.round(c.left)},${Math.round(c.top)}) runs outside the window`);
+    }
+    if (Math.abs(c.bufferWidth - c.width * size.ratio) > 1 || Math.abs(c.bufferHeight - c.height * size.ratio) > 1) {
+      failures.push(`the canvas draws ${c.bufferWidth}x${c.bufferHeight} pixels for ${c.width}x${c.height} CSS pixels at ratio ${size.ratio}`);
+    }
+
+    // The board on the canvas: only the part inside the window can be
+    // captured, so this runs only when the canvas is wholly inside it.
+    if (inWindow) {
+      const shot = await browser.send("Page.captureScreenshot", {
+        format: "png",
+        clip: { x: c.left, y: c.top, width: c.width, height: c.height, scale: 1 },
+      });
+      if (shotsDir) {
+        writeFileSync(join(shotsDir, `${level.replace(/[^A-Za-z0-9]+/g, "-")}-${size.width}x${size.height}@${size.ratio}.png`), Buffer.from(shot.data, "base64"));
+      }
+      const pixels = await browser.evaluate(contentBox(shot.data));
+      const b = pixels.box;
+      if (!b) {
+        failures.push("nothing is drawn on the canvas");
+      } else {
+        const edge = [];
+        if (b.left <= 0) edge.push("left");
+        if (b.top <= 0) edge.push("top");
+        if (b.right >= pixels.width - 1) edge.push("right");
+        if (b.bottom >= pixels.height - 1) edge.push("bottom");
+        if (edge.length) failures.push(`the board is cut off at the canvas's ${edge.join(", ")} edge`);
+        const fillX = (b.right - b.left + 1) / pixels.width;
+        const fillY = (b.bottom - b.top + 1) / pixels.height;
+        if (fillX < minFill && fillY < minFill) {
+          failures.push(`the board fills only ${Math.round(fillX * 100)}% of the canvas's width and ${Math.round(fillY * 100)}% of its height`);
+        }
+        const offX = ((b.left + b.right) / 2 - pixels.width / 2) / pixels.width;
+        const offY = ((b.top + b.bottom) / 2 - pixels.height / 2) / pixels.height;
+        if (Math.abs(offX) > maxOffCentre || Math.abs(offY) > maxOffCentre) {
+          failures.push(`the board is off-centre by ${Math.round(offX * 100)}% across and ${Math.round(offY * 100)}% down`);
+        }
+      }
+    }
+  } catch (error) {
+    failures.push(`error: ${error.message || error}`);
+  } finally {
+    await browser.close();
+  }
+  return { label, failures };
+}
+
+const levels = option("levels", null)?.split(",").map((n) => n.trim()) || (await gameLevels(firstPort));
+const cases = levels.flatMap((level) => sizes.map((size) => ({ level, size })));
+const results = new Array(cases.length);
+let next = 0;
+await Promise.all(
+  Array.from({ length: Math.min(jobs, cases.length) }, async (_, slot) => {
+    while (next < cases.length) {
+      const i = next++;
+      results[i] = await check(cases[i].level, cases[i].size, firstPort + 1 + slot);
+      const r = results[i];
+      console.log(r.failures.length ? `FAIL ${r.label}\n${r.failures.map((f) => `     - ${f}`).join("\n")}` : `ok   ${r.label}`);
+    }
+  }),
+);
+const failed = results.filter((r) => r.failures.length).length;
+console.log(`\n${results.length - failed} of ${results.length} layouts ok`);
+process.exit(failed ? 1 : 0);
