@@ -1,9 +1,9 @@
 # Runs the definition of done (`npm run check`) on every push and pull
-# request, and plays every level in headless Chrome. The owner chose to
-# have a red run block merges to main, but GitHub refuses branch
-# protection on this private repo without GitHub Pro, so for now it is a
-# working rule: never merge a branch whose last run isn't green (see
-# docs/DECISIONS.md and docs/OPEN-QUESTIONS.md, Phase 7).
+# request. Plays every level in headless Chrome only for merges into main
+# (pull requests into main, and pushes to main): the owner's choice, to
+# save CI minutes. Branch protection on main requires both jobs to pass
+# before anything reaches it (the owner made the repo public for this;
+# see docs/DECISIONS.md, Phase 7).
 name: check
 
 on:
@@ -35,6 +35,7 @@ jobs:
 
   levels:
     name: every level won (levels.mjs)
+    if: (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
