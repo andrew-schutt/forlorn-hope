@@ -378,6 +378,29 @@ entry says what was chosen for now and why.
   (`Main.wantsAnimationFrames`) and every message handler are tested. The
   single line that connects them to `Browser.Events` is checked by playing.
 
+## Where players are (Phase 9, item 8): not measured yet
+
+The roadmap asks for the 200-unit check and a full campaign on a real
+low-end laptop, and in Firefox and Safari. None of that could be done from
+the development machine (an Apple M4 with 16 GB, not low-end), so it is
+still open. What was tried, 2026-12-13:
+
+- **Firefox 162, headless** (`firefox --headless --screenshot`, a fresh
+  profile): the list of levels and a level's HUD draw correctly and the
+  WebGL check passes (no "couldn't start WebGL" message), but the board
+  came out blank in the screenshot. Headless Firefox's screenshots may not
+  capture a WebGL canvas, so this says nothing either way; it needs a real
+  Firefox window.
+- **Safari**: not tried. Driving it needs `safaridriver --enable`, an
+  administrator step for the owner.
+- **Low-end hardware**: none available here.
+
+To do by hand (the owner), then record the results here: open the hosted
+game (or `npm run dev`) in Firefox and in Safari, play The Approach and
+Two Roads, press F during an assault and note the frame time; on the
+slowest laptop to hand, play Reinforcements (the busiest level) with the
+frame-time readout on, and if possible run `tools/browser/stress.sh` there.
+
 ## Safety net (Phase 7)
 
 - **Settled 2026-12-13:** the repo is public so branch protection works;
