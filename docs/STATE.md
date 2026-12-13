@@ -208,7 +208,10 @@ On the list of levels, every message except `ChooseLevel` and
 `WindowResized` changes nothing:
 there is no game to deploy to, start, restart, resume, tick or pause, and
 no readout to toggle or feed. Animation frames aren't subscribed to there
-at all (see below).
+at all (see below). `update` has one function per screen
+(`updateLevelSelect`, `updatePlaying`), and each lists every message by
+name, with no catch-all: adding a message is a compile error until both
+screens say what it does (Phase 9).
 
 **Winning a level.** After every message, if the level being played is
 won, `update` records the win in the campaign (`Campaign.recordWin`).

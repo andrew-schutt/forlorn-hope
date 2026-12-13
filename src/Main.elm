@@ -189,7 +189,16 @@ recordVictory model =
                 Over Victory ->
                     { model | campaign = Campaign.recordWin (Game.level (gameOf session)) model.campaign }
 
-                _ ->
+                Over Defeat ->
+                    model
+
+                Planning ->
+                    model
+
+                BetweenWaves ->
+                    model
+
+                Assault ->
                     model
 
         ChoosingLevel _ ->
@@ -198,34 +207,93 @@ recordVictory model =
 
 updateModel : Msg -> Model -> Model
 updateModel msg model =
-    case ( msg, model.screen ) of
-        ( ChooseLevel level, _ ) ->
-            -- From the list, or "Next level" after a victory. Either way the
-            -- new game continues from the current random state.
-            if Campaign.canPlay level model.campaign then
-                { model | screen = Playing (startSession level (seedNow model.screen)) }
+    case model.screen of
+        ChoosingLevel seed ->
+            updateLevelSelect msg seed model
 
-            else
-                model
+        Playing session ->
+            updatePlaying msg session model
 
-        ( WindowResized width height, screen ) ->
-            { model
-                | window = { width = width, height = height }
-                , screen =
-                    -- The board moved under the mouse, so the hovered tile
-                    -- is stale; the next mouse move picks again.
-                    case screen of
-                        Playing session ->
-                            Playing { session | hoveredTile = Nothing }
 
-                        ChoosingLevel _ ->
-                            screen
-            }
+{-| Messages on the list of levels. It has no game, board or readout, so
+everything but choosing a level and resizing the window is ignored here.
+Every message is listed, so a new one is a compile error until this screen
+says what it does.
+-}
+updateLevelSelect : Msg -> Random.Seed -> Model -> Model
+updateLevelSelect msg seed model =
+    case msg of
+        ChooseLevel level ->
+            chooseLevel level seed model
 
-        ( ReturnToLevelSelect, Playing session ) ->
+        WindowResized width height ->
+            { model | window = { width = width, height = height } }
+
+        ReturnToLevelSelect ->
+            model
+
+        SelectUnitType _ ->
+            model
+
+        DeployToLane _ ->
+            model
+
+        StartAssault ->
+            model
+
+        PauseGame ->
+            model
+
+        ResumeGame ->
+            model
+
+        ChangeSpeed _ ->
+            model
+
+        RestartGame ->
+            model
+
+        ToggleFrameTimeReadout ->
+            model
+
+        PointAtTile _ ->
+            model
+
+        FrameElapsed _ ->
+            model
+
+        TabVisibilityChanged _ ->
+            model
+
+
+{-| Messages while a level is being played. Every message is listed, so a
+new one is a compile error until this screen says what it does.
+-}
+updatePlaying : Msg -> Session -> Model -> Model
+updatePlaying msg session model =
+    let
+        withSession : Session -> Model
+        withSession changed =
+            { model | screen = Playing changed }
+    in
+    case msg of
+        ChooseLevel level ->
+            -- "Next level" after a victory. The new game continues from the
+            -- current game's random state, so replays roll differently.
+            chooseLevel level (Game.seed (gameOf session)) model
+
+        ReturnToLevelSelect ->
             { model | screen = ChoosingLevel (Game.seed (gameOf session)) }
 
-        ( FrameElapsed deltaMs, Playing session ) ->
+        WindowResized width height ->
+            -- The board moved under the mouse, so the hovered tile is
+            -- stale; the next mouse move picks again.
+            { model
+                | window = { width = width, height = height }
+                , screen = Playing { session | hoveredTile = Nothing }
+            }
+
+        FrameElapsed deltaMs ->
             let
                 ( ticks, clock ) =
                     Clock.advance deltaMs session.clock
@@ -235,50 +303,36 @@ updateModel msg model =
                 , frameReadout = FrameReadout.record deltaMs model.frameReadout
             }
 
-        ( ToggleFrameTimeReadout, Playing _ ) ->
+        ToggleFrameTimeReadout ->
             { model | frameReadout = FrameReadout.toggle model.frameReadout }
 
-        ( _, Playing session ) ->
-            { model | screen = Playing (updateSession msg session) }
-
-        ( _, ChoosingLevel _ ) ->
-            -- The list of levels has no game, board or readout: everything
-            -- but choosing a level is ignored here.
-            model
-
-
-{-| Messages that only change the level being played.
--}
-updateSession : Msg -> Session -> Session
-updateSession msg session =
-    case msg of
         SelectUnitType kind ->
-            { session | selectedUnit = kind }
+            withSession { session | selectedUnit = kind }
 
         DeployToLane lane ->
-            changeGame (Game.deploy session.selectedUnit lane) session
+            withSession (changeGame (Game.deploy session.selectedUnit lane) session)
 
         StartAssault ->
-            changeGame Game.startAssault session
+            withSession (changeGame Game.startAssault session)
 
         PauseGame ->
             -- Only the assault has anything moving to pause.
             if Game.status (gameOf session) == Assault then
-                { session | clock = Clock.pause Clock.PlayerPaused session.clock }
+                withSession { session | clock = Clock.pause Clock.PlayerPaused session.clock }
 
             else
-                session
+                model
 
         ResumeGame ->
-            { session | clock = Clock.resume session.clock }
+            withSession { session | clock = Clock.resume session.clock }
 
         ChangeSpeed speed ->
             -- The speed control is shown only during the assault.
             if Game.status (gameOf session) == Assault then
-                { session | clock = Clock.setSpeed speed session.clock }
+                withSession { session | clock = Clock.setSpeed speed session.clock }
 
             else
-                session
+                model
 
         RestartGame ->
             -- A pause belongs to the assault it interrupted, not to the new
@@ -286,43 +340,47 @@ updateSession msg session =
             -- selected unit goes back to the level's first, as on a fresh
             -- level (the owner's choice: a player once restarted and sent
             -- 15 scouts thinking footmen were selected).
-            changeGame Game.restart
-                { session
-                    | clock = Clock.restart session.clock
-                    , selectedUnit = firstUnit (gameOf session |> Game.level)
-                }
+            withSession
+                (changeGame Game.restart
+                    { session
+                        | clock = Clock.restart session.clock
+                        , selectedUnit = firstUnit (gameOf session |> Game.level)
+                    }
+                )
 
         PointAtTile tile ->
-            { session | hoveredTile = tile }
+            withSession { session | hoveredTile = tile }
 
         TabVisibilityChanged Hidden ->
             case Game.status (gameOf session) of
                 Assault ->
-                    { session | clock = Clock.pause Clock.TabHidden session.clock }
+                    withSession { session | clock = Clock.pause Clock.TabHidden session.clock }
 
-                _ ->
-                    -- Nothing is moving while planning, between waves or
-                    -- after the end, so there is nothing to protect by pausing.
-                    session
+                -- Nothing is moving while planning, between waves or after
+                -- the end, so there is nothing to protect by pausing.
+                Planning ->
+                    model
+
+                BetweenWaves ->
+                    model
+
+                Over _ ->
+                    model
 
         TabVisibilityChanged Visible ->
-            session
+            model
 
-        -- Handled in `updateModel`, because they change more than the session.
-        ChooseLevel _ ->
-            session
 
-        ReturnToLevelSelect ->
-            session
+{-| Start playing a level from the list or from "Next level", if the
+campaign has unlocked it, from the random state `seed`.
+-}
+chooseLevel : Level -> Random.Seed -> Model -> Model
+chooseLevel level seed model =
+    if Campaign.canPlay level model.campaign then
+        { model | screen = Playing (startSession level seed) }
 
-        FrameElapsed _ ->
-            session
-
-        ToggleFrameTimeReadout ->
-            session
-
-        WindowResized _ _ ->
-            session
+    else
+        model
 
 
 gameOf : Session -> Game
@@ -333,20 +391,6 @@ gameOf session =
 changeGame : (Game -> Game) -> Session -> Session
 changeGame change session =
     { session | play = LevelInPlay.mapGame change session.play }
-
-
-{-| The random state the next game starts from: the current game's while a
-level is being played (so "Next level" and replays roll differently), and
-the stored one on the list of levels.
--}
-seedNow : Screen -> Random.Seed
-seedNow screen =
-    case screen of
-        Playing session ->
-            Game.seed (gameOf session)
-
-        ChoosingLevel seed ->
-            seed
 
 
 
@@ -1007,8 +1051,19 @@ battleEntities game =
         Assault ->
             Render.Units.entities (Game.units game) ++ Render.Shots.entities (Game.shots game) ++ Render.Bars.entities (Render.Bars.bars game)
 
-        _ ->
-            Render.Units.entities (Game.units game) ++ Render.Bars.entities (Render.Bars.bars game)
+        Planning ->
+            stillEntities game
+
+        BetweenWaves ->
+            stillEntities game
+
+        Over _ ->
+            stillEntities game
+
+
+stillEntities : Game -> List (Scene3d.Entity WorldCoordinates)
+stillEntities game =
+    Render.Units.entities (Game.units game) ++ Render.Bars.entities (Render.Bars.bars game)
 
 
 main : Program Flags Model Msg
