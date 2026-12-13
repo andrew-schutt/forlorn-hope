@@ -419,8 +419,9 @@ now last in the panel). Open, each with the phase meant to take it:
 - **Nothing says units can be sent during the assault**, and Boiling Oil
   and Reinforcements were only won by doing it (holding footmen back
   until the rams or catapults were spent). The planning line reads as
-  if ordering ends at "Start assault". A question for the owner: say so
-  in the status line now, or in Phase 10's briefings?
+  if ordering ends at "Start assault". **The owner chose Phase 10** (its
+  briefing work): add one line of guidance then, such as "You can keep
+  sending units once it's under way."
 - **Restart kept the selected unit**; the player expected the first unit
   back and sent 15 scouts by mistake. **Done:** the owner chose to have
   Restart select the level's first unit again.

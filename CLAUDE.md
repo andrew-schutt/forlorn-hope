@@ -23,8 +23,8 @@ the player review and a playtest log, plus a Kill Zone retune after the
 player review) is done, reviewed and merged. Phase 8 (see the battle:
 the board fills the window beside a HUD side panel, a fitted camera,
 high-DPI drawing, range rings, health bars, unit shapes with checked
-colours, and the layout check) is built and reviewed on branch
-`phase-8-see-the-battle`; Phases 9–12 are not started. The repo is public, and `main` is protected: changes reach it
+colours, and the layout check) is done, reviewed and merged through
+PR #2; Phases 9–12 are not started. The repo is public, and `main` is protected: changes reach it
 through a pull request whose CI is green.
 
 ## Read first

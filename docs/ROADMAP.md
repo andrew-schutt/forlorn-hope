@@ -21,7 +21,7 @@ This is a plan, not a contract. When a phase starts, its design questions
 | 5. New defenders | 3–4 new tower and trap types, each with a level that teaches it | yes | **Done** (merged, pushed; review `reviews/2026-12-11-phase5-defenders.md`) |
 | 6. Ideas menu | Pick from the list; each item is small and stands alone | per item | **First round done** (pause and 2×, tower descriptions, war priest, waves; review `reviews/2026-12-11-phase6-ideas.md`). The rest of the menu is open |
 | 7. Safety net | The same game, with every level fuzzed, the checks run in CI, and a player review beside the code review | yes | **Done** (merged through PR #1; reviews `reviews/2026-12-12-phase7-safety-net.md` and the player review) |
-| 8. See the battle | The board fills the window, sharp on high-DPI screens, with tower ranges, health bars and units you can tell apart | yes | **Built** on branch `phase-8-see-the-battle`; reviews next |
+| 8. See the battle | The board fills the window, sharp on high-DPI screens, with tower ranges, health bars and units you can tell apart | yes | **Done** (merged through PR #2; reviews `reviews/2026-12-13-phase8-see-the-battle.md` and `-player.md`) |
 | 9. Ship it | Progress that survives a reload, a better level select screen, and the game hosted online | yes | Planned (from the audit) |
 | 10. Decisions in the assault | Commander abilities, and briefings that describe the threat instead of the answer | yes | Planned (from the audit) |
 | 11. Campaign depth | New layouts, levels that mix mechanics, an optional goal per level, and a ram that isn't the best at everything | yes | Planned (from the audit) |
