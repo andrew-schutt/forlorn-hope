@@ -83,6 +83,12 @@ jobs:
         env:
           CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
         run: node tools/browser/no-webgl.mjs
+      # Desktop only for now: the note on touch and small screens.
+      - name: Check the desktop-only note (desktop-only.mjs)
+        if: success() || failure()
+        env:
+          CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
+        run: node tools/browser/desktop-only.mjs
       - if: always()
         uses: actions/upload-artifact@v4
         with:

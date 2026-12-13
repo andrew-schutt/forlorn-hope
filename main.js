@@ -40,6 +40,12 @@ function canDrawWebGL() {
   }
 }
 
+// The desktop-only note (shown by style.css on touch and small screens)
+// can be closed for the rest of the visit.
+document.getElementById("desktop-only-close").addEventListener("click", () => {
+  document.getElementById("desktop-only").classList.add("closed");
+});
+
 if (canDrawWebGL()) {
   startGame();
 } else {

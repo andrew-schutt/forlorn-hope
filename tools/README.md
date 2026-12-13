@@ -195,6 +195,18 @@ the page shows the plain "couldn't start WebGL" message from
 game starts with the message hidden (Phase 9). CI runs it for pull
 requests into `main`.
 
+### Desktop only: `desktop-only.mjs`
+
+```sh
+node tools/browser/desktop-only.mjs
+```
+
+Checks the desktop-only note (Phase 9): hidden in a 1280 × 720 window
+with a mouse; shown in a smaller window, on a phone and on a large touch
+screen (a 1366 × 1024 tablet, so the touch rule is tested on its own);
+hidden by its Close button; and the game starts every time. CI runs it
+for pull requests into `main`.
+
 ### Is the whole board on screen? `layout.mjs`
 
 ```sh

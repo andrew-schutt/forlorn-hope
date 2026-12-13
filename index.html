@@ -20,6 +20,13 @@
   </head>
   <body>
     <div id="app"></div>
+    <!-- Desktop only for now (the owner's choice, Phase 9): style.css shows
+         this on touch screens and in windows smaller than 1280 x 720, the
+         smallest the game is laid out for. The game still runs. -->
+    <aside id="desktop-only" role="note">
+      <p>Forlorn Hope is made for a desktop or laptop with a mouse, in a window at least 1280 × 720. On this screen some things won't work, such as hovering over towers.</p>
+      <button type="button" id="desktop-only-close">Close</button>
+    </aside>
     <!-- Shown by main.js instead of the game when the browser can't draw
          3D (WebGL turned off or failing), and by the browser when
          JavaScript is off. -->

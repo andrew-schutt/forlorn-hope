@@ -963,6 +963,15 @@ input (both marked).
   Chrome with the dev-only badge and button hidden; retake it when the
   game's look changes. "How to play" is five lines folded under a
   `<details>` on the list, so the list still fits the window.
+- **"Desktop only" is a note, not a wall.** On touch screens (`pointer:
+  coarse` or `hover: none`) and in windows smaller than 1280 × 720, a note
+  at the bottom says the game is made for a desktop with a mouse and that
+  hovering won't work; it has a Close button and the game still runs, since
+  tapping to deploy does work. It is plain HTML and CSS in `index.html`,
+  outside the Elm app.
+- **No WebGL means no game, and a message saying so**, checked once at
+  start in `main.js`. The Elm app isn't started at all then: every level
+  needs the 3D board, and the list alone would only lead to blank boards.
 - **Test fixtures can't fall back** (Phase 9 groundwork). Every fixture
   level used to be built with `Level.fromDefinition ... |>
   Result.withDefault someShippedLevel`, so a rejected definition quietly
