@@ -16,17 +16,22 @@ import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Random
 import Speed
+import Support.Levels as Levels
 import Test exposing (Test)
 
 
 suite : Test
 suite =
     Test.describe "the tar pit"
-        [ Test.test "the test levels have their tar pits and no towers, and offer every unit (the fallback isn't used)" <|
+        [ Test.test "the test levels have their tar pits and no towers, and offer every unit" <|
             \_ ->
-                [ onePit, allTar ]
-                    |> List.map (\level -> ( Level.units level, List.length (Level.tarPits level), Level.towers level ))
-                    |> Expect.equal [ ( Unit.all, 1, [] ), ( Unit.all, List.length (Level.laneTiles north), [] ) ]
+                Levels.build onePitDefinition <|
+                    \onePit ->
+                        Levels.build allTarDefinition <|
+                            \allTar ->
+                                [ onePit, allTar ]
+                                    |> List.map (\level -> ( Level.units level, List.length (Level.tarPits level), Level.towers level ))
+                                    |> Expect.equal [ ( Unit.all, 1, [] ), ( Unit.all, List.length (Level.laneTiles north), [] ) ]
         , Test.describe "which tile a unit stands on (tile k's center is k meters along the lane)"
             [ Test.test "the spawn tile at the start" <|
                 \_ -> Level.tileAt north (Length.meters 0) |> Expect.equal (Just ( 0, 7 ))
@@ -41,71 +46,87 @@ suite =
             ]
         , Test.test "a unit on a tar pit walks half its usual step in a tick" <|
             \_ ->
-                walkedIn 1 onePit Footman 3.6
-                    |> expectAbout (metersPerTick Footman / 2)
+                Levels.build onePitDefinition <|
+                    \onePit ->
+                        walkedIn 1 onePit Footman 3.6
+                            |> expectAbout (metersPerTick Footman / 2)
         , Test.test "a unit off the tar pit walks its usual step" <|
             \_ ->
-                walkedIn 1 onePit Footman 2
-                    |> expectAbout (metersPerTick Footman)
+                Levels.build onePitDefinition <|
+                    \onePit ->
+                        walkedIn 1 onePit Footman 2
+                            |> expectAbout (metersPerTick Footman)
         , Test.test "where it stands at the start of the tick decides: a unit just short of the pit walks a full step into it" <|
             \_ ->
-                walkedIn 1 onePit Footman 3.49
-                    |> expectAbout (metersPerTick Footman)
+                Levels.build onePitDefinition <|
+                    \onePit ->
+                        walkedIn 1 onePit Footman 3.49
+                            |> expectAbout (metersPerTick Footman)
         , Test.test "crossing the one-tile pit takes about twice as long as crossing open road" <|
             \_ ->
-                -- A footman walks 1 m in 37.5 ticks on open road; 75 on tar.
-                ( walkedIn 75 onePit Footman 3.5, walkedIn 37 (Level.keepTowers (always False) Level.level |> offerAll) Footman 3.5 )
-                    |> Tuple.mapBoth (\m -> round (m * 100)) (\m -> round (m * 100))
-                    |> Expect.equal ( 100, 99 )
+                Levels.build onePitDefinition <|
+                    \onePit ->
+                        -- A footman walks 1 m in 37.5 ticks on open road; 75 on tar.
+                        Levels.build (Level.keepTowers (always False) Level.level |> offerAll) <|
+                            \openRoad ->
+                                ( walkedIn 75 onePit Footman 3.5, walkedIn 37 openRoad Footman 3.5 )
+                                    |> Tuple.mapBoth (\m -> round (m * 100)) (\m -> round (m * 100))
+                                    |> Expect.equal ( 100, 99 )
         , Test.test "it does no damage" <|
             \_ ->
-                duel onePit [ at Footman 3.6 ]
-                    |> Game.steps 60
-                    |> Game.units
-                    |> List.map .hp
-                    |> Expect.equal [ (Unit.stats Footman).maxHp ]
+                Levels.build onePitDefinition <|
+                    \onePit ->
+                        duel onePit [ at Footman 3.6 ]
+                            |> Game.steps 60
+                            |> Game.units
+                            |> List.map .hp
+                            |> Expect.equal [ (Unit.stats Footman).maxHp ]
         , Test.test "units never stop on it: every kind, walking a lane that is tar from end to end, reaches the keep within twice its usual time" <|
             \_ ->
-                Unit.all
-                    |> List.filter
-                        (\kind ->
-                            let
-                                usualTicks : Int
-                                usualTicks =
-                                    ceiling (Length.inMeters (Level.laneLength north) / metersPerTick kind)
-                            in
-                            duel allTar [ at kind 0 ]
-                                |> Game.steps (2 * usualTicks + 2)
-                                |> Game.units
-                                |> List.isEmpty
-                                |> not
-                        )
-                    |> Expect.equal []
+                Levels.build allTarDefinition <|
+                    \allTar ->
+                        Unit.all
+                            |> List.filter
+                                (\kind ->
+                                    let
+                                        usualTicks : Int
+                                        usualTicks =
+                                            ceiling (Length.inMeters (Level.laneLength north) / metersPerTick kind)
+                                    in
+                                    duel allTar [ at kind 0 ]
+                                        |> Game.steps (2 * usualTicks + 2)
+                                        |> Game.units
+                                        |> List.isEmpty
+                                        |> not
+                                )
+                            |> Expect.equal []
         , Test.fuzz unitsFuzzer "on a lane that is tar from end to end, every unit walks exactly half its usual step each tick, never backwards and never standing still, until the keep" <|
             \fieldUnits ->
-                let
-                    before : Game
-                    before =
-                        duel allTar fieldUnits
+                Levels.build allTarDefinition <|
+                    \allTar ->
+                        let
+                            before : Game
+                            before =
+                                duel allTar fieldUnits
 
-                    after : Game
-                    after =
-                        Game.steps 1 before
+                            after : Game
+                            after =
+                                Game.steps 1 before
 
-                    expected : Game.Unit -> Float
-                    expected unit =
-                        min (Length.inMeters (Level.laneLength north)) (Length.inMeters unit.progress + metersPerTick unit.kind / 2)
-                in
-                Game.units before
-                    |> List.filterMap
-                        (\unit ->
-                            Game.units after
-                                |> List.filter (\later -> later.id == unit.id)
-                                |> List.head
-                                |> Maybe.map (\later -> abs (Length.inMeters later.progress - expected unit) > 1.0e-9 || Length.inMeters later.progress <= Length.inMeters unit.progress)
-                        )
-                    |> List.filter identity
-                    |> Expect.equal []
+                            expected : Game.Unit -> Float
+                            expected unit =
+                                min (Length.inMeters (Level.laneLength north)) (Length.inMeters unit.progress + metersPerTick unit.kind / 2)
+                        in
+                        Game.units before
+                            |> List.filterMap
+                                (\unit ->
+                                    Game.units after
+                                        |> List.filter (\later -> later.id == unit.id)
+                                        |> List.head
+                                        |> Maybe.map (\later -> abs (Length.inMeters later.progress - expected unit) > 1.0e-9 || Length.inMeters later.progress <= Length.inMeters unit.progress)
+                                )
+                            |> List.filter identity
+                            |> Expect.equal []
         ]
 
 
@@ -113,35 +134,33 @@ suite =
 -- HELPERS
 
 
-offerAll : Level -> Level
+offerAll : Level -> Level.Definition
 offerAll level =
     Level.definition level
-        |> (\definition -> Level.fromDefinition { definition | units = Unit.all })
-        |> Result.withDefault Level.approach
+        |> (\definition -> { definition | units = Unit.all })
 
 
 {-| Two Roads without towers, every unit on offer, and one tar pit on the
 North lane's fifth tile, (4, 7): from 3.5 m to 4.5 m along it.
 -}
-onePit : Level
-onePit =
+onePitDefinition : Level.Definition
+onePitDefinition =
     withTarPits [ ( 4, 7 ) ]
 
 
 {-| Two Roads without towers, every unit on offer, and a tar pit on every
 tile of the North lane.
 -}
-allTar : Level
-allTar =
+allTarDefinition : Level.Definition
+allTarDefinition =
     withTarPits (Level.laneTiles north)
 
 
-withTarPits : List Tile -> Level
+withTarPits : List Tile -> Level.Definition
 withTarPits tiles =
     Level.keepTowers (always False) Level.level
         |> Level.definition
-        |> (\definition -> Level.fromDefinition { definition | units = Unit.all, tarPits = tiles })
-        |> Result.withDefault Level.approach
+        |> (\definition -> { definition | units = Unit.all, tarPits = tiles })
 
 
 duel : Level -> List UnitSetup -> Game

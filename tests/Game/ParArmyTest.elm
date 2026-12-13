@@ -17,6 +17,7 @@ import Point2d
 import Quantity
 import Random
 import Speed
+import Support.Levels as Levels
 import Support.Siege as Siege exposing (Army)
 import Test exposing (Test)
 
@@ -176,16 +177,20 @@ suite =
                         |> Expect.equal []
             , Test.test "4 rams then 8 footmen win on none of 20 seeds, and on all 20 with archers in place of the ballistas" <|
                 \_ ->
-                    ( Siege.winsOver seeds Level.heavyBolts (rams 4 ++ footmen 8)
-                    , Siege.winsOver seeds heavyBoltsWithArchers (rams 4 ++ footmen 8)
-                    )
-                        |> Expect.equal ( 0, 20 )
+                    Levels.build heavyBoltsWithArchersDefinition <|
+                        \heavyBoltsWithArchers ->
+                            ( Siege.winsOver seeds Level.heavyBolts (rams 4 ++ footmen 8)
+                            , Siege.winsOver seeds heavyBoltsWithArchers (rams 4 ++ footmen 8)
+                            )
+                                |> Expect.equal ( 0, 20 )
             , Test.test "the par army, 20 footmen, wins on at most 1 of 20 seeds with archers in place of the ballistas" <|
                 \_ ->
-                    -- 1 in practice (seed-dependent arrow rolls); the par
-                    -- army itself wins on at least 18 of the same seeds.
-                    Siege.winsOver seeds heavyBoltsWithArchers (footmen 20)
-                        |> Expect.atMost 1
+                    Levels.build heavyBoltsWithArchersDefinition <|
+                        \heavyBoltsWithArchers ->
+                            -- 1 in practice (seed-dependent arrow rolls); the par
+                            -- army itself wins on at least 18 of the same seeds.
+                            Siege.winsOver seeds heavyBoltsWithArchers (footmen 20)
+                                |> Expect.atMost 1
             , Test.test "10 shieldbearers, as tough and costly as the rams, win on none of 20 seeds" <|
                 \_ ->
                     Siege.winsOver seeds Level.heavyBolts (List.repeat 10 ( Shieldbearer, "Road" ))
@@ -200,20 +205,26 @@ suite =
                         |> Expect.equal []
             , Test.test "4 rams then 12 footmen (the whole budget) win on none of 20 seeds, and on at least 18 with archers in place of the cauldrons" <|
                 \_ ->
-                    ( Siege.winsOver seeds Level.boilingOil (oilRams 4 ++ oilFootmen 12)
-                    , Siege.winsOver seeds boilingOilWithArchers (oilRams 4 ++ oilFootmen 12) >= 18
-                    )
-                        |> Expect.equal ( 0, True )
+                    Levels.build boilingOilWithArchersDefinition <|
+                        \boilingOilWithArchers ->
+                            ( Siege.winsOver seeds Level.boilingOil (oilRams 4 ++ oilFootmen 12)
+                            , Siege.winsOver seeds boilingOilWithArchers (oilRams 4 ++ oilFootmen 12) >= 18
+                            )
+                                |> Expect.equal ( 0, True )
             , Test.test "the par army's losing mix, 3 rams then 15 footmen, wins on at least 18 of 20 seeds with archers" <|
                 \_ ->
-                    Siege.winsOver seeds boilingOilWithArchers (oilRams 3 ++ oilFootmen 15)
-                        |> Expect.atLeast 18
+                    Levels.build boilingOilWithArchersDefinition <|
+                        \boilingOilWithArchers ->
+                            Siege.winsOver seeds boilingOilWithArchers (oilRams 3 ++ oilFootmen 15)
+                                |> Expect.atLeast 18
             , Test.test "the taunt doesn't stop oil: 3 rams, 5 shieldbearers, 5 footmen (the whole budget) win on none of 20 seeds, and on at least 18 with archers" <|
                 \_ ->
-                    ( Siege.winsOver seeds Level.boilingOil (oilRams 3 ++ List.repeat 5 ( Shieldbearer, "Gated" ) ++ oilFootmen 5)
-                    , Siege.winsOver seeds boilingOilWithArchers (oilRams 3 ++ List.repeat 5 ( Shieldbearer, "Gated" ) ++ oilFootmen 5) >= 18
-                    )
-                        |> Expect.equal ( 0, True )
+                    Levels.build boilingOilWithArchersDefinition <|
+                        \boilingOilWithArchers ->
+                            ( Siege.winsOver seeds Level.boilingOil (oilRams 3 ++ List.repeat 5 ( Shieldbearer, "Gated" ) ++ oilFootmen 5)
+                            , Siege.winsOver seeds boilingOilWithArchers (oilRams 3 ++ List.repeat 5 ( Shieldbearer, "Gated" ) ++ oilFootmen 5) >= 18
+                            )
+                                |> Expect.equal ( 0, True )
             ]
         , Test.describe "Tar Road: tar holds walkers under the arrows, so the towers must come down first"
             [ Test.test "the tar covers the road from (5, 4) to (9, 4), between the towers, and every tower is beside the road" <|
@@ -225,18 +236,22 @@ suite =
                         |> Expect.equal ( [ ( 5, 4 ), ( 6, 4 ), ( 7, 4 ), ( 8, 4 ), ( 9, 4 ) ], [] )
             , Test.test "10 shieldbearers win on none of 20 seeds, and on at least 18 without the tar" <|
                 \_ ->
-                    ( Siege.winsOver seeds Level.tarRoad (List.repeat 10 ( Shieldbearer, "Road" ))
-                    , Siege.winsOver seeds tarRoadWithoutTar (List.repeat 10 ( Shieldbearer, "Road" )) >= 18
-                    )
-                        |> Expect.equal ( 0, True )
+                    Levels.build tarRoadWithoutTarDefinition <|
+                        \tarRoadWithoutTar ->
+                            ( Siege.winsOver seeds Level.tarRoad (List.repeat 10 ( Shieldbearer, "Road" ))
+                            , Siege.winsOver seeds tarRoadWithoutTar (List.repeat 10 ( Shieldbearer, "Road" )) >= 18
+                            )
+                                |> Expect.equal ( 0, True )
             , Test.test "2 shieldbearers then 16 footmen win on none of 20 seeds, and on at least 17 without the tar" <|
                 \_ ->
-                    -- 17 of these 20 seeds without tar (47 of 50 in the
-                    -- balance report).
-                    ( Siege.winsOver seeds Level.tarRoad (List.repeat 2 ( Shieldbearer, "Road" ) ++ footmen 16)
-                    , Siege.winsOver seeds tarRoadWithoutTar (List.repeat 2 ( Shieldbearer, "Road" ) ++ footmen 16) >= 17
-                    )
-                        |> Expect.equal ( 0, True )
+                    Levels.build tarRoadWithoutTarDefinition <|
+                        \tarRoadWithoutTar ->
+                            -- 17 of these 20 seeds without tar (47 of 50 in the
+                            -- balance report).
+                            ( Siege.winsOver seeds Level.tarRoad (List.repeat 2 ( Shieldbearer, "Road" ) ++ footmen 16)
+                            , Siege.winsOver seeds tarRoadWithoutTar (List.repeat 2 ( Shieldbearer, "Road" ) ++ footmen 16) >= 17
+                            )
+                                |> Expect.equal ( 0, True )
             , Test.test "the par army's units with the footmen first win on none of 20 seeds" <|
                 \_ ->
                     Siege.winsOver seeds Level.tarRoad (footmen 10 ++ sappers 4)
@@ -263,16 +278,20 @@ suite =
                         |> Expect.equal []
             , Test.test "2 shieldbearers then 16 footmen win on at most 1 of 20 seeds, and on at least 18 without the lookout" <|
                 \_ ->
-                    ( Siege.winsOver seeds Level.lookout (List.repeat 2 ( Shieldbearer, "Road" ) ++ footmen 16) <= 1
-                    , Siege.winsOver seeds lookoutRemoved (List.repeat 2 ( Shieldbearer, "Road" ) ++ footmen 16) >= 18
-                    )
-                        |> Expect.equal ( True, True )
+                    Levels.build lookoutRemovedDefinition <|
+                        \lookoutRemoved ->
+                            ( Siege.winsOver seeds Level.lookout (List.repeat 2 ( Shieldbearer, "Road" ) ++ footmen 16) <= 1
+                            , Siege.winsOver seeds lookoutRemoved (List.repeat 2 ( Shieldbearer, "Road" ) ++ footmen 16) >= 18
+                            )
+                                |> Expect.equal ( True, True )
             , Test.test "4 shieldbearers then 12 footmen win on at most 2 of 20 seeds, and on at least 18 without the lookout" <|
                 \_ ->
-                    ( Siege.winsOver seeds Level.lookout (List.repeat 4 ( Shieldbearer, "Road" ) ++ footmen 12) <= 2
-                    , Siege.winsOver seeds lookoutRemoved (List.repeat 4 ( Shieldbearer, "Road" ) ++ footmen 12) >= 18
-                    )
-                        |> Expect.equal ( True, True )
+                    Levels.build lookoutRemovedDefinition <|
+                        \lookoutRemoved ->
+                            ( Siege.winsOver seeds Level.lookout (List.repeat 4 ( Shieldbearer, "Road" ) ++ footmen 12) <= 2
+                            , Siege.winsOver seeds lookoutRemoved (List.repeat 4 ( Shieldbearer, "Road" ) ++ footmen 12) >= 18
+                            )
+                                |> Expect.equal ( True, True )
             , Test.test "the par army's units with the footmen first win on none of 20 seeds" <|
                 \_ ->
                     Siege.winsOver seeds Level.lookout (footmen 12 ++ sappers 3)
@@ -338,43 +357,57 @@ suite =
                         |> Expect.equal ( True, True )
             , Test.test "the new towers are what wave 2 must beat: 12 footmen in wave 2 win on at most 14 of 20 seeds, and on all 20 without them" <|
                 \_ ->
-                    -- Measured: 13 of 20 with the new towers (23 of 50 in
-                    -- the balance report).
-                    ( Siege.winsOverWaves seeds Level.reinforcements [ sappers 4 ++ footmen 6, footmen 12 ] <= 14
-                    , Siege.winsOverWaves seeds reinforcementsWithoutNewTowers [ sappers 4 ++ footmen 6, footmen 12 ]
-                    )
-                        |> Expect.equal ( True, 20 )
+                    Levels.build reinforcementsWithoutNewTowersDefinition <|
+                        \reinforcementsWithoutNewTowers ->
+                            -- Measured: 13 of 20 with the new towers (23 of 50 in
+                            -- the balance report).
+                            ( Siege.winsOverWaves seeds Level.reinforcements [ sappers 4 ++ footmen 6, footmen 12 ] <= 14
+                            , Siege.winsOverWaves seeds reinforcementsWithoutNewTowers [ sappers 4 ++ footmen 6, footmen 12 ]
+                            )
+                                |> Expect.equal ( True, 20 )
             , Test.test "2 catapults and 3 footmen in wave 2 win on none of 20 seeds, and on at least 18 without the new towers" <|
                 \_ ->
-                    ( Siege.winsOverWaves seeds Level.reinforcements [ sappers 4 ++ footmen 6, catapults 2 ++ footmen 3 ]
-                    , Siege.winsOverWaves seeds reinforcementsWithoutNewTowers [ sappers 4 ++ footmen 6, catapults 2 ++ footmen 3 ] >= 18
-                    )
-                        |> Expect.equal ( 0, True )
+                    Levels.build reinforcementsWithoutNewTowersDefinition <|
+                        \reinforcementsWithoutNewTowers ->
+                            ( Siege.winsOverWaves seeds Level.reinforcements [ sappers 4 ++ footmen 6, catapults 2 ++ footmen 3 ]
+                            , Siege.winsOverWaves seeds reinforcementsWithoutNewTowers [ sappers 4 ++ footmen 6, catapults 2 ++ footmen 3 ] >= 18
+                            )
+                                |> Expect.equal ( 0, True )
             ]
-        , Test.test "the comparison levels are what they say (the fallback isn't used): each defender swapped for archers, the tar or the lookout taken away, or the second wave's towers" <|
+        , Test.test "the comparison levels are what they say: each defender swapped for archers, the tar or the lookout taken away, or the second wave's towers" <|
             \_ ->
-                let
-                    kinds : Level -> List ( ( Int, Int ), TowerKind )
-                    kinds level =
-                        Level.towers level |> List.map (\site -> ( site.tile, site.kind ))
+                Levels.build heavyBoltsWithArchersDefinition <|
+                    \heavyBoltsWithArchers ->
+                        Levels.build boilingOilWithArchersDefinition <|
+                            \boilingOilWithArchers ->
+                                Levels.build tarRoadWithoutTarDefinition <|
+                                    \tarRoadWithoutTar ->
+                                        Levels.build reinforcementsWithoutNewTowersDefinition <|
+                                            \reinforcementsWithoutNewTowers ->
+                                                Levels.build lookoutRemovedDefinition <|
+                                                    \lookoutRemoved ->
+                                                        let
+                                                            kinds : Level -> List ( ( Int, Int ), TowerKind )
+                                                            kinds level =
+                                                                Level.towers level |> List.map (\site -> ( site.tile, site.kind ))
 
-                    asArchers : Level -> List ( ( Int, Int ), TowerKind )
-                    asArchers level =
-                        Level.towers level |> List.map (\site -> ( site.tile, Archer ))
-                in
-                [ ( Level.name heavyBoltsWithArchers, kinds heavyBoltsWithArchers == asArchers Level.heavyBolts )
-                , ( Level.name boilingOilWithArchers, kinds boilingOilWithArchers == asArchers Level.boilingOil )
-                , ( Level.name tarRoadWithoutTar, List.isEmpty (Level.tarPits tarRoadWithoutTar) && kinds tarRoadWithoutTar == kinds Level.tarRoad )
-                , ( Level.name lookoutRemoved, kinds lookoutRemoved == List.filter (\( _, kind ) -> kind /= Lookout) (kinds Level.lookout) )
-                , ( Level.name reinforcementsWithoutNewTowers, Level.waves reinforcementsWithoutNewTowers == [ { budget = 120, towers = [] } ] && kinds reinforcementsWithoutNewTowers == kinds Level.reinforcements )
-                ]
-                    |> Expect.equal
-                        [ ( "Heavy Bolts", True )
-                        , ( "Boiling Oil", True )
-                        , ( "Tar Road", True )
-                        , ( "The Lookout", True )
-                        , ( "Reinforcements", True )
-                        ]
+                                                            asArchers : Level -> List ( ( Int, Int ), TowerKind )
+                                                            asArchers level =
+                                                                Level.towers level |> List.map (\site -> ( site.tile, Archer ))
+                                                        in
+                                                        [ ( Level.name heavyBoltsWithArchers, kinds heavyBoltsWithArchers == asArchers Level.heavyBolts )
+                                                        , ( Level.name boilingOilWithArchers, kinds boilingOilWithArchers == asArchers Level.boilingOil )
+                                                        , ( Level.name tarRoadWithoutTar, List.isEmpty (Level.tarPits tarRoadWithoutTar) && kinds tarRoadWithoutTar == kinds Level.tarRoad )
+                                                        , ( Level.name lookoutRemoved, kinds lookoutRemoved == List.filter (\( _, kind ) -> kind /= Lookout) (kinds Level.lookout) )
+                                                        , ( Level.name reinforcementsWithoutNewTowers, Level.waves reinforcementsWithoutNewTowers == [ { budget = 120, towers = [] } ] && kinds reinforcementsWithoutNewTowers == kinds Level.reinforcements )
+                                                        ]
+                                                            |> Expect.equal
+                                                                [ ( "Heavy Bolts", True )
+                                                                , ( "Boiling Oil", True )
+                                                                , ( "Tar Road", True )
+                                                                , ( "The Lookout", True )
+                                                                , ( "Reinforcements", True )
+                                                                ]
         , Test.test "every built-in level has par armies, in campaign order" <|
             \_ ->
                 List.map .level parArmies
@@ -618,12 +651,10 @@ rams n =
 {-| Heavy Bolts with every ballista made an archer tower, to show the
 ballistas are what the level's lesson depends on.
 -}
-heavyBoltsWithArchers : Level
-heavyBoltsWithArchers =
+heavyBoltsWithArchersDefinition : Level.Definition
+heavyBoltsWithArchersDefinition =
     Level.definition Level.heavyBolts
         |> (\definition -> { definition | towers = List.map (\site -> { site | kind = Archer }) definition.towers })
-        |> Level.fromDefinition
-        |> Result.withDefault Level.approach
 
 
 {-| On Boiling Oil's one lane, "Gated".
@@ -641,45 +672,37 @@ oilFootmen n =
 {-| Boiling Oil with every cauldron made an archer tower, to show the
 cauldrons are what the level's lesson depends on.
 -}
-boilingOilWithArchers : Level
-boilingOilWithArchers =
+boilingOilWithArchersDefinition : Level.Definition
+boilingOilWithArchersDefinition =
     Level.definition Level.boilingOil
         |> (\definition -> { definition | towers = List.map (\site -> { site | kind = Archer }) definition.towers })
-        |> Level.fromDefinition
-        |> Result.withDefault Level.approach
 
 
 {-| Tar Road with its tar pits taken away, to show the tar is what the
 level's lesson depends on.
 -}
-tarRoadWithoutTar : Level
-tarRoadWithoutTar =
+tarRoadWithoutTarDefinition : Level.Definition
+tarRoadWithoutTarDefinition =
     Level.definition Level.tarRoad
         |> (\definition -> { definition | tarPits = [] })
-        |> Level.fromDefinition
-        |> Result.withDefault Level.approach
 
 
 {-| Reinforcements with wave 2 adding budget but no towers, to show the
 new towers are what wave 2 must beat.
 -}
-reinforcementsWithoutNewTowers : Level
-reinforcementsWithoutNewTowers =
+reinforcementsWithoutNewTowersDefinition : Level.Definition
+reinforcementsWithoutNewTowersDefinition =
     Level.definition Level.reinforcements
         |> (\definition -> { definition | waves = List.map (\wave -> { wave | towers = [] }) definition.waves })
-        |> Level.fromDefinition
-        |> Result.withDefault Level.reinforcements
 
 
 {-| The Lookout with its lookout tower taken away, to show the lookout is
 what the level's lesson depends on.
 -}
-lookoutRemoved : Level
-lookoutRemoved =
+lookoutRemovedDefinition : Level.Definition
+lookoutRemovedDefinition =
     Level.definition Level.lookout
         |> (\definition -> { definition | towers = List.filter (\site -> site.kind /= Lookout) definition.towers })
-        |> Level.fromDefinition
-        |> Result.withDefault Level.approach
 
 
 {-| Distance between two tile centers, in meters.
@@ -904,22 +927,11 @@ seeds =
     List.range 1 20
 
 
-{-| Every fixture level built here was accepted by `Level.fromDefinition`.
-A rejected one falls back to a shipped level (`Result.withDefault`), and
-the tests using it could then pass for the wrong reason (Phase 8 review).
-An accepted fixture always differs from its fallback, because it changes
-something.
+{-| Every fixture level here is accepted by `Level.fromDefinition`. Each
+test builds its level with `Support.Levels.build`, which fails the test on
+a rejected definition; this names the fixture on its own.
 -}
 fixturesAccepted : Test
 fixturesAccepted =
-    Test.test "every fixture level here was accepted (none fell back to the level it was built from)" <|
-        \_ ->
-            [ ( "heavyBoltsWithArchers", heavyBoltsWithArchers /= Level.approach )
-            , ( "boilingOilWithArchers", boilingOilWithArchers /= Level.approach )
-            , ( "tarRoadWithoutTar", tarRoadWithoutTar /= Level.approach )
-            , ( "reinforcementsWithoutNewTowers", reinforcementsWithoutNewTowers /= Level.reinforcements )
-            , ( "lookoutRemoved", lookoutRemoved /= Level.approach )
-            ]
-                |> List.filter (Tuple.second >> not)
-                |> List.map Tuple.first
-                |> Expect.equal []
+    Test.test "every fixture level here is accepted" <|
+        \_ -> Levels.accepted [ heavyBoltsWithArchersDefinition, boilingOilWithArchersDefinition, tarRoadWithoutTarDefinition, reinforcementsWithoutNewTowersDefinition, lookoutRemovedDefinition ]

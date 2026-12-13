@@ -87,11 +87,14 @@ the JavaScript side stays a one-line `Elm.Main.init` (see `main.js`).
 - `src/LevelInPlay.elm` — the game being played together with the board
   meshes built for its level, so the two always match.
 - `src/FrameReadout.elm` — the HUD's frame-time readout.
+- `src/UnitChoice.elm` — which of the level's units the deploy buttons
+  send; always one the level offers.
 - `src/Main.elm` — wires it together: model, messages, HUD, subscriptions.
 - `tests/` — `elm-test` unit and fuzz tests, plus `elm-program-test` tests
   that drive `Main` through its HUD and mouse events. `tests/Support/` holds
   helpers shared by tests and the balance report (`Siege` plays whole
-  games; `Levels` makes small test campaigns).
+  games; `Levels` turns fixture level definitions into levels, failing
+  the test if one is rejected, and makes small test campaigns).
 - `review/` — the pinned `elm-review` configuration, plus the project rule
   and its tests.
 - `docs/ROADMAP.md` — the phased plan for what to build next.

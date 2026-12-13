@@ -932,6 +932,22 @@ input (both marked).
   support comes later (OPEN-QUESTIONS). The hosted build hides the
   frame-time readout button; the F key still turns the readout on.
 
+- **Test fixtures can't fall back** (Phase 9 groundwork). Every fixture
+  level used to be built with `Level.fromDefinition ... |>
+  Result.withDefault someShippedLevel`, so a rejected definition quietly
+  became another level (Phase 8 found gate tests passing with no gate).
+  Fixtures are now `Level.Definition`s, and tests reach the level through
+  `tests/Support/Levels.elm`: `build` (runs the test on the level, or
+  fails it naming the problems), `accept` (the level or the rejection,
+  for helpers that compute data; their tests expect `Ok`), and `describe`
+  (for tests made from a level, such as fuzzers: a rejected definition
+  turns the group into one failing test). Each file's "every fixture
+  level here was accepted (none fell back ...)" test became "every
+  fixture level here is accepted", which builds each fixture by name. The
+  one exception is `Support.Levels`' small campaign (`first`, `second`,
+  `third`): plain values used about 170 times, so they keep a fallback,
+  and `Support.LevelsTest` checks each kept its own name.
+
 ## Elm idioms, gradually (2026-12-13)
 
 - **Each phase from 9 to 12 starts with an "Elm groundwork" step**

@@ -333,13 +333,6 @@ entry says what was chosen for now and why.
   level and the window. It costs well under a millisecond; caching it
   per level and window in the session would remove it, at the price of
   one more thing to keep in step. Not done yet.
-- **Fixture levels built by functions aren't guarded yet.** Phase 8 added
-  a "none fell back" test for every fixture level that is a plain value
-  (21 of them). Fixtures built by a function of an argument
-  (`withWaves`, `towerOnly`, `withTowers`, `gated`, GateTest's
-  `fuzzLevel`, `offeringEveryUnit`, `offerAll`, `withTarPits`,
-  `Support.Levels.named` and one inline in GateTest) still fall back
-  silently if rejected.
 - **A footman or sapper on a spawn tile is harder to see for protanopes.**
   The colour test covers the lane and tar; against the red spawn tile,
   simulated protanopia puts the footman 10 apart and the sapper 13 (the

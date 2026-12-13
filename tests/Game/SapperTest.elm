@@ -15,17 +15,22 @@ import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Quantity
 import Random
+import Support.Levels as Levels
 import Test exposing (Test)
 
 
 suite : Test
 suite =
     Test.describe "the sapper"
-        [ Test.test "the test levels offer every unit and have their one tower (the fallback isn't used)" <|
+        [ Test.test "the test levels offer every unit and have their one tower" <|
             \_ ->
-                [ oneTower, towerOnly ( 13, 6 ) ]
-                    |> List.map (\level -> ( Level.units level, List.map .tile (Level.towers level) ))
-                    |> Expect.equal [ ( Unit.all, [ towerTile ] ), ( Unit.all, [ ( 13, 6 ) ] ) ]
+                Levels.build oneTowerDefinition <|
+                    \oneTower ->
+                        Levels.build (towerOnly ( 13, 6 )) <|
+                            \besideKeep ->
+                                [ oneTower, besideKeep ]
+                                    |> List.map (\level -> ( Level.units level, List.map .tile (Level.towers level) ))
+                                    |> Expect.equal [ ( Unit.all, [ towerTile ] ), ( Unit.all, [ ( 13, 6 ) ] ) ]
         , stopsBesideTowers
         , sapping
         , Test.test "only sappers damage towers: every other kind has no tower damage" <|
@@ -83,84 +88,100 @@ sapping =
     Test.describe "sapping"
         [ Test.test "a sapper walking past a standing tower beside its lane stops level with it and saps it" <|
             \_ ->
-                duel [ sapperAt 2.9 ]
-                    |> Game.steps 10
-                    |> Game.units
-                    |> List.map (\unit -> ( Length.inMeters unit.progress, unit.action |> sappingTile ))
-                    |> Expect.equal [ ( 3, Just towerTile ) ]
+                Levels.build oneTowerDefinition <|
+                    \oneTower ->
+                        duel oneTower [ sapperAt 2.9 ]
+                            |> Game.steps 10
+                            |> Game.units
+                            |> List.map (\unit -> ( Length.inMeters unit.progress, unit.action |> sappingTile ))
+                            |> Expect.equal [ ( 3, Just towerTile ) ]
         , Test.test "it hits on arriving, then again each time its cooldown runs out, for its tower damage" <|
             \_ ->
-                let
-                    arrived : Game
-                    arrived =
-                        duel [ sapperAt 3 ] |> Game.steps 1
-                in
-                ( towerHp arrived, towerHp (Game.steps sapper.attackCooldownTicks arrived) )
-                    |> Expect.equal
-                        ( Just (archer.maxHp - sapperDamage)
-                        , Just (archer.maxHp - 2 * sapperDamage)
-                        )
+                Levels.build oneTowerDefinition <|
+                    \oneTower ->
+                        let
+                            arrived : Game
+                            arrived =
+                                duel oneTower [ sapperAt 3 ] |> Game.steps 1
+                        in
+                        ( towerHp arrived, towerHp (Game.steps sapper.attackCooldownTicks arrived) )
+                            |> Expect.equal
+                                ( Just (archer.maxHp - sapperDamage)
+                                , Just (archer.maxHp - 2 * sapperDamage)
+                                )
         , Test.test "the tower is destroyed when its HP runs out, and the sapper walks on" <|
             \_ ->
-                duel [ sapperAt 3 ]
-                    |> Game.setTowerHp towerTile sapperDamage
-                    |> Game.steps 2
-                    |> Expect.all
-                        [ conditionAt towerTile >> Expect.equal (Just Destroyed)
-                        , Game.units
-                            >> List.map (\unit -> ( unit.action, unit.progress |> Quantity.greaterThan (Length.meters 3) ))
-                            >> Expect.equal [ ( Walking, True ) ]
-                        ]
+                Levels.build oneTowerDefinition <|
+                    \oneTower ->
+                        duel oneTower [ sapperAt 3 ]
+                            |> Game.setTowerHp towerTile sapperDamage
+                            |> Game.steps 2
+                            |> Expect.all
+                                [ conditionAt towerTile >> Expect.equal (Just Destroyed)
+                                , Game.units
+                                    >> List.map (\unit -> ( unit.action, unit.progress |> Quantity.greaterThan (Length.meters 3) ))
+                                    >> Expect.equal [ ( Walking, True ) ]
+                                ]
         , Test.test "a destroyed tower is not sapped: the sapper walks past it" <|
             \_ ->
-                duel [ sapperAt 2.9 ]
-                    |> Game.setTowerHp towerTile 0
-                    |> Game.steps 10
-                    |> Game.units
-                    |> List.map (\unit -> ( unit.action, unit.progress |> Quantity.greaterThan (Length.meters 3) ))
-                    |> Expect.equal [ ( Walking, True ) ]
+                Levels.build oneTowerDefinition <|
+                    \oneTower ->
+                        duel oneTower [ sapperAt 2.9 ]
+                            |> Game.setTowerHp towerTile 0
+                            |> Game.steps 10
+                            |> Game.units
+                            |> List.map (\unit -> ( unit.action, unit.progress |> Quantity.greaterThan (Length.meters 3) ))
+                            |> Expect.equal [ ( Walking, True ) ]
         , Test.test "other units walk past towers without stopping" <|
             \_ ->
-                -- 30 ticks: even the catapult (0.6 m/s) gets past 3 m.
-                duel (List.map (\kind -> at kind 2.9) (List.filter (\kind -> kind /= Sapper) Unit.all))
-                    |> Game.steps 30
-                    |> Game.units
-                    |> List.filter (\unit -> unit.action == Walking && (unit.progress |> Quantity.greaterThan (Length.meters 3)))
-                    |> List.map .kind
-                    |> Expect.equal (List.filter (\kind -> kind /= Sapper) Unit.all)
+                Levels.build oneTowerDefinition <|
+                    \oneTower ->
+                        -- 30 ticks: even the catapult (0.6 m/s) gets past 3 m.
+                        duel oneTower (List.map (\kind -> at kind 2.9) (List.filter (\kind -> kind /= Sapper) Unit.all))
+                            |> Game.steps 30
+                            |> Game.units
+                            |> List.filter (\unit -> unit.action == Walking && (unit.progress |> Quantity.greaterThan (Length.meters 3)))
+                            |> List.map .kind
+                            |> Expect.equal (List.filter (\kind -> kind /= Sapper) Unit.all)
         , Test.test "a sapper passing a tower beside the last tile walks into the keep and leaves the tower whole" <|
             \_ ->
-                Game.assaultUnderWay
-                    { level = towerOnly ( 13, 6 )
-                    , seed = Random.initialSeed 42
-                    , budget = 0
-                    , keepHp = 100
-                    , units = [ sapperAt 14.9 ]
-                    , waiting = []
-                    , shots = []
-                    }
-                    |> Game.steps 10
-                    |> Expect.all
-                        [ Game.units >> Expect.equal []
-                        , Game.keepHp >> Expect.equal (100 - sapper.keepDamage)
-                        , -- The tower may have fired at the sapper; only its HP matters.
-                          towerHpAt ( 13, 6 ) >> Expect.equal (Just archer.maxHp)
-                        ]
+                Levels.build (towerOnly ( 13, 6 )) <|
+                    \besideKeep ->
+                        Game.assaultUnderWay
+                            { level = besideKeep
+                            , seed = Random.initialSeed 42
+                            , budget = 0
+                            , keepHp = 100
+                            , units = [ sapperAt 14.9 ]
+                            , waiting = []
+                            , shots = []
+                            }
+                            |> Game.steps 10
+                            |> Expect.all
+                                [ Game.units >> Expect.equal []
+                                , Game.keepHp >> Expect.equal (100 - sapper.keepDamage)
+                                , -- The tower may have fired at the sapper; only its HP matters.
+                                  towerHpAt ( 13, 6 ) >> Expect.equal (Just archer.maxHp)
+                                ]
         , Test.test "two sappers at one tower both hit it" <|
             \_ ->
-                duel [ sapperAt 3, sapperAt 3 ]
-                    |> Game.steps 1
-                    |> towerHp
-                    |> Expect.equal (Just (archer.maxHp - 2 * sapperDamage))
+                Levels.build oneTowerDefinition <|
+                    \oneTower ->
+                        duel oneTower [ sapperAt 3, sapperAt 3 ]
+                            |> Game.steps 1
+                            |> towerHp
+                            |> Expect.equal (Just (archer.maxHp - 2 * sapperDamage))
         , Test.test "sappers left alone destroy the tower and then reach the keep" <|
             \_ ->
-                -- Enough sappers to outlast the one tower's fire.
-                duel (List.repeat 4 (sapperAt 2))
-                    |> Game.steps 1200
-                    |> Expect.all
-                        [ conditionAt towerTile >> Expect.equal (Just Destroyed)
-                        , Game.keepHp >> Expect.lessThan 100
-                        ]
+                Levels.build oneTowerDefinition <|
+                    \oneTower ->
+                        -- Enough sappers to outlast the one tower's fire.
+                        duel oneTower (List.repeat 4 (sapperAt 2))
+                            |> Game.steps 1200
+                            |> Expect.all
+                                [ conditionAt towerTile >> Expect.equal (Just Destroyed)
+                                , Game.keepHp >> Expect.lessThan 100
+                                ]
         ]
 
 
@@ -176,24 +197,21 @@ towerTile =
 {-| Two Roads with only the tower at (3, 6), beside the North lane's first
 leg, offering every unit.
 -}
-oneTower : Level
-oneTower =
+oneTowerDefinition : Level.Definition
+oneTowerDefinition =
     towerOnly towerTile
 
 
 {-| Two Roads with a single tower at the given tile, offering every unit.
-Falls back to plain Two Roads if the definition were rejected; a test
-checks it isn't.
 -}
-towerOnly : Tile -> Level
+towerOnly : Tile -> Level.Definition
 towerOnly tile =
     Level.definition Level.level
-        |> (\definition -> Level.fromDefinition { definition | units = Unit.all, towers = [ { tile = tile, kind = Archer } ] })
-        |> Result.withDefault Level.level
+        |> (\definition -> { definition | units = Unit.all, towers = [ { tile = tile, kind = Archer } ] })
 
 
-duel : List UnitSetup -> Game
-duel fieldUnits =
+duel : Level -> List UnitSetup -> Game
+duel oneTower fieldUnits =
     Game.assaultUnderWay
         { level = oneTower
         , seed = Random.initialSeed 42

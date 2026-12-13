@@ -17,7 +17,7 @@ import LevelInPlay
 import Main exposing (Msg(..), Screen(..))
 import Quantity
 import Random
-import Support.Levels exposing (first, second, threeLevels)
+import Support.Levels as Levels exposing (first, second, threeLevels)
 import Test exposing (Test)
 import Test.Html.Query as Query
 import Test.Html.Selector as Selector
@@ -33,17 +33,19 @@ suite =
         , rangeRings
         , Test.test "on a level that offers only rams, the ram starts selected and is the only unit button" <|
             \_ ->
-                let
-                    model : Main.Model
-                    model =
-                        playing ramsOnly
-                in
-                Expect.all
-                    [ \_ -> sessionOf model |> Maybe.map (.unitChoice >> UnitChoice.selected) |> Expect.equal (Just Ram)
-                    , \_ -> Main.view model |> Query.fromHtml |> Query.has [ Selector.text "Ram (cost 30, 4 left)" ]
-                    , \_ -> Main.view model |> Query.fromHtml |> Query.hasNot [ Selector.text "Footman (cost 10)" ]
-                    ]
-                    ()
+                Levels.build ramsOnlyDefinition <|
+                    \ramsOnly ->
+                        let
+                            model : Main.Model
+                            model =
+                                playing ramsOnly
+                        in
+                        Expect.all
+                            [ \_ -> sessionOf model |> Maybe.map (.unitChoice >> UnitChoice.selected) |> Expect.equal (Just Ram)
+                            , \_ -> Main.view model |> Query.fromHtml |> Query.has [ Selector.text "Ram (cost 30, 4 left)" ]
+                            , \_ -> Main.view model |> Query.fromHtml |> Query.hasNot [ Selector.text "Footman (cost 10)" ]
+                            ]
+                            ()
         , Test.test "a 10-second frame runs only the capped number of ticks" <|
             \_ ->
                 let
@@ -356,16 +358,18 @@ defenders =
                         ]
         , Test.test "hovering a gate that has fallen says it's broken" <|
             \_ ->
-                -- A 2 HP gate on Two Roads' North lane: a ram's first hit
-                -- breaks it (a footman dies to the archer at (3, 6) first).
-                playing weakGateLevel
-                    |> updates [ SelectUnitType Ram, DeployToLane (firstLane weakGateLevel), StartAssault ]
-                    |> updates (List.repeat 200 (FrameElapsed 50))
-                    |> updates [ PointAtTile (Just ( 4, 7 )) ]
-                    |> Expect.all
-                        [ \model -> gameOf model |> Maybe.map (Game.gates >> List.length) |> Expect.equal (Just 0)
-                        , viewHas [ Selector.class "hover-info", Selector.text "Gate: broken." ] []
-                        ]
+                Levels.build weakGateLevelDefinition <|
+                    \weakGateLevel ->
+                        -- A 2 HP gate on Two Roads' North lane: a ram's first hit
+                        -- breaks it (a footman dies to the archer at (3, 6) first).
+                        playing weakGateLevel
+                            |> updates [ SelectUnitType Ram, DeployToLane (firstLane weakGateLevel), StartAssault ]
+                            |> updates (List.repeat 200 (FrameElapsed 50))
+                            |> updates [ PointAtTile (Just ( 4, 7 )) ]
+                            |> Expect.all
+                                [ \model -> gameOf model |> Maybe.map (Game.gates >> List.length) |> Expect.equal (Just 0)
+                                , viewHas [ Selector.class "hover-info", Selector.text "Gate: broken." ] []
+                                ]
         , Test.test "hovering an empty tile, or nothing, shows no hover line" <|
             \_ ->
                 ( playing Level.lookout |> updates [ PointAtTile (Just ( 0, 0 )) ]
@@ -383,80 +387,90 @@ waves =
     Test.describe "waves in the HUD"
         [ Test.test "a wave level says which wave it is; a single-assault level doesn't" <|
             \_ ->
-                ( playing waveLevel, initial )
-                    |> Expect.all
-                        [ Tuple.first >> viewHas [ Selector.text "Wave 1 of 2" ] []
-                        , Tuple.second >> viewHas [] [ Selector.text "Wave 1 of" ]
-                        ]
+                Levels.build waveLevelDefinition <|
+                    \waveLevel ->
+                        ( playing waveLevel, initial )
+                            |> Expect.all
+                                [ Tuple.first >> viewHas [ Selector.text "Wave 1 of 2" ] []
+                                , Tuple.second >> viewHas [] [ Selector.text "Wave 1 of" ]
+                                ]
         , Test.test "starting wave 1 with nothing ordered still asks for frames, so the break can begin" <|
             \_ ->
-                playing waveLevel
-                    |> updates [ StartAssault ]
-                    |> Main.wantsAnimationFrames
-                    |> Expect.equal True
+                Levels.build waveLevelDefinition <|
+                    \waveLevel ->
+                        playing waveLevel
+                            |> updates [ StartAssault ]
+                            |> Main.wantsAnimationFrames
+                            |> Expect.equal True
         , Test.test "the first wave's start button reads Start assault" <|
             \_ ->
-                playing waveLevel
-                    |> viewHas [ Selector.tag "button", Selector.containing [ Selector.text "Start assault" ] ] []
+                Levels.build waveLevelDefinition <|
+                    \waveLevel ->
+                        playing waveLevel
+                            |> viewHas [ Selector.tag "button", Selector.containing [ Selector.text "Start assault" ] ] []
         , Test.test "once wave 1's field clears: wave 2 of 2, a line saying new towers stand, and no Start assault, Pause or speed buttons" <|
             \_ ->
-                playing waveLevel
-                    |> updates [ StartAssault, FrameElapsed 50 ]
-                    |> viewHas
-                        [ Selector.text "Wave 2 of 2"
-                        , Selector.text "Wave 1 is over and new towers stand. Send units for wave 2, then start it."
-                        ]
-                        [ Selector.text "Start assault", Selector.text "Pause", Selector.text "Speed up (2×)" ]
+                Levels.build waveLevelDefinition <|
+                    \waveLevel ->
+                        playing waveLevel
+                            |> updates [ StartAssault, FrameElapsed 50 ]
+                            |> viewHas
+                                [ Selector.text "Wave 2 of 2"
+                                , Selector.text "Wave 1 is over and new towers stand. Send units for wave 2, then start it."
+                                ]
+                                [ Selector.text "Start assault", Selector.text "Pause", Selector.text "Speed up (2×)" ]
         , Test.test "a break before a wave that adds no towers doesn't claim new towers stand" <|
             \_ ->
-                playing budgetOnlyWaveLevel
-                    |> updates [ StartAssault, FrameElapsed 50 ]
-                    |> viewHas
-                        [ Selector.text "Wave 2 of 2"
-                        , Selector.text "Wave 1 is over. Send units for wave 2, then start it."
-                        ]
-                        [ Selector.text "new towers" ]
+                Levels.build budgetOnlyWaveLevelDefinition <|
+                    \budgetOnlyWaveLevel ->
+                        playing budgetOnlyWaveLevel
+                            |> updates [ StartAssault, FrameElapsed 50 ]
+                            |> viewHas
+                                [ Selector.text "Wave 2 of 2"
+                                , Selector.text "Wave 1 is over. Send units for wave 2, then start it."
+                                ]
+                                [ Selector.text "new towers" ]
         , Test.test "the break's start button reads Start wave 2" <|
             \_ ->
-                playing waveLevel
-                    |> updates [ StartAssault, FrameElapsed 50 ]
-                    |> viewHas [ Selector.tag "button", Selector.containing [ Selector.text "Start wave 2" ] ] []
+                Levels.build waveLevelDefinition <|
+                    \waveLevel ->
+                        playing waveLevel
+                            |> updates [ StartAssault, FrameElapsed 50 ]
+                            |> viewHas [ Selector.tag "button", Selector.containing [ Selector.text "Start wave 2" ] ] []
         , Test.test "the defenders list marks a kind that only arrives in a later wave" <|
             \_ ->
-                playing waveLevel
-                    |> viewHas [ Selector.text "Ballista (from wave 2): Long reach" ] [ Selector.text "Archer tower (from" ]
+                Levels.build waveLevelDefinition <|
+                    \waveLevel ->
+                        playing waveLevel
+                            |> viewHas [ Selector.text "Ballista (from wave 2): Long reach" ] [ Selector.text "Archer tower (from" ]
         ]
 
 
 {-| Two Roads with a second wave adding a ballista at (1, 4) and 60
 budget, with its ram limit.
 -}
-waveLevel : Level.Level
-waveLevel =
+waveLevelDefinition : Level.Definition
+waveLevelDefinition =
     Level.definition Level.level
         |> (\definition ->
-                Level.fromDefinition
-                    { definition
-                        | name = "Two Waves"
-                        , waves = [ { budget = 60, towers = [ { tile = ( 1, 4 ), kind = Ballista } ] } ]
-                    }
+                { definition
+                    | name = "Two Waves"
+                    , waves = [ { budget = 60, towers = [ { tile = ( 1, 4 ), kind = Ballista } ] } ]
+                }
            )
-        |> Result.withDefault Level.level
 
 
 {-| Two Roads with a second wave that adds 60 budget and no towers.
 -}
-budgetOnlyWaveLevel : Level.Level
-budgetOnlyWaveLevel =
+budgetOnlyWaveLevelDefinition : Level.Definition
+budgetOnlyWaveLevelDefinition =
     Level.definition Level.level
         |> (\definition ->
-                Level.fromDefinition
-                    { definition
-                        | name = "Budget Only"
-                        , waves = [ { budget = 60, towers = [] } ]
-                    }
+                { definition
+                    | name = "Budget Only"
+                    , waves = [ { budget = 60, towers = [] } ]
+                }
            )
-        |> Result.withDefault Level.level
 
 
 {-| The view has all of the first selectors, and none of the second.
@@ -487,11 +501,10 @@ firstLane level =
 
 {-| Two Roads with a 2 HP gate at (4, 7) on the North lane.
 -}
-weakGateLevel : Level.Level
-weakGateLevel =
+weakGateLevelDefinition : Level.Definition
+weakGateLevelDefinition =
     Level.definition Level.level
-        |> (\definition -> Level.fromDefinition { definition | name = "Weak Gate", gates = [ { tile = ( 4, 7 ), hp = 2 } ] })
-        |> Result.withDefault Level.level
+        |> (\definition -> { definition | name = "Weak Gate", gates = [ { tile = ( 4, 7 ), hp = 2 } ] })
 
 
 {-| No money left and nothing on the field: one tick in, a defeat.
@@ -514,15 +527,14 @@ defeated =
 were ever rejected, this falls back to the default level and the test
 above fails.
 -}
-ramsOnly : Level.Level
-ramsOnly =
+ramsOnlyDefinition : Level.Definition
+ramsOnlyDefinition =
     let
         base : Level.Definition
         base =
             Level.definition Level.level
     in
-    Level.fromDefinition { base | units = [ Ram ] }
-        |> Result.withDefault Level.level
+    { base | units = [ Ram ] }
 
 
 north : Level.Lane
@@ -664,11 +676,13 @@ rangeRings =
                     |> Expect.equal (Just [])
         , Test.test "between waves the player plans again: every standing tower has its ring, the new wave's included" <|
             \_ ->
-                playing waveLevel
-                    |> updates [ StartAssault, FrameElapsed 50 ]
-                    |> ringed Nothing
-                    |> Maybe.map (List.member ( 1, 4 ))
-                    |> Expect.equal (Just True)
+                Levels.build waveLevelDefinition <|
+                    \waveLevel ->
+                        playing waveLevel
+                            |> updates [ StartAssault, FrameElapsed 50 ]
+                            |> ringed Nothing
+                            |> Maybe.map (List.member ( 1, 4 ))
+                            |> Expect.equal (Just True)
         , Test.test "after the end, only the hovered tower has its ring" <|
             \_ ->
                 let
@@ -680,27 +694,27 @@ rangeRings =
                     |> Expect.equal ( Just (Game.Over Game.Victory), Just [], Just [ ( 3, 6 ) ] )
         , Test.test "each ring's radius is its tower kind's range" <|
             \_ ->
-                Main.rangeRings (Game.init lookoutLevel (Random.initialSeed 1)) Nothing
-                    |> List.map (\ring -> ( ring.kind, Length.inMeters ring.radius ))
-                    |> Expect.equal [ ( Archer, 2.5 ), ( Lookout, 2 ), ( Ballista, 3.5 ), ( Cauldron, 1.5 ) ]
+                Levels.build lookoutLevelDefinition <|
+                    \lookoutLevel ->
+                        Main.rangeRings (Game.init lookoutLevel (Random.initialSeed 1)) Nothing
+                            |> List.map (\ring -> ( ring.kind, Length.inMeters ring.radius ))
+                            |> Expect.equal [ ( Archer, 2.5 ), ( Lookout, 2 ), ( Ballista, 3.5 ), ( Cauldron, 1.5 ) ]
         ]
 
 
 {-| Two Roads with a lookout, a ballista and a cauldron added, after its
 six archers.
 -}
-lookoutLevel : Level.Level
-lookoutLevel =
+lookoutLevelDefinition : Level.Definition
+lookoutLevelDefinition =
     Level.definition Level.level
         |> (\definition ->
-                Level.fromDefinition
-                    { definition
-                        | towers =
-                            List.take 1 definition.towers
-                                ++ [ { tile = ( 6, 6 ), kind = Lookout }, { tile = ( 8, 2 ), kind = Ballista }, { tile = ( 1, 4 ), kind = Cauldron } ]
-                    }
+                { definition
+                    | towers =
+                        List.take 1 definition.towers
+                            ++ [ { tile = ( 6, 6 ), kind = Lookout }, { tile = ( 8, 2 ), kind = Ballista }, { tile = ( 1, 4 ), kind = Cauldron } ]
+                }
            )
-        |> Result.withDefault Level.level
 
 
 theWindow : Test
@@ -857,8 +871,10 @@ choosingLevels =
                     |> Expect.equal campaign
         , Test.test "choosing a level that isn't in the campaign does nothing" <|
             \_ ->
-                updates [ ChooseLevel ramsOnly ] campaign
-                    |> Expect.equal campaign
+                Levels.build ramsOnlyDefinition <|
+                    \ramsOnly ->
+                        updates [ ChooseLevel ramsOnly ] campaign
+                            |> Expect.equal campaign
         , Test.test "winning a level records it in the campaign, which opens the next level" <|
             \_ ->
                 updates [ ChooseLevel first ] campaign
@@ -936,22 +952,11 @@ stepsDirectly n model =
     ( withGame (Game.steps n) model, Cmd.none )
 
 
-{-| Every fixture level built here was accepted by `Level.fromDefinition`.
-A rejected one falls back to a shipped level (`Result.withDefault`), and
-the tests using it could then pass for the wrong reason (Phase 8 review).
-An accepted fixture always differs from its fallback, because it changes
-something.
+{-| Every fixture level here is accepted by `Level.fromDefinition`. Each
+test builds its level with `Support.Levels.build`, which fails the test on
+a rejected definition; this names the fixture on its own.
 -}
 fixturesAccepted : Test
 fixturesAccepted =
-    Test.test "every fixture level here was accepted (none fell back to the level it was built from)" <|
-        \_ ->
-            [ ( "waveLevel", waveLevel /= Level.level )
-            , ( "budgetOnlyWaveLevel", budgetOnlyWaveLevel /= Level.level )
-            , ( "weakGateLevel", weakGateLevel /= Level.level )
-            , ( "ramsOnly", ramsOnly /= Level.level )
-            , ( "lookoutLevel", lookoutLevel /= Level.level )
-            ]
-                |> List.filter (Tuple.second >> not)
-                |> List.map Tuple.first
-                |> Expect.equal []
+    Test.test "every fixture level here is accepted" <|
+        \_ -> Levels.accepted [ waveLevelDefinition, budgetOnlyWaveLevelDefinition, weakGateLevelDefinition, ramsOnlyDefinition, lookoutLevelDefinition ]

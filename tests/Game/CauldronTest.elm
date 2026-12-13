@@ -18,6 +18,7 @@ import Length
 import Point2d
 import Quantity
 import Random
+import Support.Levels as Levels
 import Test exposing (Test)
 
 
@@ -25,10 +26,12 @@ suite : Test
 suite =
     Test.describe "the oil cauldron"
         [ fixturesAccepted
-        , Test.test "the test level has its one tower, a cauldron, and offers every unit (the fallback isn't used)" <|
+        , Test.test "the test level has its one tower, a cauldron, and offers every unit" <|
             \_ ->
-                ( Level.units oneCauldron, List.map (\site -> ( site.tile, site.kind )) (Level.towers oneCauldron) )
-                    |> Expect.equal ( Unit.all, [ ( ( 3, 6 ), Cauldron ) ] )
+                Levels.build oneCauldronDefinition <|
+                    \oneCauldron ->
+                        ( Level.units oneCauldron, List.map (\site -> ( site.tile, site.kind )) (Level.towers oneCauldron) )
+                            |> Expect.equal ( Unit.all, [ ( ( 3, 6 ), Cauldron ) ] )
         , Test.describe "its numbers fit its role"
             [ Test.test "it reaches less far than the archer tower" <|
                 \_ ->
@@ -50,98 +53,116 @@ suite =
             ]
         , Test.test "one pour hits every unit in range, each for the pour's damage, and none out of range" <|
             \_ ->
-                -- Tower at (3.5, 6.5), 1 m from the lane. In range from
-                -- about 1.9 m to 4.1 m of progress.
-                lostHp [ at Footman 2.5, at Ram 3, at Footman 3.5, at Footman 1, at Footman 5 ]
-                    |> Expect.equal [ pour, pour, pour, 0, 0 ]
+                Levels.build oneCauldronDefinition <|
+                    \oneCauldron ->
+                        -- Tower at (3.5, 6.5), 1 m from the lane. In range from
+                        -- about 1.9 m to 4.1 m of progress.
+                        lostHp oneCauldron [ at Footman 2.5, at Ram 3, at Footman 3.5, at Footman 1, at Footman 5 ]
+                            |> Expect.equal [ pour, pour, pour, 0, 0 ]
         , Test.test "a shieldbearer in range doesn't change it: everyone in range is hit" <|
             \_ ->
-                lostHp [ at Shieldbearer 2.5, at Footman 3.5 ]
-                    |> Expect.equal [ pour, pour ]
+                Levels.build oneCauldronDefinition <|
+                    \oneCauldron ->
+                        lostHp oneCauldron [ at Shieldbearer 2.5, at Footman 3.5 ]
+                            |> Expect.equal [ pour, pour ]
         , Test.test "a pour kills a scout outright when it does at least a scout's HP" <|
             \_ ->
-                duel [ at Scout 3 ]
-                    |> Game.steps 1
-                    |> Game.units
-                    |> List.length
-                    |> Expect.equal
-                        (if pour >= (Unit.stats Scout).maxHp then
-                            0
+                Levels.build oneCauldronDefinition <|
+                    \oneCauldron ->
+                        duel oneCauldron [ at Scout 3 ]
+                            |> Game.steps 1
+                            |> Game.units
+                            |> List.length
+                            |> Expect.equal
+                                (if pour >= (Unit.stats Scout).maxHp then
+                                    0
 
-                         else
-                            1
-                        )
+                                 else
+                                    1
+                                )
         , Test.test "it waits, ready, while nobody is in range, and pours the tick someone arrives" <|
             \_ ->
-                -- From 1.8 m, a footman (1.6 m/s) is in range after about
-                -- 4 ticks.
-                duel [ at Footman 1.8 ]
-                    |> Game.steps 10
-                    |> Game.units
-                    |> List.map .hp
-                    |> Expect.equal [ (Unit.stats Footman).maxHp - pour ]
+                Levels.build oneCauldronDefinition <|
+                    \oneCauldron ->
+                        -- From 1.8 m, a footman (1.6 m/s) is in range after about
+                        -- 4 ticks.
+                        duel oneCauldron [ at Footman 1.8 ]
+                            |> Game.steps 10
+                            |> Game.units
+                            |> List.map .hp
+                            |> Expect.equal [ (Unit.stats Footman).maxHp - pour ]
         , Test.test "after a pour it waits its cooldown before the next" <|
             \_ ->
-                -- A ram at 2 m walks 0.8 m/s: still in range after 3 s.
-                ( duel [ at Ram 2 ] |> Game.steps (shootingOf Cauldron).cooldownTicks |> Game.units |> List.map .hp
-                , duel [ at Ram 2 ] |> Game.steps ((shootingOf Cauldron).cooldownTicks + 1) |> Game.units |> List.map .hp
-                )
-                    |> Expect.equal ( [ 120 - pour ], [ 120 - 2 * pour ] )
+                Levels.build oneCauldronDefinition <|
+                    \oneCauldron ->
+                        -- A ram at 2 m walks 0.8 m/s: still in range after 3 s.
+                        ( duel oneCauldron [ at Ram 2 ] |> Game.steps (shootingOf Cauldron).cooldownTicks |> Game.units |> List.map .hp
+                        , duel oneCauldron [ at Ram 2 ] |> Game.steps ((shootingOf Cauldron).cooldownTicks + 1) |> Game.units |> List.map .hp
+                        )
+                            |> Expect.equal ( [ 120 - pour ], [ 120 - 2 * pour ] )
         , Test.test "a pour on six units shows one bolt" <|
             \_ ->
-                duel (List.map (at Footman) [ 2, 2.4, 2.8, 3.2, 3.6, 4 ])
-                    |> Game.steps 1
-                    |> Game.shots
-                    |> List.length
-                    |> Expect.equal 1
+                Levels.build oneCauldronDefinition <|
+                    \oneCauldron ->
+                        duel oneCauldron (List.map (at Footman) [ 2, 2.4, 2.8, 3.2, 3.6, 4 ])
+                            |> Game.steps 1
+                            |> Game.shots
+                            |> List.length
+                            |> Expect.equal 1
         , Test.fuzz unitsFuzzer "with a ready cauldron, every unit in range loses the pour's damage (or dies) and no other unit loses HP" <|
             \fieldUnits ->
-                let
-                    before : Game
-                    before =
-                        duel fieldUnits
+                Levels.build oneCauldronDefinition <|
+                    \oneCauldron ->
+                        let
+                            before : Game
+                            before =
+                                duel oneCauldron fieldUnits
 
-                    after : Game
-                    after =
-                        Game.steps 1 before
+                            after : Game
+                            after =
+                                Game.steps 1 before
 
-                    expected : Unit -> Int
-                    expected unit =
-                        if inRange unit then
-                            max 0 (unit.hp - pour)
+                            expected : Unit -> Int
+                            expected unit =
+                                if inRange unit then
+                                    max 0 (unit.hp - pour)
 
-                        else
-                            unit.hp
+                                else
+                                    unit.hp
 
-                    hpAfter : Unit -> Int
-                    hpAfter unit =
-                        Game.units after |> List.filter (\later -> later.id == unit.id) |> List.head |> Maybe.map .hp |> Maybe.withDefault 0
-                in
-                Game.units before
-                    |> List.map (\unit -> ( unit.id, hpAfter unit ))
-                    |> Expect.equal (Game.units before |> List.map (\unit -> ( unit.id, expected unit )))
+                            hpAfter : Unit -> Int
+                            hpAfter unit =
+                                Game.units after |> List.filter (\later -> later.id == unit.id) |> List.head |> Maybe.map .hp |> Maybe.withDefault 0
+                        in
+                        Game.units before
+                            |> List.map (\unit -> ( unit.id, hpAfter unit ))
+                            |> Expect.equal (Game.units before |> List.map (\unit -> ( unit.id, expected unit )))
         , Test.fuzz (Fuzz.intRange 1 60) "however many units a pour hits, it adds exactly one bolt" <|
             \count ->
-                duel (List.map (\i -> at Footman (2 + toFloat (modBy 20 i) / 10)) (List.range 1 count))
-                    |> Game.steps 1
-                    |> Game.shots
-                    |> List.length
-                    |> Expect.equal 1
+                Levels.build oneCauldronDefinition <|
+                    \oneCauldron ->
+                        duel oneCauldron (List.map (\i -> at Footman (2 + toFloat (modBy 20 i) / 10)) (List.range 1 count))
+                            |> Game.steps 1
+                            |> Game.shots
+                            |> List.length
+                            |> Expect.equal 1
         , Test.fuzz (Fuzz.intRange 1 60) "with the bolt cap already full, a pour on any number of units keeps it full: the oldest bolt makes way for the pour's one" <|
             \count ->
-                Game.assaultUnderWay
-                    { level = oneCauldron
-                    , seed = Random.initialSeed 42
-                    , budget = Level.budget oneCauldron
-                    , keepHp = 100
-                    , units = List.map (\i -> at Footman (2 + toFloat (modBy 20 i) / 10)) (List.range 1 count)
-                    , waiting = []
-                    , shots = List.repeat Game.maxShots { from = Point2d.meters 0 0, to = Point2d.meters 1 1, ticksLeft = 8 }
-                    }
-                    |> Game.steps 1
-                    |> Game.shots
-                    |> (\shots -> ( List.length shots, List.filter (\shot -> shot.from == Point2d.meters 3.5 6.5) shots |> List.length ))
-                    |> Expect.equal ( Game.maxShots, 1 )
+                Levels.build oneCauldronDefinition <|
+                    \oneCauldron ->
+                        Game.assaultUnderWay
+                            { level = oneCauldron
+                            , seed = Random.initialSeed 42
+                            , budget = Level.budget oneCauldron
+                            , keepHp = 100
+                            , units = List.map (\i -> at Footman (2 + toFloat (modBy 20 i) / 10)) (List.range 1 count)
+                            , waiting = []
+                            , shots = List.repeat Game.maxShots { from = Point2d.meters 0 0, to = Point2d.meters 1 1, ticksLeft = 8 }
+                            }
+                            |> Game.steps 1
+                            |> Game.shots
+                            |> (\shots -> ( List.length shots, List.filter (\shot -> shot.from == Point2d.meters 3.5 6.5) shots |> List.length ))
+                            |> Expect.equal ( Game.maxShots, 1 )
         ]
 
 
@@ -183,22 +204,20 @@ pour =
 {-| Two Roads with only the tower at (3, 6), next to the North lane's
 first leg, made a cauldron; every unit on offer.
 -}
-oneCauldron : Level
-oneCauldron =
+oneCauldronDefinition : Level.Definition
+oneCauldronDefinition =
     Level.keepTowers (\site -> site.tile == ( 3, 6 )) Level.level
         |> Level.definition
         |> (\definition ->
-                Level.fromDefinition
-                    { definition
-                        | units = Unit.all
-                        , towers = List.map (\site -> { site | kind = Cauldron }) definition.towers
-                    }
+                { definition
+                    | units = Unit.all
+                    , towers = List.map (\site -> { site | kind = Cauldron }) definition.towers
+                }
            )
-        |> Result.withDefault Level.level
 
 
-duel : List UnitSetup -> Game
-duel fieldUnits =
+duel : Level -> List UnitSetup -> Game
+duel oneCauldron fieldUnits =
     Game.assaultUnderWay
         { level = oneCauldron
         , seed = Random.initialSeed 42
@@ -220,15 +239,15 @@ at kind meters =
     { kind = kind, lane = north, progress = Length.meters meters, hp = (Unit.stats kind).maxHp }
 
 
-{-| Run one tick of a duel; the HP each unit lost (all of it if it died),
+{-| Run one tick of a duel oneCauldron; the HP each unit lost (all of it if it died),
 in the order given.
 -}
-lostHp : List UnitSetup -> List Int
-lostHp fieldUnits =
+lostHp : Level -> List UnitSetup -> List Int
+lostHp oneCauldron fieldUnits =
     let
         before : Game
         before =
-            duel fieldUnits
+            duel oneCauldron fieldUnits
 
         after : Game
         after =
@@ -269,18 +288,11 @@ unitsFuzzer =
         )
 
 
-{-| Every fixture level built here was accepted by `Level.fromDefinition`.
-A rejected one falls back to a shipped level (`Result.withDefault`), and
-the tests using it could then pass for the wrong reason (Phase 8 review).
-An accepted fixture always differs from its fallback, because it changes
-something.
+{-| Every fixture level here is accepted by `Level.fromDefinition`. Each
+test builds its level with `Support.Levels.build`, which fails the test on
+a rejected definition; this names the fixture on its own.
 -}
 fixturesAccepted : Test
 fixturesAccepted =
-    Test.test "every fixture level here was accepted (none fell back to the level it was built from)" <|
-        \_ ->
-            [ ( "oneCauldron", oneCauldron /= Level.level )
-            ]
-                |> List.filter (Tuple.second >> not)
-                |> List.map Tuple.first
-                |> Expect.equal []
+    Test.test "every fixture level here is accepted" <|
+        \_ -> Levels.accepted [ oneCauldronDefinition ]
