@@ -12,9 +12,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A newer push cancels an older run on the same branch, except on main:
+# there every run ends in a deploy, and cancelling one could leave the site
+# on an old version if the newer run then failed.
 concurrency:
   group: check-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   check:
@@ -136,6 +139,19 @@ jobs:
       - run: npm ci
       # The site lives under /forlorn-hope/, so every link gets that prefix.
       - run: npx vite build --base /forlorn-hope/
+      # Load the very build about to be published, at its own path, and
+      # check the page starts and saves progress there (the other browser
+      # checks use the dev server).
+      - name: Check the build to publish, at /forlorn-hope/ (progress.mjs)
+        env:
+          CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
+        run: |
+          npx vite preview --base /forlorn-hope/ --port 4173 --strictPort > preview.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:4173/forlorn-hope/ > /dev/null && break
+            sleep 1
+          done
+          URL=http://localhost:4173/forlorn-hope/ node tools/browser/progress.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

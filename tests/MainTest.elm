@@ -1050,6 +1050,19 @@ savingProgress =
                     |> Main.updateWithEffect ResetProgress
                     |> Tuple.mapFirst standings
                     |> Expect.equal ( [ Open, Locked, Locked ], SaveProgress [] )
+        , Test.test "with nothing won, asking to reset does nothing: there is nothing to forget" <|
+            \_ ->
+                campaign
+                    |> updates [ AskToResetProgress ]
+                    |> .screen
+                    |> Expect.equal (Main.startCampaign threeLevels (Random.initialSeed 2026)).screen
+        , Test.test "winning a level that is still locked (only possible with the dev server's ?level=) offers no Next level, since it couldn't be played" <|
+            \_ ->
+                Main.init (withTestLevel (Just "The Long Way"))
+                    |> Tuple.first
+                    |> withGame (nearlyWon Level.longWay)
+                    |> updates [ FrameElapsed 50 ]
+                    |> viewHas [ Selector.text "Victory" ] [ Selector.text "Next level", Selector.text "That was the last level" ]
         , Test.test "a reset that wasn't asked for first does nothing" <|
             \_ ->
                 campaign

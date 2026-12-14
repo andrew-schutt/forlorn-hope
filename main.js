@@ -34,7 +34,10 @@ function saveProgress(progress) {
 function canDrawWebGL() {
   try {
     const canvas = document.createElement("canvas");
-    return Boolean(canvas.getContext("webgl") || canvas.getContext("experimental-webgl"));
+    const gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+    // Give the test context back: browsers allow only a few at once.
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return Boolean(gl);
   } catch {
     return false;
   }

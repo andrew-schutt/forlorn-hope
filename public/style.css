@@ -1,5 +1,5 @@
 html, body { margin: 0; background: #1d1f24; color: #e8e4d8; font-family: system-ui, sans-serif; }
-.layout { max-width: 960px; margin: 0 auto; padding: 16px; }
+.layout { max-width: 1100px; margin: 0 auto; padding: 16px; }
 .layout h1 { margin: 0 0 12px; font-size: 24px; letter-spacing: 0.04em; }
 /* Playing a level: the HUD in a side panel (its width is set by the game,
    Render.Layout.panelWidth) and the board filling the rest of the window
@@ -47,7 +47,6 @@ html, body { margin: 0; background: #1d1f24; color: #e8e4d8; font-family: system
 .levels .reset p { margin: 0; }
 .levels .reset button { font-weight: 400; border-color: #5a5f6b; background: #2c3038; }
 .levels .reset button.primary { border-color: #c9a945; background: #5a4a1e; }
-.layout { max-width: 1100px; }
 .hud .defenders { display: flex; gap: 8px; font-size: 13px; color: #b8b2a2; }
 .hud .defenders ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
 .hud .hover-line { min-height: 1.3em; font-size: 13px; }

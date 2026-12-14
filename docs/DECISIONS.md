@@ -936,6 +936,10 @@ input (both marked).
   `{"version":1,"won":[...]}` under `forlorn-hope.progress`. Names, not a
   count, so adding or reordering levels later doesn't shift what a save
   means; the version lets a later format be refused rather than misread.
+  A name the campaign can't count yet (a won level after an unwon one, as
+  when a level is inserted mid-campaign) is kept and saved again, not
+  dropped, and counts once the levels before it are won (the Phase 9
+  review found the first version dropped them on the next save).
   An unreadable or missing save means nothing won. Saving happens whenever
   the won names change, so it needs no "save" button. `update` returns an
   `Effect` value (turned into the port's `Cmd` at the edge) because a
@@ -955,6 +959,17 @@ input (both marked).
   site's path); local builds keep `/`. `localStorage` is per origin, and
   `andrew-schutt.github.io` is shared by all the owner's Pages sites, so
   the key is `forlorn-hope.progress`, not a bare `progress`.
+- **Player-facing level text lives in `Game.Level`**: names, briefings,
+  the gate and tar descriptions, and now the chapter titles. It isn't
+  rendering, so the split allows it, and keeping the chapters beside
+  `Level.all` lets a test check they agree.
+- **On `main`, a newer push doesn't cancel the running CI**
+  (`cancel-in-progress` is false there): every run on `main` ends in a
+  deploy, and cancelling one could leave the site on an old version if the
+  newer run failed. Other branches still cancel.
+- **The deploy job loads the build it publishes**: `vite preview` at
+  `/forlorn-hope/`, then `progress.mjs` against it, before uploading. The
+  other browser checks run on the dev server, which never uses that path.
 - **Page polish.** The hosted game hides the frame-time button through a
   `devControls` flag that `main.js` sets only on the dev server; missing or
   wrong, it is off, so the safe default is the hosted one. The favicon is

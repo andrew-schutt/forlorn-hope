@@ -169,6 +169,37 @@ saving =
                     |> Campaign.restore [ "First" ]
                     |> standings
                     |> Expect.equal [ Won, Open, Locked ]
+        , Test.test "names restore can't use yet are kept, and saved again, so a level inserted later doesn't erase later wins" <|
+            \_ ->
+                -- As if Second were a new level inserted before Third, which
+                -- the player had already won.
+                Campaign.start threeLevels
+                    |> Campaign.restore [ "First", "Third" ]
+                    |> Campaign.wonNames
+                    |> Expect.equal [ "First", "Third" ]
+        , Test.test "winning the inserted level counts the kept wins after it again" <|
+            \_ ->
+                Campaign.start threeLevels
+                    |> Campaign.restore [ "First", "Third" ]
+                    |> Campaign.recordWin second
+                    |> Expect.all
+                        [ standings >> Expect.equal [ Won, Won, Won ]
+                        , Campaign.wonNames >> Expect.equal [ "First", "Second", "Third" ]
+                        ]
+        , Test.test "names of levels not in the campaign are kept too (a level removed, or from a later version)" <|
+            \_ ->
+                Campaign.start threeLevels
+                    |> Campaign.restore [ "First", "Gone" ]
+                    |> Campaign.recordWin second
+                    |> Campaign.wonNames
+                    |> Expect.equal [ "First", "Second", "Gone" ]
+        , Test.test "reset forgets the kept names as well" <|
+            \_ ->
+                Campaign.start threeLevels
+                    |> Campaign.restore [ "First", "Third", "Gone" ]
+                    |> Campaign.reset
+                    |> Campaign.wonNames
+                    |> Expect.equal []
         , Test.fuzz winsFuzzer "reset leaves the same levels with nothing won" <|
             \wins ->
                 campaignAfter wins

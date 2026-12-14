@@ -167,7 +167,9 @@ flagsDecoder =
         (withDefault defaultFlags.devControls (Decode.field "devControls" Decode.bool))
 
 
-{-| What a flag is when `main.js` leaves it out or passes the wrong shape.
+{-| What a flag is when `main.js` leaves it out or passes the wrong shape:
+no test level, the smallest window the game supports, a pixel ratio of 1,
+nothing won, and no developer controls (as in the hosted game).
 -}
 defaultFlags : Flags
 defaultFlags =
@@ -336,7 +338,12 @@ updateLevelSelect msg list model =
             chooseLevel level list.seed model
 
         AskToResetProgress ->
-            { model | screen = ChoosingLevel { list | confirmingReset = True } }
+            -- Only once something is won (the button shows only then).
+            if List.isEmpty (Campaign.wonNames model.campaign) then
+                model
+
+            else
+                { model | screen = ChoosingLevel { list | confirmingReset = True } }
 
         ResetProgress ->
             -- Only as the answer to "forget your progress?".
@@ -443,7 +450,7 @@ updatePlaying msg session model =
 
         PauseGame ->
             -- Only the assault has anything moving to pause.
-            if Game.status (gameOf session) == Assault then
+            if inAssault (gameOf session) then
                 withSession { session | clock = Clock.pause Clock.PlayerPaused session.clock }
 
             else
@@ -454,7 +461,7 @@ updatePlaying msg session model =
 
         ChangeSpeed speed ->
             -- The speed control is shown only during the assault.
-            if Game.status (gameOf session) == Assault then
+            if inAssault (gameOf session) then
                 withSession { session | clock = Clock.setSpeed speed session.clock }
 
             else
@@ -519,6 +526,26 @@ chooseLevel level seed model =
         model
 
 
+{-| Whether the assault is running: the only time anything moves, so the
+only time Pause and the speed control apply. Every status is named, so a
+new one is a compile error here until it says whether it counts.
+-}
+inAssault : Game -> Bool
+inAssault game =
+    case Game.status game of
+        Assault ->
+            True
+
+        Planning ->
+            False
+
+        BetweenWaves ->
+            False
+
+        Over _ ->
+            False
+
+
 gameOf : Session -> Game
 gameOf session =
     LevelInPlay.game session.play
@@ -558,7 +585,7 @@ wantsAnimationFrames model =
     case model.screen of
         Playing session ->
             not (Clock.isPaused session.clock)
-                && ((Game.status (gameOf session) == Assault && not (Game.isStalled (gameOf session)))
+                && ((inAssault (gameOf session) && not (Game.isStalled (gameOf session)))
                         || FrameReadout.isShown model.frameReadout
                    )
 
@@ -883,10 +910,18 @@ viewHud model session =
                     Html.button [ Html.Attributes.class "primary", Html.Events.onClick StartAssault ] [ Html.text ("Start wave " ++ String.fromInt (Game.wave game)) ]
 
                 Over Victory ->
+                    -- The next level, if it can be played. (With the dev
+                    -- server's ?level=, a locked level can be won without
+                    -- unlocking the one after it.) After the last level,
+                    -- the campaign is won.
                     case Campaign.next (Game.level game) model.campaign of
                         Just nextLevel ->
-                            Html.button [ Html.Attributes.class "primary", Html.Events.onClick (ChooseLevel nextLevel) ]
-                                [ Html.text ("Next level: " ++ Level.name nextLevel) ]
+                            if Campaign.canPlay nextLevel model.campaign then
+                                Html.button [ Html.Attributes.class "primary", Html.Events.onClick (ChooseLevel nextLevel) ]
+                                    [ Html.text ("Next level: " ++ Level.name nextLevel) ]
+
+                            else
+                                Html.text ""
 
                         Nothing ->
                             Html.p [ Html.Attributes.class "campaign-won" ] [ Html.text "That was the last level: you have won every level." ]
@@ -899,12 +934,12 @@ viewHud model session =
             , if Clock.isPaused session.clock then
                 Html.button [ Html.Attributes.class "primary", Html.Events.onClick ResumeGame ] [ Html.text "Resume" ]
 
-              else if Game.status game == Assault then
+              else if inAssault game then
                 Html.button [ Html.Events.onClick PauseGame ] [ Html.text "Pause" ]
 
               else
                 Html.text ""
-            , if Game.status game == Assault then
+            , if inAssault game then
                 case Clock.speed session.clock of
                     Clock.Normal ->
                         Html.button [ Html.Events.onClick (ChangeSpeed Clock.Double) ] [ Html.text "Speed up (2×)" ]

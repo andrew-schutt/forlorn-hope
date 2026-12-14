@@ -36,7 +36,7 @@ type alias Session =
 ```
 
 In TS terms, `screen` is
-`{ kind: "choosingLevel", seed: Seed } | { kind: "playing", session: Session }`.
+`{ kind: "choosingLevel", list: { seed: Seed, confirmingReset: boolean } } | { kind: "playing", session: Session }`.
 Everything that only makes sense while playing lives in the `Session`, and
 the seed lives only on the list. So the list of levels has no game, clock
 or hovered tile to go stale, and entering or leaving a level builds a fresh
@@ -49,7 +49,7 @@ devControls }` (`devControls` is true on the dev server only), read
 once from `window.innerWidth`/`innerHeight`, `window.devicePixelRatio` and
 `localStorage` (`savedProgress`: what was stored, or `null`).
 `Main.init` takes it as raw JSON and decodes each field on its own into a
-`Main.Flags` record (Phase 9): a missing or malformed field falls back to
+`Flags` record, private to `Main` (tests pass raw JSON) (Phase 9): a missing or malformed field falls back to
 its default (no test level, 1280 × 720, a ratio of 1, nothing won, no
 developer controls) and the
 others are kept, so a wrong shape starts the game instead of throwing. The
@@ -102,8 +102,14 @@ it.
   (the next to beat) or `Locked`. `Campaign.canPlay level` is true for won
   and open levels. `Campaign.recordWin level` only changes anything when
   `level` is the open one. `Campaign.start` keeps only the first copy of a
-  level listed twice, since a second copy could never be won. Progress is lost on reload (the
-  owner's choice; saving it would need a port).
+  level listed twice, since a second copy could never be won. Progress is
+  saved (Phase 9): `Campaign.wonNames` is what goes into `localStorage`,
+  `Campaign.restore names` rebuilds the wins from it, and `Campaign.reset`
+  forgets them. Inside, the campaign also keeps any saved names `restore`
+  couldn't count yet (a won level after one that isn't won, as when a
+  level is inserted mid-campaign, or a level this campaign lacks): they are
+  saved again with the rest, so a save never loses a win, and they count as
+  soon as every level before them is won.
 - `LevelInPlay` (in `src/LevelInPlay.elm`) is opaque: a `Game` and the
   board meshes built for its level. It can only be made by
   `LevelInPlay.start level seed`, which builds both, and its game can only
@@ -237,8 +243,8 @@ won levels' names changed (a first win, or a reset), the effect is
 | `ResumeGame` | "Resume" is clicked (only shown while paused, for either reason) | `Clock.resume`: running again, with nothing carried over |
 | `ChangeSpeed speed` | "Speed up (2×)" or "Slow down (1×)" is clicked (shown during the assault, paused or not) | `Clock.setSpeed`, **only during the assault**; otherwise nothing. A paused clock stays paused. At 2× the status line reads "Assault in progress (2× speed)." |
 | `RestartGame` | "Restart" is clicked (always shown) | `Game.restart`: a fresh game on the same level, seeded from the old game's seed. `Clock.restart`: running, nothing carried over, so a pause never outlives the assault it interrupted; the speed is kept, since it is the player's choice. Choosing a level from the list starts at normal speed. The selected unit goes back to the level's first, as on a fresh level (owner's choice, Phase 8); the hovered tile and readout are kept |
-| `ToggleFrameTimeReadout` | the F key is pressed, or the "Show/Hide frame time (F)" button is clicked | `FrameReadout.toggle` while playing. On the list of levels it does nothing, because there is no readout to show there |
-| `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`) | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP and description ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line keeps its space when empty so the board doesn't move |
+| `ToggleFrameTimeReadout` | the F key is pressed, or the "Show/Hide frame time (F)" button is clicked (the button exists only with `devControls`, on the dev server; the F key works everywhere) | `FrameReadout.toggle` while playing. On the list of levels it does nothing, because there is no readout to show there |
+| `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`) | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP and description ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line is last in the panel, so when a long description wraps it pushes no button down (the Phase 8 player review saw Pause and Restart move mid-battle) |
 | `FrameElapsed ms` | every browser animation frame, while subscribed (see below) | `Clock.advance` decides how many fixed ticks to run (0–5, or 0–10 at 2× speed), and `Game.steps n` runs them. The raw delta is also recorded in the readout (if shown) |
 | `WindowResized width height` | the browser window is resized (`Browser.Events.onResize`, in CSS pixels) | sets `window`, on either screen, and forgets the hovered tile (the board moved under the mouse; the next mouse move picks again). Nothing in the game changes; the canvas, the camera and mouse picking follow it at the next draw |
 | `AskToResetProgress` | "Reset progress" is clicked (shown on the list of levels once something is won) | sets `confirmingReset`: the list asks "Forget the N levels you have won?" with "Yes, forget my progress" and "Keep my progress". Ignored while playing |
@@ -315,7 +321,9 @@ shown. So on the list of levels, while planning, between waves, while stalled, a
 game ends, or while paused, the app does no per-frame work and doesn't
 redraw the 3D scene every frame.
 
-No commands (side effects) are ever produced.
+The only command `update` ever produces is the saved progress going out
+through the `saveProgress` port (see "Saved progress and the port"
+above); every other message produces `Cmd.none`.
 
 ## `Game.Game`: the simulation
 

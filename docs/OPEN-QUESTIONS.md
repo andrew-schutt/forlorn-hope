@@ -439,6 +439,57 @@ there. Record the results here.
     field per waiting order each tick (7.7). Time a siege game when the
     tick's list-building is next touched.
 
+## From the Phase 9 reviews
+
+Independent review (`reviews/2026-12-13-phase9-ship-it.md`), deferred:
+
+- **Two tabs can overwrite each other's saved progress** (7.2): each tab
+  reads `localStorage` once at start and writes its whole list on each
+  change, so a stale tab can write a shorter list over a longer one.
+  Merging in `main.js` would undo a reset, so it was left; it sits beside
+  "Saved progress lives in one browser".
+- **GitHub Actions are pinned by tag, not commit SHA** (7.6), in a public
+  repo whose deploy job can write Pages. Pinning to SHAs (and keeping them
+  current) is the usual fix; left for the owner to decide.
+- **`deploy-guard.mjs` reads lines, not YAML** (7.4): a step-level `if:`
+  with the same text could satisfy it if the job's own `if:` were removed.
+  Parsing YAML would mean a dependency; it guards against the likely
+  mistakes only.
+- **A won level's briefing is only a tooltip** on the list, which keyboard
+  and screen-reader users usually don't get; and **keyboard focus falls to
+  the page** when the focused button disappears (Start assault once the
+  assault starts) (7.8). The next accessibility pass.
+- **`Main.elm` is about 1,400 lines, two thirds view code** (7.10). A `Hud`
+  and a `LevelSelect` module would leave `Main` as wiring: a candidate for
+  Phase 10's Elm groundwork, with the "can't happen" `Maybe.withDefault
+  False` in the between-waves status line (2.2) and the older notes on
+  `Unit.abilityCooldown` and `Attacking { gate }` (2.5).
+
+Player review (`reviews/2026-12-13-phase9-ship-it-player.md`): 14 of 15
+won, 11 at the first try. For Phases 10 (wording, decisions in the
+assault) and 11 (campaign depth):
+
+- **Reinforcements was lost all three tries**, the keep at 55/120 each
+  time. The player read "keep some budget" as keeping a lot: wave 1 was
+  only the 4 sappers (60 kept), while the par army also sends 6 footmen in
+  wave 1 (30 kept). The briefing doesn't say what wave 2 adds (120), and
+  footmen outran the catapults sent "first" in wave 2. Briefing wording
+  and maybe the balance; the owner's call.
+- **"Send X first" means deploy first, not arrive first:** faster units
+  overtake (catapults, priests). Nothing on screen gives unit speeds.
+- **Range rings vanish when the assault starts** (the owner's Phase 8
+  choice: hover a tower in battle). The player didn't find the hover.
+- **Which towers are "beside the road"** for sappers isn't visible.
+- **Kill Zone's two lanes look like one road** where they run close.
+- **A unit's description shows only once it is selected**, and **unit
+  limits differ by level** with no word why.
+- **Lessons not needed** (known, Phase 11): Two Roads' lane choice, and
+  Shield Wall without shieldbearers. Most briefings name the answer, so
+  the first try wins.
+- **Entering The Gauntlet's pairs is tedious** (eight unit switches).
+- The blue counter badge is the dev server's Elm debugger (as in Phase 8);
+  the hosted build has none.
+
 ## From the Phase 8 player review
 
 `docs/reviews/2026-12-13-phase8-see-the-battle-player.md`: an agent played
