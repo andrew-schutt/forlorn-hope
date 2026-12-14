@@ -205,7 +205,11 @@ Checks the desktop-only note (Phase 9): hidden in a 1280 × 720 window
 with a mouse; shown in a smaller window, on a phone and on a large touch
 screen (a 1366 × 1024 tablet, so the touch rule is tested on its own);
 hidden by its Close button; and the game starts every time. CI runs it
-for pull requests into `main`.
+for pull requests into `main`. Chrome is told what pointing device the
+machine has (`--blink-settings`: a mouse for the window checks, touch for
+the phone and tablet), because CI's machines have none: there Chrome
+reports "can't hover" and the note shows even at 1280 × 720, which failed
+the check's first run in CI.
 
 ### Keyboard focus: `focus.mjs`
 

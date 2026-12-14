@@ -13,7 +13,15 @@
 import { openBrowser, sleep } from "./cdp.mjs";
 
 const url = process.env.URL || "http://localhost:5173/";
-const browser = await openBrowser(process.env.PORT || "9450");
+const port = Number(process.env.PORT || "9450");
+
+// What pointing device Chrome says the machine has, so the result doesn't
+// depend on the machine running this: CI's have no mouse at all, so Chrome
+// there reports "can't hover" and the note (rightly) shows. Hover types:
+// 1 none, 2 hover; pointer types: 1 none, 2 coarse, 4 fine.
+const withMouse = ["--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4"];
+const withTouch = ["--blink-settings=primaryHoverType=1,availableHoverTypes=1,primaryPointerType=2,availablePointerTypes=2"];
+let browser = null;
 
 const look = `({
   note: getComputedStyle(document.getElementById("desktop-only")).display !== "none",
@@ -37,14 +45,17 @@ function check(step, actual, expected) {
 }
 
 try {
+  browser = await openBrowser(String(port), withMouse);
   check("a 1280 x 720 window with a mouse: no note, the game runs", await at(1280, 720, false), { note: false, game: true });
-  check("a 1024 x 700 window: the note shows, the game runs", await at(1024, 700, false), { note: true, game: true });
+  check("a 1024 x 700 window with a mouse: the note shows, the game runs", await at(1024, 700, false), { note: true, game: true });
+  await browser.close();
+  browser = await openBrowser(String(port + 1), withTouch);
   check("a phone (390 x 844, touch): the note shows, the game runs", await at(390, 844, true), { note: true, game: true });
   check("a large touch screen (1366 x 1024 tablet): the note shows, the game runs", await at(1366, 1024, true), { note: true, game: true });
   await browser.evaluate(`document.getElementById("desktop-only-close").click(); true`);
   await sleep(100);
   check("Close hides the note", await browser.evaluate(look), { note: false, game: true });
 } finally {
-  await browser.close();
+  await browser?.close();
 }
 process.exit(failed ? 1 : 0);

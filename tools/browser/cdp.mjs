@@ -12,8 +12,10 @@ import { join } from "node:path";
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Start Chrome on the given DevTools port and connect to its page. Returns
-// { evaluate, send, screenshot, close }. Always call close().
-export async function openBrowser(port) {
+// { evaluate, send, screenshot, close }. Always call close(). `extraArgs`
+// are more Chrome flags (desktop-only.mjs uses them to say what pointing
+// device the machine has, since CI's machines have none).
+export async function openBrowser(port, extraArgs = []) {
   const profile = mkdtempSync(join(tmpdir(), "forlorn-hope-chrome-"));
   const chrome = spawn(
     process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -25,6 +27,7 @@ export async function openBrowser(port) {
       "--window-size=1000,800",
       `--remote-debugging-port=${port}`,
       `--user-data-dir=${profile}`,
+      ...extraArgs,
       "about:blank",
     ],
     { stdio: "ignore" },
