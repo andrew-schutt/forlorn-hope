@@ -217,6 +217,23 @@ Presses Tab on the list of levels and in a level, and checks focus lands
 on a button drawn with a visible outline (at least 2 px; Phase 9). CI runs
 it for pull requests into `main`.
 
+### Other browsers: `webdriver.mjs`
+
+```sh
+safaridriver -p 4444 &      # once: sudo safaridriver --enable
+node tools/browser/webdriver.mjs --browser safari [--shots DIR]
+```
+
+Plays the game in a browser other than Chrome through WebDriver (Phase 9,
+item 8): Safari with `safaridriver`, or Firefox with `geckodriver -p 4444`
+and `--browser firefox`. It opens a real, visible window. With The
+Approach saved as won, it checks the list, picks Two Roads, orders its
+par army (checking all 12 orders landed), records the frame-time readout
+mid-assault, and checks the win and that both wins are saved. Whether the
+board is drawn is judged from the screenshots: WebGL clears its buffer,
+so script can't read the canvas back. Not in CI (it needs a desktop
+browser and its driver).
+
 ### Is the whole board on screen? `layout.mjs`
 
 ```sh

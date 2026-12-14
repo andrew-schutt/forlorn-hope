@@ -378,28 +378,32 @@ entry says what was chosen for now and why.
   (`Main.wantsAnimationFrames`) and every message handler are tested. The
   single line that connects them to `Browser.Events` is checked by playing.
 
-## Where players are (Phase 9, item 8): not measured yet
+## Where players are (Phase 9, item 8): partly measured
 
 The roadmap asks for the 200-unit check and a full campaign on a real
-low-end laptop, and in Firefox and Safari. None of that could be done from
-the development machine (an Apple M4 with 16 GB, not low-end), so it is
-still open. What was tried, 2026-12-13:
+low-end laptop, and in Firefox and Safari. Measured on 2026-12-13, on the
+development machine (an Apple M4 with 16 GB, not low-end):
 
-- **Firefox 162, headless** (`firefox --headless --screenshot`, a fresh
-  profile): the list of levels and a level's HUD draw correctly and the
-  WebGL check passes (no "couldn't start WebGL" message), but the board
-  came out blank in the screenshot. Headless Firefox's screenshots may not
-  capture a WebGL canvas, so this says nothing either way; it needs a real
-  Firefox window.
-- **Safari**: not tried. Driving it needs `safaridriver --enable`, an
-  administrator step for the owner.
-- **Low-end hardware**: none available here.
+- **Safari** (through `safaridriver`, `tools/browser/webdriver.mjs`, a real
+  window at 1440 × 900 on a Retina screen): the list shows the saved win;
+  Two Roads, picked from the list and played with its par army, is won;
+  both wins are saved to `localStorage`; the board draws (screenshots).
+  Frame time mid-assault: 16.6–16.7 ms average (60 fps), worst 18–19 ms.
+  One run paused itself when the window was covered (the tab-hidden
+  pause, as designed); the script now presses Resume and says so.
+- **Firefox 162, headless only** (`firefox --headless --screenshot`): the
+  list and a level's HUD draw and the WebGL check passes, but the board
+  was blank in the screenshot. Headless Firefox's screenshots may not
+  capture a WebGL canvas, so this is inconclusive. Not checked in a real
+  Firefox window: `webdriver.mjs --browser firefox` would do it with
+  `geckodriver`, which isn't installed.
+- **Not measured:** low-end hardware (none to hand), the 200-unit check
+  and a full campaign outside Chrome.
 
-To do by hand (the owner), then record the results here: open the hosted
-game (or `npm run dev`) in Firefox and in Safari, play The Approach and
-Two Roads, press F during an assault and note the frame time; on the
-slowest laptop to hand, play Reinforcements (the busiest level) with the
-frame-time readout on, and if possible run `tools/browser/stress.sh` there.
+Still to do by hand (the owner): open the hosted game in Firefox and play
+a level; on the slowest laptop to hand, play Reinforcements with the
+frame-time readout on (F), and if possible run `tools/browser/stress.sh`
+there. Record the results here.
 
 ## Safety net (Phase 7)
 
