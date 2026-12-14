@@ -15,6 +15,7 @@ import Game.Tower
 import Game.Unit as Unit exposing (UnitKind)
 import Quantity
 import Random
+import Support.Levels as Levels
 import Test exposing (Test)
 import Test.Distribution
 
@@ -23,32 +24,32 @@ suite : Test
 suite =
     Test.describe "Game"
         [ fixturesAccepted
-        , invariants
-        , waveInvariants
+        , Levels.describe "on the fuzzed level" fuzzLevelDefinition (\fuzzLevel -> [ invariants fuzzLevel ])
+        , Levels.describe "on the fuzzed wave level" waveFuzzLevelDefinition (\waveFuzzLevel -> [ waveInvariants waveFuzzLevel ])
         ]
 
 
-invariants : Test
-invariants =
+invariants : Level -> Test
+invariants fuzzLevel =
     Test.describe "invariants under any sequence of player actions and ticks"
-        [ Test.test "the fuzzed level offers every unit and has its two tar pits (the fallback isn't used)" <|
+        [ Test.test "the fuzzed level offers every unit and has its two tar pits" <|
             \_ ->
                 ( Level.units fuzzLevel, Level.tarPits fuzzLevel )
                     |> Expect.equal ( Unit.all, [ ( 4, 7 ), ( 5, 2 ) ] )
         , Test.fuzz actionsFuzzer "the budget never goes negative" <|
             \actions ->
-                history actions
+                history fuzzLevel actions
                     |> List.all (\game -> Game.budget game >= 0)
                     |> Expect.equal True
         , Test.fuzz actionsFuzzer "unit health never goes negative" <|
             \actions ->
-                history actions
+                history fuzzLevel actions
                     |> List.concatMap units
                     |> List.all (\unit -> unit.hp >= 0)
                     |> Expect.equal True
         , Test.fuzz actionsFuzzer "unit health never goes above its kind's maximum (the priest's heal is capped)" <|
             \actions ->
-                history actions
+                history fuzzLevel actions
                     |> List.concatMap units
                     |> List.filter (\unit -> unit.hp > (Unit.stats unit.kind).maxHp)
                     |> Expect.equal []
@@ -57,17 +58,17 @@ invariants =
                 let
                     states : List Game
                     states =
-                        history actions
+                        history fuzzLevel actions
                 in
                 List.map2 progressNeverDecreases states (List.drop 1 states)
                     |> List.all identity
                     |> Expect.equal True
         , Test.fuzz actionsFuzzer "live tower bolts never exceed the cap" <|
             \actions ->
-                history actions
+                history fuzzLevel actions
                     |> List.all (\game -> liveShots game <= Game.maxShots)
                     |> Expect.equal True
-        , Test.fuzzWith { runs = 100, distribution = endingDistribution } campaignFuzzer "in games played to the end: keep HP, unit HP and budget never go negative, and once over the game stays over" <|
+        , Test.fuzzWith { runs = 100, distribution = endingDistribution } (campaignFuzzer fuzzLevel) "in games played to the end: keep HP, unit HP and budget never go negative, and once over the game stays over" <|
             \campaign ->
                 campaignHistory campaign
                     |> Expect.all
@@ -86,12 +87,12 @@ invariants =
                         ]
         , Test.fuzz actionsFuzzer "the budget bounds the army: never more units on the field than the starting budget buys" <|
             \actions ->
-                history actions
-                    |> List.all (\game -> List.length (units game) <= Level.budget fuzzLevel // cheapestCost)
+                history fuzzLevel actions
+                    |> List.all (\game -> List.length (units game) <= Level.budget fuzzLevel // cheapestCost fuzzLevel)
                     |> Expect.equal True
         , Test.fuzz actionsFuzzer "money is never made: what's left plus the cost of every unit on the field or waiting never exceeds the starting budget" <|
             \actions ->
-                history actions
+                history fuzzLevel actions
                     |> List.filter
                         (\game ->
                             Game.budget game
@@ -103,8 +104,8 @@ invariants =
                     |> Expect.equal 0
         , Test.fuzz2 Fuzz.int actionsFuzzer "the simulation is deterministic: same seed and same actions, same state" <|
             \seed actions ->
-                run (Random.initialSeed seed) actions
-                    |> Expect.equal (run (Random.initialSeed seed) actions)
+                run fuzzLevel (Random.initialSeed seed) actions
+                    |> Expect.equal (run fuzzLevel (Random.initialSeed seed) actions)
         ]
 
 
@@ -112,20 +113,20 @@ invariants =
 cross the breaks between them (Phase 6 review, 3.4.1). The two that
 count money count each wave's budget once that wave has begun.
 -}
-waveInvariants : Test
-waveInvariants =
+waveInvariants : Level -> Test
+waveInvariants waveFuzzLevel =
     let
         check : String -> (List Game -> Expect.Expectation) -> Test
         check description expectation =
-            Test.fuzzWith { runs = 30, distribution = wavesReached } waveCampaignFuzzer description <|
-                \campaign -> expectation (waveHistory campaign)
+            Test.fuzzWith { runs = 30, distribution = wavesReached waveFuzzLevel } waveCampaignFuzzer description <|
+                \campaign -> expectation (waveHistory waveFuzzLevel campaign)
 
         eachPair : (Game -> Game -> Bool) -> List Game -> Bool
         eachPair holds states =
             List.map2 holds states (List.drop 1 states) |> List.all identity
     in
     Test.describe "invariants across waves"
-        [ Test.test "the fuzzed wave level has three waves, offers every unit and keeps its tar (the fallback isn't used)" <|
+        [ Test.test "the fuzzed wave level has three waves, offers every unit and keeps its tar" <|
             \_ ->
                 ( List.length (Level.waves waveFuzzLevel), Level.units waveFuzzLevel, Level.tarPits waveFuzzLevel )
                     |> Expect.equal ( 2, Unit.all, [ ( 4, 7 ), ( 5, 2 ) ] )
@@ -179,7 +180,7 @@ waveInvariants =
                 >> List.length
                 >> Expect.equal 0
         , check "the budget bounds the army: never more units on the field than the money of the waves begun buys" <|
-            List.all (\game -> List.length (units game) <= moneyBegun game // cheapestCost)
+            List.all (\game -> List.length (units game) <= moneyBegun game // cheapestCost waveFuzzLevel)
                 >> Expect.equal True
         , Test.fuzz2 Fuzz.int waveCampaignFuzzer "the simulation is deterministic across waves: same seed and same actions, same state" <|
             \seed campaign ->
@@ -192,19 +193,17 @@ waveInvariants =
 archer at (12, 4) with 80 more budget, then an archer at (13, 7) with 40
 more. All three tiles are off both lanes.
 -}
-waveFuzzLevel : Level
-waveFuzzLevel =
-    Level.definition fuzzLevel
+waveFuzzLevelDefinition : Level.Definition
+waveFuzzLevelDefinition =
+    fuzzLevelDefinition
         |> (\definition ->
-                Level.fromDefinition
-                    { definition
-                        | waves =
-                            [ { budget = 80, towers = [ { tile = ( 1, 4 ), kind = Game.Tower.Ballista }, { tile = ( 12, 4 ), kind = Game.Tower.Archer } ] }
-                            , { budget = 40, towers = [ { tile = ( 13, 7 ), kind = Game.Tower.Archer } ] }
-                            ]
-                    }
+                { definition
+                    | waves =
+                        [ { budget = 80, towers = [ { tile = ( 1, 4 ), kind = Game.Tower.Ballista }, { tile = ( 12, 4 ), kind = Game.Tower.Archer } ] }
+                        , { budget = 40, towers = [ { tile = ( 13, 7 ), kind = Game.Tower.Archer } ] }
+                        ]
+                }
            )
-        |> Result.withDefault fuzzLevel
 
 
 {-| The level's budget plus the budgets of every wave begun so far.
@@ -245,24 +244,24 @@ waveCampaignActions campaign =
         ++ campaign.afterwards
 
 
-waveHistory : WaveCampaign -> List Game
-waveHistory campaign =
+waveHistory : Level -> WaveCampaign -> List Game
+waveHistory waveFuzzLevel campaign =
     historyFrom (Game.init waveFuzzLevel (Random.initialSeed 11)) (waveCampaignActions campaign)
 
 
 {-| So the wave invariants are really exercised: most games must cross
 both breaks. (Measured over 200 games: 99% reach wave 3.)
 -}
-wavesReached : Test.Distribution WaveCampaign
-wavesReached =
+wavesReached : Level -> Test.Distribution WaveCampaign
+wavesReached waveFuzzLevel =
     Test.expectDistribution
-        [ ( Test.Distribution.atLeast 80, "reaches wave 2", reachesWave 2 )
-        , ( Test.Distribution.atLeast 80, "reaches wave 3", reachesWave 3 )
+        [ ( Test.Distribution.atLeast 80, "reaches wave 2", reachesWave waveFuzzLevel 2 )
+        , ( Test.Distribution.atLeast 80, "reaches wave 3", reachesWave waveFuzzLevel 3 )
         ]
 
 
-reachesWave : Int -> WaveCampaign -> Bool
-reachesWave n campaign =
+reachesWave : Level -> Int -> WaveCampaign -> Bool
+reachesWave waveFuzzLevel n campaign =
     List.foldl apply (Game.init waveFuzzLevel (Random.initialSeed 11)) (waveCampaignActions campaign)
         |> Game.wave
         |> (\reached -> reached >= n)
@@ -282,8 +281,8 @@ type alias Campaign =
     }
 
 
-campaignFuzzer : Fuzzer Campaign
-campaignFuzzer =
+campaignFuzzer : Level -> Fuzzer Campaign
+campaignFuzzer fuzzLevel =
     let
         -- 230, not the level's 200: since the priest joined the fuzzed
         -- units (slow, 5 keep damage), random armies at 200 won only about
@@ -357,9 +356,9 @@ endsIn expected campaign =
 {-| The cheapest unit the fuzzed level offers. (It offers every unit, but a
 level's own list is what decides what can be bought.)
 -}
-cheapestCost : Int
-cheapestCost =
-    Level.units fuzzLevel |> List.map (Unit.stats >> .cost) |> List.minimum |> Maybe.withDefault 1
+cheapestCost : Level -> Int
+cheapestCost level =
+    Level.units level |> List.map (Unit.stats >> .cost) |> List.minimum |> Maybe.withDefault 1
 
 
 type Action
@@ -397,8 +396,8 @@ apply action game =
 
 {-| Every state the game passes through, one entry per tick or action.
 -}
-history : List Action -> List Game
-history =
+history : Level -> List Action -> List Game
+history fuzzLevel =
     historyFrom (Game.init fuzzLevel (Random.initialSeed 7))
 
 
@@ -418,8 +417,8 @@ historyFrom start actions =
         |> List.reverse
 
 
-run : Random.Seed -> List Action -> Game
-run seed actions =
+run : Level -> Random.Seed -> List Action -> Game
+run fuzzLevel seed actions =
     List.foldl apply (Game.init fuzzLevel seed) actions
 
 
@@ -480,11 +479,10 @@ are fuzzed, with a tar pit on each lane (North at (4, 7), within the first
 tower's range; South at (5, 2), on its first corner) so the invariants
 cover slowed units too.
 -}
-fuzzLevel : Level
-fuzzLevel =
+fuzzLevelDefinition : Level.Definition
+fuzzLevelDefinition =
     Level.definition Level.level
-        |> (\definition -> Level.fromDefinition { definition | units = Unit.all, tarPits = [ ( 4, 7 ), ( 5, 2 ) ] })
-        |> Result.withDefault Level.level
+        |> (\definition -> { definition | units = Unit.all, tarPits = [ ( 4, 7 ), ( 5, 2 ) ] })
 
 
 units : Game -> List Unit
@@ -492,19 +490,12 @@ units =
     Game.units
 
 
-{-| Every fixture level built here was accepted by `Level.fromDefinition`.
-A rejected one falls back to a shipped level (`Result.withDefault`), and
-the tests using it could then pass for the wrong reason (Phase 8 review).
-An accepted fixture always differs from its fallback, because it changes
-something.
+{-| Every fixture level here is accepted by `Level.fromDefinition`. The
+tests that use them are made with `Support.Levels.describe`, which turns
+them into one failing test on a rejected definition; this names each
+fixture on its own.
 -}
 fixturesAccepted : Test
 fixturesAccepted =
-    Test.test "every fixture level here was accepted (none fell back to the level it was built from)" <|
-        \_ ->
-            [ ( "waveFuzzLevel", waveFuzzLevel /= fuzzLevel )
-            , ( "fuzzLevel", fuzzLevel /= Level.level )
-            ]
-                |> List.filter (Tuple.second >> not)
-                |> List.map Tuple.first
-                |> Expect.equal []
+    Test.test "every fixture level here is accepted" <|
+        \_ -> Levels.accepted [ fuzzLevelDefinition, waveFuzzLevelDefinition ]

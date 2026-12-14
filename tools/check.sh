@@ -22,6 +22,10 @@ for script in tools/*.sh tools/*/*.sh; do
   bash -n "$script"
 done
 
+# The deploy to GitHub Pages runs only after both checks pass, and only for
+# pushes to main (Phase 9).
+node tools/ci/deploy-guard.mjs
+
 tools/balance/run.sh > /dev/null
 
 # The long fuzz run's own tests compile against the current game (running

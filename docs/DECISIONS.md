@@ -920,6 +920,89 @@ input (both marked).
   not the camera's own sums. It hides the dev server's Elm debugger
   badge first, which sits over the board's corner.
 
+## Phase 9: ship it
+
+- **The owner's answers to the Phase 9 design questions (2026-12-13).**
+  Saved progress goes in `localStorage` through a port: **the owner
+  approved one port under hard rule 5** (the game sends the progress
+  out to be saved; saved progress comes in once, through the flags at
+  start). The game is hosted on GitHub Pages at
+  `https://andrew-schutt.github.io/forlorn-hope/`, deployed from CI. It
+  is desktop only for now and says so on touch and small screens; touch
+  support comes later (OPEN-QUESTIONS). The hosted build hides the
+  frame-time readout button; the F key still turns the readout on.
+
+- **Saved progress is the won levels' names**, stored as
+  `{"version":1,"won":[...]}` under `forlorn-hope.progress`. Names, not a
+  count, so adding or reordering levels later doesn't shift what a save
+  means; the version lets a later format be refused rather than misread.
+  A name the campaign can't count yet (a won level after an unwon one, as
+  when a level is inserted mid-campaign) is kept and saved again, not
+  dropped, and counts once the levels before it are won (the Phase 9
+  review found the first version dropped them on the next save).
+  An unreadable or missing save means nothing won. Saving happens whenever
+  the won names change, so it needs no "save" button. `update` returns an
+  `Effect` value (turned into the port's `Cmd` at the edge) because a
+  `Cmd` can't be inspected in tests.
+- **"Reset progress" asks first** ("Yes, forget my progress" / "Keep my
+  progress"): unlike Restart or Back to levels, it destroys something that
+  took hours. It shows only once something is won.
+- **The saved-progress browser check runs in CI** (`progress.mjs`, for pull
+  requests into `main`, beside the level runner and layout check): the
+  port and `main.js` can't be seen by elm-test. A new check, not a change
+  to an existing one.
+- **Hosting: GitHub Pages, deployed by the `check` workflow.** A `deploy`
+  job `needs` both the check and the browser-checks job and runs only for
+  pushes to `main`, so only a change that passed everything goes live;
+  `tools/ci/deploy-guard.mjs` (part of `tools/check.sh`) fails if the job
+  loses either condition. The build passes `--base /forlorn-hope/` (the
+  site's path); local builds keep `/`. `localStorage` is per origin, and
+  `andrew-schutt.github.io` is shared by all the owner's Pages sites, so
+  the key is `forlorn-hope.progress`, not a bare `progress`.
+- **Player-facing level text lives in `Game.Level`**: names, briefings,
+  the gate and tar descriptions, and now the chapter titles. It isn't
+  rendering, so the split allows it, and keeping the chapters beside
+  `Level.all` lets a test check they agree.
+- **On `main`, a newer push doesn't cancel the running CI**
+  (`cancel-in-progress` is false there): every run on `main` ends in a
+  deploy, and cancelling one could leave the site on an old version if the
+  newer run failed. Other branches still cancel.
+- **The deploy job loads the build it publishes**: `vite preview` at
+  `/forlorn-hope/`, then `progress.mjs` against it, before uploading. The
+  other browser checks run on the dev server, which never uses that path.
+- **Page polish.** The hosted game hides the frame-time button through a
+  `devControls` flag that `main.js` sets only on the dev server; missing or
+  wrong, it is off, so the safe default is the hosted one. The favicon is
+  a hand-drawn SVG keep. The link-preview image (`public/social-preview.png`)
+  is a 1280 × 720 screenshot of Two Roads mid-assault, taken in headless
+  Chrome with the dev-only badge and button hidden; retake it when the
+  game's look changes. "How to play" is five lines folded under a
+  `<details>` on the list, so the list still fits the window.
+- **"Desktop only" is a note, not a wall.** On touch screens (`pointer:
+  coarse` or `hover: none`) and in windows smaller than 1280 × 720, a note
+  at the bottom says the game is made for a desktop with a mouse and that
+  hovering won't work; it has a Close button and the game still runs, since
+  tapping to deploy does work. It is plain HTML and CSS in `index.html`,
+  outside the Elm app.
+- **No WebGL means no game, and a message saying so**, checked once at
+  start in `main.js`. The Elm app isn't started at all then: every level
+  needs the 3D board, and the list alone would only lead to blank boards.
+- **Test fixtures can't fall back** (Phase 9 groundwork). Every fixture
+  level used to be built with `Level.fromDefinition ... |>
+  Result.withDefault someShippedLevel`, so a rejected definition quietly
+  became another level (Phase 8 found gate tests passing with no gate).
+  Fixtures are now `Level.Definition`s, and tests reach the level through
+  `tests/Support/Levels.elm`: `build` (runs the test on the level, or
+  fails it naming the problems), `accept` (the level or the rejection,
+  for helpers that compute data; their tests expect `Ok`), and `describe`
+  (for tests made from a level, such as fuzzers: a rejected definition
+  turns the group into one failing test). Each file's "every fixture
+  level here was accepted (none fell back ...)" test became "every
+  fixture level here is accepted", which builds each fixture by name. The
+  one exception is `Support.Levels`' small campaign (`first`, `second`,
+  `third`): plain values used about 170 times, so they keep a fallback,
+  and `Support.LevelsTest` checks each kept its own name.
+
 ## Elm idioms, gradually (2026-12-13)
 
 - **Each phase from 9 to 12 starts with an "Elm groundwork" step**

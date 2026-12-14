@@ -13,6 +13,7 @@ import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Point2d
 import Random
+import Support.Levels as Levels
 import Test exposing (Test)
 
 
@@ -20,57 +21,69 @@ suite : Test
 suite =
     Test.describe "the shieldbearer's taunt"
         [ fixturesAccepted
-        , Test.test "the test level offers shieldbearers and has its one tower (the fallback isn't used)" <|
+        , Test.test "the test level offers shieldbearers and has its one tower" <|
             \_ ->
-                ( Level.units oneTower, List.map .tile (Level.towers oneTower) )
-                    |> Expect.equal ( [ Footman, Ram, Shieldbearer ], [ ( 3, 6 ) ] )
+                Levels.build oneTowerDefinition <|
+                    \oneTower ->
+                        ( Level.units oneTower, List.map .tile (Level.towers oneTower) )
+                            |> Expect.equal ( [ Footman, Ram, Shieldbearer ], [ ( 3, 6 ) ] )
         , Test.test "a tower shoots a shieldbearer in range even when a footman is nearer" <|
             \_ ->
-                -- Tower at (3.5, 6.5). Progress 3 m is (3.5, 7.5), 1 m away;
-                -- progress 1.5 m is (2.0, 7.5), about 1.8 m away.
-                duel [ at Footman 3, at Shieldbearer 1.5 ]
-                    |> Game.steps 1
-                    |> hit
-                    |> Expect.equal [ ( Footman, False ), ( Shieldbearer, True ) ]
+                Levels.build oneTowerDefinition <|
+                    \oneTower ->
+                        -- Tower at (3.5, 6.5). Progress 3 m is (3.5, 7.5), 1 m away;
+                        -- progress 1.5 m is (2.0, 7.5), about 1.8 m away.
+                        duel oneTower [ at Footman 3, at Shieldbearer 1.5 ]
+                            |> Game.steps 1
+                            |> hit
+                            |> Expect.equal [ ( Footman, False ), ( Shieldbearer, True ) ]
         , Test.test "with two shieldbearers in range, the tower shoots the nearer one" <|
             \_ ->
-                duel [ at Shieldbearer 1.5, at Footman 3.2, at Shieldbearer 3 ]
-                    |> Game.steps 1
-                    |> hit
-                    |> Expect.equal [ ( Shieldbearer, False ), ( Footman, False ), ( Shieldbearer, True ) ]
+                Levels.build oneTowerDefinition <|
+                    \oneTower ->
+                        duel oneTower [ at Shieldbearer 1.5, at Footman 3.2, at Shieldbearer 3 ]
+                            |> Game.steps 1
+                            |> hit
+                            |> Expect.equal [ ( Shieldbearer, False ), ( Footman, False ), ( Shieldbearer, True ) ]
         , Test.test "a shieldbearer out of range doesn't taunt: the tower shoots the footman in range" <|
             \_ ->
-                -- Progress 0.3 m is (0.8, 7.5), about 2.9 m away: out of range.
-                duel [ at Shieldbearer 0.3, at Footman 3 ]
-                    |> Game.steps 1
-                    |> hit
-                    |> Expect.equal [ ( Shieldbearer, False ), ( Footman, True ) ]
+                Levels.build oneTowerDefinition <|
+                    \oneTower ->
+                        -- Progress 0.3 m is (0.8, 7.5), about 2.9 m away: out of range.
+                        duel oneTower [ at Shieldbearer 0.3, at Footman 3 ]
+                            |> Game.steps 1
+                            |> hit
+                            |> Expect.equal [ ( Shieldbearer, False ), ( Footman, True ) ]
         , Test.test "without a shieldbearer in range, the nearest unit is still shot" <|
             \_ ->
-                duel [ at Footman 1.5, at Ram 3 ]
-                    |> Game.steps 1
-                    |> hit
-                    |> Expect.equal [ ( Footman, False ), ( Ram, True ) ]
+                Levels.build oneTowerDefinition <|
+                    \oneTower ->
+                        duel oneTower [ at Footman 1.5, at Ram 3 ]
+                            |> Game.steps 1
+                            |> hit
+                            |> Expect.equal [ ( Footman, False ), ( Ram, True ) ]
         , Test.fuzz unitsFuzzer "whenever a shieldbearer is in range of a ready tower, the unit hit is a shieldbearer" <|
             \fieldUnits ->
-                let
-                    before : Game
-                    before =
-                        duel fieldUnits
+                Levels.build oneTowerDefinition <|
+                    \oneTower ->
+                        let
+                            before : Game
+                            before =
+                                duel oneTower fieldUnits
 
-                    tauntInRange : Bool
-                    tauntInRange =
-                        Game.units before |> List.any (\unit -> unit.kind == Shieldbearer && inRange unit)
+                            tauntInRange : Bool
+                            tauntInRange =
+                                Game.units before |> List.any (\unit -> unit.kind == Shieldbearer && inRange unit)
 
-                    struck : List UnitKind
-                    struck =
-                        hitKinds before (Game.steps 1 before)
-                in
-                if tauntInRange then
-                    struck |> Expect.equal [ Shieldbearer ]
+                            struck : List UnitKind
+                            struck =
+                                hitKinds before (Game.steps 1 before)
+                        in
+                        if tauntInRange then
+                            struck |> Expect.equal [ Shieldbearer ]
 
-                else
-                    struck |> List.member Shieldbearer |> Expect.equal False
+                        else
+                            struck |> List.member Shieldbearer |> Expect.equal False
         ]
 
 
@@ -81,16 +94,15 @@ suite =
 {-| Two Roads with only the tower at (3, 6), next to the North lane's first
 leg, offering footmen, rams and shieldbearers.
 -}
-oneTower : Level
-oneTower =
+oneTowerDefinition : Level.Definition
+oneTowerDefinition =
     Level.keepTowers (\site -> site.tile == ( 3, 6 )) Level.level
         |> Level.definition
-        |> (\definition -> Level.fromDefinition { definition | units = [ Footman, Ram, Shieldbearer ] })
-        |> Result.withDefault Level.level
+        |> (\definition -> { definition | units = [ Footman, Ram, Shieldbearer ] })
 
 
-duel : List UnitSetup -> Game
-duel fieldUnits =
+duel : Level -> List UnitSetup -> Game
+duel oneTower fieldUnits =
     Game.assaultUnderWay
         { level = oneTower
         , seed = Random.initialSeed 42
@@ -163,18 +175,11 @@ unitsFuzzer =
         )
 
 
-{-| Every fixture level built here was accepted by `Level.fromDefinition`.
-A rejected one falls back to a shipped level (`Result.withDefault`), and
-the tests using it could then pass for the wrong reason (Phase 8 review).
-An accepted fixture always differs from its fallback, because it changes
-something.
+{-| Every fixture level here is accepted by `Level.fromDefinition`. Each
+test builds its level with `Support.Levels.build`, which fails the test on
+a rejected definition; this names the fixture on its own.
 -}
 fixturesAccepted : Test
 fixturesAccepted =
-    Test.test "every fixture level here was accepted (none fell back to the level it was built from)" <|
-        \_ ->
-            [ ( "oneTower", oneTower /= Level.level )
-            ]
-                |> List.filter (Tuple.second >> not)
-                |> List.map Tuple.first
-                |> Expect.equal []
+    Test.test "every fixture level here is accepted" <|
+        \_ -> Levels.accepted [ oneTowerDefinition ]

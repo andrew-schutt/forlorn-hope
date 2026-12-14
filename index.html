@@ -4,10 +4,43 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Forlorn Hope</title>
+    <meta name="description" content="A reverse tower defense game: you command the siege. Pick your units, send them down the roads past the towers, and take the keep. Fifteen levels, in the browser." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- Link previews (Open Graph, used by most chat apps and social sites).
+         The image needs a full address, so these name the hosted game. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Forlorn Hope" />
+    <meta property="og:description" content="A reverse tower defense game: you command the siege. Pick your units, send them down the roads past the towers, and take the keep." />
+    <meta property="og:url" content="https://andrew-schutt.github.io/forlorn-hope/" />
+    <meta property="og:image" content="https://andrew-schutt.github.io/forlorn-hope/social-preview.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="720" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
     <div id="app"></div>
+    <!-- Desktop only for now (the owner's choice, Phase 9): style.css shows
+         this on touch screens and in windows smaller than 1280 x 720, the
+         smallest the game is laid out for. The game still runs. -->
+    <aside id="desktop-only" role="note">
+      <p>Forlorn Hope is made for a desktop or laptop with a mouse, in a window at least 1280 × 720. On this screen some things won't work, such as hovering over towers.</p>
+      <button type="button" id="desktop-only-close">Close</button>
+    </aside>
+    <!-- Shown by main.js instead of the game when the browser can't draw
+         3D (WebGL turned off or failing), and by the browser when
+         JavaScript is off. -->
+    <section id="no-webgl" class="no-game" hidden>
+      <h1>Forlorn Hope</h1>
+      <p>This game draws its battlefield in 3D with WebGL, and your browser couldn't start it.</p>
+      <p>WebGL may be turned off in your browser's settings, or your graphics driver may block it. A recent Chrome, Firefox, Edge or Safari on a desktop or laptop usually works.</p>
+    </section>
+    <noscript>
+      <section class="no-game">
+        <h1>Forlorn Hope</h1>
+        <p>This game needs JavaScript. Turn it on for this page and reload.</p>
+      </section>
+    </noscript>
     <script type="module" src="/main.js"></script>
   </body>
 </html>

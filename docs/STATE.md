@@ -15,31 +15,45 @@ type alias Model =
     , frameReadout : FrameReadout  -- the frame-time readout (shown only while playing)
     , window : Window              -- the browser window's inner size, CSS pixels: { width, height }
     , pixelRatio : Float           -- the screen's devicePixelRatio when the page loaded
+    , devControls : Bool           -- show the frame-time button (dev server only)
     }
 
 type Screen
-    = ChoosingLevel Random.Seed    -- the list of levels; the seed the next level starts from
+    = ChoosingLevel LevelList      -- the list of levels
     | Playing Session              -- a level being played
+
+type alias LevelList =
+    { seed : Random.Seed           -- the seed the next level chosen starts from
+    , confirmingReset : Bool       -- asking "forget your progress?" after "Reset progress"
+    }
 
 type alias Session =
     { play : LevelInPlay           -- the game, and the board meshes built for its level
     , clock : Clock                -- turns frame times into simulation ticks
-    , selectedUnit : UnitKind      -- which unit the deploy buttons/clicks send
+    , unitChoice : UnitChoice      -- which of the level's units the deploy buttons/clicks send
     , hoveredTile : Maybe Tile     -- tile under the mouse, if any
     }
 ```
 
 In TS terms, `screen` is
-`{ kind: "choosingLevel", seed: Seed } | { kind: "playing", session: Session }`.
+`{ kind: "choosingLevel", list: { seed: Seed, confirmingReset: boolean } } | { kind: "playing", session: Session }`.
 Everything that only makes sense while playing lives in the `Session`, and
 the seed lives only on the list. So the list of levels has no game, clock
 or hovered tile to go stale, and entering or leaving a level builds a fresh
 record: there is nothing to remember to reset.
 
 `main.js` passes Elm's start-up value ("flags", like a constructor
-argument; not a port), a `Main.Flags` record:
-`{ testLevel, window: { width, height }, pixelRatio }`, read once from
-`window.innerWidth`/`innerHeight` and `window.devicePixelRatio`. The app
+argument; not a port), a JSON object:
+`{ testLevel, window: { width, height }, pixelRatio, savedProgress,
+devControls }` (`devControls` is true on the dev server only), read
+once from `window.innerWidth`/`innerHeight`, `window.devicePixelRatio` and
+`localStorage` (`savedProgress`: what was stored, or `null`).
+`Main.init` takes it as raw JSON and decodes each field on its own into a
+`Flags` record, private to `Main` (tests pass raw JSON) (Phase 9): a missing or malformed field falls back to
+its default (no test level, 1280 × 720, a ratio of 1, nothing won, no
+developer controls) and the
+others are kept, so a wrong shape starts the game instead of throwing. The
+campaign starts with the saved levels won (`Campaign.restore`). The app
 starts on the list of levels in that window. For test runs only, the dev
 server sets `testLevel` to the page's `?level=` name: that built-in level
 starts being played at once, locked or not, and an unknown name is
@@ -73,6 +87,13 @@ A new `Session` (`Main.startSession level seed`) is a new game on the level
 from that seed, a running clock, nothing hovered, and the level's first
 unit selected.
 
+`UnitChoice` (in `src/UnitChoice.elm`, Phase 9) is opaque: the level's
+units split around the selected one (those before it, it, those after
+it). It is made only from a level (`UnitChoice.forLevel`, the first unit
+selected), and `select` moves the selection only to a unit in it, so the
+selected unit is always one the level offers. `UnitChoice.selected` reads
+it.
+
 - `Campaign` (in `Game.Campaign`) is opaque. Inside, it is the levels in
   order and **how many have been won**. Levels must be beaten in order, so
   the won levels are always the first N, and storing just N means "level 3
@@ -81,8 +102,14 @@ unit selected.
   (the next to beat) or `Locked`. `Campaign.canPlay level` is true for won
   and open levels. `Campaign.recordWin level` only changes anything when
   `level` is the open one. `Campaign.start` keeps only the first copy of a
-  level listed twice, since a second copy could never be won. Progress is lost on reload (the
-  owner's choice; saving it would need a port).
+  level listed twice, since a second copy could never be won. Progress is
+  saved (Phase 9): `Campaign.wonNames` is what goes into `localStorage`,
+  `Campaign.restore names` rebuilds the wins from it, and `Campaign.reset`
+  forgets them. Inside, the campaign also keeps any saved names `restore`
+  couldn't count yet (a won level after one that isn't won, as when a
+  level is inserted mid-campaign, or a level this campaign lacks): they are
+  saved again with the rest, so a save never loses a win, and they count as
+  soon as every level before them is won.
 - `LevelInPlay` (in `src/LevelInPlay.elm`) is opaque: a `Game` and the
   board meshes built for its level. It can only be made by
   `LevelInPlay.start level seed`, which builds both, and its game can only
@@ -185,35 +212,66 @@ lanes, units and keep HP from there, and the renderer draws it:
   elm-3d-scene's shared primitives, which cost nothing to build, though
   each block is still its own draw call (about 25 for The Gatehouse).
 
+## Saved progress and the port (Phase 9)
+
+Progress is kept in the browser's `localStorage` under
+`forlorn-hope.progress`, as `{"version":1,"won":[level names]}`
+(`src/SavedProgress.elm`). Names, not a count, so a save keeps meaning the
+same levels if levels are added or reordered; `Campaign.restore` counts
+the levels won in order, ignoring unknown names. The page has **one port**,
+`saveProgress` (an outgoing message to `main.js`, which stores it; the
+owner approved it under hard rule 5). Nothing comes back through a port:
+saved progress comes in once, through the flags.
+
+`Main.update` returns `( Model, Cmd Msg )` as Elm requires, but is built
+on `Main.updateWithEffect : Msg -> Model -> ( Model, Effect )`, where
+`Effect` is `NoEffect | SaveProgress (List String)`. A `Cmd` can't be
+looked inside, so tests check the `Effect`. After every message, if the
+won levels' names changed (a first win, or a reset), the effect is
+`SaveProgress` with the new names; otherwise `NoEffect`.
+
 ## `Main.Msg`: what can happen
 
 | Message | Sent when | What `update` does |
 | --- | --- | --- |
 | `ChooseLevel level` | a level's button on the list is clicked (locked levels' buttons are disabled), or "Next level: …" is clicked after a victory | If `Campaign.canPlay level`: a new `Session` on it (`Playing`), from the current random state (see above). A locked level, or one not in the campaign, does nothing |
 | `ReturnToLevelSelect` | "Back to levels" is clicked (always shown while playing) | Leaves the level, even mid-assault, with no confirmation, like Restart: `ChoosingLevel` with the game's random state. The session (clock, pause, hover, selection) is dropped with it |
-| `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)", or "Ram (cost 30, 2 left)" on a level that limits rams) is clicked. Only the units the level offers get a button | sets the session's `selectedUnit`; the HUD shows that unit's description. `update` doesn't check the kind against the level (only buttons send it); `Game.deploy` refuses a kind the level doesn't offer |
+| `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)", or "Ram (cost 30, 2 left)" on a level that limits rams) is clicked. Only the units the level offers get a button | `UnitChoice.select kind`: selects it if the level offers it, and otherwise keeps the selection (Phase 9; only offered units have buttons). The HUD shows the selected unit's description |
 | `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane`. It pays and orders the unit if the level offers it, it's affordable, it's under the level's limit, the lane is one of the level's, and the game isn't over. The buttons are disabled when `Game.canDeploy` is false |
 | `StartAssault` | "Start assault" is clicked (shown while planning), or "Start wave N" (shown between waves) | `Game.startAssault` |
 | `PauseGame` | "Pause" is clicked (shown during the assault when not paused) | `Clock.pause PlayerPaused`, **only during the assault**; otherwise nothing. The status line reads "Paused." |
 | `ResumeGame` | "Resume" is clicked (only shown while paused, for either reason) | `Clock.resume`: running again, with nothing carried over |
 | `ChangeSpeed speed` | "Speed up (2×)" or "Slow down (1×)" is clicked (shown during the assault, paused or not) | `Clock.setSpeed`, **only during the assault**; otherwise nothing. A paused clock stays paused. At 2× the status line reads "Assault in progress (2× speed)." |
 | `RestartGame` | "Restart" is clicked (always shown) | `Game.restart`: a fresh game on the same level, seeded from the old game's seed. `Clock.restart`: running, nothing carried over, so a pause never outlives the assault it interrupted; the speed is kept, since it is the player's choice. Choosing a level from the list starts at normal speed. The selected unit goes back to the level's first, as on a fresh level (owner's choice, Phase 8); the hovered tile and readout are kept |
-| `ToggleFrameTimeReadout` | the F key is pressed, or the "Show/Hide frame time (F)" button is clicked | `FrameReadout.toggle` while playing. On the list of levels it does nothing, because there is no readout to show there |
-| `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`) | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP and description ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line keeps its space when empty so the board doesn't move |
+| `ToggleFrameTimeReadout` | the F key is pressed, or the "Show/Hide frame time (F)" button is clicked (the button exists only with `devControls`, on the dev server; the F key works everywhere) | `FrameReadout.toggle` while playing. On the list of levels it does nothing, because there is no readout to show there |
+| `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`) | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP and description ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line is last in the panel, so when a long description wraps it pushes no button down (the Phase 8 player review saw Pause and Restart move mid-battle) |
 | `FrameElapsed ms` | every browser animation frame, while subscribed (see below) | `Clock.advance` decides how many fixed ticks to run (0–5, or 0–10 at 2× speed), and `Game.steps n` runs them. The raw delta is also recorded in the readout (if shown) |
 | `WindowResized width height` | the browser window is resized (`Browser.Events.onResize`, in CSS pixels) | sets `window`, on either screen, and forgets the hovered tile (the board moved under the mouse; the next mouse move picks again). Nothing in the game changes; the canvas, the camera and mouse picking follow it at the next draw |
+| `AskToResetProgress` | "Reset progress" is clicked (shown on the list of levels once something is won) | sets `confirmingReset`: the list asks "Forget the N levels you have won?" with "Yes, forget my progress" and "Keep my progress". Ignored while playing |
+| `ResetProgress` | "Yes, forget my progress" is clicked | only while `confirmingReset`: `Campaign.reset` (nothing won), the question goes, and the effect saves nothing won. Otherwise nothing. Ignored while playing |
+| `KeepProgress` | "Keep my progress" is clicked | the question goes; nothing changes. Ignored while playing |
 | `TabVisibilityChanged v` | the tab is hidden or shown | `Hidden` pauses the clock (`TabHidden`) **only during the assault**; if the player had already paused, the pause stays the player's. While planning, between waves or after the end, nothing moves, so it does nothing. `Visible` never does anything: the player resumes with the button |
 
-On the list of levels, every message except `ChooseLevel` and
-`WindowResized` changes nothing:
+On the list of levels, every message except `ChooseLevel`,
+`WindowResized` and the three reset messages changes nothing:
 there is no game to deploy to, start, restart, resume, tick or pause, and
 no readout to toggle or feed. Animation frames aren't subscribed to there
-at all (see below).
+at all (see below). `update` has one function per screen
+(`updateLevelSelect`, `updatePlaying`), and each lists every message by
+name, with no catch-all: adding a message is a compile error until both
+screens say what it does (Phase 9).
 
 **Winning a level.** After every message, if the level being played is
 won, `update` records the win in the campaign (`Campaign.recordWin`).
 Recording a win twice changes nothing, so this is safe to repeat. Losing
 records nothing.
+
+**Accessibility** (Phase 9). The HUD's status line is a polite live
+region (`role="status"`, `aria-live="polite"`): screen readers announce
+it when it changes, which is only when the game's phase or the clock's
+state changes, never every frame. Every button and the "How to play"
+summary show a gold outline when focused from the keyboard
+(`style.css`, `:focus-visible`).
 
 **Board clicks.** A click on a lane tile becomes `DeployToLane lane`, using
 `Main.laneClick`, which asks `Level.laneAt` of the level being played. A click anywhere else produces **no message
@@ -263,7 +321,9 @@ shown. So on the list of levels, while planning, between waves, while stalled, a
 game ends, or while paused, the app does no per-frame work and doesn't
 redraw the 3D scene every frame.
 
-No commands (side effects) are ever produced.
+The only command `update` ever produces is the saved progress going out
+through the `saveProgress` port (see "Saved progress and the port"
+above); every other message produces `Cmd.none`.
 
 ## `Game.Game`: the simulation
 
@@ -546,7 +606,10 @@ A `Level` is **opaque**, like `Game`. The only way to make one is
 `Level.fromDefinition`, which takes a `Definition` (plain data) and returns
 either `Ok level` or `Err problems`. In TS terms:
 `(d: Definition) => { ok: true, level: Level } | { ok: false, problems: Problem[] }`.
-So the game can trust any `Level` it's given.
+So the game can trust any `Level` it's given. Inside, a checked level
+keeps its units and lanes as a first one and the rest (Phase 9), so a
+level with no units or no lanes can't be written, and `Level.firstUnit`
+needs no fallback; `units` and `lanes` still give plain lists.
 
 ```elm
 type alias Definition =
@@ -611,7 +674,17 @@ Built-in levels are written with the private constructor directly,
 not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.
 
-Reading a level: `definition`, `name`, `briefing`, `units`, `size`, `lanes`, `keep`, `keepHp`, `budget`, `gates`,
+`Level.chapters` groups the built-in levels by what they teach, in
+campaign order ("Learning the siege", "Your new troops", "Their new
+defences", "The hard road"), and `Level.chapter level` names a level's
+chapter; the list of levels shows them that way (Phase 9). The list shows
+each level as a card with its number, standing ("Won", "Next" or
+"Locked") and a button named exactly as the level; the next level's
+briefing is shown above the grid, a won level's is its card's tooltip,
+and a locked level's isn't shown at all. It also says "N of M won", and
+"Every level won" once they are.
+
+Reading a level: `definition`, `name`, `briefing`, `units`, `firstUnit`, `size`, `lanes`, `keep`, `keepHp`, `budget`, `gates`,
 `towers`, `tarPits`, `waves` (the assaults after the first), `unitLimit`, `keepTiles`, `laneAt`,
 and the HUD's lines `gateDescription` and `tarPitDescription`. Lane geometry: `laneTiles` (the tiles a lane
 covers, in walking order), `laneLength`, `pointOnLane` (the point a

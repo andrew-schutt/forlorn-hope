@@ -52,13 +52,24 @@ entry says what was chosen for now and why.
 
 ## Campaign
 
-- **Progress is lost on reload.** The owner chose this for Phase 2; saving
-  it would need `localStorage` and so a port (hard rule 5).
+- **Saved progress lives in one browser** (Phase 9): `localStorage`, so
+  it doesn't follow the player to another browser or device, and clearing
+  site data loses it. A private window saves nothing past the window.
+  There is no export or import.
+- **A WebGL context lost mid-game isn't handled** (Phase 9): the start-up
+  check catches WebGL being off, but if the browser drops the context
+  later (a driver reset, too many tabs) the board freezes with no message.
+  A `webglcontextlost` listener in `main.js` could show the same message.
+- **Touch support is deferred** (owner, Phase 9): the game says it is
+  desktop only for now. Tap to deploy works, but hover (tower
+  descriptions, range rings during the battle) has no touch equivalent.
 - **No score or stars.** A level is won or not.
 - **Levels are beaten in order.** Won levels can be replayed. There is no
-  way to skip a level or reset progress (other than reloading).
+  way to skip a level; "Reset progress" (on the list, once something is
+  won, with a question first) forgets every win.
 - **Leaving a level ("Back to levels") has no confirmation**, like
-  Restart. Nothing is saved, so nothing is lost but the game in progress.
+  Restart. Only wins are saved, so nothing is lost but the game in
+  progress.
 
 ## Player and units
 
@@ -330,13 +341,6 @@ entry says what was chosen for now and why.
   level and the window. It costs well under a millisecond; caching it
   per level and window in the session would remove it, at the price of
   one more thing to keep in step. Not done yet.
-- **Fixture levels built by functions aren't guarded yet.** Phase 8 added
-  a "none fell back" test for every fixture level that is a plain value
-  (21 of them). Fixtures built by a function of an argument
-  (`withWaves`, `towerOnly`, `withTowers`, `gated`, GateTest's
-  `fuzzLevel`, `offeringEveryUnit`, `offerAll`, `withTarPits`,
-  `Support.Levels.named` and one inline in GateTest) still fall back
-  silently if rejected.
 - **A footman or sapper on a spawn tile is harder to see for protanopes.**
   The colour test covers the lane and tar; against the red spawn tile,
   simulated protanopia puts the footman 10 apart and the sapper 13 (the
@@ -374,6 +378,33 @@ entry says what was chosen for now and why.
   (`Main.wantsAnimationFrames`) and every message handler are tested. The
   single line that connects them to `Browser.Events` is checked by playing.
 
+## Where players are (Phase 9, item 8): partly measured
+
+The roadmap asks for the 200-unit check and a full campaign on a real
+low-end laptop, and in Firefox and Safari. Measured on 2026-12-13, on the
+development machine (an Apple M4 with 16 GB, not low-end):
+
+- **Safari** (through `safaridriver`, `tools/browser/webdriver.mjs`, a real
+  window at 1440 × 900 on a Retina screen): the list shows the saved win;
+  Two Roads, picked from the list and played with its par army, is won;
+  both wins are saved to `localStorage`; the board draws (screenshots).
+  Frame time mid-assault: 16.6–16.7 ms average (60 fps), worst 18–19 ms.
+  One run paused itself when the window was covered (the tab-hidden
+  pause, as designed); the script now presses Resume and says so.
+- **Firefox 162, headless only** (`firefox --headless --screenshot`): the
+  list and a level's HUD draw and the WebGL check passes, but the board
+  was blank in the screenshot. Headless Firefox's screenshots may not
+  capture a WebGL canvas, so this is inconclusive. Not checked in a real
+  Firefox window: `webdriver.mjs --browser firefox` would do it with
+  `geckodriver`, which isn't installed.
+- **Not measured:** low-end hardware (none to hand), the 200-unit check
+  and a full campaign outside Chrome.
+
+Still to do by hand (the owner): open the hosted game in Firefox and play
+a level; on the slowest laptop to hand, play Reinforcements with the
+frame-time readout on (F), and if possible run `tools/browser/stress.sh`
+there. Record the results here.
+
 ## Safety net (Phase 7)
 
 - **Settled 2026-12-13:** the repo is public so branch protection works;
@@ -408,6 +439,57 @@ entry says what was chosen for now and why.
     field per waiting order each tick (7.7). Time a siege game when the
     tick's list-building is next touched.
 
+## From the Phase 9 reviews
+
+Independent review (`reviews/2026-12-13-phase9-ship-it.md`), deferred:
+
+- **Two tabs can overwrite each other's saved progress** (7.2): each tab
+  reads `localStorage` once at start and writes its whole list on each
+  change, so a stale tab can write a shorter list over a longer one.
+  Merging in `main.js` would undo a reset, so it was left; it sits beside
+  "Saved progress lives in one browser".
+- **GitHub Actions are pinned by tag, not commit SHA** (7.6), in a public
+  repo whose deploy job can write Pages. Pinning to SHAs (and keeping them
+  current) is the usual fix; left for the owner to decide.
+- **`deploy-guard.mjs` reads lines, not YAML** (7.4): a step-level `if:`
+  with the same text could satisfy it if the job's own `if:` were removed.
+  Parsing YAML would mean a dependency; it guards against the likely
+  mistakes only.
+- **A won level's briefing is only a tooltip** on the list, which keyboard
+  and screen-reader users usually don't get; and **keyboard focus falls to
+  the page** when the focused button disappears (Start assault once the
+  assault starts) (7.8). The next accessibility pass.
+- **`Main.elm` is about 1,400 lines, two thirds view code** (7.10). A `Hud`
+  and a `LevelSelect` module would leave `Main` as wiring: a candidate for
+  Phase 10's Elm groundwork, with the "can't happen" `Maybe.withDefault
+  False` in the between-waves status line (2.2) and the older notes on
+  `Unit.abilityCooldown` and `Attacking { gate }` (2.5).
+
+Player review (`reviews/2026-12-13-phase9-ship-it-player.md`): 14 of 15
+won, 11 at the first try. For Phases 10 (wording, decisions in the
+assault) and 11 (campaign depth):
+
+- **Reinforcements was lost all three tries**, the keep at 55/120 each
+  time. The player read "keep some budget" as keeping a lot: wave 1 was
+  only the 4 sappers (60 kept), while the par army also sends 6 footmen in
+  wave 1 (30 kept). The briefing doesn't say what wave 2 adds (120), and
+  footmen outran the catapults sent "first" in wave 2. Briefing wording
+  and maybe the balance; the owner's call.
+- **"Send X first" means deploy first, not arrive first:** faster units
+  overtake (catapults, priests). Nothing on screen gives unit speeds.
+- **Range rings vanish when the assault starts** (the owner's Phase 8
+  choice: hover a tower in battle). The player didn't find the hover.
+- **Which towers are "beside the road"** for sappers isn't visible.
+- **Kill Zone's two lanes look like one road** where they run close.
+- **A unit's description shows only once it is selected**, and **unit
+  limits differ by level** with no word why.
+- **Lessons not needed** (known, Phase 11): Two Roads' lane choice, and
+  Shield Wall without shieldbearers. Most briefings name the answer, so
+  the first try wins.
+- **Entering The Gauntlet's pairs is tedious** (eight unit switches).
+- The blue counter badge is the dev server's Elm debugger (as in Phase 8);
+  the hosted build has none.
+
 ## From the Phase 8 player review
 
 `docs/reviews/2026-12-13-phase8-see-the-battle-player.md`: an agent played
@@ -435,8 +517,10 @@ now last in the panel). Open, each with the phase meant to take it:
   wins either lane). Phase 11.
 - **No visible oil pour**, and the gate and cauldrons hide units behind
   them. Phase 12.
-- **No campaign ending** after the last level. Phase 9 (the level select
-  rework).
+- **The campaign's ending is a line of text** (Phase 9): "That was the
+  last level: you have won every level." in the HUD, and "Every level
+  won" on the list. No screen or celebration; Phase 12 (juice) could add
+  one.
 - **Text:** unit stats (HP, speed, damage) aren't shown; "within 2 m"
   means little without the ring; The Gatehouse's lanes are "Open" and
   "Gated" while its briefing says "the south road". Phase 10.

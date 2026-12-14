@@ -1,4 +1,4 @@
-module Main exposing (Flags, Model, Msg(..), Ring, Screen(..), Session, init, keyDecoder, main, rangeRings, startCampaign, update, view, wantsAnimationFrames)
+port module Main exposing (Effect(..), LevelList, Model, Msg(..), Ring, Screen(..), Session, init, keyDecoder, main, rangeRings, startCampaign, update, updateWithEffect, view, wantsAnimationFrames)
 
 import Angle
 import Browser
@@ -12,13 +12,14 @@ import Game.Campaign as Campaign exposing (Campaign, Standing(..))
 import Game.Clock as Clock exposing (Clock)
 import Game.Level as Level exposing (Lane, Level)
 import Game.Tower as Tower
-import Game.Unit as Unit exposing (UnitKind(..))
+import Game.Unit as Unit exposing (UnitKind)
 import Game.World exposing (WorldCoordinates)
 import Html exposing (Html)
 import Html.Attributes
 import Html.Events
 import Illuminance
 import Json.Decode as Decode exposing (Decoder)
+import Json.Encode as Encode
 import Length
 import LevelInPlay exposing (LevelInPlay)
 import Point2d
@@ -32,8 +33,10 @@ import Render.Rings
 import Render.Shots
 import Render.Structures
 import Render.Units
+import SavedProgress
 import Scene3d
 import Scene3d.Light as Light
+import UnitChoice exposing (UnitChoice)
 
 
 
@@ -43,6 +46,8 @@ import Scene3d.Light as Light
 {-| `window` is the browser window's inner size in CSS pixels, kept up to
 date as it is resized; the board takes what the side panel leaves.
 `pixelRatio` is the screen's `devicePixelRatio` when the page loaded.
+`devControls` shows the frame-time button: on for the dev server, off in
+the hosted game (the owner's choice, Phase 9; the F key works in both).
 -}
 type alias Model =
     { campaign : Campaign
@@ -50,21 +55,48 @@ type alias Model =
     , frameReadout : FrameReadout
     , window : Window
     , pixelRatio : Float
+    , devControls : Bool
     }
 
 
 {-| What the player is looking at.
 
-  - `ChoosingLevel seed`: the list of levels. `seed` is the random state the
-    next level chosen starts from.
+  - `ChoosingLevel list`: the list of levels (`LevelList`).
   - `Playing session`: a level being played. Everything that only makes
     sense while playing lives in the session, so entering or leaving a
     level builds a fresh one and nothing stale can carry over.
 
 -}
 type Screen
-    = ChoosingLevel Random.Seed
+    = ChoosingLevel LevelList
     | Playing Session
+
+
+{-| The list of levels: `seed` is the random state the next level chosen
+starts from; `confirmingReset` is whether it is asking "forget your
+progress?" after "Reset progress" was clicked. Leaving the list forgets
+the question.
+-}
+type alias LevelList =
+    { seed : Random.Seed
+    , confirmingReset : Bool
+    }
+
+
+{-| What the page is asked to do outside the app after a message. Saved
+progress is the only one: whenever the won levels change (a first win, or
+a reset), their names go to `main.js` through the `saveProgress` port to
+be kept in `localStorage`. A value, not a `Cmd`, so tests can see it.
+-}
+type Effect
+    = NoEffect
+    | SaveProgress (List String)
+
+
+{-| The page's one port (the owner approved it under hard rule 5, Phase 9):
+`main.js` stores what it is given in `localStorage`.
+-}
+port saveProgress : Encode.Value -> Cmd msg
 
 
 {-| A level being played: the game and its board, the clock that ticks it,
@@ -73,7 +105,7 @@ the unit the deploy buttons send, and the tile under the mouse.
 type alias Session =
     { play : LevelInPlay
     , clock : Clock
-    , selectedUnit : UnitKind
+    , unitChoice : UnitChoice
     , hoveredTile : Maybe Tile
     }
 
@@ -93,26 +125,74 @@ type Msg
     | FrameElapsed Float
     | TabVisibilityChanged Visibility
     | WindowResized Int Int
+    | AskToResetProgress
+    | ResetProgress
+    | KeepProgress
 
 
 {-| What `main.js` passes at the start: the window's inner size and the
-screen's pixel ratio, and, for test runs only, the page's `?level=` name
-(`null`, so `Nothing`, in a production build).
+screen's pixel ratio, the progress it read from `localStorage` (the won
+levels' names; nothing won if there was none or it can't be read), and,
+for test runs only, the page's `?level=` name (`null`, so `Nothing`, in a
+production build).
 -}
 type alias Flags =
     { testLevel : Maybe String
     , window : Window
     , pixelRatio : Float
+    , savedProgress : List String
+    , devControls : Bool
     }
+
+
+{-| The flags, each field decoded on its own: a missing or malformed field
+falls back to its default (no test level, the smallest window the game
+supports, a pixel ratio of 1) and leaves the others alone. So a wrong shape
+from `main.js` starts the game anyway instead of throwing at start-up.
+-}
+flagsDecoder : Decoder Flags
+flagsDecoder =
+    Decode.map5 Flags
+        (withDefault defaultFlags.testLevel (Decode.field "testLevel" (Decode.nullable Decode.string)))
+        (withDefault defaultFlags.window
+            (Decode.field "window"
+                (Decode.map2 Window
+                    (Decode.field "width" Decode.int)
+                    (Decode.field "height" Decode.int)
+                )
+            )
+        )
+        (withDefault defaultFlags.pixelRatio (Decode.field "pixelRatio" Decode.float))
+        (withDefault defaultFlags.savedProgress (Decode.field "savedProgress" SavedProgress.decoder))
+        (withDefault defaultFlags.devControls (Decode.field "devControls" Decode.bool))
+
+
+{-| What a flag is when `main.js` leaves it out or passes the wrong shape:
+no test level, the smallest window the game supports, a pixel ratio of 1,
+nothing won, and no developer controls (as in the hosted game).
+-}
+defaultFlags : Flags
+defaultFlags =
+    { testLevel = Nothing, window = Layout.smallestWindow, pixelRatio = 1, savedProgress = [], devControls = False }
+
+
+withDefault : a -> Decoder a -> Decoder a
+withDefault fallback decoder =
+    Decode.oneOf [ decoder, Decode.succeed fallback ]
 
 
 {-| The built-in campaign, on the list of levels, in the window `main.js`
 measured. On the dev server a built-in level named by `testLevel` starts
 being played at once, locked or not. Any other name is ignored.
 -}
-init : Flags -> ( Model, Cmd Msg )
-init flags =
+init : Decode.Value -> ( Model, Cmd Msg )
+init json =
     let
+        flags : Flags
+        flags =
+            Decode.decodeValue flagsDecoder json
+                |> Result.withDefault defaultFlags
+
         seed : Random.Seed
         seed =
             Random.initialSeed 2026
@@ -120,7 +200,14 @@ init flags =
         campaignStart : Model
         campaignStart =
             startCampaign Level.all seed
-                |> (\model -> { model | window = flags.window, pixelRatio = flags.pixelRatio })
+                |> (\model ->
+                        { model
+                            | window = flags.window
+                            , pixelRatio = flags.pixelRatio
+                            , devControls = flags.devControls
+                            , campaign = Campaign.restore flags.savedProgress model.campaign
+                        }
+                   )
     in
     case List.filter (\level -> Just (Level.name level) == flags.testLevel) Level.all of
         level :: _ ->
@@ -141,32 +228,24 @@ the built-in one through `init`.
 startCampaign : List Level -> Random.Seed -> Model
 startCampaign levels seed =
     { campaign = Campaign.start levels
-    , screen = ChoosingLevel seed
+    , screen = ChoosingLevel { seed = seed, confirmingReset = False }
     , frameReadout = FrameReadout.hidden
     , window = Layout.smallestWindow
     , pixelRatio = 1
+    , devControls = False
     }
 
 
 {-| A fresh session on a level: a new game from `seed`, a running clock,
-nothing hovered, and the level's first unit selected (a level always offers
-at least one, so the fallback is never used).
+nothing hovered, and the level's first unit selected.
 -}
 startSession : Level -> Random.Seed -> Session
 startSession level seed =
     { play = LevelInPlay.start level seed
     , clock = Clock.start
-    , selectedUnit = firstUnit level
+    , unitChoice = UnitChoice.forLevel level
     , hoveredTile = Nothing
     }
-
-
-{-| The unit selected when a level starts or restarts: the level's first
-(a level always offers at least one, so the fallback is never used).
--}
-firstUnit : Level -> UnitKind
-firstUnit level =
-    Level.units level |> List.head |> Maybe.withDefault Footman
 
 
 
@@ -175,7 +254,39 @@ firstUnit level =
 
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
-    ( recordVictory (updateModel msg model), Cmd.none )
+    updateWithEffect msg model
+        |> Tuple.mapSecond perform
+
+
+{-| `update`, with what it asks of the page as a value tests can check.
+Progress is saved whenever the won levels change, and only then.
+-}
+updateWithEffect : Msg -> Model -> ( Model, Effect )
+updateWithEffect msg model =
+    let
+        updated : Model
+        updated =
+            recordVictory (updateModel msg model)
+
+        won : List String
+        won =
+            Campaign.wonNames updated.campaign
+    in
+    if won /= Campaign.wonNames model.campaign then
+        ( updated, SaveProgress won )
+
+    else
+        ( updated, NoEffect )
+
+
+perform : Effect -> Cmd Msg
+perform effect =
+    case effect of
+        NoEffect ->
+            Cmd.none
+
+        SaveProgress won ->
+            saveProgress (SavedProgress.encode won)
 
 
 {-| If the level being played has just been won, note it in the campaign.
@@ -189,7 +300,16 @@ recordVictory model =
                 Over Victory ->
                     { model | campaign = Campaign.recordWin (Game.level (gameOf session)) model.campaign }
 
-                _ ->
+                Over Defeat ->
+                    model
+
+                Planning ->
+                    model
+
+                BetweenWaves ->
+                    model
+
+                Assault ->
                     model
 
         ChoosingLevel _ ->
@@ -198,34 +318,115 @@ recordVictory model =
 
 updateModel : Msg -> Model -> Model
 updateModel msg model =
-    case ( msg, model.screen ) of
-        ( ChooseLevel level, _ ) ->
-            -- From the list, or "Next level" after a victory. Either way the
-            -- new game continues from the current random state.
-            if Campaign.canPlay level model.campaign then
-                { model | screen = Playing (startSession level (seedNow model.screen)) }
+    case model.screen of
+        ChoosingLevel list ->
+            updateLevelSelect msg list model
+
+        Playing session ->
+            updatePlaying msg session model
+
+
+{-| Messages on the list of levels. It has no game, board or readout, so
+everything but choosing a level and resizing the window is ignored here.
+Every message is listed, so a new one is a compile error until this screen
+says what it does.
+-}
+updateLevelSelect : Msg -> LevelList -> Model -> Model
+updateLevelSelect msg list model =
+    case msg of
+        ChooseLevel level ->
+            chooseLevel level list.seed model
+
+        AskToResetProgress ->
+            -- Only once something is won (the button shows only then).
+            if List.isEmpty (Campaign.wonNames model.campaign) then
+                model
+
+            else
+                { model | screen = ChoosingLevel { list | confirmingReset = True } }
+
+        ResetProgress ->
+            -- Only as the answer to "forget your progress?".
+            if list.confirmingReset then
+                { model
+                    | campaign = Campaign.reset model.campaign
+                    , screen = ChoosingLevel { list | confirmingReset = False }
+                }
 
             else
                 model
 
-        ( WindowResized width height, screen ) ->
+        KeepProgress ->
+            { model | screen = ChoosingLevel { list | confirmingReset = False } }
+
+        WindowResized width height ->
+            { model | window = { width = width, height = height } }
+
+        ReturnToLevelSelect ->
+            model
+
+        SelectUnitType _ ->
+            model
+
+        DeployToLane _ ->
+            model
+
+        StartAssault ->
+            model
+
+        PauseGame ->
+            model
+
+        ResumeGame ->
+            model
+
+        ChangeSpeed _ ->
+            model
+
+        RestartGame ->
+            model
+
+        ToggleFrameTimeReadout ->
+            model
+
+        PointAtTile _ ->
+            model
+
+        FrameElapsed _ ->
+            model
+
+        TabVisibilityChanged _ ->
+            model
+
+
+{-| Messages while a level is being played. Every message is listed, so a
+new one is a compile error until this screen says what it does.
+-}
+updatePlaying : Msg -> Session -> Model -> Model
+updatePlaying msg session model =
+    let
+        withSession : Session -> Model
+        withSession changed =
+            { model | screen = Playing changed }
+    in
+    case msg of
+        ChooseLevel level ->
+            -- "Next level" after a victory. The new game continues from the
+            -- current game's random state, so replays roll differently.
+            chooseLevel level (Game.seed (gameOf session)) model
+
+        ReturnToLevelSelect ->
+            { model | screen = ChoosingLevel { seed = Game.seed (gameOf session), confirmingReset = False } }
+
+        WindowResized width height ->
+            -- The board moved under the mouse, so the hovered tile is
+            -- stale; the next mouse move picks again.
             { model
                 | window = { width = width, height = height }
-                , screen =
-                    -- The board moved under the mouse, so the hovered tile
-                    -- is stale; the next mouse move picks again.
-                    case screen of
-                        Playing session ->
-                            Playing { session | hoveredTile = Nothing }
-
-                        ChoosingLevel _ ->
-                            screen
+                , screen = Playing { session | hoveredTile = Nothing }
             }
 
-        ( ReturnToLevelSelect, Playing session ) ->
-            { model | screen = ChoosingLevel (Game.seed (gameOf session)) }
-
-        ( FrameElapsed deltaMs, Playing session ) ->
+        FrameElapsed deltaMs ->
             let
                 ( ticks, clock ) =
                     Clock.advance deltaMs session.clock
@@ -235,50 +436,36 @@ updateModel msg model =
                 , frameReadout = FrameReadout.record deltaMs model.frameReadout
             }
 
-        ( ToggleFrameTimeReadout, Playing _ ) ->
+        ToggleFrameTimeReadout ->
             { model | frameReadout = FrameReadout.toggle model.frameReadout }
 
-        ( _, Playing session ) ->
-            { model | screen = Playing (updateSession msg session) }
-
-        ( _, ChoosingLevel _ ) ->
-            -- The list of levels has no game, board or readout: everything
-            -- but choosing a level is ignored here.
-            model
-
-
-{-| Messages that only change the level being played.
--}
-updateSession : Msg -> Session -> Session
-updateSession msg session =
-    case msg of
         SelectUnitType kind ->
-            { session | selectedUnit = kind }
+            withSession { session | unitChoice = UnitChoice.select kind session.unitChoice }
 
         DeployToLane lane ->
-            changeGame (Game.deploy session.selectedUnit lane) session
+            withSession (changeGame (Game.deploy (UnitChoice.selected session.unitChoice) lane) session)
 
         StartAssault ->
-            changeGame Game.startAssault session
+            withSession (changeGame Game.startAssault session)
 
         PauseGame ->
             -- Only the assault has anything moving to pause.
-            if Game.status (gameOf session) == Assault then
-                { session | clock = Clock.pause Clock.PlayerPaused session.clock }
+            if inAssault (gameOf session) then
+                withSession { session | clock = Clock.pause Clock.PlayerPaused session.clock }
 
             else
-                session
+                model
 
         ResumeGame ->
-            { session | clock = Clock.resume session.clock }
+            withSession { session | clock = Clock.resume session.clock }
 
         ChangeSpeed speed ->
             -- The speed control is shown only during the assault.
-            if Game.status (gameOf session) == Assault then
-                { session | clock = Clock.setSpeed speed session.clock }
+            if inAssault (gameOf session) then
+                withSession { session | clock = Clock.setSpeed speed session.clock }
 
             else
-                session
+                model
 
         RestartGame ->
             -- A pause belongs to the assault it interrupted, not to the new
@@ -286,43 +473,77 @@ updateSession msg session =
             -- selected unit goes back to the level's first, as on a fresh
             -- level (the owner's choice: a player once restarted and sent
             -- 15 scouts thinking footmen were selected).
-            changeGame Game.restart
-                { session
-                    | clock = Clock.restart session.clock
-                    , selectedUnit = firstUnit (gameOf session |> Game.level)
-                }
+            withSession
+                (changeGame Game.restart
+                    { session
+                        | clock = Clock.restart session.clock
+                        , unitChoice = UnitChoice.forLevel (Game.level (gameOf session))
+                    }
+                )
 
         PointAtTile tile ->
-            { session | hoveredTile = tile }
+            withSession { session | hoveredTile = tile }
 
         TabVisibilityChanged Hidden ->
             case Game.status (gameOf session) of
                 Assault ->
-                    { session | clock = Clock.pause Clock.TabHidden session.clock }
+                    withSession { session | clock = Clock.pause Clock.TabHidden session.clock }
 
-                _ ->
-                    -- Nothing is moving while planning, between waves or
-                    -- after the end, so there is nothing to protect by pausing.
-                    session
+                -- Nothing is moving while planning, between waves or after
+                -- the end, so there is nothing to protect by pausing.
+                Planning ->
+                    model
+
+                BetweenWaves ->
+                    model
+
+                Over _ ->
+                    model
 
         TabVisibilityChanged Visible ->
-            session
+            model
 
-        -- Handled in `updateModel`, because they change more than the session.
-        ChooseLevel _ ->
-            session
+        -- Progress is reset from the list of levels only.
+        AskToResetProgress ->
+            model
 
-        ReturnToLevelSelect ->
-            session
+        ResetProgress ->
+            model
 
-        FrameElapsed _ ->
-            session
+        KeepProgress ->
+            model
 
-        ToggleFrameTimeReadout ->
-            session
 
-        WindowResized _ _ ->
-            session
+{-| Start playing a level from the list or from "Next level", if the
+campaign has unlocked it, from the random state `seed`.
+-}
+chooseLevel : Level -> Random.Seed -> Model -> Model
+chooseLevel level seed model =
+    if Campaign.canPlay level model.campaign then
+        { model | screen = Playing (startSession level seed) }
+
+    else
+        model
+
+
+{-| Whether the assault is running: the only time anything moves, so the
+only time Pause and the speed control apply. Every status is named, so a
+new one is a compile error here until it says whether it counts.
+-}
+inAssault : Game -> Bool
+inAssault game =
+    case Game.status game of
+        Assault ->
+            True
+
+        Planning ->
+            False
+
+        BetweenWaves ->
+            False
+
+        Over _ ->
+            False
 
 
 gameOf : Session -> Game
@@ -333,20 +554,6 @@ gameOf session =
 changeGame : (Game -> Game) -> Session -> Session
 changeGame change session =
     { session | play = LevelInPlay.mapGame change session.play }
-
-
-{-| The random state the next game starts from: the current game's while a
-level is being played (so "Next level" and replays roll differently), and
-the stored one on the list of levels.
--}
-seedNow : Screen -> Random.Seed
-seedNow screen =
-    case screen of
-        Playing session ->
-            Game.seed (gameOf session)
-
-        ChoosingLevel seed ->
-            seed
 
 
 
@@ -378,7 +585,7 @@ wantsAnimationFrames model =
     case model.screen of
         Playing session ->
             not (Clock.isPaused session.clock)
-                && ((Game.status (gameOf session) == Assault && not (Game.isStalled (gameOf session)))
+                && ((inAssault (gameOf session) && not (Game.isStalled (gameOf session)))
                         || FrameReadout.isShown model.frameReadout
                    )
 
@@ -425,9 +632,9 @@ flag name =
 view : Model -> Html Msg
 view model =
     case model.screen of
-        ChoosingLevel _ ->
+        ChoosingLevel list ->
             Html.main_ [ Html.Attributes.class "layout" ]
-                [ title, viewLevelSelect model.campaign ]
+                [ title, viewLevelSelect list model.campaign ]
 
         Playing session ->
             -- The HUD in a side panel and the board filling the rest of
@@ -441,35 +648,186 @@ title =
     Html.h1 [] [ Html.text "Forlorn Hope" ]
 
 
-viewLevelSelect : Campaign -> Html Msg
-viewLevelSelect campaign =
+{-| The list of levels (Phase 9): what the game is, how many levels are
+won, the next level's briefing (or that every level is won), and the
+levels as a compact grid of cards grouped by chapter, small enough for a
+1280 x 720 window. A locked level shows its name but never its briefing,
+which could give away its answer; a won level's briefing is its card's
+tooltip.
+-}
+viewLevelSelect : LevelList -> Campaign -> Html Msg
+viewLevelSelect list campaign =
+    let
+        standings : List ( Level, Standing )
+        standings =
+            Campaign.levels campaign
+
+        wonCount : Int
+        wonCount =
+            List.length (Campaign.wonNames campaign)
+
+        total : Int
+        total =
+            List.length standings
+    in
     Html.section [ Html.Attributes.class "levels" ]
-        [ Html.h2 [] [ Html.text "Choose a level" ]
-        , Html.ol [] (List.map viewLevelChoice (Campaign.levels campaign))
+        [ Html.p [ Html.Attributes.class "intro" ]
+            [ Html.text "You command the siege. Choose your units, send them down the roads past the defenders' towers, and take the keep." ]
+        , howToPlay
+        , Html.div [ Html.Attributes.class "heading" ]
+            [ Html.h2 [] [ Html.text "Choose a level" ]
+            , Html.p [ Html.Attributes.class "won-count" ] [ Html.text (String.fromInt wonCount ++ " of " ++ String.fromInt total ++ " won") ]
+            ]
+        , case List.filter (\( _, standing ) -> standing == Open) standings of
+            ( next, _ ) :: _ ->
+                Html.p [ Html.Attributes.class "next" ]
+                    [ Html.span [ Html.Attributes.class "next-label" ] [ Html.text ("Next: " ++ Level.name next) ]
+                    , Html.text (" " ++ Level.briefing next)
+                    ]
+
+            [] ->
+                if total > 0 && wonCount == total then
+                    Html.p [ Html.Attributes.class "campaign-won" ] [ Html.text "Every level won: the siege is over. Play any level again." ]
+
+                else
+                    Html.text ""
+        , Html.div [ Html.Attributes.class "chapters" ] (List.map viewChapter (byChapter standings))
+        , viewReset list campaign
         ]
 
 
-{-| One level on the list: a button to play it (disabled while locked), its
-briefing, and whether it is won or locked.
+{-| A few lines on how to play, folded away so the list still fits the
+window.
 -}
-viewLevelChoice : ( Level, Standing ) -> Html Msg
-viewLevelChoice ( level, standing ) =
-    Html.li [ Html.Attributes.class "level" ]
-        [ Html.button
+howToPlay : Html msg
+howToPlay =
+    Html.details [ Html.Attributes.class "how-to-play" ]
+        [ Html.summary [] [ Html.text "How to play" ]
+        , Html.ol []
+            (List.map (\line -> Html.li [] [ Html.text line ])
+                [ "Pick a level. Its briefing says what it teaches."
+                , "Choose a unit, then send it down a road: press \"Deploy to … lane\" or click the road on the board. Each unit costs budget."
+                , "Press \"Start assault\". Your units march on the keep while the towers shoot them. You can send more while budget lasts."
+                , "Bring the keep's HP to 0 to win. You lose if your army is gone and you can't afford another unit."
+                , "Hover over a tower to see how far it reaches and what it does."
+                ]
+            )
+        ]
+
+
+{-| The levels in order, numbered from 1, in runs that share a chapter.
+Levels in no built-in chapter (test campaigns) are under "Levels".
+-}
+byChapter : List ( Level, Standing ) -> List ( String, List ( Int, ( Level, Standing ) ) )
+byChapter standings =
+    let
+        titleOf : Level -> String
+        titleOf level =
+            Level.chapter level |> Maybe.withDefault "Levels"
+
+        add : ( Int, ( Level, Standing ) ) -> List ( String, List ( Int, ( Level, Standing ) ) ) -> List ( String, List ( Int, ( Level, Standing ) ) )
+        add (( _, ( level, _ ) ) as entry) groups =
+            case groups of
+                ( groupTitle, entries ) :: earlier ->
+                    if groupTitle == titleOf level then
+                        ( groupTitle, entry :: entries ) :: earlier
+
+                    else
+                        ( titleOf level, [ entry ] ) :: groups
+
+                [] ->
+                    [ ( titleOf level, [ entry ] ) ]
+    in
+    List.indexedMap (\index choice -> ( index + 1, choice )) standings
+        |> List.foldl add []
+        |> List.map (Tuple.mapSecond List.reverse)
+        |> List.reverse
+
+
+viewChapter : ( String, List ( Int, ( Level, Standing ) ) ) -> Html Msg
+viewChapter ( chapterTitle, entries ) =
+    Html.section [ Html.Attributes.class "chapter-group" ]
+        [ Html.h3 [ Html.Attributes.class "chapter" ] [ Html.text chapterTitle ]
+        , Html.ol [ Html.Attributes.class "level-grid" ] (List.map viewLevelChoice entries)
+        ]
+
+
+{-| "Reset progress", once something is won; it asks before forgetting.
+-}
+viewReset : LevelList -> Campaign -> Html Msg
+viewReset list campaign =
+    let
+        wonCount : Int
+        wonCount =
+            List.length (Campaign.wonNames campaign)
+    in
+    if wonCount == 0 then
+        Html.text ""
+
+    else if list.confirmingReset then
+        Html.div [ Html.Attributes.class "reset" ]
+            [ Html.p []
+                [ Html.text
+                    ("Forget the "
+                        ++ String.fromInt wonCount
+                        ++ (if wonCount == 1 then
+                                " level you have won?"
+
+                            else
+                                " levels you have won?"
+                           )
+                    )
+                ]
+            , Html.button [ Html.Events.onClick ResetProgress ] [ Html.text "Yes, forget my progress" ]
+            , Html.button [ Html.Attributes.class "primary", Html.Events.onClick KeepProgress ] [ Html.text "Keep my progress" ]
+            ]
+
+    else
+        Html.div [ Html.Attributes.class "reset" ]
+            [ Html.button [ Html.Events.onClick AskToResetProgress ] [ Html.text "Reset progress" ] ]
+
+
+{-| One level's card: its number, its standing, and a button to play it
+(disabled while locked) whose text is just the level's name. A won
+level's briefing is the card's tooltip; the open level's is shown above
+the grid; a locked level's isn't anywhere.
+-}
+viewLevelChoice : ( Int, ( Level, Standing ) ) -> Html Msg
+viewLevelChoice ( number, ( level, standing ) ) =
+    let
+        ( standingClass, standingText ) =
+            case standing of
+                Won ->
+                    ( "won", "Won" )
+
+                Open ->
+                    ( "open", "Next" )
+
+                Locked ->
+                    ( "locked", "Locked" )
+    in
+    Html.li
+        (Html.Attributes.class ("level " ++ standingClass)
+            :: (case standing of
+                    Won ->
+                        [ Html.Attributes.title (Level.briefing level) ]
+
+                    Open ->
+                        []
+
+                    Locked ->
+                        []
+               )
+        )
+        [ Html.div [ Html.Attributes.class "card-top" ]
+            [ Html.span [ Html.Attributes.class "number" ] [ Html.text (String.fromInt number) ]
+            , Html.span [ Html.Attributes.class ("standing " ++ standingClass) ] [ Html.text standingText ]
+            ]
+        , Html.button
             [ Html.Events.onClick (ChooseLevel level)
             , Html.Attributes.disabled (standing == Locked)
             ]
             [ Html.text (Level.name level) ]
-        , case standing of
-            Won ->
-                Html.span [ Html.Attributes.class "standing won" ] [ Html.text "Won" ]
-
-            Open ->
-                Html.text ""
-
-            Locked ->
-                Html.span [ Html.Attributes.class "standing" ] [ Html.text "Locked: win the level before it first" ]
-        , Html.p [ Html.Attributes.class "briefing" ] [ Html.text (Level.briefing level) ]
         ]
 
 
@@ -505,7 +863,14 @@ viewHud model session =
         [ title
         , Html.h2 [] [ Html.text (Level.name (Game.level game)) ]
         , Html.p [ Html.Attributes.class "briefing" ] [ Html.text (Level.briefing (Game.level game)) ]
-        , Html.p [ Html.Attributes.class "status" ] [ Html.text (statusText session.clock game) ]
+        , -- A live region: screen readers announce each change (it changes
+          -- only when the game's phase or the clock's state does).
+          Html.p
+            [ Html.Attributes.class "status"
+            , Html.Attributes.attribute "role" "status"
+            , Html.Attributes.attribute "aria-live" "polite"
+            ]
+            [ Html.text (statusText session.clock game) ]
         , Html.div [ Html.Attributes.class "row" ]
             [ Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Budget: " ++ String.fromInt (Game.budget game)) ]
             , Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Keep HP: " ++ String.fromInt (Game.keepHp game)) ]
@@ -530,11 +895,11 @@ viewHud model session =
             ]
         , Html.div [ Html.Attributes.class "row" ]
             [ Html.div [ Html.Attributes.class "group" ]
-                (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton game session.selectedUnit) (Level.units (Game.level game)))
+                (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton game (UnitChoice.selected session.unitChoice)) (Level.units (Game.level game)))
             , Html.div [ Html.Attributes.class "group" ]
-                (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton session.selectedUnit game) (Level.lanes (Game.level game)))
+                (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton (UnitChoice.selected session.unitChoice) game) (Level.lanes (Game.level game)))
             ]
-        , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (Unit.stats session.selectedUnit).description ]
+        , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (Unit.stats (UnitChoice.selected session.unitChoice)).description ]
         , viewDefenders (Game.level game)
         , Html.div [ Html.Attributes.class "row" ]
             [ case Game.status game of
@@ -545,13 +910,21 @@ viewHud model session =
                     Html.button [ Html.Attributes.class "primary", Html.Events.onClick StartAssault ] [ Html.text ("Start wave " ++ String.fromInt (Game.wave game)) ]
 
                 Over Victory ->
+                    -- The next level, if it can be played. (With the dev
+                    -- server's ?level=, a locked level can be won without
+                    -- unlocking the one after it.) After the last level,
+                    -- the campaign is won.
                     case Campaign.next (Game.level game) model.campaign of
                         Just nextLevel ->
-                            Html.button [ Html.Attributes.class "primary", Html.Events.onClick (ChooseLevel nextLevel) ]
-                                [ Html.text ("Next level: " ++ Level.name nextLevel) ]
+                            if Campaign.canPlay nextLevel model.campaign then
+                                Html.button [ Html.Attributes.class "primary", Html.Events.onClick (ChooseLevel nextLevel) ]
+                                    [ Html.text ("Next level: " ++ Level.name nextLevel) ]
+
+                            else
+                                Html.text ""
 
                         Nothing ->
-                            Html.text ""
+                            Html.p [ Html.Attributes.class "campaign-won" ] [ Html.text "That was the last level: you have won every level." ]
 
                 Assault ->
                     Html.text ""
@@ -561,12 +934,12 @@ viewHud model session =
             , if Clock.isPaused session.clock then
                 Html.button [ Html.Attributes.class "primary", Html.Events.onClick ResumeGame ] [ Html.text "Resume" ]
 
-              else if Game.status game == Assault then
+              else if inAssault game then
                 Html.button [ Html.Events.onClick PauseGame ] [ Html.text "Pause" ]
 
               else
                 Html.text ""
-            , if Game.status game == Assault then
+            , if inAssault game then
                 case Clock.speed session.clock of
                     Clock.Normal ->
                         Html.button [ Html.Events.onClick (ChangeSpeed Clock.Double) ] [ Html.text "Speed up (2×)" ]
@@ -578,16 +951,20 @@ viewHud model session =
                 Html.text ""
             , Html.button [ Html.Events.onClick RestartGame ] [ Html.text "Restart" ]
             , Html.button [ Html.Events.onClick ReturnToLevelSelect ] [ Html.text "Back to levels" ]
-            , Html.button [ Html.Events.onClick ToggleFrameTimeReadout ]
-                [ Html.text
-                    (case FrameReadout.summary model.frameReadout of
-                        Just _ ->
-                            "Hide frame time (F)"
+            , if model.devControls then
+                Html.button [ Html.Events.onClick ToggleFrameTimeReadout ]
+                    [ Html.text
+                        (case FrameReadout.summary model.frameReadout of
+                            Just _ ->
+                                "Hide frame time (F)"
 
-                        Nothing ->
-                            "Show frame time (F)"
-                    )
-                ]
+                            Nothing ->
+                                "Show frame time (F)"
+                        )
+                    ]
+
+              else
+                Html.text ""
             , case FrameReadout.summary model.frameReadout of
                 Just text ->
                     Html.p [ Html.Attributes.class "readout" ] [ Html.text text ]
@@ -1007,11 +1384,22 @@ battleEntities game =
         Assault ->
             Render.Units.entities (Game.units game) ++ Render.Shots.entities (Game.shots game) ++ Render.Bars.entities (Render.Bars.bars game)
 
-        _ ->
-            Render.Units.entities (Game.units game) ++ Render.Bars.entities (Render.Bars.bars game)
+        Planning ->
+            stillEntities game
+
+        BetweenWaves ->
+            stillEntities game
+
+        Over _ ->
+            stillEntities game
 
 
-main : Program Flags Model Msg
+stillEntities : Game -> List (Scene3d.Entity WorldCoordinates)
+stillEntities game =
+    Render.Units.entities (Game.units game) ++ Render.Bars.entities (Render.Bars.bars game)
+
+
+main : Program Decode.Value Model Msg
 main =
     Browser.element
         { init = init

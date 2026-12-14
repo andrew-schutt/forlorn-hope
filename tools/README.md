@@ -5,7 +5,9 @@ looks like, and speed.
 
 `npm run check` includes `tools/check.sh`, which runs the balance report for
 real (so it must compile against the current game) and syntax-checks the
-browser scripts. The browser scripts need Chrome and a running dev server,
+browser scripts, and `tools/ci/deploy-guard.mjs` checks that the GitHub
+Pages deploy in `.github/workflows/check.yml` still waits for both checks
+and runs only for pushes to `main`. The browser scripts need Chrome and a running dev server,
 so the check can't run them. If you change HUD button labels, update the
 scenarios and run them by hand.
 
@@ -164,6 +166,77 @@ Each level's par army, in campaign order: `[{ "name": "<level>",
 `scenarios/campaign.js` (`drive.mjs` sets `window.parArmies` from it). They
 are the armies `tests/Game/ParArmyTest.elm` says should win; when a level
 is added or a par army changes, change both.
+
+### Does saved progress work? `progress.mjs`
+
+```sh
+node tools/browser/progress.mjs
+```
+
+Checks saved progress in the real page (Phase 9): `main.js`, the
+`saveProgress` port and `localStorage` together, which elm-test can't
+see. In one fresh Chrome profile it reloads the page with nothing stored,
+with something unreadable stored, and with The Approach stored as won;
+wins Two Roads through the HUD and checks both names are stored and still
+shown after a reload; then resets progress and checks nothing is stored
+as won. Prints a line per step and exits 1 if any failed. CI runs it for
+pull requests into `main`. It passed on the dev server and on a
+production build (`vite preview`) when it was written.
+
+### Without WebGL: `no-webgl.mjs`
+
+```sh
+node tools/browser/no-webgl.mjs
+```
+
+Starts Chrome once with WebGL turned off (`--disable-3d-apis`) and checks
+the page shows the plain "couldn't start WebGL" message from
+`index.html` and doesn't start the game; then once as usual and checks the
+game starts with the message hidden (Phase 9). CI runs it for pull
+requests into `main`.
+
+### Desktop only: `desktop-only.mjs`
+
+```sh
+node tools/browser/desktop-only.mjs
+```
+
+Checks the desktop-only note (Phase 9): hidden in a 1280 × 720 window
+with a mouse; shown in a smaller window, on a phone and on a large touch
+screen (a 1366 × 1024 tablet, so the touch rule is tested on its own);
+hidden by its Close button; and the game starts every time. CI runs it
+for pull requests into `main`. Chrome is told what pointing device the
+machine has (`--blink-settings`: a mouse for the window checks, touch for
+the phone and tablet), because CI's machines have none: there Chrome
+reports "can't hover" and the note shows even at 1280 × 720, which failed
+the check's first run in CI.
+
+### Keyboard focus: `focus.mjs`
+
+```sh
+node tools/browser/focus.mjs
+```
+
+Presses Tab on the list of levels and in a level, and checks focus lands
+on a button drawn with a visible outline (at least 2 px; Phase 9). CI runs
+it for pull requests into `main`.
+
+### Other browsers: `webdriver.mjs`
+
+```sh
+safaridriver -p 4444 &      # once: sudo safaridriver --enable
+node tools/browser/webdriver.mjs --browser safari [--shots DIR]
+```
+
+Plays the game in a browser other than Chrome through WebDriver (Phase 9,
+item 8): Safari with `safaridriver`, or Firefox with `geckodriver -p 4444`
+and `--browser firefox`. It opens a real, visible window. With The
+Approach saved as won, it checks the list, picks Two Roads, orders its
+par army (checking all 12 orders landed), records the frame-time readout
+mid-assault, and checks the win and that both wins are saved. Whether the
+board is drawn is judged from the screenshots: WebGL clears its buffer,
+so script can't read the canvas back. Not in CI (it needs a desktop
+browser and its driver).
 
 ### Is the whole board on screen? `layout.mjs`
 

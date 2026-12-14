@@ -10,16 +10,20 @@ import Game.Clock as Clock
 import Game.Level as Level
 import Game.Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
+import Html.Attributes
 import Json.Decode as Decode
+import Json.Encode as Encode
 import Length
 import LevelInPlay
-import Main exposing (Msg(..), Screen(..))
+import Main exposing (Effect(..), Msg(..), Screen(..))
 import Quantity
 import Random
-import Support.Levels exposing (first, second, threeLevels)
+import SavedProgress
+import Support.Levels as Levels exposing (first, second, third, threeLevels)
 import Test exposing (Test)
 import Test.Html.Query as Query
 import Test.Html.Selector as Selector
+import UnitChoice
 
 
 suite : Test
@@ -29,19 +33,23 @@ suite =
         , choosingLevels
         , theWindow
         , rangeRings
+        , savingProgress
+        , levelList
         , Test.test "on a level that offers only rams, the ram starts selected and is the only unit button" <|
             \_ ->
-                let
-                    model : Main.Model
-                    model =
-                        playing ramsOnly
-                in
-                Expect.all
-                    [ \_ -> sessionOf model |> Maybe.map .selectedUnit |> Expect.equal (Just Ram)
-                    , \_ -> Main.view model |> Query.fromHtml |> Query.has [ Selector.text "Ram (cost 30, 4 left)" ]
-                    , \_ -> Main.view model |> Query.fromHtml |> Query.hasNot [ Selector.text "Footman (cost 10)" ]
-                    ]
-                    ()
+                Levels.build ramsOnlyDefinition <|
+                    \ramsOnly ->
+                        let
+                            model : Main.Model
+                            model =
+                                playing ramsOnly
+                        in
+                        Expect.all
+                            [ \_ -> sessionOf model |> Maybe.map (.unitChoice >> UnitChoice.selected) |> Expect.equal (Just Ram)
+                            , \_ -> Main.view model |> Query.fromHtml |> Query.has [ Selector.text "Ram (cost 30, 4 left)" ]
+                            , \_ -> Main.view model |> Query.fromHtml |> Query.hasNot [ Selector.text "Footman (cost 10)" ]
+                            ]
+                            ()
         , Test.test "a 10-second frame runs only the capped number of ticks" <|
             \_ ->
                 let
@@ -244,12 +252,19 @@ pauseAndSpeed =
             \_ ->
                 updates [ ChangeSpeed Clock.Double ] initial
                     |> Expect.equal initial
+        , Test.test "selecting a unit the level doesn't offer keeps the selection (only offered units have buttons)" <|
+            \_ ->
+                initial
+                    |> updates [ SelectUnitType Ram, SelectUnitType Scout ]
+                    |> sessionOf
+                    |> Maybe.map (.unitChoice >> UnitChoice.selected)
+                    |> Expect.equal (Just Ram)
         , Test.test "Restart selects the level's first unit again, as a fresh level does (the owner's choice after the Phase 8 player review)" <|
             \_ ->
                 initial
                     |> updates [ SelectUnitType Ram, RestartGame ]
                     |> sessionOf
-                    |> Maybe.map .selectedUnit
+                    |> Maybe.map (.unitChoice >> UnitChoice.selected)
                     |> Expect.equal (Just Footman)
         , Test.test "Restart keeps the chosen speed for the next assault" <|
             \_ ->
@@ -347,16 +362,18 @@ defenders =
                         ]
         , Test.test "hovering a gate that has fallen says it's broken" <|
             \_ ->
-                -- A 2 HP gate on Two Roads' North lane: a ram's first hit
-                -- breaks it (a footman dies to the archer at (3, 6) first).
-                playing weakGateLevel
-                    |> updates [ SelectUnitType Ram, DeployToLane (firstLane weakGateLevel), StartAssault ]
-                    |> updates (List.repeat 200 (FrameElapsed 50))
-                    |> updates [ PointAtTile (Just ( 4, 7 )) ]
-                    |> Expect.all
-                        [ \model -> gameOf model |> Maybe.map (Game.gates >> List.length) |> Expect.equal (Just 0)
-                        , viewHas [ Selector.class "hover-info", Selector.text "Gate: broken." ] []
-                        ]
+                Levels.build weakGateLevelDefinition <|
+                    \weakGateLevel ->
+                        -- A 2 HP gate on Two Roads' North lane: a ram's first hit
+                        -- breaks it (a footman dies to the archer at (3, 6) first).
+                        playing weakGateLevel
+                            |> updates [ SelectUnitType Ram, DeployToLane (firstLane weakGateLevel), StartAssault ]
+                            |> updates (List.repeat 200 (FrameElapsed 50))
+                            |> updates [ PointAtTile (Just ( 4, 7 )) ]
+                            |> Expect.all
+                                [ \model -> gameOf model |> Maybe.map (Game.gates >> List.length) |> Expect.equal (Just 0)
+                                , viewHas [ Selector.class "hover-info", Selector.text "Gate: broken." ] []
+                                ]
         , Test.test "hovering an empty tile, or nothing, shows no hover line" <|
             \_ ->
                 ( playing Level.lookout |> updates [ PointAtTile (Just ( 0, 0 )) ]
@@ -374,80 +391,90 @@ waves =
     Test.describe "waves in the HUD"
         [ Test.test "a wave level says which wave it is; a single-assault level doesn't" <|
             \_ ->
-                ( playing waveLevel, initial )
-                    |> Expect.all
-                        [ Tuple.first >> viewHas [ Selector.text "Wave 1 of 2" ] []
-                        , Tuple.second >> viewHas [] [ Selector.text "Wave 1 of" ]
-                        ]
+                Levels.build waveLevelDefinition <|
+                    \waveLevel ->
+                        ( playing waveLevel, initial )
+                            |> Expect.all
+                                [ Tuple.first >> viewHas [ Selector.text "Wave 1 of 2" ] []
+                                , Tuple.second >> viewHas [] [ Selector.text "Wave 1 of" ]
+                                ]
         , Test.test "starting wave 1 with nothing ordered still asks for frames, so the break can begin" <|
             \_ ->
-                playing waveLevel
-                    |> updates [ StartAssault ]
-                    |> Main.wantsAnimationFrames
-                    |> Expect.equal True
+                Levels.build waveLevelDefinition <|
+                    \waveLevel ->
+                        playing waveLevel
+                            |> updates [ StartAssault ]
+                            |> Main.wantsAnimationFrames
+                            |> Expect.equal True
         , Test.test "the first wave's start button reads Start assault" <|
             \_ ->
-                playing waveLevel
-                    |> viewHas [ Selector.tag "button", Selector.containing [ Selector.text "Start assault" ] ] []
+                Levels.build waveLevelDefinition <|
+                    \waveLevel ->
+                        playing waveLevel
+                            |> viewHas [ Selector.tag "button", Selector.containing [ Selector.text "Start assault" ] ] []
         , Test.test "once wave 1's field clears: wave 2 of 2, a line saying new towers stand, and no Start assault, Pause or speed buttons" <|
             \_ ->
-                playing waveLevel
-                    |> updates [ StartAssault, FrameElapsed 50 ]
-                    |> viewHas
-                        [ Selector.text "Wave 2 of 2"
-                        , Selector.text "Wave 1 is over and new towers stand. Send units for wave 2, then start it."
-                        ]
-                        [ Selector.text "Start assault", Selector.text "Pause", Selector.text "Speed up (2×)" ]
+                Levels.build waveLevelDefinition <|
+                    \waveLevel ->
+                        playing waveLevel
+                            |> updates [ StartAssault, FrameElapsed 50 ]
+                            |> viewHas
+                                [ Selector.text "Wave 2 of 2"
+                                , Selector.text "Wave 1 is over and new towers stand. Send units for wave 2, then start it."
+                                ]
+                                [ Selector.text "Start assault", Selector.text "Pause", Selector.text "Speed up (2×)" ]
         , Test.test "a break before a wave that adds no towers doesn't claim new towers stand" <|
             \_ ->
-                playing budgetOnlyWaveLevel
-                    |> updates [ StartAssault, FrameElapsed 50 ]
-                    |> viewHas
-                        [ Selector.text "Wave 2 of 2"
-                        , Selector.text "Wave 1 is over. Send units for wave 2, then start it."
-                        ]
-                        [ Selector.text "new towers" ]
+                Levels.build budgetOnlyWaveLevelDefinition <|
+                    \budgetOnlyWaveLevel ->
+                        playing budgetOnlyWaveLevel
+                            |> updates [ StartAssault, FrameElapsed 50 ]
+                            |> viewHas
+                                [ Selector.text "Wave 2 of 2"
+                                , Selector.text "Wave 1 is over. Send units for wave 2, then start it."
+                                ]
+                                [ Selector.text "new towers" ]
         , Test.test "the break's start button reads Start wave 2" <|
             \_ ->
-                playing waveLevel
-                    |> updates [ StartAssault, FrameElapsed 50 ]
-                    |> viewHas [ Selector.tag "button", Selector.containing [ Selector.text "Start wave 2" ] ] []
+                Levels.build waveLevelDefinition <|
+                    \waveLevel ->
+                        playing waveLevel
+                            |> updates [ StartAssault, FrameElapsed 50 ]
+                            |> viewHas [ Selector.tag "button", Selector.containing [ Selector.text "Start wave 2" ] ] []
         , Test.test "the defenders list marks a kind that only arrives in a later wave" <|
             \_ ->
-                playing waveLevel
-                    |> viewHas [ Selector.text "Ballista (from wave 2): Long reach" ] [ Selector.text "Archer tower (from" ]
+                Levels.build waveLevelDefinition <|
+                    \waveLevel ->
+                        playing waveLevel
+                            |> viewHas [ Selector.text "Ballista (from wave 2): Long reach" ] [ Selector.text "Archer tower (from" ]
         ]
 
 
 {-| Two Roads with a second wave adding a ballista at (1, 4) and 60
 budget, with its ram limit.
 -}
-waveLevel : Level.Level
-waveLevel =
+waveLevelDefinition : Level.Definition
+waveLevelDefinition =
     Level.definition Level.level
         |> (\definition ->
-                Level.fromDefinition
-                    { definition
-                        | name = "Two Waves"
-                        , waves = [ { budget = 60, towers = [ { tile = ( 1, 4 ), kind = Ballista } ] } ]
-                    }
+                { definition
+                    | name = "Two Waves"
+                    , waves = [ { budget = 60, towers = [ { tile = ( 1, 4 ), kind = Ballista } ] } ]
+                }
            )
-        |> Result.withDefault Level.level
 
 
 {-| Two Roads with a second wave that adds 60 budget and no towers.
 -}
-budgetOnlyWaveLevel : Level.Level
-budgetOnlyWaveLevel =
+budgetOnlyWaveLevelDefinition : Level.Definition
+budgetOnlyWaveLevelDefinition =
     Level.definition Level.level
         |> (\definition ->
-                Level.fromDefinition
-                    { definition
-                        | name = "Budget Only"
-                        , waves = [ { budget = 60, towers = [] } ]
-                    }
+                { definition
+                    | name = "Budget Only"
+                    , waves = [ { budget = 60, towers = [] } ]
+                }
            )
-        |> Result.withDefault Level.level
 
 
 {-| The view has all of the first selectors, and none of the second.
@@ -478,11 +505,10 @@ firstLane level =
 
 {-| Two Roads with a 2 HP gate at (4, 7) on the North lane.
 -}
-weakGateLevel : Level.Level
-weakGateLevel =
+weakGateLevelDefinition : Level.Definition
+weakGateLevelDefinition =
     Level.definition Level.level
-        |> (\definition -> Level.fromDefinition { definition | name = "Weak Gate", gates = [ { tile = ( 4, 7 ), hp = 2 } ] })
-        |> Result.withDefault Level.level
+        |> (\definition -> { definition | name = "Weak Gate", gates = [ { tile = ( 4, 7 ), hp = 2 } ] })
 
 
 {-| No money left and nothing on the field: one tick in, a defeat.
@@ -505,15 +531,14 @@ defeated =
 were ever rejected, this falls back to the default level and the test
 above fails.
 -}
-ramsOnly : Level.Level
-ramsOnly =
+ramsOnlyDefinition : Level.Definition
+ramsOnlyDefinition =
     let
         base : Level.Definition
         base =
             Level.definition Level.level
     in
-    Level.fromDefinition { base | units = [ Ram ] }
-        |> Result.withDefault Level.level
+    { base | units = [ Ram ] }
 
 
 north : Level.Lane
@@ -528,9 +553,20 @@ initial =
 
 {-| The flags `main.js` passes, in the smallest window at 1x.
 -}
-withTestLevel : Maybe String -> Main.Flags
+withTestLevel : Maybe String -> Encode.Value
 withTestLevel testLevel =
-    { testLevel = testLevel, window = { width = 1280, height = 720 }, pixelRatio = 1 }
+    encodeFlags { testLevel = testLevel, window = { width = 1280, height = 720 }, pixelRatio = 1 }
+
+
+{-| The flags as `main.js` passes them: a JSON object.
+-}
+encodeFlags : { testLevel : Maybe String, window : { width : Int, height : Int }, pixelRatio : Float } -> Encode.Value
+encodeFlags flags =
+    Encode.object
+        [ ( "testLevel", flags.testLevel |> Maybe.map Encode.string |> Maybe.withDefault Encode.null )
+        , ( "window", Encode.object [ ( "width", Encode.int flags.window.width ), ( "height", Encode.int flags.window.height ) ] )
+        , ( "pixelRatio", Encode.float flags.pixelRatio )
+        ]
 
 
 {-| The app on a one-level campaign, with that level chosen.
@@ -644,11 +680,13 @@ rangeRings =
                     |> Expect.equal (Just [])
         , Test.test "between waves the player plans again: every standing tower has its ring, the new wave's included" <|
             \_ ->
-                playing waveLevel
-                    |> updates [ StartAssault, FrameElapsed 50 ]
-                    |> ringed Nothing
-                    |> Maybe.map (List.member ( 1, 4 ))
-                    |> Expect.equal (Just True)
+                Levels.build waveLevelDefinition <|
+                    \waveLevel ->
+                        playing waveLevel
+                            |> updates [ StartAssault, FrameElapsed 50 ]
+                            |> ringed Nothing
+                            |> Maybe.map (List.member ( 1, 4 ))
+                            |> Expect.equal (Just True)
         , Test.test "after the end, only the hovered tower has its ring" <|
             \_ ->
                 let
@@ -660,33 +698,33 @@ rangeRings =
                     |> Expect.equal ( Just (Game.Over Game.Victory), Just [], Just [ ( 3, 6 ) ] )
         , Test.test "each ring's radius is its tower kind's range" <|
             \_ ->
-                Main.rangeRings (Game.init lookoutLevel (Random.initialSeed 1)) Nothing
-                    |> List.map (\ring -> ( ring.kind, Length.inMeters ring.radius ))
-                    |> Expect.equal [ ( Archer, 2.5 ), ( Lookout, 2 ), ( Ballista, 3.5 ), ( Cauldron, 1.5 ) ]
+                Levels.build lookoutLevelDefinition <|
+                    \lookoutLevel ->
+                        Main.rangeRings (Game.init lookoutLevel (Random.initialSeed 1)) Nothing
+                            |> List.map (\ring -> ( ring.kind, Length.inMeters ring.radius ))
+                            |> Expect.equal [ ( Archer, 2.5 ), ( Lookout, 2 ), ( Ballista, 3.5 ), ( Cauldron, 1.5 ) ]
         ]
 
 
 {-| Two Roads with a lookout, a ballista and a cauldron added, after its
 six archers.
 -}
-lookoutLevel : Level.Level
-lookoutLevel =
+lookoutLevelDefinition : Level.Definition
+lookoutLevelDefinition =
     Level.definition Level.level
         |> (\definition ->
-                Level.fromDefinition
-                    { definition
-                        | towers =
-                            List.take 1 definition.towers
-                                ++ [ { tile = ( 6, 6 ), kind = Lookout }, { tile = ( 8, 2 ), kind = Ballista }, { tile = ( 1, 4 ), kind = Cauldron } ]
-                    }
+                { definition
+                    | towers =
+                        List.take 1 definition.towers
+                            ++ [ { tile = ( 6, 6 ), kind = Lookout }, { tile = ( 8, 2 ), kind = Ballista }, { tile = ( 1, 4 ), kind = Cauldron } ]
+                }
            )
-        |> Result.withDefault Level.level
 
 
 theWindow : Test
 theWindow =
     let
-        flags : Main.Flags
+        flags : { testLevel : Maybe String, window : { width : Int, height : Int }, pixelRatio : Float }
         flags =
             { testLevel = Nothing, window = { width = 1600, height = 900 }, pixelRatio = 2 }
 
@@ -703,10 +741,52 @@ theWindow =
     Test.describe "the window"
         [ Test.test "the page starts with the window size and pixel ratio main.js passes" <|
             \_ ->
-                Main.init flags
+                Main.init (encodeFlags flags)
                     |> Tuple.first
                     |> (\model -> ( model.window, model.pixelRatio ))
                     |> Expect.equal ( { width = 1600, height = 900 }, 2 )
+        , Test.test "flags that aren't an object start the campaign on the list of levels, in the smallest window, at 1x" <|
+            \_ ->
+                Main.init Encode.null
+                    |> Tuple.first
+                    |> (\model -> ( onList model, model.window, model.pixelRatio ))
+                    |> Expect.equal ( True, { width = 1280, height = 720 }, 1 )
+        , Test.test "a missing or malformed window falls back to the smallest window, keeping the other flags" <|
+            \_ ->
+                [ Encode.object [ ( "pixelRatio", Encode.float 2 ) ]
+                , Encode.object [ ( "window", Encode.string "big" ), ( "pixelRatio", Encode.float 2 ) ]
+                , Encode.object [ ( "window", Encode.object [ ( "width", Encode.string "1600" ), ( "height", Encode.int 900 ) ] ), ( "pixelRatio", Encode.float 2 ) ]
+                ]
+                    |> List.map (Main.init >> Tuple.first >> (\model -> ( model.window, model.pixelRatio )))
+                    |> Expect.equal (List.repeat 3 ( { width = 1280, height = 720 }, 2 ))
+        , Test.test "a missing or malformed pixel ratio falls back to 1, keeping the other flags" <|
+            \_ ->
+                [ Encode.object [ ( "window", Encode.object [ ( "width", Encode.int 1600 ), ( "height", Encode.int 900 ) ] ) ]
+                , Encode.object [ ( "window", Encode.object [ ( "width", Encode.int 1600 ), ( "height", Encode.int 900 ) ] ), ( "pixelRatio", Encode.string "2" ) ]
+                ]
+                    |> List.map (Main.init >> Tuple.first >> (\model -> ( model.window, model.pixelRatio )))
+                    |> Expect.equal (List.repeat 2 ( { width = 1600, height = 900 }, 1 ))
+        , Test.test "developer controls are off unless main.js says the dev server is running" <|
+            \_ ->
+                [ Encode.object []
+                , Encode.object [ ( "devControls", Encode.string "yes" ) ]
+                , Encode.object [ ( "devControls", Encode.bool False ) ]
+                , Encode.object [ ( "devControls", Encode.bool True ) ]
+                ]
+                    |> List.map (Main.init >> Tuple.first >> .devControls)
+                    |> Expect.equal [ False, False, False, True ]
+        , Test.test "without developer controls the F key still shows the frame-time readout" <|
+            \_ ->
+                playing Level.level
+                    |> updates [ ToggleFrameTimeReadout ]
+                    |> viewHas [ Selector.text "Frame time: waiting for frames…" ] [ Selector.text "Hide frame time (F)" ]
+        , Test.test "a missing or malformed test level is ignored: the app starts on the list of levels" <|
+            \_ ->
+                [ Encode.object []
+                , Encode.object [ ( "testLevel", Encode.int 5 ) ]
+                ]
+                    |> List.map (Main.init >> Tuple.first >> onList)
+                    |> Expect.equal [ True, True ]
         , Test.test "tests' campaigns start in the smallest window the game supports, at 1x" <|
             \_ ->
                 Main.startCampaign threeLevels (Random.initialSeed 2026)
@@ -742,7 +822,7 @@ theWindow =
                     |> canvasWrapperWidths
         , Test.test "the canvas follows the window main.js passes at the start" <|
             \_ ->
-                Main.init { flags | testLevel = Just (Level.name Level.level) }
+                Main.init (encodeFlags { flags | testLevel = Just (Level.name Level.level) })
                     |> Tuple.first
                     |> canvasWrapperWidths
         , Test.test "the side panel is as wide as Render.Layout says, so the canvas's size and the panel agree" <|
@@ -760,10 +840,6 @@ choosingLevels =
         campaign : Main.Model
         campaign =
             Main.startCampaign threeLevels (Random.initialSeed 2026)
-
-        standings : Main.Model -> List Standing
-        standings model =
-            Campaign.levels model.campaign |> List.map Tuple.second
     in
     Test.describe "choosing levels"
         [ Test.test "the app starts on the list of levels, with no level being played" <|
@@ -809,8 +885,10 @@ choosingLevels =
                     |> Expect.equal campaign
         , Test.test "choosing a level that isn't in the campaign does nothing" <|
             \_ ->
-                updates [ ChooseLevel ramsOnly ] campaign
-                    |> Expect.equal campaign
+                Levels.build ramsOnlyDefinition <|
+                    \ramsOnly ->
+                        updates [ ChooseLevel ramsOnly ] campaign
+                            |> Expect.equal campaign
         , Test.test "winning a level records it in the campaign, which opens the next level" <|
             \_ ->
                 updates [ ChooseLevel first ] campaign
@@ -888,22 +966,233 @@ stepsDirectly n model =
     ( withGame (Game.steps n) model, Cmd.none )
 
 
-{-| Every fixture level built here was accepted by `Level.fromDefinition`.
-A rejected one falls back to a shipped level (`Result.withDefault`), and
-the tests using it could then pass for the wrong reason (Phase 8 review).
-An accepted fixture always differs from its fallback, because it changes
-something.
+{-| Every fixture level here is accepted by `Level.fromDefinition`. Each
+test builds its level with `Support.Levels.build`, which fails the test on
+a rejected definition; this names the fixture on its own.
 -}
 fixturesAccepted : Test
 fixturesAccepted =
-    Test.test "every fixture level here was accepted (none fell back to the level it was built from)" <|
-        \_ ->
-            [ ( "waveLevel", waveLevel /= Level.level )
-            , ( "budgetOnlyWaveLevel", budgetOnlyWaveLevel /= Level.level )
-            , ( "weakGateLevel", weakGateLevel /= Level.level )
-            , ( "ramsOnly", ramsOnly /= Level.level )
-            , ( "lookoutLevel", lookoutLevel /= Level.level )
-            ]
-                |> List.filter (Tuple.second >> not)
-                |> List.map Tuple.first
-                |> Expect.equal []
+    Test.test "every fixture level here is accepted" <|
+        \_ -> Levels.accepted [ waveLevelDefinition, budgetOnlyWaveLevelDefinition, weakGateLevelDefinition, ramsOnlyDefinition, lookoutLevelDefinition ]
+
+
+savingProgress : Test
+savingProgress =
+    let
+        campaign : Main.Model
+        campaign =
+            Main.startCampaign threeLevels (Random.initialSeed 2026)
+
+        aboutToWin : Level.Level -> Main.Model -> Main.Model
+        aboutToWin level model =
+            updates [ ChooseLevel level ] model |> withGame (nearlyWon level)
+
+        effectOf : Msg -> Main.Model -> Effect
+        effectOf msg model =
+            Main.updateWithEffect msg model |> Tuple.second
+
+        withSaved : Encode.Value -> Encode.Value
+        withSaved saved =
+            Encode.object
+                [ ( "window", Encode.object [ ( "width", Encode.int 1280 ), ( "height", Encode.int 720 ) ] )
+                , ( "pixelRatio", Encode.int 1 )
+                , ( "savedProgress", saved )
+                ]
+
+        builtInStandings : Main.Model -> List Standing
+        builtInStandings model =
+            Campaign.levels model.campaign |> List.take 3 |> List.map Tuple.second
+    in
+    Test.describe "saved progress (the owner's choice: localStorage through a port)"
+        [ Test.test "winning the open level saves the won levels' names" <|
+            \_ ->
+                campaign
+                    |> aboutToWin first
+                    |> effectOf (FrameElapsed 50)
+                    |> Expect.equal (SaveProgress [ "First" ])
+        , Test.test "winning a level already won saves nothing, since nothing changed" <|
+            \_ ->
+                campaign
+                    |> aboutToWin first
+                    |> updates [ FrameElapsed 50, ReturnToLevelSelect ]
+                    |> aboutToWin first
+                    |> effectOf (FrameElapsed 50)
+                    |> Expect.equal NoEffect
+        , Test.test "playing without winning saves nothing" <|
+            \_ ->
+                campaign
+                    |> updates [ ChooseLevel first ]
+                    |> effectOf (FrameElapsed 50)
+                    |> Expect.equal NoEffect
+        , Test.test "the game starts with the progress main.js read from the browser" <|
+            \_ ->
+                Main.init (withSaved (SavedProgress.encode [ "The Approach", "Two Roads" ]))
+                    |> Tuple.first
+                    |> builtInStandings
+                    |> Expect.equal [ Won, Won, Open ]
+        , Test.test "no saved progress, or progress that can't be read, starts with nothing won, keeping the other flags" <|
+            \_ ->
+                [ Encode.null, Encode.string "garbage", Encode.object [ ( "version", Encode.int 99 ) ] ]
+                    |> List.map (withSaved >> Main.init >> Tuple.first >> (\model -> ( builtInStandings model, model.window )))
+                    |> Expect.equal (List.repeat 3 ( [ Open, Locked, Locked ], { width = 1280, height = 720 } ))
+        , Test.test "reset progress asks first, and keeping progress changes nothing" <|
+            \_ ->
+                campaign
+                    |> aboutToWin first
+                    |> updates [ FrameElapsed 50, ReturnToLevelSelect, AskToResetProgress, KeepProgress ]
+                    |> (\model -> ( standings model, Main.updateWithEffect KeepProgress model |> Tuple.second ))
+                    |> Expect.equal ( [ Won, Open, Locked ], NoEffect )
+        , Test.test "confirming the reset forgets every win and saves that" <|
+            \_ ->
+                campaign
+                    |> aboutToWin first
+                    |> updates [ FrameElapsed 50, ReturnToLevelSelect, AskToResetProgress ]
+                    |> Main.updateWithEffect ResetProgress
+                    |> Tuple.mapFirst standings
+                    |> Expect.equal ( [ Open, Locked, Locked ], SaveProgress [] )
+        , Test.test "with nothing won, asking to reset does nothing: there is nothing to forget" <|
+            \_ ->
+                campaign
+                    |> updates [ AskToResetProgress ]
+                    |> .screen
+                    |> Expect.equal (Main.startCampaign threeLevels (Random.initialSeed 2026)).screen
+        , Test.test "winning a level that is still locked (only possible with the dev server's ?level=) offers no Next level, since it couldn't be played" <|
+            \_ ->
+                Main.init (withTestLevel (Just "The Long Way"))
+                    |> Tuple.first
+                    |> withGame (nearlyWon Level.longWay)
+                    |> updates [ FrameElapsed 50 ]
+                    |> viewHas [ Selector.text "Victory" ] [ Selector.text "Next level", Selector.text "That was the last level" ]
+        , Test.test "a reset that wasn't asked for first does nothing" <|
+            \_ ->
+                campaign
+                    |> aboutToWin first
+                    |> updates [ FrameElapsed 50, ReturnToLevelSelect ]
+                    |> Main.updateWithEffect ResetProgress
+                    |> Tuple.mapFirst standings
+                    |> Expect.equal ( [ Won, Open, Locked ], NoEffect )
+        , Test.test "the list asks to reset only once something is won, and the question shows only after asking" <|
+            \_ ->
+                ( campaign
+                , campaign |> aboutToWin first |> updates [ FrameElapsed 50, ReturnToLevelSelect ]
+                , campaign |> aboutToWin first |> updates [ FrameElapsed 50, ReturnToLevelSelect, AskToResetProgress ]
+                )
+                    |> Expect.all
+                        [ \( none, _, _ ) -> viewHas [] [ Selector.text "Reset progress" ] none
+                        , \( _, won, _ ) -> viewHas [ Selector.text "Reset progress" ] [ Selector.text "Yes, forget my progress" ] won
+                        , \( _, _, asked ) -> viewHas [ Selector.text "Yes, forget my progress", Selector.text "Keep my progress" ] [] asked
+                        ]
+        , Test.test "leaving the list and coming back forgets the question" <|
+            \_ ->
+                campaign
+                    |> aboutToWin first
+                    |> updates [ FrameElapsed 50, ReturnToLevelSelect, AskToResetProgress, ChooseLevel first, ReturnToLevelSelect ]
+                    |> viewHas [ Selector.text "Reset progress" ] [ Selector.text "Yes, forget my progress" ]
+        ]
+
+
+standings : Main.Model -> List Standing
+standings model =
+    Campaign.levels model.campaign |> List.map Tuple.second
+
+
+levelList : Test
+levelList =
+    let
+        builtInWith : List String -> Main.Model
+        builtInWith won =
+            Main.init
+                (Encode.object
+                    [ ( "window", Encode.object [ ( "width", Encode.int 1280 ), ( "height", Encode.int 720 ) ] )
+                    , ( "savedProgress", SavedProgress.encode won )
+                    ]
+                )
+                |> Tuple.first
+
+        allNames : List String
+        allNames =
+            List.map Level.name Level.all
+    in
+    Test.describe "the list of levels (Phase 9)"
+        [ Test.test "it says what the game is" <|
+            \_ ->
+                builtInWith []
+                    |> viewHas [ Selector.text "You command the siege" ] []
+        , Test.test "while playing, the status line is a polite live region, so screen readers announce its changes" <|
+            \_ ->
+                Main.view (playing Level.level)
+                    |> Query.fromHtml
+                    |> Query.find [ Selector.class "status" ]
+                    |> Query.has
+                        [ Selector.attribute (Html.Attributes.attribute "role" "status")
+                        , Selector.attribute (Html.Attributes.attribute "aria-live" "polite")
+                        ]
+        , Test.test "it has a short how to play, folded away until opened" <|
+            \_ ->
+                Main.view (builtInWith [])
+                    |> Query.fromHtml
+                    |> Query.find [ Selector.tag "details", Selector.class "how-to-play" ]
+                    |> Expect.all
+                        [ Query.has [ Selector.tag "summary", Selector.text "How to play" ]
+                        , Query.has [ Selector.text "Start assault" ]
+                        , Query.hasNot [ Selector.attribute (Html.Attributes.attribute "open" "") ]
+                        ]
+        , Test.test "it says how many levels are won, of how many" <|
+            \_ ->
+                ( builtInWith [], builtInWith [ "The Approach", "Two Roads" ] )
+                    |> Expect.all
+                        [ Tuple.first >> viewHas [ Selector.text "0 of 15 won" ] []
+                        , Tuple.second >> viewHas [ Selector.text "2 of 15 won" ] []
+                        ]
+        , Test.test "the next level is named with its briefing; locked levels' briefings are nowhere, not even as tooltips" <|
+            \_ ->
+                builtInWith [ "The Approach" ]
+                    |> Expect.all
+                        [ viewHas
+                            [ Selector.text "Next: Two Roads", Selector.text (Level.briefing Level.level) ]
+                            [ Selector.text (Level.briefing Level.longWay), Selector.text (Level.briefing Level.reinforcements) ]
+                        , Main.view
+                            >> Query.fromHtml
+                            >> Query.findAll [ Selector.attribute (Html.Attributes.title (Level.briefing Level.longWay)) ]
+                            >> Query.count (Expect.equal 0)
+                        ]
+        , Test.test "a won level's briefing is its card's tooltip" <|
+            \_ ->
+                Main.view (builtInWith [ "The Approach" ])
+                    |> Query.fromHtml
+                    |> Query.findAll [ Selector.class "level", Selector.attribute (Html.Attributes.title (Level.briefing Level.approach)) ]
+                    |> Query.count (Expect.equal 1)
+        , Test.test "a locked level still shows its name, on a disabled button" <|
+            \_ ->
+                Main.view (builtInWith [])
+                    |> Query.fromHtml
+                    |> Query.find [ Selector.tag "button", Selector.containing [ Selector.text "Reinforcements" ] ]
+                    |> Query.has [ Selector.disabled True ]
+        , Test.test "the built-in levels are grouped under their chapters' titles, in order" <|
+            \_ ->
+                Main.view (builtInWith [])
+                    |> Query.fromHtml
+                    |> Query.findAll [ Selector.class "chapter", Selector.tag "h3" ]
+                    |> Expect.all
+                        (List.indexedMap (\i chapter -> Query.index i >> Query.has [ Selector.text chapter.title ]) Level.chapters
+                            ++ [ Query.count (Expect.equal (List.length Level.chapters)) ]
+                        )
+        , Test.test "once every level is won, the list says the campaign is won" <|
+            \_ ->
+                ( builtInWith allNames, builtInWith (List.take 14 allNames) )
+                    |> Expect.all
+                        [ Tuple.first >> viewHas [ Selector.text "Every level won" ] [ Selector.text "Next:" ]
+                        , Tuple.second >> viewHas [ Selector.text "Next: Reinforcements" ] [ Selector.text "Every level won" ]
+                        ]
+        , Test.test "winning the last level says the campaign is won instead of offering a next level" <|
+            \_ ->
+                Main.startCampaign threeLevels (Random.initialSeed 2026)
+                    |> updates [ ChooseLevel first ]
+                    |> withGame (nearlyWon first)
+                    |> updates [ FrameElapsed 50, ReturnToLevelSelect, ChooseLevel second ]
+                    |> withGame (nearlyWon second)
+                    |> updates [ FrameElapsed 50, ReturnToLevelSelect, ChooseLevel third ]
+                    |> withGame (nearlyWon third)
+                    |> updates [ FrameElapsed 50 ]
+                    |> viewHas [ Selector.text "That was the last level: you have won every level." ] [ Selector.text "Next level" ]
+        ]

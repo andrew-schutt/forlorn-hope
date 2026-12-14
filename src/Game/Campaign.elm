@@ -1,8 +1,8 @@
-module Game.Campaign exposing (Campaign, Standing(..), canPlay, levels, next, recordWin, standing, start)
+module Game.Campaign exposing (Campaign, Standing(..), canPlay, levels, next, recordWin, reset, restore, standing, start, wonNames)
 
 {-| The campaign: levels played in order. The first level is open; winning a
-level opens the next one. Progress lives only as long as the page (the
-owner chose not to save it; see DECISIONS.md).
+level opens the next one. Progress is saved between visits as the won
+levels' names (`wonNames`, `restore`; Phase 9).
 
 Levels are told apart by equality. `start` keeps only the first copy of a
 level listed twice, so every level in a campaign can be told apart and the
@@ -10,17 +10,25 @@ campaign can always be finished.
 
 -}
 
-import Game.Level exposing (Level)
+import Game.Level as Level exposing (Level)
 
 
 {-| The levels in order, and how many of them have been won. Because levels
 are won strictly in order, the won levels are always the first `wonCount`,
 so "level 3 won while level 2 is locked" can't be represented.
+
+`kept` holds saved names that `restore` couldn't count yet: a won level
+after one that isn't won (as when a level is inserted mid-campaign), or a
+level this campaign doesn't have. They are saved again with the rest, so
+a save never loses a win, and a kept level counts again as soon as every
+level before it is won.
+
 -}
 type Campaign
     = Campaign
         { levels : List Level
         , wonCount : Int
+        , kept : List String
         }
 
 
@@ -56,6 +64,7 @@ start given =
                 []
                 given
         , wonCount = 0
+        , kept = []
         }
 
 
@@ -108,10 +117,98 @@ locked one, or one not in the campaign changes nothing.
 recordWin : Level -> Campaign -> Campaign
 recordWin level (Campaign campaign) =
     if indexOf level campaign.levels == Just campaign.wonCount then
-        Campaign { campaign | wonCount = campaign.wonCount + 1 }
+        countKept (Campaign { campaign | wonCount = campaign.wonCount + 1 })
 
     else
         Campaign campaign
+
+
+{-| Count the kept names that now follow on from the won levels.
+-}
+countKept : Campaign -> Campaign
+countKept (Campaign campaign) =
+    case List.drop campaign.wonCount campaign.levels of
+        following :: _ ->
+            if List.member (Level.name following) campaign.kept then
+                countKept
+                    (Campaign
+                        { campaign
+                            | wonCount = campaign.wonCount + 1
+                            , kept = List.filter ((/=) (Level.name following)) campaign.kept
+                        }
+                    )
+
+            else
+                Campaign campaign
+
+        [] ->
+            Campaign campaign
+
+
+{-| What is saved: the names of the won levels, in campaign order, then the
+kept names `restore` couldn't count yet.
+-}
+wonNames : Campaign -> List String
+wonNames (Campaign campaign) =
+    (List.take campaign.wonCount campaign.levels |> List.map Level.name) ++ campaign.kept
+
+
+{-| The campaign with the levels these names say were won. Levels are won in
+order, so only the levels before the first one not named count; their
+order doesn't matter. The other names are kept, not dropped (see
+`Campaign`), so they are saved again and count once the levels before them
+are won. What was won before is replaced.
+-}
+restore : List String -> Campaign -> Campaign
+restore names (Campaign campaign) =
+    let
+        wonInOrder : List Level -> Int
+        wonInOrder remaining =
+            case remaining of
+                level :: rest ->
+                    if List.member (Level.name level) names then
+                        1 + wonInOrder rest
+
+                    else
+                        0
+
+                [] ->
+                    0
+
+        counted : Int
+        counted =
+            wonInOrder campaign.levels
+
+        countedNames : List String
+        countedNames =
+            List.take counted campaign.levels |> List.map Level.name
+    in
+    Campaign
+        { campaign
+            | wonCount = counted
+            , kept = unique (List.filter (\name -> not (List.member name countedNames)) names)
+        }
+
+
+unique : List String -> List String
+unique names =
+    List.foldl
+        (\name seen ->
+            if List.member name seen then
+                seen
+
+            else
+                seen ++ [ name ]
+        )
+        []
+        names
+
+
+{-| The same levels with nothing won.
+-}
+reset : Campaign -> Campaign
+reset (Campaign campaign) =
+    Campaign { campaign | wonCount = 0, kept = [] }
 
 
 standingAt : Int -> Int -> Standing

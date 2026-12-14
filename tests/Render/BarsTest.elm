@@ -1,6 +1,6 @@
 module Render.BarsTest exposing (suite)
 
-import Expect
+import Expect exposing (Expectation)
 import Game exposing (Game)
 import Game.Board as Board
 import Game.Level as Level exposing (Level)
@@ -10,6 +10,7 @@ import Point2d
 import Point3d
 import Random
 import Render.Bars
+import Support.Levels as Levels
 import Test exposing (Test)
 
 
@@ -19,9 +20,11 @@ suite =
         [ fixturesAccepted
         , Test.test "while planning nothing is hurt, so there are no bars" <|
             \_ ->
-                Game.init gatedLevel (Random.initialSeed 1)
-                    |> Render.Bars.bars
-                    |> Expect.equal []
+                Levels.build gatedDefinition <|
+                    \gatedLevel ->
+                        Game.init gatedLevel (Random.initialSeed 1)
+                            |> Render.Bars.bars
+                            |> Expect.equal []
         , Test.test "a unit at full HP has no bar" <|
             \_ ->
                 withFootmen [ 30 ]
@@ -64,27 +67,31 @@ suite =
                     |> Expect.equal []
         , Test.test "a gate that has been hit has a bar over it, as full as its share of HP left" <|
             \_ ->
-                let
-                    game : Game
-                    game =
-                        ramAtGate |> Game.steps 120
+                withRamAtGate <|
+                    \ramAtGate ->
+                        let
+                            game : Game
+                            game =
+                                ramAtGate |> Game.steps 120
 
-                    gateHp : List Float
-                    gateHp =
-                        Game.gates game |> List.map (\gate -> toFloat gate.hp / toFloat gate.maxHp)
-                in
-                ( List.all (\share -> share < 1) gateHp
-                , Render.Bars.bars game
-                    |> List.filter (\bar -> groundOf bar == tileCenter ( 4, 7 ))
-                    |> List.map .fraction
-                )
-                    |> Expect.equal ( True, gateHp )
+                            gateHp : List Float
+                            gateHp =
+                                Game.gates game |> List.map (\gate -> toFloat gate.hp / toFloat gate.maxHp)
+                        in
+                        ( List.all (\share -> share < 1) gateHp
+                        , Render.Bars.bars game
+                            |> List.filter (\bar -> groundOf bar == tileCenter ( 4, 7 ))
+                            |> List.map .fraction
+                        )
+                            |> Expect.equal ( True, gateHp )
         , Test.test "a gate at full HP has no bar" <|
             \_ ->
-                ramAtGate
-                    |> Render.Bars.bars
-                    |> List.filter (\bar -> groundOf bar == tileCenter ( 4, 7 ))
-                    |> Expect.equal []
+                withRamAtGate <|
+                    \ramAtGate ->
+                        ramAtGate
+                            |> Render.Bars.bars
+                            |> List.filter (\bar -> groundOf bar == tileCenter ( 4, 7 ))
+                            |> Expect.equal []
         ]
 
 
@@ -124,49 +131,44 @@ withFootmen hps =
 
 
 {-| Today's level with no towers and a 300 HP gate at (4, 7) on the North
-lane, with a ram just short of it.
+lane, with a ram just short of it, for the test.
 -}
-ramAtGate : Game
-ramAtGate =
-    let
-        north : Level.Lane
-        north =
-            Level.lanes gatedLevel |> List.head |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
-    in
-    Game.assaultUnderWay
-        { level = gatedLevel
-        , seed = Random.initialSeed 1
-        , budget = 0
-        , keepHp = 100
-        , units = [ { kind = Ram, lane = north, progress = Length.meters 3.3, hp = 120 } ]
-        , waiting = []
-        , shots = []
-        }
+withRamAtGate : (Game -> Expectation) -> Expectation
+withRamAtGate test =
+    Levels.build gatedDefinition <|
+        \gatedLevel ->
+            let
+                north : Level.Lane
+                north =
+                    Level.lanes gatedLevel |> List.head |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
+            in
+            Game.assaultUnderWay
+                { level = gatedLevel
+                , seed = Random.initialSeed 1
+                , budget = 0
+                , keepHp = 100
+                , units = [ { kind = Ram, lane = north, progress = Length.meters 3.3, hp = 120 } ]
+                , waiting = []
+                , shots = []
+                }
+                |> test
 
 
-gatedLevel : Level
-gatedLevel =
+gatedDefinition : Level.Definition
+gatedDefinition =
     let
         base : Level.Definition
         base =
             Level.definition (Level.keepTowers (always False) Level.level)
     in
-    Level.fromDefinition { base | name = "Gated", gates = [ { tile = ( 4, 7 ), hp = 300 } ] }
-        |> Result.withDefault Level.level
+    { base | name = "Gated", gates = [ { tile = ( 4, 7 ), hp = 300 } ] }
 
 
-{-| Every fixture level built here was accepted by `Level.fromDefinition`.
-A rejected one falls back to a shipped level (`Result.withDefault`), and
-the tests using it could then pass for the wrong reason (Phase 8 review).
-An accepted fixture always differs from its fallback, because it changes
-something.
+{-| Every fixture level here is accepted by `Level.fromDefinition`. Each
+test builds its level with `Support.Levels.build`, which fails the test on
+a rejected definition; this names the fixture on its own.
 -}
 fixturesAccepted : Test
 fixturesAccepted =
-    Test.test "every fixture level here was accepted (none fell back to the level it was built from)" <|
-        \_ ->
-            [ ( "gatedLevel", gatedLevel /= Level.level )
-            ]
-                |> List.filter (Tuple.second >> not)
-                |> List.map Tuple.first
-                |> Expect.equal []
+    Test.test "every fixture level here is accepted" <|
+        \_ -> Levels.accepted [ gatedDefinition ]

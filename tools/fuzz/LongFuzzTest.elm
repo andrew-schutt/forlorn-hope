@@ -35,6 +35,7 @@ import Game.Tower as Tower
 import Game.Unit as Unit
 import Random
 import Support.Invariants as Invariants exposing (Campaign)
+import Support.Levels as Levels
 import Test exposing (Test)
 import Test.Distribution
 
@@ -42,32 +43,31 @@ import Test.Distribution
 suite : Test
 suite =
     Test.describe "long fuzz run"
-        [ Test.test "the sieges are built as meant: no towers, unbreakable gates on every road (the fallback isn't used)" <|
+        [ Test.test "the sieges are accepted and built as meant: no towers, unbreakable gates on every road" <|
             \_ ->
                 gateLevels
-                    |> List.map siege
                     |> List.filter
                         (\level ->
-                            not (List.isEmpty (Level.towers level))
-                                || List.any (\gate -> gate.hp /= 100000) (Level.gates level)
-                                || List.length (Level.lanes level)
-                                /= List.length (Level.gates level)
+                            Levels.accept (siege level)
+                                |> Result.map
+                                    (\sieged ->
+                                        List.isEmpty (Level.towers sieged)
+                                            && List.all (\gate -> gate.hp == 100000) (Level.gates sieged)
+                                            && List.length (Level.lanes sieged)
+                                            == List.length (Level.gates sieged)
+                                    )
+                                |> (/=) (Ok True)
                         )
                     |> List.map Level.name
                     |> Expect.equal []
-        , Test.test "the wave level is built as meant (the fallback isn't used)" <|
+        , Test.test "the wave level is accepted and built as meant" <|
             \_ ->
-                ( List.length (Level.waves waveLevel), Level.units waveLevel )
-                    |> Expect.equal ( 2, Unit.all )
+                Levels.accept waveLevel
+                    |> Result.map (\level -> ( List.length (Level.waves level), Level.units level ))
+                    |> Expect.equal (Ok ( 2, Unit.all ))
         , Test.describe "waves: invariants hold in every state, across the breaks, in many games"
-            (List.map
-                (\level ->
-                    Test.fuzzWith { runs = 300, distribution = Test.noDistribution } (Invariants.campaignFuzzer 3000 level) (Level.name level) <|
-                        \campaign ->
-                            Invariants.firstProblem level campaign
-                                |> Expect.equal Nothing
-                )
-                (waveLevel :: List.filter (\level -> not (List.isEmpty (Level.waves level))) Level.all)
+            (Levels.describe "Two Roads, three waves" waveLevel (\level -> [ wavesHold level ])
+                :: List.map wavesHold (List.filter (\level -> not (List.isEmpty (Level.waves level))) Level.all)
             )
         , Test.describe "rich games: invariants hold in every state"
             (List.map
@@ -82,14 +82,25 @@ suite =
         , Test.describe "sieges: invariants hold in every state, and the field fills"
             (List.map
                 (\level ->
-                    Test.fuzzWith { runs = 20, distribution = fills (siege level) } (Invariants.campaignFuzzer 9000 (siege level)) (Level.name level) <|
-                        \campaign ->
-                            Invariants.firstProblem (siege level) campaign
-                                |> Expect.equal Nothing
+                    Levels.describe (Level.name level) (siege level) <|
+                        \sieged ->
+                            [ Test.fuzzWith { runs = 20, distribution = fills sieged } (Invariants.campaignFuzzer 9000 sieged) "as a siege" <|
+                                \campaign ->
+                                    Invariants.firstProblem sieged campaign
+                                        |> Expect.equal Nothing
+                            ]
                 )
                 gateLevels
             )
         ]
+
+
+wavesHold : Level -> Test
+wavesHold level =
+    Test.fuzzWith { runs = 300, distribution = Test.noDistribution } (Invariants.campaignFuzzer 3000 level) (Level.name level) <|
+        \campaign ->
+            Invariants.firstProblem level campaign
+                |> Expect.equal Nothing
 
 
 gateLevels : List Level
@@ -101,22 +112,20 @@ gateLevels =
 pits, and two more waves of towers), here with many more games: its own
 wave tests set their runs (30), so `--fuzz` can't raise them.
 -}
-waveLevel : Level
+waveLevel : Level.Definition
 waveLevel =
     Level.definition Level.level
         |> (\definition ->
-                Level.fromDefinition
-                    { definition
-                        | name = "Two Roads, three waves"
-                        , units = Unit.all
-                        , tarPits = [ ( 4, 7 ), ( 5, 2 ) ]
-                        , waves =
-                            [ { budget = 80, towers = [ { tile = ( 1, 4 ), kind = Tower.Ballista }, { tile = ( 12, 4 ), kind = Tower.Archer } ] }
-                            , { budget = 40, towers = [ { tile = ( 13, 7 ), kind = Tower.Archer } ] }
-                            ]
-                    }
+                { definition
+                    | name = "Two Roads, three waves"
+                    , units = Unit.all
+                    , tarPits = [ ( 4, 7 ), ( 5, 2 ) ]
+                    , waves =
+                        [ { budget = 80, towers = [ { tile = ( 1, 4 ), kind = Tower.Ballista }, { tile = ( 12, 4 ), kind = Tower.Archer } ] }
+                        , { budget = 40, towers = [ { tile = ( 13, 7 ), kind = Tower.Archer } ] }
+                        ]
+                }
            )
-        |> Result.withDefault Level.level
 
 
 rich : Level -> Level
@@ -124,18 +133,16 @@ rich level =
     Level.withBudget (cheapest level * 240) level
 
 
-siege : Level -> Level
+siege : Level -> Level.Definition
 siege level =
     Level.definition (Level.keepTowers (always False) level)
         |> (\definition ->
-                Level.fromDefinition
-                    { definition
-                        | budget = cheapest level * 600
-                        , gates = List.map (\gate -> { gate | hp = 100000 }) definition.gates
-                        , lanes = List.filter (\lane -> List.any (\gate -> List.member gate.tile (Level.laneTiles lane)) definition.gates) definition.lanes
-                    }
+                { definition
+                    | budget = cheapest level * 600
+                    , gates = List.map (\gate -> { gate | hp = 100000 }) definition.gates
+                    , lanes = List.filter (\lane -> List.any (\gate -> List.member gate.tile (Level.laneTiles lane)) definition.gates) definition.lanes
+                }
            )
-        |> Result.withDefault level
 
 
 cheapest : Level -> Int

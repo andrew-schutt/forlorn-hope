@@ -3,7 +3,8 @@
 # (pull requests into main, and pushes to main): the owner's choice, to
 # save CI minutes. Branch protection on main requires both jobs to pass
 # before anything reaches it (the owner made the repo public for this;
-# see docs/DECISIONS.md, Phase 7).
+# see docs/DECISIONS.md, Phase 7). After both pass on a push to main, the
+# game is deployed to GitHub Pages (Phase 9).
 name: check
 
 on:
@@ -11,9 +12,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A newer push cancels an older run on the same branch, except on main:
+# there every run ends in a deploy, and cancelling one could leave the site
+# on an old version if the newer run then failed.
 concurrency:
   group: check-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   check:
@@ -70,6 +74,30 @@ jobs:
         env:
           CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
         run: node tools/browser/layout.mjs --jobs 2 --shots layout-shots
+      # Saved progress through main.js, the port and localStorage (Phase 9).
+      - name: Check saved progress (progress.mjs)
+        if: success() || failure()
+        env:
+          CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
+        run: node tools/browser/progress.mjs
+      # A browser without WebGL gets a plain message, not a blank board.
+      - name: Check the no-WebGL message (no-webgl.mjs)
+        if: success() || failure()
+        env:
+          CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
+        run: node tools/browser/no-webgl.mjs
+      # Desktop only for now: the note on touch and small screens.
+      - name: Check the desktop-only note (desktop-only.mjs)
+        if: success() || failure()
+        env:
+          CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
+        run: node tools/browser/desktop-only.mjs
+      # Keyboard focus is visible on the list and in the HUD.
+      - name: Check keyboard focus is visible (focus.mjs)
+        if: success() || failure()
+        env:
+          CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
+        run: node tools/browser/focus.mjs
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -80,3 +108,53 @@ jobs:
             layout-shots/
             dev-server.log
           if-no-files-found: ignore
+
+  # The hosted game (Phase 9): https://andrew-schutt.github.io/forlorn-hope/
+  # Only for pushes to main, and only after both checks above passed
+  # (`needs`), so a red check never reaches the hosted game.
+  # tools/check.sh checks this job keeps those conditions.
+  deploy:
+    name: deploy to GitHub Pages
+    needs: [check, levels]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: ~/.elm
+          key: elm-${{ runner.os }}-${{ hashFiles('elm.json', 'review/elm.json') }}
+      - run: npm ci
+      # The site lives under /forlorn-hope/, so every link gets that prefix.
+      - run: npx vite build --base /forlorn-hope/
+      # Load the very build about to be published, at its own path, and
+      # check the page starts and saves progress there (the other browser
+      # checks use the dev server).
+      - name: Check the build to publish, at /forlorn-hope/ (progress.mjs)
+        env:
+          CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
+        run: |
+          npx vite preview --base /forlorn-hope/ --port 4173 --strictPort > preview.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:4173/forlorn-hope/ > /dev/null && break
+            sleep 1
+          done
+          URL=http://localhost:4173/forlorn-hope/ node tools/browser/progress.mjs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4

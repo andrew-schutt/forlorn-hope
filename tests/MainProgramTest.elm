@@ -21,7 +21,7 @@ import Rectangle2d
 import Render.Camera
 import Render.Layout
 import Render.Picking
-import Support.Levels exposing (first, threeLevels)
+import Support.Levels as Levels exposing (first, threeLevels)
 import Test exposing (Test)
 import Test.Html.Query as Query
 import Test.Html.Selector as Selector
@@ -75,6 +75,25 @@ levelSelect =
                         [ ProgramTest.expectViewHas [ Selector.text "Choose a level" ]
                         , ProgramTest.expectViewHasNot [ Selector.class "board" ]
                         ]
+        , Test.test "Reset progress asks first; keeping progress keeps the win, and forgetting it locks the second level again" <|
+            \_ ->
+                Expect.all
+                    [ \_ ->
+                        onCampaign threeLevels (winLevel first >> Main.update ReturnToLevelSelect >> Tuple.first)
+                            |> ProgramTest.clickButton "Reset progress"
+                            |> ProgramTest.clickButton "Keep my progress"
+                            |> Expect.all [ expectLevelButton "Second" False, ProgramTest.expectViewHas [ Selector.text "Reset progress" ] ]
+                    , \_ ->
+                        onCampaign threeLevels (winLevel first >> Main.update ReturnToLevelSelect >> Tuple.first)
+                            |> ProgramTest.clickButton "Reset progress"
+                            |> ProgramTest.expectViewHas [ Selector.text "Forget the 1 level you have won?" ]
+                    , \_ ->
+                        onCampaign threeLevels (winLevel first >> Main.update ReturnToLevelSelect >> Tuple.first)
+                            |> ProgramTest.clickButton "Reset progress"
+                            |> ProgramTest.clickButton "Yes, forget my progress"
+                            |> Expect.all [ expectLevelButton "Second" True, ProgramTest.expectViewHasNot [ Selector.text "Reset progress" ] ]
+                    ]
+                    ()
         , Test.test "after winning the open level, the list shows it won and the next one can be chosen" <|
             \_ ->
                 onCampaign threeLevels (winLevel first)
@@ -94,38 +113,42 @@ levelSelect =
                     |> ProgramTest.expectViewHas [ Selector.tag "h2", Selector.text "Second", Selector.text "Budget: 200", Selector.text "Start assault" ]
         , Test.test "a level with gates shows each gate's HP; a level without gates shows none" <|
             \_ ->
-                Expect.all
-                    [ \_ ->
-                        onCampaign [ gatedLevel ] (Main.update (ChooseLevel gatedLevel) >> Tuple.first)
-                            |> ProgramTest.expectViewHas [ Selector.text "Gates: 300 / 300 HP" ]
-                    , \_ ->
-                        start
-                            |> ProgramTest.expectViewHasNot [ Selector.text "Gates:" ]
-                    ]
-                    ()
+                Levels.build gatedLevelDefinition <|
+                    \gatedLevel ->
+                        Expect.all
+                            [ \_ ->
+                                onCampaign [ gatedLevel ] (Main.update (ChooseLevel gatedLevel) >> Tuple.first)
+                                    |> ProgramTest.expectViewHas [ Selector.text "Gates: 300 / 300 HP" ]
+                            , \_ ->
+                                start
+                                    |> ProgramTest.expectViewHasNot [ Selector.text "Gates:" ]
+                            ]
+                            ()
         , Test.test "once every gate has fallen, the HUD says so" <|
             \_ ->
-                onCampaign [ gatedLevel ]
-                    (Main.update (ChooseLevel gatedLevel)
-                        >> Tuple.first
-                        >> withGame
-                            (\game ->
-                                Game.assaultUnderWay
-                                    { level = gatedLevel
-                                    , seed = Game.seed game
-                                    , budget = 100
-                                    , keepHp = 120
-                                    , units = List.repeat 4 { kind = Ram, lane = gatedLane, progress = Length.meters 3.5, hp = 120 }
-                                    , waiting = []
-                                    , shots = []
-                                    }
-                                    -- The level's 4 rams (its limit) hit the
-                                    -- 300 HP gate for 30 each at ticks 1, 61
-                                    -- and 121: 360 in all.
-                                    |> Game.steps 125
+                Levels.build gatedLevelDefinition <|
+                    \gatedLevel ->
+                        onCampaign [ gatedLevel ]
+                            (Main.update (ChooseLevel gatedLevel)
+                                >> Tuple.first
+                                >> withGame
+                                    (\game ->
+                                        Game.assaultUnderWay
+                                            { level = gatedLevel
+                                            , seed = Game.seed game
+                                            , budget = 100
+                                            , keepHp = 120
+                                            , units = List.repeat 4 { kind = Ram, lane = gatedLane, progress = Length.meters 3.5, hp = 120 }
+                                            , waiting = []
+                                            , shots = []
+                                            }
+                                            -- The level's 4 rams (its limit) hit the
+                                            -- 300 HP gate for 30 each at ticks 1, 61
+                                            -- and 121: 360 in all.
+                                            |> Game.steps 125
+                                    )
                             )
-                    )
-                    |> ProgramTest.expectViewHas [ Selector.text "Gates: all broken" ]
+                            |> ProgramTest.expectViewHas [ Selector.text "Gates: all broken" ]
         , Test.test "the last level's victory offers no next level" <|
             \_ ->
                 onCampaign [ first ] (winLevel first)
@@ -176,21 +199,25 @@ hudFlows =
                         )
         , Test.test "a unit with a limit says how many are left on its button, counting down as it's deployed" <|
             \_ ->
-                onCampaign [ ramLimited ] (Main.update (ChooseLevel ramLimited) >> Tuple.first)
-                    |> ProgramTest.ensureViewHas [ Selector.text "Ram (cost 30, 2 left)", Selector.text "Footman (cost 10)" ]
-                    |> ProgramTest.clickButton "Ram (cost 30, 2 left)"
-                    |> ProgramTest.clickButton "Deploy to North lane"
-                    |> ProgramTest.expectViewHas [ Selector.text "Ram (cost 30, 1 left)" ]
+                Levels.build ramLimitedDefinition <|
+                    \ramLimited ->
+                        onCampaign [ ramLimited ] (Main.update (ChooseLevel ramLimited) >> Tuple.first)
+                            |> ProgramTest.ensureViewHas [ Selector.text "Ram (cost 30, 2 left)", Selector.text "Footman (cost 10)" ]
+                            |> ProgramTest.clickButton "Ram (cost 30, 2 left)"
+                            |> ProgramTest.clickButton "Deploy to North lane"
+                            |> ProgramTest.expectViewHas [ Selector.text "Ram (cost 30, 1 left)" ]
         , Test.test "at its limit, a unit's deploy buttons are disabled though money is left" <|
             \_ ->
-                onCampaign [ ramLimited ] (Main.update (ChooseLevel ramLimited) >> Tuple.first)
-                    |> ProgramTest.clickButton "Ram (cost 30, 2 left)"
-                    |> clickTimes 2 "Deploy to North lane"
-                    |> ProgramTest.ensureViewHas [ Selector.text "Budget: 140", Selector.text "Ram (cost 30, 0 left)" ]
-                    |> ProgramTest.expectView
-                        (Query.find [ Selector.tag "button", Selector.containing [ Selector.text "Deploy to North lane" ] ]
-                            >> Query.has [ Selector.disabled True ]
-                        )
+                Levels.build ramLimitedDefinition <|
+                    \ramLimited ->
+                        onCampaign [ ramLimited ] (Main.update (ChooseLevel ramLimited) >> Tuple.first)
+                            |> ProgramTest.clickButton "Ram (cost 30, 2 left)"
+                            |> clickTimes 2 "Deploy to North lane"
+                            |> ProgramTest.ensureViewHas [ Selector.text "Budget: 140", Selector.text "Ram (cost 30, 0 left)" ]
+                            |> ProgramTest.expectView
+                                (Query.find [ Selector.tag "button", Selector.containing [ Selector.text "Deploy to North lane" ] ]
+                                    >> Query.has [ Selector.disabled True ]
+                                )
         , Test.test "starting the assault changes the status and hides the start button" <|
             \_ ->
                 start
@@ -234,9 +261,13 @@ hudFlows =
                 startWith (withGame (endedIn Defeat))
                     |> ProgramTest.clickButton "Restart"
                     |> ProgramTest.expectViewHas [ Selector.text "Budget: 200", Selector.text "Start assault" ]
-        , Test.test "the frame-time readout is hidden at first and toggled by its button" <|
+        , Test.test "the frame-time button is a developer control: not shown in the hosted game" <|
             \_ ->
                 start
+                    |> ProgramTest.expectViewHasNot [ Selector.text "Show frame time (F)" ]
+        , Test.test "with developer controls (the dev server), the frame-time readout is hidden at first and toggled by its button" <|
+            \_ ->
+                startWith (\model -> { model | devControls = True })
                     |> Expect.all
                         [ ProgramTest.expectViewHasNot [ Selector.text "Frame time:" ]
                         , ProgramTest.clickButton "Show frame time (F)"
@@ -442,29 +473,27 @@ nearlyWon level game =
 {-| Today's level with a 300 HP gate on the North lane. Falls back to the
 plain level if rejected, which would fail the gate tests.
 -}
-gatedLevel : Level.Level
-gatedLevel =
+gatedLevelDefinition : Level.Definition
+gatedLevelDefinition =
     let
         base : Level.Definition
         base =
             Level.definition Level.level
     in
-    Level.fromDefinition { base | name = "Gated", gates = [ { tile = ( 4, 7 ), hp = 300 } ] }
-        |> Result.withDefault Level.level
+    { base | name = "Gated", gates = [ { tile = ( 4, 7 ), hp = 300 } ] }
 
 
 {-| Today's level with at most 2 rams. Falls back to the plain level if
 rejected, which would fail the limit tests (no "left" on any button).
 -}
-ramLimited : Level.Level
-ramLimited =
+ramLimitedDefinition : Level.Definition
+ramLimitedDefinition =
     let
         base : Level.Definition
         base =
             Level.definition Level.level
     in
-    Level.fromDefinition { base | name = "Limited", unitLimits = [ ( Ram, 2 ) ] }
-        |> Result.withDefault Level.level
+    { base | name = "Limited", unitLimits = [ ( Ram, 2 ) ] }
 
 
 gatedLane : Level.Lane
@@ -563,19 +592,11 @@ onScreen window tile =
         |> Point2d.toPixels
 
 
-{-| Every fixture level built here was accepted by `Level.fromDefinition`.
-A rejected one falls back to a shipped level (`Result.withDefault`), and
-the tests using it could then pass for the wrong reason (Phase 8 review).
-An accepted fixture always differs from its fallback, because it changes
-something.
+{-| Every fixture level here is accepted by `Level.fromDefinition`. Each
+test builds its level with `Support.Levels.build`, which fails the test on
+a rejected definition; this names the fixture on its own.
 -}
 fixturesAccepted : Test
 fixturesAccepted =
-    Test.test "every fixture level here was accepted (none fell back to the level it was built from)" <|
-        \_ ->
-            [ ( "gatedLevel", gatedLevel /= Level.level )
-            , ( "ramLimited", ramLimited /= Level.level )
-            ]
-                |> List.filter (Tuple.second >> not)
-                |> List.map Tuple.first
-                |> Expect.equal []
+    Test.test "every fixture level here is accepted" <|
+        \_ -> Levels.accepted [ gatedLevelDefinition, ramLimitedDefinition ]

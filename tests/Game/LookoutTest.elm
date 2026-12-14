@@ -6,7 +6,7 @@ time between shots: 25% more shots. Lookouts don't stack, and a destroyed
 one helps nobody.
 -}
 
-import Expect
+import Expect exposing (Expectation)
 import Game exposing (Game, TowerCondition(..), UnitSetup)
 import Game.Board exposing (Tile)
 import Game.Level as Level exposing (Lane, Level)
@@ -14,13 +14,14 @@ import Game.Tower as Tower exposing (Role(..), TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Random
+import Support.Levels as Levels
 import Test exposing (Test)
 
 
 suite : Test
 suite =
     Test.describe "the lookout tower"
-        [ Test.test "the test levels have the towers they say (the fallback isn't used)" <|
+        [ Test.test "the test levels are accepted and have the towers they say" <|
             \_ ->
                 [ [ ( shooter, Archer ), ( near, Lookout ) ]
                 , [ ( shooter, Archer ), ( far, Lookout ) ]
@@ -28,7 +29,7 @@ suite =
                 , [ ( shooter, Archer ), ( twoAway, Lookout ) ]
                 , [ ( shooter, Archer ), ( knightsMove, Lookout ) ]
                 ]
-                    |> List.filter (\towers -> (withTowers towers |> Level.towers |> List.map (\site -> ( site.tile, site.kind ))) /= towers)
+                    |> List.filter (\towers -> (Levels.accept (withTowers towers) |> Result.map towersOf) /= Ok towers)
                     |> Expect.equal []
         , Test.test "its numbers: range 2 m, and towers near it fire 25% faster" <|
             \_ ->
@@ -36,59 +37,65 @@ suite =
                     |> Expect.equal ( Length.meters 2, Spots { fasterPercent = 25 } )
         , Test.test "it never shoots: units right beside it lose no HP and no bolt appears" <|
             \_ ->
-                duel [ ( near, Lookout ) ] [ ramAt 2.5, ramAt 3, ramAt 3.5 ]
-                    |> Game.steps 200
-                    |> (\game -> ( Game.units game |> List.map .hp, Game.shots game ))
-                    |> Expect.equal ( [ 120, 120, 120 ], [] )
+                duel [ ( near, Lookout ) ] [ ramAt 2.5, ramAt 3, ramAt 3.5 ] <|
+                    \fight ->
+                        fight
+                            |> Game.steps 200
+                            |> (\game -> ( Game.units game |> List.map .hp, Game.shots game ))
+                            |> Expect.equal ( [ 120, 120, 120 ], [] )
         , Test.test "an archer tower within its range waits 32 ticks after a shot instead of 40" <|
             \_ ->
                 cooldownAfterFirstShot [ ( shooter, Archer ), ( near, Lookout ) ]
-                    |> Expect.equal (Just 32)
+                    |> Expect.equal (Ok (Just 32))
         , Test.test "an archer tower out of its range waits the usual 40" <|
             \_ ->
                 cooldownAfterFirstShot [ ( shooter, Archer ), ( far, Lookout ) ]
-                    |> Expect.equal (Just 40)
+                    |> Expect.equal (Ok (Just 40))
         , Test.test "its reach includes exactly 2 m: an archer two tiles straight away waits 32" <|
             \_ ->
                 cooldownAfterFirstShot [ ( shooter, Archer ), ( twoAway, Lookout ) ]
-                    |> Expect.equal (Just 32)
+                    |> Expect.equal (Ok (Just 32))
         , Test.test "a knight's move away (about 2.24 m) is out of reach: the archer waits 40" <|
             \_ ->
                 cooldownAfterFirstShot [ ( shooter, Archer ), ( knightsMove, Lookout ) ]
-                    |> Expect.equal (Just 40)
+                    |> Expect.equal (Ok (Just 40))
         , Test.test "a destroyed lookout helps nobody: the archer waits 40" <|
             \_ ->
-                duel [ ( shooter, Archer ), ( near, Lookout ) ] [ ramAt 3 ]
-                    |> Game.setTowerHp near 0
-                    |> Game.steps 1
-                    |> cooldownAt shooter
-                    |> Expect.equal (Just 40)
+                duel [ ( shooter, Archer ), ( near, Lookout ) ] [ ramAt 3 ] <|
+                    \fight ->
+                        fight
+                            |> Game.setTowerHp near 0
+                            |> Game.steps 1
+                            |> cooldownAt shooter
+                            |> Expect.equal (Just 40)
         , Test.test "two lookouts don't stack: still 32" <|
             \_ ->
                 cooldownAfterFirstShot [ ( shooter, Archer ), ( near, Lookout ), ( alsoNear, Lookout ) ]
-                    |> Expect.equal (Just 32)
+                    |> Expect.equal (Ok (Just 32))
         , Test.test "it speeds up every kind of tower: a ballista waits 96 instead of 120, a cauldron 120 instead of 150" <|
             \_ ->
                 ( cooldownAfterFirstShot [ ( shooter, Ballista ), ( near, Lookout ) ]
                 , cooldownAfterFirstShot [ ( shooter, Cauldron ), ( near, Lookout ) ]
                 )
-                    |> Expect.equal ( Just 96, Just 120 )
+                    |> Expect.equal ( Ok (Just 96), Ok (Just 120) )
         , Test.test "over 4 seconds an archer near a lookout hits a ram 8 times instead of 6" <|
             \_ ->
                 -- Shots at ticks 1, 33, 65, ..., 225 (8 of them) against
                 -- 1, 41, ..., 201 (6). A ram from 2 m walks 3.2 m in 4 s,
                 -- staying in range.
                 ( hitsIn 240 [ ( shooter, Archer ), ( near, Lookout ) ], hitsIn 240 [ ( shooter, Archer ) ] )
-                    |> Expect.equal ( 8, 6 )
+                    |> Expect.equal ( Ok 8, Ok 6 )
         , Test.test "it can be destroyed like any tower: a sapper beside it tears it down" <|
             \_ ->
                 -- The lookout at (3, 6) is beside the North lane; a sapper
                 -- stops 3 m along and needs 4 hits of 25.
-                duel [ ( shooter, Lookout ) ] [ { kind = Sapper, lane = north, progress = Length.meters 2.9, hp = 60 } ]
-                    |> Game.steps 200
-                    |> Game.towers
-                    |> List.map .condition
-                    |> Expect.equal [ Destroyed ]
+                duel [ ( shooter, Lookout ) ] [ { kind = Sapper, lane = north, progress = Length.meters 2.9, hp = 60 } ] <|
+                    \fight ->
+                        fight
+                            |> Game.steps 200
+                            |> Game.towers
+                            |> List.map .condition
+                            |> Expect.equal [ Destroyed ]
         , spedUp
         ]
 
@@ -99,46 +106,58 @@ lookout is speeding up. It must agree with the cooldown rule above.
 spedUp : Test
 spedUp =
     Test.describe "which towers it speeds up (Game.spedUpBy, shown on hover)"
-        [ Test.test "the test levels have the towers they say (the fallback isn't used)" <|
+        [ Test.test "the test levels are accepted and have the towers they say" <|
             \_ ->
                 [ spreadOut, [ ( far, Lookout ), ( twoAway, Lookout ), ( near, Archer ) ] ]
-                    |> List.filter (\towers -> (withTowers towers |> Level.towers |> List.map (\site -> ( site.tile, site.kind ))) /= towers)
+                    |> List.filter (\towers -> (Levels.accept (withTowers towers) |> Result.map towersOf) /= Ok towers)
                     |> Expect.equal []
         , Test.test "while planning: the shooters within 2 m, exactly 2 m included, and not those a knight's move or 3 m away" <|
             \_ ->
-                Game.init (withTowers spreadOut) (Random.initialSeed 1)
-                    |> Game.spedUpBy far
-                    |> List.map .tile
-                    |> Expect.equal [ near, knightsMove ]
+                Levels.build (withTowers spreadOut) <|
+                    \level ->
+                        Game.init level (Random.initialSeed 1)
+                            |> Game.spedUpBy far
+                            |> List.map .tile
+                            |> Expect.equal [ near, knightsMove ]
         , Test.test "during the assault, the same towers" <|
             \_ ->
-                duel spreadOut []
-                    |> Game.spedUpBy far
-                    |> List.map .tile
-                    |> Expect.equal [ near, knightsMove ]
+                duel spreadOut [] <|
+                    \fight ->
+                        fight
+                            |> Game.spedUpBy far
+                            |> List.map .tile
+                            |> Expect.equal [ near, knightsMove ]
         , Test.test "another lookout in reach isn't listed: it never shoots" <|
             \_ ->
-                duel [ ( far, Lookout ), ( twoAway, Lookout ), ( near, Archer ) ] []
-                    |> Game.spedUpBy far
-                    |> List.map .tile
-                    |> Expect.equal [ near ]
+                duel [ ( far, Lookout ), ( twoAway, Lookout ), ( near, Archer ) ] [] <|
+                    \fight ->
+                        fight
+                            |> Game.spedUpBy far
+                            |> List.map .tile
+                            |> Expect.equal [ near ]
         , Test.test "a destroyed lookout speeds up nothing" <|
             \_ ->
-                duel spreadOut []
-                    |> Game.setTowerHp far 0
-                    |> Game.spedUpBy far
-                    |> Expect.equal []
+                duel spreadOut [] <|
+                    \fight ->
+                        fight
+                            |> Game.setTowerHp far 0
+                            |> Game.spedUpBy far
+                            |> Expect.equal []
         , Test.test "a destroyed tower in reach isn't listed" <|
             \_ ->
-                duel spreadOut []
-                    |> Game.setTowerHp near 0
-                    |> Game.spedUpBy far
-                    |> List.map .tile
-                    |> Expect.equal [ knightsMove ]
+                duel spreadOut [] <|
+                    \fight ->
+                        fight
+                            |> Game.setTowerHp near 0
+                            |> Game.spedUpBy far
+                            |> List.map .tile
+                            |> Expect.equal [ knightsMove ]
         , Test.test "a tower that isn't a lookout speeds up nothing, and neither does an empty tile" <|
             \_ ->
-                ( duel spreadOut [] |> Game.spedUpBy near, duel spreadOut [] |> Game.spedUpBy ( 0, 0 ) )
-                    |> Expect.equal ( [], [] )
+                duel spreadOut [] <|
+                    \game ->
+                        ( Game.spedUpBy near game, Game.spedUpBy ( 0, 0 ) game )
+                            |> Expect.equal ( [], [] )
         , Test.test "it agrees with the cooldown rule: an archer it lists waits 32, one it doesn't waits 40" <|
             \_ ->
                 -- The shooter tile is the one `cooldownAfterFirstShot`
@@ -155,13 +174,13 @@ spedUp =
                                 lookoutTile =
                                     List.filter (\( _, kind ) -> kind == Lookout) towers |> List.head |> Maybe.map Tuple.first |> Maybe.withDefault ( 0, 0 )
                             in
-                            ( duel towers [] |> Game.spedUpBy lookoutTile |> List.map .tile, cooldownAfterFirstShot towers )
+                            ( battle towers [] |> Result.map (Game.spedUpBy lookoutTile >> List.map .tile), cooldownAfterFirstShot towers )
                         )
                     |> Expect.equal
-                        [ ( [ shooter ], Just 32 )
-                        , ( [ shooter ], Just 32 )
-                        , ( [], Just 40 )
-                        , ( [], Just 40 )
+                        [ ( Ok [ shooter ], Ok (Just 32) )
+                        , ( Ok [ shooter ], Ok (Just 32) )
+                        , ( Ok [], Ok (Just 40) )
+                        , ( Ok [], Ok (Just 40) )
                         ]
         ]
 
@@ -221,23 +240,42 @@ spreadOut =
     [ ( far, Lookout ), ( near, Archer ), ( knightsMove, Cauldron ), ( alsoNear, Archer ), ( shooter, Ballista ) ]
 
 
-withTowers : List ( Tile, TowerKind ) -> Level
+{-| Two Roads with these towers and no others, offering every unit.
+-}
+withTowers : List ( Tile, TowerKind ) -> Level.Definition
 withTowers towers =
     Level.definition Level.level
         |> (\definition ->
-                Level.fromDefinition
-                    { definition
-                        | units = Unit.all
-                        , towers = List.map (\( tile, kind ) -> { tile = tile, kind = kind }) towers
-                    }
+                { definition
+                    | units = Unit.all
+                    , towers = List.map (\( tile, kind ) -> { tile = tile, kind = kind }) towers
+                }
            )
-        |> Result.withDefault Level.approach
 
 
-duel : List ( Tile, TowerKind ) -> List UnitSetup -> Game
-duel towers fieldUnits =
+towersOf : Level -> List ( Tile, TowerKind )
+towersOf level =
+    Level.towers level |> List.map (\site -> ( site.tile, site.kind ))
+
+
+{-| Runs the test on an assault with these towers and units.
+-}
+duel : List ( Tile, TowerKind ) -> List UnitSetup -> (Game -> Expectation) -> Expectation
+duel towers fieldUnits test =
+    Levels.build (withTowers towers) (\level -> test (assault fieldUnits level))
+
+
+{-| An assault with these towers and units, or why the layout was rejected.
+-}
+battle : List ( Tile, TowerKind ) -> List UnitSetup -> Result String Game
+battle towers fieldUnits =
+    Levels.accept (withTowers towers) |> Result.map (assault fieldUnits)
+
+
+assault : List UnitSetup -> Level -> Game
+assault fieldUnits level =
     Game.assaultUnderWay
-        { level = withTowers towers
+        { level = level
         , seed = Random.initialSeed 42
         , budget = 0
         , keepHp = 100
@@ -275,17 +313,21 @@ cooldownAt tile game =
 
 {-| The shooter's cooldown right after its first shot, at a ram in range.
 -}
-cooldownAfterFirstShot : List ( Tile, TowerKind ) -> Maybe Int
+cooldownAfterFirstShot : List ( Tile, TowerKind ) -> Result String (Maybe Int)
 cooldownAfterFirstShot towers =
-    duel towers [ ramAt 3 ]
-        |> Game.steps 1
-        |> cooldownAt shooter
+    battle towers [ ramAt 3 ]
+        |> Result.map (Game.steps 1 >> cooldownAt shooter)
 
 
 {-| How many ticks out of so many a lone ram (from 2 m) loses HP in.
 -}
-hitsIn : Int -> List ( Tile, TowerKind ) -> Int
+hitsIn : Int -> List ( Tile, TowerKind ) -> Result String Int
 hitsIn ticks towers =
+    battle towers [ ramAt 2 ] |> Result.map (hitsOver ticks)
+
+
+hitsOver : Int -> Game -> Int
+hitsOver ticks start =
     List.range 1 ticks
         |> List.foldl
             (\_ ( current, hits ) ->
@@ -304,5 +346,5 @@ hitsIn ticks towers =
                 else
                     ( next, hits )
             )
-            ( duel towers [ ramAt 2 ], 0 )
+            ( start, 0 )
         |> Tuple.second
