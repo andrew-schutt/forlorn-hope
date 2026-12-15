@@ -695,8 +695,10 @@ Today every decision is made before the first unit moves, assaults last
 the player choices while the assault runs and makes them work out what
 to send.
 
-0. **Elm groundwork** (first, test-first, no change in behaviour). This
-   phase changes the assault's flow and adds timed abilities, so:
+0. **Elm groundwork** (first, test-first, no change in behaviour). **Done
+   2026-12-15**, with `Main` split into `Hud` and `LevelSelect` (the
+   owner's addition). This phase changes the assault's flow and adds
+   timed abilities, so:
    - **"Stalled" joins the status.** Today it is a `Bool`
      (`Game.isStalled`) beside `Status`, combined by hand in `Main`.
      Make it a case of the status (for example
