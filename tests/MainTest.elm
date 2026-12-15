@@ -1015,6 +1015,16 @@ rallyInTheHud =
                         underWay rallyLevel
                             |> rallyButton "Rally (cost 15)"
                             |> Query.has [ Selector.disabled False ]
+        , Test.test "during the assault with no units on the field yet, the Rally button is disabled and its description says why" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        playing rallyLevel
+                            |> updates [ DeployToLane north, StartAssault ]
+                            |> Expect.all
+                                [ rallyButton "Rally (cost 15)" >> Query.has [ Selector.disabled True ]
+                                , viewHas [ Selector.text "Units within 1.5 m of where you click walk 50% faster for 3 s. Use it once your units are on the field." ] []
+                                ]
         , Test.test "clicking Rally asks where: the button reads Cancel rally and the line under it says to click the board" <|
             \_ ->
                 Levels.build rallyLevelDefinition <|

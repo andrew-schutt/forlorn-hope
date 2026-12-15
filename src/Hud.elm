@@ -345,11 +345,14 @@ viewCommands messages context =
 
                         NotAiming ->
                             String.join " " (List.map (\command -> (Command.stats command).description) offered)
-                                ++ (if inAssault context.game then
-                                        ""
+                                ++ (if not (inAssault context.game) then
+                                        " Use it once the assault is under way."
+
+                                    else if List.isEmpty (Game.units context.game) then
+                                        " Use it once your units are on the field."
 
                                     else
-                                        " Use it once the assault is under way."
+                                        ""
                                    )
             in
             Html.div []

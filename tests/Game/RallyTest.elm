@@ -177,6 +177,24 @@ suite =
                         in
                         ( Game.canCommand Rally poor, Game.command Rally ( 2, 7 ) poor == poor )
                             |> Expect.equal ( False, True )
+        , Test.test "nothing happens with no units on the field, even with units still waiting to enter (the Phase 10 player review paid 15 to rally an empty field)" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        [ []
+                        , [ { kind = Footman, lane = north } ]
+                        ]
+                            |> List.map
+                                (\waiting ->
+                                    let
+                                        empty : Game
+                                        empty =
+                                            Game.assaultUnderWay
+                                                { level = rallyLevel, seed = Random.initialSeed 1, budget = 100, keepHp = 100, units = [], waiting = waiting, shots = [] }
+                                    in
+                                    ( Game.canCommand Rally empty, Game.command Rally ( 2, 7 ) empty == empty )
+                                )
+                            |> Expect.equal [ ( False, True ), ( False, True ) ]
         , Test.test "nothing happens while planning, between waves, or once the game is over" <|
             \_ ->
                 Levels.build rallyLevelDefinition <|

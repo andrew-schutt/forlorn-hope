@@ -595,8 +595,9 @@ deploy kind lane (Game game) =
 
 
 {-| Whether `command` would do anything with this command right now: an
-assault is under way, the level offers it, the player can afford it, and
-its cooldown has run out.
+assault is under way, the level offers it, the player can afford it, its
+cooldown has run out, and there is at least one unit on the field for it
+to act on (units still waiting to enter don't count).
 -}
 canCommand : Command -> Game -> Bool
 canCommand given (Game game) =
@@ -605,6 +606,7 @@ canCommand given (Game game) =
             List.member given (Level.commands game.level)
                 && ((Command.stats given).cost <= game.budget)
                 && not (List.any (\( used, _ ) -> used == given) battle.cooldowns)
+                && not (List.isEmpty battle.units)
 
         PlanningPhase _ ->
             False

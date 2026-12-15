@@ -1291,3 +1291,27 @@ These come from running the real game, with the scripts in `tools/`.
   take back the wrong unit.
 - "N ordered" stays, since `tools/browser/webdriver.mjs` reads it.
 
+
+### Phase 10: after the player review
+
+The player review (`docs/reviews/2026-12-15-phase10-decisions-in-the-assault-player.md`)
+reported three things as bugs. One was, and is fixed; two are not bugs:
+
+- **Fixed: rally needs a unit on the field.** The reviewer paid 15 to
+  rally an empty field. With nothing on the field and nothing waiting
+  the assault stalls, so the game clock stops and the button stuck at
+  "ready in 5 s". `Game.canCommand` is now false until at least one unit
+  is on the field (units waiting to enter don't count), and the line
+  under the button says "Use it once your units are on the field."
+  A rally aimed where no unit stands still costs 15: the ring shows the
+  reach before the click.
+- **Not changed: Restart keeps 2x speed.** That was chosen in Phase 6
+  ("Pause and 2x speed"): a player replaying a long level wants it to
+  stick.
+- **Not changed: "catapults also hit the keep".** A catapult's shell only
+  ever hits towers and gates (`siegeTarget`). The keep damage the
+  reviewer saw is the 20 every catapult deals when it reaches the keep,
+  as every unit does on arrival.
+- **The blue counter box** in the bottom-right corner is Elm's debugger,
+  which vite-plugin-elm shows only on the dev server; the built game
+  (`vite build`, as deployed) doesn't have it.
