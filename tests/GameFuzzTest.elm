@@ -10,6 +10,8 @@ still runs them.
 import Expect
 import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Status(..), Unit)
+import Game.Board exposing (Tile)
+import Game.Command as Command exposing (Command)
 import Game.Level as Level exposing (Lane, Level)
 import Game.Tower
 import Game.Unit as Unit exposing (UnitKind)
@@ -32,10 +34,10 @@ suite =
 invariants : Level -> Test
 invariants fuzzLevel =
     Test.describe "invariants under any sequence of player actions and ticks"
-        [ Test.test "the fuzzed level offers every unit and has its two tar pits" <|
+        [ Test.test "the fuzzed level offers every unit and every command, and has its two tar pits" <|
             \_ ->
-                ( Level.units fuzzLevel, Level.tarPits fuzzLevel )
-                    |> Expect.equal ( Unit.all, [ ( 4, 7 ), ( 5, 2 ) ] )
+                ( Level.units fuzzLevel, Level.commands fuzzLevel, Level.tarPits fuzzLevel )
+                    |> Expect.equal ( Unit.all, Command.all, [ ( 4, 7 ), ( 5, 2 ) ] )
         , Test.fuzz actionsFuzzer "the budget never goes negative" <|
             \actions ->
                 history fuzzLevel actions
@@ -365,6 +367,7 @@ type Action
     = Deploy UnitKind Lane
     | Start
     | Tick Int
+    | Use Command Tile
 
 
 actionsFuzzer : Fuzzer (List Action)
@@ -378,6 +381,7 @@ actionFuzzer =
         [ Fuzz.map2 Deploy (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.level))
         , Fuzz.constant Start
         , Fuzz.map Tick (Fuzz.intRange 0 300)
+        , Fuzz.map2 Use (Fuzz.oneOfValues Command.all) (Fuzz.pair (Fuzz.intRange -1 15) (Fuzz.intRange -1 9))
         ]
 
 
@@ -392,6 +396,9 @@ apply action game =
 
         Tick n ->
             Game.steps n game
+
+        Use given tile ->
+            Game.command given tile game
 
 
 {-| Every state the game passes through, one entry per tick or action.
@@ -482,7 +489,7 @@ cover slowed units too.
 fuzzLevelDefinition : Level.Definition
 fuzzLevelDefinition =
     Level.definition Level.level
-        |> (\definition -> { definition | units = Unit.all, tarPits = [ ( 4, 7 ), ( 5, 2 ) ] })
+        |> (\definition -> { definition | units = Unit.all, tarPits = [ ( 4, 7 ), ( 5, 2 ) ], commands = Command.all })
 
 
 units : Game -> List Unit

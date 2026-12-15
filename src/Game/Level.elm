@@ -15,6 +15,7 @@ module Game.Level exposing
     , budget
     , chapter
     , chapters
+    , commands
     , definition
     , describeProblem
     , drawingFire
@@ -69,6 +70,7 @@ plain data a level is written as.
 -}
 
 import Game.Board as Board exposing (Tile)
+import Game.Command exposing (Command)
 import Game.Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
 import Game.World exposing (WorldCoordinates)
@@ -103,6 +105,7 @@ type alias Checked =
     , tarPits : List Tile
     , unitLimits : List ( UnitKind, Int )
     , waves : List Wave
+    , commands : List Command
     }
 
 
@@ -126,6 +129,7 @@ type alias Definition =
     , tarPits : List Tile
     , unitLimits : List ( UnitKind, Int )
     , waves : List Wave
+    , commands : List Command
     }
 
 
@@ -294,6 +298,7 @@ approach =
         , tarPits = []
         , unitLimits = []
         , waves = []
+        , commands = []
         }
 
 
@@ -328,6 +333,7 @@ level =
         , tarPits = []
         , unitLimits = [ ( Ram, 4 ) ]
         , waves = []
+        , commands = []
         }
 
 
@@ -367,6 +373,7 @@ longWay =
         , tarPits = []
         , unitLimits = [ ( Ram, 4 ) ]
         , waves = []
+        , commands = []
         }
 
 
@@ -405,6 +412,7 @@ killZone =
         , tarPits = []
         , unitLimits = [ ( Ram, 5 ), ( Footman, 20 ) ]
         , waves = []
+        , commands = []
         }
 
 
@@ -442,6 +450,7 @@ gatehouse =
         , tarPits = []
         , unitLimits = [ ( Ram, 4 ) ]
         , waves = []
+        , commands = []
         }
 
 
@@ -473,6 +482,7 @@ drawingFire =
         , tarPits = []
         , unitLimits = []
         , waves = []
+        , commands = []
         }
 
 
@@ -506,6 +516,7 @@ shieldWall =
         , tarPits = []
         , unitLimits = [ ( Ram, 4 ) ]
         , waves = []
+        , commands = []
         }
 
 
@@ -540,6 +551,7 @@ sappersRoad =
         , tarPits = []
         , unitLimits = []
         , waves = []
+        , commands = []
         }
 
 
@@ -573,6 +585,7 @@ outOfReach =
         , tarPits = []
         , unitLimits = []
         , waves = []
+        , commands = []
         }
 
 
@@ -605,6 +618,7 @@ heavyBolts =
         , tarPits = []
         , unitLimits = []
         , waves = []
+        , commands = []
         }
 
 
@@ -640,6 +654,7 @@ boilingOil =
         , tarPits = []
         , unitLimits = [ ( Ram, 4 ) ]
         , waves = []
+        , commands = []
         }
 
 
@@ -675,6 +690,7 @@ tarRoad =
         , tarPits = [ ( 5, 4 ), ( 6, 4 ), ( 7, 4 ), ( 8, 4 ), ( 9, 4 ) ]
         , unitLimits = []
         , waves = []
+        , commands = []
         }
 
 
@@ -709,6 +725,7 @@ lookout =
         , tarPits = []
         , unitLimits = []
         , waves = []
+        , commands = []
         }
 
 
@@ -748,6 +765,7 @@ gauntlet =
         , tarPits = []
         , unitLimits = []
         , waves = []
+        , commands = []
         }
 
 
@@ -791,6 +809,7 @@ reinforcements =
                     ]
               }
             ]
+        , commands = []
         }
 
 
@@ -844,6 +863,7 @@ fromDefinition given =
                     , tarPits = given.tarPits
                     , unitLimits = given.unitLimits
                     , waves = given.waves
+                    , commands = given.commands
                     }
                 )
 
@@ -1172,6 +1192,7 @@ definition (Level given) =
     , tarPits = given.tarPits
     , unitLimits = given.unitLimits
     , waves = given.waves
+    , commands = given.commands
     }
 
 
@@ -1191,6 +1212,14 @@ answer (no unit is named; tests/Game/BriefingTest.elm).
 briefing : Level -> String
 briefing (Level given) =
     given.briefing
+
+
+{-| The commander's abilities the player may use here, in display order;
+most levels offer none.
+-}
+commands : Level -> List Command
+commands (Level given) =
+    given.commands
 
 
 {-| The kinds of unit the player may deploy here, in display order. Never

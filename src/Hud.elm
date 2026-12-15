@@ -1,9 +1,9 @@
-module Hud exposing (Context, Messages, inAssault, title, view)
+module Hud exposing (Aim(..), Context, Messages, aimed, inAssault, title, view)
 
 {-| The side panel beside the board while a level is played: the level's
 name and briefing, the status line, budget and keep, the unit and deploy
-buttons, the defenders, the assault controls, and what the hovered tile
-holds. It has no game rules: it reads the game and sends `Messages`.
+buttons, the commander's abilities, the defenders, the assault controls,
+and what the hovered tile holds. It has no game rules: it reads the game and sends `Messages`.
 -}
 
 import FrameReadout exposing (FrameReadout)
@@ -11,7 +11,9 @@ import Game exposing (Game, Outcome(..), Progress(..), Status(..))
 import Game.Board exposing (Tile)
 import Game.Campaign as Campaign exposing (Campaign)
 import Game.Clock as Clock exposing (Clock)
+import Game.Command as Command exposing (Command)
 import Game.Level as Level exposing (Lane, Level)
+import Game.Ticks as Ticks
 import Game.Tower as Tower
 import Game.Unit as Unit exposing (UnitKind)
 import Html exposing (Html)
@@ -35,6 +37,7 @@ type alias Messages msg =
     , returnToLevelSelect : msg
     , chooseLevel : Level -> msg
     , toggleFrameTimeReadout : msg
+    , aimCommand : Command -> msg
     }
 
 
@@ -51,7 +54,34 @@ type alias Context =
     , campaign : Campaign
     , devControls : Bool
     , frameReadout : FrameReadout
+    , aim : Aim
     }
+
+
+{-| Whether the player has picked a command and the next click on the
+board says where to use it.
+-}
+type Aim
+    = NotAiming
+    | Aiming Command
+
+
+{-| The aim that counts right now: a command picked but not usable (no
+assault, too dear, or cooling down) counts as not aiming, so the board
+goes back to sending units.
+-}
+aimed : Aim -> Game -> Aim
+aimed aim game =
+    case aim of
+        Aiming command ->
+            if Game.canCommand command game then
+                aim
+
+            else
+                NotAiming
+
+        NotAiming ->
+            NotAiming
 
 
 title : Html msg
@@ -110,6 +140,7 @@ view messages context =
                 (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton messages (UnitChoice.selected context.unitChoice) game) (Level.lanes (Game.level game)))
             ]
         , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (Unit.stats (UnitChoice.selected context.unitChoice)).description ]
+        , viewCommands messages context
         , viewDefenders (Game.level game)
         , Html.div [ Html.Attributes.class "row" ]
             [ case Game.status game of
@@ -194,6 +225,83 @@ view messages context =
                     Html.text ""
             ]
         ]
+
+
+{-| The level's commands, if it offers any: a button each, and one line
+saying what they do, or, while aiming, where to click.
+-}
+viewCommands : Messages msg -> Context -> Html msg
+viewCommands messages context =
+    case Level.commands (Game.level context.game) of
+        [] ->
+            Html.text ""
+
+        offered ->
+            let
+                aim : Aim
+                aim =
+                    aimed context.aim context.game
+
+                line : String
+                line =
+                    case aim of
+                        Aiming command ->
+                            case (Command.stats command).effect of
+                                Command.Hasten _ ->
+                                    "Click the board where your units should rally."
+
+                        NotAiming ->
+                            String.join " " (List.map (\command -> (Command.stats command).description) offered)
+                                ++ (if inAssault context.game then
+                                        ""
+
+                                    else
+                                        " Use it once the assault is under way."
+                                   )
+            in
+            Html.div []
+                [ Html.div [ Html.Attributes.class "row" ]
+                    [ Html.div [ Html.Attributes.class "group" ]
+                        (Html.span [] [ Html.text "Command:" ] :: List.map (commandButton messages context.game aim) offered)
+                    ]
+                , Html.p [ Html.Attributes.class "command-description" ] [ Html.text line ]
+                ]
+
+
+commandButton : Messages msg -> Game -> Aim -> Command -> Html msg
+commandButton messages game aim command =
+    let
+        stats : Command.Stats
+        stats =
+            Command.stats command
+
+        cooldownTicks : Int
+        cooldownTicks =
+            Ticks.toInt (Game.commandCooldown command game)
+
+        label : String
+        label =
+            if aim == Aiming command then
+                "Cancel " ++ String.toLower stats.name
+
+            else if cooldownTicks > 0 then
+                stats.name ++ " (ready in " ++ String.fromInt (ceiling (toFloat cooldownTicks * Clock.tickMs / 1000)) ++ " s)"
+
+            else
+                stats.name ++ " (cost " ++ String.fromInt stats.cost ++ ")"
+    in
+    Html.button
+        [ Html.Events.onClick (messages.aimCommand command)
+        , Html.Attributes.disabled (not (Game.canCommand command game))
+        , Html.Attributes.attribute "aria-pressed"
+            (if aim == Aiming command then
+                "true"
+
+             else
+                "false"
+            )
+        ]
+        [ Html.text label ]
 
 
 statusText : Clock -> Game -> String

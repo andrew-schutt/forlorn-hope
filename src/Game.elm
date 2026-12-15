@@ -2,6 +2,7 @@ module Game exposing
     ( AbilityState(..)
     , Game
     , Gate
+    , Hurry(..)
     , Order
     , Outcome(..)
     , Progress(..)
@@ -16,7 +17,10 @@ module Game exposing
     , assaultUnderWay
     , budget
     , canAfford
+    , canCommand
     , canDeploy
+    , command
+    , commandCooldown
     , deploy
     , gates
     , init
@@ -50,6 +54,7 @@ time by `step`. Nothing here knows about rendering or the browser.
 import Duration exposing (Duration)
 import Game.Board as Board exposing (Tile)
 import Game.Clock as Clock
+import Game.Command as Command exposing (Command)
 import Game.Level as Level exposing (Lane, Level)
 import Game.Ticks as Ticks exposing (Ticks)
 import Game.Tower as Tower exposing (TowerKind)
@@ -159,6 +164,10 @@ type alias Order =
     }
 
 
+{-| The field during a wave. `cooldowns` are the commands used this wave
+that can't be used again yet, each with the ticks left (never zero: a
+command whose cooldown runs out leaves the list).
+-}
 type alias Battle =
     { units : List Unit
     , waiting : List Order
@@ -167,6 +176,7 @@ type alias Battle =
     , gates : List Gate
     , shots : List Shot
     , keepHp : Int
+    , cooldowns : List ( Command, Ticks )
     }
 
 
@@ -210,7 +220,8 @@ type alias Shot =
 
 
 {-| A unit on the field. `ability` is its kind's ability with its timer,
-if the ability has one (see `AbilityState`).
+if the ability has one (see `AbilityState`). `hurry` is whether a rally
+has it walking faster.
 -}
 type alias Unit =
     { id : Int
@@ -220,7 +231,21 @@ type alias Unit =
     , hp : Int
     , action : UnitAction
     , ability : AbilityState
+    , hurry : Hurry
     }
+
+
+{-| Whether a unit walks faster than its kind (`Command.Hasten`).
+
+  - `NotHurried`: it walks at its kind's speed.
+  - `Hurried`: it walks `fasterPercent` faster for `ticksLeft` more
+    ticks (at least 1; on the last, it goes back to `NotHurried`). Tar
+    still halves the step.
+
+-}
+type Hurry
+    = NotHurried
+    | Hurried { fasterPercent : Int, ticksLeft : Ticks }
 
 
 {-| A unit's ability as it stands on the field, with its timer: the ticks
@@ -568,6 +593,103 @@ deploy kind lane (Game game) =
         Game game
 
 
+{-| Whether `command` would do anything with this command right now: an
+assault is under way, the level offers it, the player can afford it, and
+its cooldown has run out.
+-}
+canCommand : Command -> Game -> Bool
+canCommand given (Game game) =
+    case game.phase of
+        AssaultPhase _ battle ->
+            List.member given (Level.commands game.level)
+                && ((Command.stats given).cost <= game.budget)
+                && not (List.any (\( used, _ ) -> used == given) battle.cooldowns)
+
+        PlanningPhase _ ->
+            False
+
+        RegroupPhase _ _ _ ->
+            False
+
+        OverPhase _ _ _ ->
+            False
+
+
+{-| The ticks until this command can be used again; zero when it is ready
+(or no assault is under way).
+-}
+commandCooldown : Command -> Game -> Ticks
+commandCooldown given (Game game) =
+    case game.phase of
+        AssaultPhase _ battle ->
+            battle.cooldowns
+                |> List.filter (\( used, _ ) -> used == given)
+                |> List.head
+                |> Maybe.map Tuple.second
+                |> Maybe.withDefault Ticks.zero
+
+        PlanningPhase _ ->
+            Ticks.zero
+
+        RegroupPhase _ _ _ ->
+            Ticks.zero
+
+        OverPhase _ _ _ ->
+            Ticks.zero
+
+
+{-| Use a command, aimed at a tile: pay its cost, start its cooldown, and
+apply its effect around the tile's center. Does nothing unless
+`canCommand`. The tile may be anywhere, even off the board; the effect
+reaches whatever is near it.
+-}
+command : Command -> Tile -> Game -> Game
+command given tile (Game game) =
+    case game.phase of
+        AssaultPhase current battle ->
+            if canCommand given (Game game) then
+                let
+                    stats : Command.Stats
+                    stats =
+                        Command.stats given
+                in
+                Game
+                    { game
+                        | budget = game.budget - stats.cost
+                        , phase =
+                            AssaultPhase current
+                                (applyEffect stats.effect (Board.tileCenter tile) { battle | cooldowns = ( given, stats.cooldownTicks ) :: battle.cooldowns })
+                    }
+
+            else
+                Game game
+
+        PlanningPhase _ ->
+            Game game
+
+        RegroupPhase _ _ _ ->
+            Game game
+
+        OverPhase _ _ _ ->
+            Game game
+
+
+applyEffect : Command.Effect -> Point2d Meters WorldCoordinates -> Battle -> Battle
+applyEffect effect center battle =
+    case effect of
+        Command.Hasten hasten ->
+            let
+                hurry : Unit -> Unit
+                hurry unit =
+                    if Point2d.distanceFrom center (unitPosition unit) |> Quantity.lessThanOrEqualTo hasten.radius then
+                        { unit | hurry = Hurried { fasterPercent = hasten.fasterPercent, ticksLeft = hasten.durationTicks } }
+
+                    else
+                        unit
+            in
+            { battle | units = List.map hurry battle.units }
+
+
 startAssault : Game -> Game
 startAssault (Game game) =
     case game.phase of
@@ -583,6 +705,7 @@ startAssault (Game game) =
                             , gates = levelGates game.level
                             , shots = []
                             , keepHp = Level.keepHp game.level
+                            , cooldowns = []
                             }
                 }
 
@@ -598,6 +721,7 @@ startAssault (Game game) =
                             , gates = defences.gates
                             , shots = []
                             , keepHp = defences.keepHp
+                            , cooldowns = []
                             }
                 }
 
@@ -635,6 +759,7 @@ step (Game game) =
             let
                 ( afterFiring, nextSeed ) =
                     battle
+                        |> coolCommands
                         |> moveUnits (Level.tarPits game.level)
                         |> attackGates
                         |> sapTowers
@@ -844,6 +969,7 @@ assaultUnderWay given =
                         , hp = clamp 1 (Unit.stats unit.kind).maxHp unit.hp
                         , action = Walking
                         , ability = abilityStateOf unit.kind
+                        , hurry = NotHurried
                         }
                     )
     in
@@ -862,6 +988,7 @@ assaultUnderWay given =
                     List.drop (List.length given.shots - maxShots) given.shots
                         |> List.map (\shot -> { shot | ticksLeft = Ticks.fromInt (clamp 1 (Ticks.toInt shotLifetimeTicks) (Ticks.toInt shot.ticksLeft)) })
                 , keepHp = clamp 1 (Level.keepHp given.level) given.keepHp
+                , cooldowns = []
                 }
         , bought = List.map .kind keptUnits ++ List.map .kind keptWaiting
         }
@@ -928,7 +1055,41 @@ tickDuration =
 
 moveUnits : List Tile -> Battle -> Battle
 moveUnits tarPits battle =
-    { battle | units = List.map (moveUnit tarPits battle) battle.units }
+    { battle | units = List.map (moveUnit tarPits battle >> easeHurry) battle.units }
+
+
+{-| One tick of a unit's hurry passes, walking or stopped.
+-}
+easeHurry : Unit -> Unit
+easeHurry unit =
+    case unit.hurry of
+        NotHurried ->
+            unit
+
+        Hurried hurried ->
+            let
+                left : Ticks
+                left =
+                    Ticks.countDown hurried.ticksLeft
+            in
+            if Ticks.isZero left then
+                { unit | hurry = NotHurried }
+
+            else
+                { unit | hurry = Hurried { hurried | ticksLeft = left } }
+
+
+{-| One tick of every command's cooldown passes; a command that is ready
+again leaves the list.
+-}
+coolCommands : Battle -> Battle
+coolCommands battle =
+    { battle
+        | cooldowns =
+            battle.cooldowns
+                |> List.map (Tuple.mapSecond Ticks.countDown)
+                |> List.filter (Tuple.second >> Ticks.isZero >> not)
+    }
 
 
 {-| A walking unit moves on, but never past the next place it must stop: a
@@ -962,16 +1123,26 @@ isStandingAt tile towerList =
     List.any (\tower -> tower.tile == tile && tower.condition /= Destroyed) towerList
 
 
-{-| One tick's walk: the kind's speed for one tick, or half of it for a
-unit standing on a tar pit at the start of the tick (`Level.tileAt`).
-Always more than nothing, so tar never stops a unit or turns it back.
+{-| One tick's walk: the kind's speed for one tick, made faster by a
+rally's hurry, and halved for a unit standing on a tar pit at the start of
+the tick (`Level.tileAt`). Always more than nothing, so tar never stops a
+unit or turns it back.
 -}
 walk : List Tile -> Battle -> Unit -> Unit
 walk tarPits battle unit =
     let
+        kindStep : Length
+        kindStep =
+            (Unit.stats unit.kind).speed |> Quantity.for tickDuration
+
         fullStep : Length
         fullStep =
-            (Unit.stats unit.kind).speed |> Quantity.for tickDuration
+            case unit.hurry of
+                NotHurried ->
+                    kindStep
+
+                Hurried { fasterPercent } ->
+                    kindStep |> Quantity.multiplyBy (1 + toFloat fasterPercent / 100)
 
         -- Levels without tar skip the tile lookup.
         walked : Length
@@ -1416,6 +1587,7 @@ newUnit id order =
     , hp = (Unit.stats order.kind).maxHp
     , action = Walking
     , ability = abilityStateOf order.kind
+    , hurry = NotHurried
     }
 
 

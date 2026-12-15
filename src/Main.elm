@@ -1,4 +1,4 @@
-port module Main exposing (Effect(..), LevelList, Model, Msg(..), Ring, Screen(..), Session, init, keyDecoder, main, rangeRings, startCampaign, update, updateWithEffect, view, wantsAnimationFrames)
+port module Main exposing (Effect(..), LevelList, Model, Msg(..), Ring, Screen(..), Session, boardClick, init, keyDecoder, main, rangeRings, startCampaign, update, updateWithEffect, view, wantsAnimationFrames)
 
 import Angle
 import Browser
@@ -10,6 +10,7 @@ import Game exposing (Game, Outcome(..), Progress(..), Status(..))
 import Game.Board exposing (Tile)
 import Game.Campaign as Campaign exposing (Campaign)
 import Game.Clock as Clock exposing (Clock)
+import Game.Command exposing (Command)
 import Game.Level as Level exposing (Lane, Level)
 import Game.Tower as Tower
 import Game.Unit exposing (UnitKind)
@@ -102,13 +103,15 @@ port saveProgress : Encode.Value -> Cmd msg
 
 
 {-| A level being played: the game and its board, the clock that ticks it,
-the unit the deploy buttons send, and the tile under the mouse.
+the unit the deploy buttons send, the tile under the mouse, and whether
+the next board click aims a command.
 -}
 type alias Session =
     { play : LevelInPlay
     , clock : Clock
     , unitChoice : UnitChoice
     , hoveredTile : Maybe Tile
+    , aim : Hud.Aim
     }
 
 
@@ -124,6 +127,8 @@ type Msg
     | RestartGame
     | ToggleFrameTimeReadout
     | PointAtTile (Maybe Tile)
+    | AimCommand Command
+    | UseCommandAt Command Tile
     | FrameElapsed Float
     | TabVisibilityChanged Visibility
     | WindowResized Int Int
@@ -246,6 +251,7 @@ startSession level seed =
     { play = LevelInPlay.start level seed
     , clock = Clock.start
     , unitChoice = UnitChoice.forLevel level
+    , aim = Hud.NotAiming
     , hoveredTile = Nothing
     }
 
@@ -394,6 +400,12 @@ updateLevelSelect msg list model =
         PointAtTile _ ->
             model
 
+        AimCommand _ ->
+            model
+
+        UseCommandAt _ _ ->
+            model
+
         FrameElapsed _ ->
             model
 
@@ -447,6 +459,21 @@ updatePlaying msg session model =
         DeployToLane lane ->
             withSession (changeGame (Game.deploy (UnitChoice.selected session.unitChoice) lane) session)
 
+        AimCommand command ->
+            -- The button toggles: picking the command being aimed puts it
+            -- down. A command that can't be used now isn't picked up.
+            if Hud.aimed session.aim (gameOf session) == Hud.Aiming command then
+                withSession { session | aim = Hud.NotAiming }
+
+            else if Game.canCommand command (gameOf session) then
+                withSession { session | aim = Hud.Aiming command }
+
+            else
+                model
+
+        UseCommandAt command tile ->
+            withSession (changeGame (Game.command command tile) { session | aim = Hud.NotAiming })
+
         StartAssault ->
             withSession (changeGame Game.startAssault session)
 
@@ -480,6 +507,7 @@ updatePlaying msg session model =
                     { session
                         | clock = Clock.restart session.clock
                         , unitChoice = UnitChoice.forLevel (Game.level (gameOf session))
+                        , aim = Hud.NotAiming
                     }
                 )
 
@@ -646,6 +674,7 @@ hudMessages =
     , returnToLevelSelect = ReturnToLevelSelect
     , chooseLevel = ChooseLevel
     , toggleFrameTimeReadout = ToggleFrameTimeReadout
+    , aimCommand = AimCommand
     }
 
 
@@ -664,12 +693,13 @@ viewPlaying model session =
         , campaign = model.campaign
         , devControls = model.devControls
         , frameReadout = model.frameReadout
+        , aim = session.aim
         }
     , Html.div
         [ Html.Attributes.class "board"
         , Html.Events.on "mousemove" (Decode.map PointAtTile (tileUnderMouse level model.window))
         , Html.Events.on "mouseleave" (Decode.succeed (PointAtTile Nothing))
-        , Html.Events.on "click" (laneClick level model.window)
+        , Html.Events.on "click" (clickDecoder session level model.window)
         ]
         [ scene model session ]
     ]
@@ -693,21 +723,36 @@ tileUnderMouse level window =
         (Decode.field "offsetY" Decode.float)
 
 
-{-| A click on a lane tile deploys the selected unit there. Clicks anywhere
-else produce no message at all.
+{-| A click on the board, as `boardClick` decides. A click that does
+nothing produces no message at all.
 -}
-laneClick : Level -> Window -> Decoder Msg
-laneClick level window =
+clickDecoder : Session -> Level -> Window -> Decoder Msg
+clickDecoder session level window =
     tileUnderMouse level window
         |> Decode.andThen
             (\tile ->
-                case Maybe.andThen (Level.laneAt level) tile of
-                    Just lane ->
-                        Decode.succeed (DeployToLane lane)
+                case Maybe.andThen (boardClick session) tile of
+                    Just msg ->
+                        Decode.succeed msg
 
                     Nothing ->
-                        Decode.fail "not a lane tile"
+                        Decode.fail "nothing to do on this tile"
             )
+
+
+{-| What a click on a tile does: while a command is aimed (and usable),
+use it there, on any tile; otherwise, on a lane tile, send the selected
+unit to that lane; elsewhere, nothing.
+-}
+boardClick : Session -> Tile -> Maybe Msg
+boardClick session tile =
+    case Hud.aimed session.aim (gameOf session) of
+        Hud.Aiming command ->
+            Just (UseCommandAt command tile)
+
+        Hud.NotAiming ->
+            Level.laneAt (Game.level (gameOf session)) tile
+                |> Maybe.map DeployToLane
 
 
 {-| The board, drawn with the lights `Scene3d.sunny` uses. It is built

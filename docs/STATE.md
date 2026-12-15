@@ -408,7 +408,11 @@ type alias Defences =          -- what carries over between waves
     "won but still running" can't be represented. The only way into it is
     a tick that decides the game is over.
 - `Order` is `{ kind : UnitKind, lane : Lane }`.
-- `Battle` (internal) is `{ units, waiting, nextUnitId, towers, gates, shots, keepHp }`.
+- `Battle` (internal) is `{ units, waiting, nextUnitId, towers, gates, shots, keepHp, cooldowns }`.
+  - `cooldowns : List ( Command, Ticks )` (Phase 10): the commands used
+    this wave that aren't ready yet, with the ticks left. A command whose
+    cooldown runs out leaves the list, so a listed one always has at least
+    a tick left. Each wave starts with none.
   - `gates : List Gate`: `Gate` is `{ tile, hp, maxHp }`, a gate still
     standing. They come from the level's gates when the assault starts, at
     full HP (`maxHp` is the level's number). A gate whose HP reaches 0 is
@@ -455,7 +459,20 @@ type alias Defences =          -- what carries over between waves
     levels, 80 on Heavy Bolts, 60 on Boiling Oil, 45 on Tar Road, 60 on
     The Lookout, 60 on The Gauntlet, 120 on Reinforcements) and never goes
     below 0. Between waves it carries over as it was.
-- `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction, ability : AbilityState }`.
+- `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction, ability : AbilityState, hurry : Hurry }`.
+  `hurry` (Phase 10) is whether a rally has the unit walking faster:
+
+  ```elm
+  type Hurry
+      = NotHurried
+      | Hurried { fasterPercent : Int, ticksLeft : Ticks }
+  ```
+
+  Like `{ kind: "notHurried" } | { kind: "hurried", fasterPercent, ticksLeft }`.
+  A hurried unit's step is its kind's step plus `fasterPercent` (tar
+  still halves it). `ticksLeft` counts down every tick, walking or
+  stopped, and at zero the unit is `NotHurried` again, so a `Hurried`
+  unit always has at least a tick left (fuzz-tested).
   `ability` is the kind's ability with its own timer, the ticks until it
   may be used again (zero = ready):
 
@@ -524,6 +541,17 @@ All pure: each takes a game and returns a new one.
   `startAssault`, `restart`, and `steps n`;
 - `canAfford`, `canDeploy` (the level offers it, it's affordable, it isn't
   at the level's limit for its kind, and the game isn't over) to ask first;
+- `canCommand command game`, `command command tile game` and
+  `commandCooldown command game` (Phase 10): a commander's ability
+  (`Game.Command`; rally is the only one). `command` does nothing unless
+  an assault is under way, the level offers the command
+  (`Level.commands`), the player can afford it and its cooldown has run
+  out. Then it pays the cost, starts the cooldown, and applies the effect
+  around the tile's center. Rally (cost 15, cooldown 5 s) hurries every
+  unit within 1.5 m, on any lane, by 50% for 3 s. It is a moment, not a
+  place: a unit that walks into the area afterwards isn't hurried.
+  `commandCooldown` is the ticks until it is ready (zero when ready or no
+  assault is under way).
 - `remaining kind game`: how many more of that kind the level lets the
   player use this game (its limit minus every one bought so far, dead or
   alive), or `Nothing` if the level doesn't limit it.
@@ -565,8 +593,12 @@ situation and runs a tick, so the real rules decide the outcome.
 `steps n` runs n fixed ticks of 1/60 s. Each tick (internally, the
 unexported `step`) does this:
 
+0. Count down every command's cooldown (`cooldowns`); a ready one leaves
+   the list.
 1. Move every walking unit (and every unit whose gate or tower has
-   fallen) one tick at its kind's speed, or half that if it stands on a
+   fallen) one tick at its kind's speed (plus its hurry's percent, if a
+   rally hurried it; then its hurry counts down a tick, walking or not),
+   or half that if it stands on a
    tar pit at the start of the tick (`Level.tileAt`: tile k of a lane runs
    from k − 0.5 m to just short of k + 0.5 m along it), never past its
    next stop: the next standing gate on its lane,
@@ -638,7 +670,7 @@ needs no fallback; `units` and `lanes` still give plain lists.
 ```elm
 type alias Definition =
     { name : String              -- shown to the player, e.g. "Two Roads"
-    , briefing : String          -- one line on what the level teaches
+    , briefing : String          -- one line on the level's threat, never naming a unit
     , units : List UnitKind      -- what the player may deploy, in HUD order
     , size : Board.Size          -- { columns : Int, rows : Int }
     , lanes : List Lane          -- { name, start : Tile, legs : List ( Heading, Int ) }
@@ -650,6 +682,7 @@ type alias Definition =
     , tarPits : List Tile        -- lane tiles where units walk at half speed
     , unitLimits : List ( UnitKind, Int ) -- most of a kind per game; unlisted kinds: budget only
     , waves : List Wave          -- assaults after the first: { budget : Int, towers : List TowerSite }
+    , commands : List Command    -- the commander's abilities offered here (Phase 10), in HUD order
     }
 ```
 
