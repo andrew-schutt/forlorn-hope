@@ -451,10 +451,23 @@ type alias Defences =          -- what carries over between waves
     levels, 80 on Heavy Bolts, 60 on Boiling Oil, 45 on Tar Road, 60 on
     The Lookout, 60 on The Gauntlet, 120 on Reinforcements) and never goes
     below 0. Between waves it carries over as it was.
-- `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction, abilityCooldown : Ticks }`.
-  `abilityCooldown` is the ticks until the unit's ability may be used
-  again (0 = ready). The catapult's `Shell` and the priest's `Heal` use
-  it; it stays 0 for other units. A catapult fires at the nearest standing tower or
+- `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction, ability : AbilityState }`.
+  `ability` is the kind's ability with its own timer, the ticks until it
+  may be used again (zero = ready):
+
+  ```elm
+  type AbilityState
+      = NoTimedAbility
+      | Shells Unit.Ranged Ticks  -- the catapult: its shell's numbers and reload
+      | Heals Unit.Healing Ticks  -- the priest: its heal's numbers and cooldown
+  ```
+
+  Like `{ kind: "none" } | { kind: "shells", shell: Ranged, reload: Ticks }
+  | { kind: "heals", heal: Healing, cooldown: Ticks }`. A unit gets it
+  from its kind on entering the field and keeps that case for life; only
+  the timer changes. A footman, ram, scout, shieldbearer or sapper has no
+  cooldown to read (before Phase 10 every unit had an `abilityCooldown`
+  that stayed 0 for them). A catapult fires at the nearest standing tower or
   gate within its range whether it is walking or stopped, and each shot
   shows a bolt, like a tower's.
   `progress` is the distance walked along the lane, in meters (an

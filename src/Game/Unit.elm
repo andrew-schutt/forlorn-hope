@@ -120,6 +120,9 @@ towerDamage kind =
 
 
 {-| This kind's ranged attack, if it has one.
+
+@test-helper: the game reads it from the unit's `Game.AbilityState`; tests read a kind's numbers here.
+
 -}
 ranged : UnitKind -> Maybe Ranged
 ranged kind =
@@ -132,6 +135,9 @@ ranged kind =
 
 
 {-| This kind's heal, if it has one.
+
+@test-helper: the game reads it from the unit's `Game.AbilityState`; tests read a kind's numbers here.
+
 -}
 healing : UnitKind -> Maybe Healing
 healing kind =

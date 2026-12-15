@@ -1,5 +1,6 @@
 module Game exposing
-    ( Game
+    ( AbilityState(..)
+    , Game
     , Gate
     , Order
     , Outcome(..)
@@ -208,9 +209,8 @@ type alias Shot =
     }
 
 
-{-| `abilityCooldown` is the ticks until the unit's ability may be used
-again; 0 means ready. The catapult's ranged attack (`Unit.Shell`) and the
-priest's heal (`Unit.Heal`) use it; it stays 0 for other units.
+{-| A unit on the field. `ability` is its kind's ability with its timer,
+if the ability has one (see `AbilityState`).
 -}
 type alias Unit =
     { id : Int
@@ -219,8 +219,27 @@ type alias Unit =
     , progress : Length
     , hp : Int
     , action : UnitAction
-    , abilityCooldown : Ticks
+    , ability : AbilityState
     }
+
+
+{-| A unit's ability as it stands on the field, with its timer: the ticks
+until it may be used again (zero means ready).
+
+  - `NoTimedAbility`: the kind has no ability, or one with no timer (the
+    shieldbearer's taunt, the sapper's sapping, which keeps its own
+    cooldown in `Sapping`). There is no cooldown to read.
+  - `Shells`: the catapult's ranged attack (`Unit.Shell`) and its reload.
+  - `Heals`: the priest's heal (`Unit.Heal`) and its cooldown.
+
+A unit gets its state from its kind when it enters the field
+(`abilityStateOf`), and keeps that case for life: only the timer changes.
+
+-}
+type AbilityState
+    = NoTimedAbility
+    | Shells Unit.Ranged Ticks
+    | Heals Unit.Healing Ticks
 
 
 {-| What a unit on the field is doing.
@@ -803,7 +822,7 @@ assaultUnderWay given =
                         , progress = unit.progress |> Quantity.clamp Quantity.zero (furthestAllowed unit.lane)
                         , hp = clamp 1 (Unit.stats unit.kind).maxHp unit.hp
                         , action = Walking
-                        , abilityCooldown = Ticks.zero
+                        , ability = abilityStateOf unit.kind
                         }
                     )
     in
@@ -1115,21 +1134,21 @@ fireCatapults battle =
         ( fired, hits ) =
             List.foldl
                 (\unit ( done, dealt ) ->
-                    case Unit.ranged unit.kind of
-                        Just ranged ->
+                    case unit.ability of
+                        Shells ranged lastReload ->
                             let
                                 reload : Ticks
                                 reload =
-                                    Ticks.countDown unit.abilityCooldown
+                                    Ticks.countDown lastReload
 
                                 waitOn : ( List Unit, List CatapultHit )
                                 waitOn =
-                                    ( done ++ [ { unit | abilityCooldown = reload } ], dealt )
+                                    ( done ++ [ { unit | ability = Shells ranged reload } ], dealt )
                             in
                             if Ticks.isZero reload then
                                 case siegeTarget ranged.range battle unit of
                                     Just ( target, point ) ->
-                                        ( done ++ [ { unit | abilityCooldown = ranged.cooldownTicks } ]
+                                        ( done ++ [ { unit | ability = Shells ranged ranged.cooldownTicks } ]
                                         , { target = target, damage = ranged.damage, from = unitPosition unit, to = point } :: dealt
                                         )
 
@@ -1139,7 +1158,10 @@ fireCatapults battle =
                             else
                                 waitOn
 
-                        Nothing ->
+                        Heals _ _ ->
+                            ( done ++ [ unit ], dealt )
+
+                        NoTimedAbility ->
                             ( done ++ [ unit ], dealt )
                 )
                 ( [], [] )
@@ -1312,20 +1334,23 @@ healUnits battle =
         ( countedBackwards, heals ) =
             List.foldl
                 (\(( unit, _ ) as here) ( done, given ) ->
-                    case Unit.healing unit.kind of
-                        Just heal ->
+                    case unit.ability of
+                        Heals heal lastCooldown ->
                             let
                                 ready : Ticks
                                 ready =
-                                    Ticks.countDown unit.abilityCooldown
+                                    Ticks.countDown lastCooldown
                             in
                             if Ticks.isZero ready && List.any (\(( other, _ ) as there) -> isHurt other && reaches here heal there) located then
-                                ( ( { unit | abilityCooldown = heal.cooldownTicks }, Tuple.second here ) :: done, ( here, heal ) :: given )
+                                ( ( { unit | ability = Heals heal heal.cooldownTicks }, Tuple.second here ) :: done, ( here, heal ) :: given )
 
                             else
-                                ( ( { unit | abilityCooldown = ready }, Tuple.second here ) :: done, given )
+                                ( ( { unit | ability = Heals heal ready }, Tuple.second here ) :: done, given )
 
-                        Nothing ->
+                        Shells _ _ ->
+                            ( here :: done, given )
+
+                        NoTimedAbility ->
                             ( here :: done, given )
                 )
                 ( [], [] )
@@ -1363,8 +1388,29 @@ newUnit id order =
     , progress = Quantity.zero
     , hp = (Unit.stats order.kind).maxHp
     , action = Walking
-    , abilityCooldown = Ticks.zero
+    , ability = abilityStateOf order.kind
     }
+
+
+{-| A kind's ability as a unit enters the field: ready, if it has a timer.
+-}
+abilityStateOf : UnitKind -> AbilityState
+abilityStateOf kind =
+    case (Unit.stats kind).ability of
+        Unit.Shell ranged ->
+            Shells ranged Ticks.zero
+
+        Unit.Heal heal ->
+            Heals heal Ticks.zero
+
+        Unit.NoAbility ->
+            NoTimedAbility
+
+        Unit.Taunt ->
+            NoTimedAbility
+
+        Unit.Sap _ ->
+            NoTimedAbility
 
 
 

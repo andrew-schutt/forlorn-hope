@@ -131,8 +131,8 @@ suite =
                         quiet quietLevel [ priestAt 2, footmanAt 2.3 footmanMax ]
                             |> Game.steps 10
                             |> Game.units
-                            |> List.map (.abilityCooldown >> Ticks.toInt)
-                            |> Expect.equal [ 0, 0 ]
+                            |> List.map .ability
+                            |> Expect.equal [ Game.Heals heal Ticks.zero, Game.NoTimedAbility ]
         , Test.test "it keeps walking while it heals" <|
             \_ ->
                 Levels.build quietLevelDefinition <|
