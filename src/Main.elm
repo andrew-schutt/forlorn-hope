@@ -129,6 +129,7 @@ type Msg
     | PointAtTile (Maybe Tile)
     | AimCommand Command
     | UseCommandAt Command Tile
+    | TakeBackOrder Int Game.Order
     | FrameElapsed Float
     | TabVisibilityChanged Visibility
     | WindowResized Int Int
@@ -406,6 +407,9 @@ updateLevelSelect msg list model =
         UseCommandAt _ _ ->
             model
 
+        TakeBackOrder _ _ ->
+            model
+
         FrameElapsed _ ->
             model
 
@@ -473,6 +477,9 @@ updatePlaying msg session model =
 
         UseCommandAt command tile ->
             withSession (changeGame (Game.command command tile) { session | aim = Hud.NotAiming })
+
+        TakeBackOrder place order ->
+            withSession (changeGame (Game.takeBack place order) session)
 
         StartAssault ->
             withSession (changeGame Game.startAssault session)
@@ -675,6 +682,7 @@ hudMessages =
     , chooseLevel = ChooseLevel
     , toggleFrameTimeReadout = ToggleFrameTimeReadout
     , aimCommand = AimCommand
+    , takeBackOrder = TakeBackOrder
     }
 
 

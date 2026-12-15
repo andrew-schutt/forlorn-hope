@@ -754,7 +754,8 @@ fuzz test (Phase 7) with ability actions added to its random actions.
 from the budget with a short cooldown; on existing levels plus a
 teaching level only if needed; the responding defender moves to
 Phase 11. Added: the groundwork also splits `Main` into `Hud` and
-`LevelSelect`; the queue is shown in order with an undo; Reinforcements'
+`LevelSelect`; the queue is shown in order with an undo (**done
+2026-12-15**); Reinforcements'
 briefing says what wave 2 brings.
 
 Design questions:

@@ -2,7 +2,8 @@ module Hud exposing (Aim(..), Context, Messages, aimed, inAssault, title, view)
 
 {-| The side panel beside the board while a level is played: the level's
 name and briefing, the status line, budget and keep, the unit and deploy
-buttons, the commander's abilities, the defenders, the assault controls,
+buttons, the queue of orders not yet on the field, the commander's
+abilities, the defenders, the assault controls,
 and what the hovered tile holds. It has no game rules: it reads the game and sends `Messages`.
 -}
 
@@ -38,6 +39,7 @@ type alias Messages msg =
     , chooseLevel : Level -> msg
     , toggleFrameTimeReadout : msg
     , aimCommand : Command -> msg
+    , takeBackOrder : Int -> Game.Order -> msg
     }
 
 
@@ -139,6 +141,7 @@ view messages context =
             , Html.div [ Html.Attributes.class "group" ]
                 (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton messages (UnitChoice.selected context.unitChoice) game) (Level.lanes (Game.level game)))
             ]
+        , viewQueue messages game
         , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (Unit.stats (UnitChoice.selected context.unitChoice)).description ]
         , viewCommands messages context
         , viewDefenders (Game.level game)
@@ -224,6 +227,96 @@ view messages context =
                 Nothing ->
                     Html.text ""
             ]
+        ]
+
+
+{-| The orders not yet on the field, in order: each run of the same unit
+on the same lane as one entry ("2 × Ram → North"; just "2 × Ram" on a
+level with one lane), with a button that takes back the run's last
+order. Nothing when nothing waits.
+-}
+viewQueue : Messages msg -> Game -> Html msg
+viewQueue messages game =
+    case runsOf 0 (Game.waiting game) of
+        [] ->
+            Html.text ""
+
+        runs ->
+            Html.div [ Html.Attributes.class "queue" ]
+                (Html.span [] [ Html.text "Queue:" ] :: List.map (viewRun messages (List.length (Level.lanes (Game.level game)) > 1)) runs)
+
+
+{-| A run of orders: the order, how many in a row, and the place in the
+queue of its last one.
+-}
+type alias Run =
+    { order : Game.Order, count : Int, last : Int }
+
+
+runsOf : Int -> List Game.Order -> List Run
+runsOf place orders =
+    case orders of
+        [] ->
+            []
+
+        first :: _ ->
+            let
+                count : Int
+                count =
+                    orders |> takeWhileEqual first |> List.length
+            in
+            { order = first, count = count, last = place + count - 1 }
+                :: runsOf (place + count) (List.drop count orders)
+
+
+takeWhileEqual : a -> List a -> List a
+takeWhileEqual item list =
+    case list of
+        first :: rest ->
+            if first == item then
+                first :: takeWhileEqual item rest
+
+            else
+                []
+
+        [] ->
+            []
+
+
+viewRun : Messages msg -> Bool -> Run -> Html msg
+viewRun messages namingLanes run =
+    let
+        name : String
+        name =
+            (Unit.stats run.order.kind).name
+    in
+    Html.span [ Html.Attributes.class "queue-run" ]
+        [ Html.text
+            (String.fromInt run.count
+                ++ " × "
+                ++ name
+                ++ (if namingLanes then
+                        " → " ++ run.order.lane.name
+
+                    else
+                        ""
+                   )
+            )
+        , Html.button
+            [ Html.Events.onClick (messages.takeBackOrder run.last run.order)
+            , Html.Attributes.attribute "aria-label"
+                ("Take back one "
+                    ++ name
+                    ++ (if namingLanes then
+                            " from " ++ run.order.lane.name
+
+                        else
+                            ""
+                       )
+                )
+            , Html.Attributes.title "Take back one"
+            ]
+            [ Html.text "−" ]
         ]
 
 

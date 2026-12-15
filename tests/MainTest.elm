@@ -22,6 +22,7 @@ import Random
 import SavedProgress
 import Support.Levels as Levels exposing (first, second, third, threeLevels)
 import Test exposing (Test)
+import Test.Html.Event as Event
 import Test.Html.Query as Query
 import Test.Html.Selector as Selector
 import UnitChoice
@@ -37,6 +38,7 @@ suite =
         , savingProgress
         , levelList
         , rallyInTheHud
+        , theQueue
         , Test.test "on a level that offers only rams, the ram starts selected and is the only unit button" <|
             \_ ->
                 Levels.build ramsOnlyDefinition <|
@@ -1112,6 +1114,83 @@ rallyInTheHud =
                         underWay rallyLevel
                             |> updates [ AimCommand Rally, RestartGame, DeployToLane north, StartAssault ]
                             |> viewHas [ Selector.text "Rally (cost 15)" ] [ Selector.text "Cancel rally" ]
+        ]
+
+
+{-| The queue in the side panel (Phase 10, the owner's request): the
+orders not yet on the field, in order, as runs of the same unit on the
+same lane, each with a button that takes the run's last order back.
+-}
+theQueue : Test
+theQueue =
+    let
+        ordered : Main.Model
+        ordered =
+            initial
+                |> updates
+                    [ SelectUnitType Ram
+                    , DeployToLane north
+                    , DeployToLane north
+                    , SelectUnitType Footman
+                    , DeployToLane north
+                    , SelectUnitType Ram
+                    , DeployToLane north
+                    ]
+
+        runs : Main.Model -> Query.Multiple Msg
+        runs model =
+            Main.view model |> Query.fromHtml |> Query.findAll [ Selector.class "queue-run" ]
+    in
+    Test.describe "the queue in the HUD"
+        [ Test.test "nothing ordered, no queue" <|
+            \_ ->
+                initial |> runs |> Query.count (Expect.equal 0)
+        , Test.test "the orders show in order, a run of the same unit on the same lane as one entry" <|
+            \_ ->
+                ordered
+                    |> runs
+                    |> Expect.all
+                        [ Query.count (Expect.equal 3)
+                        , Query.index 0 >> Query.has [ Selector.text "2 × Ram → North" ]
+                        , Query.index 1 >> Query.has [ Selector.text "1 × Footman → North" ]
+                        , Query.index 2 >> Query.has [ Selector.text "1 × Ram → North" ]
+                        ]
+        , Test.test "a run's take-back button names what it takes back, and takes back the run's last order" <|
+            \_ ->
+                ordered
+                    |> runs
+                    |> Query.index 0
+                    |> Query.find [ Selector.tag "button", Selector.attribute (Html.Attributes.attribute "aria-label" "Take back one Ram from North") ]
+                    |> Event.simulate Event.click
+                    |> Event.expect (TakeBackOrder 1 { kind = Ram, lane = north })
+        , Test.test "taking back an order refunds it and the queue closes up" <|
+            \_ ->
+                ordered
+                    |> updates [ TakeBackOrder 2 { kind = Footman, lane = north } ]
+                    |> Expect.all
+                        [ runs >> Query.count (Expect.equal 1)
+                        , runs >> Query.index 0 >> Query.has [ Selector.text "3 × Ram → North" ]
+                        , gameOf >> Maybe.map Game.budget >> Expect.equal (Just (Level.budget Level.level - 90))
+                        ]
+        , Test.test "on a level with one lane, the queue doesn't name it" <|
+            \_ ->
+                playing Level.approach
+                    |> updates [ DeployToLane (firstLane Level.approach), DeployToLane (firstLane Level.approach) ]
+                    |> Expect.all
+                        [ runs >> Query.index 0 >> Query.has [ Selector.text "2 × Footman" ]
+                        , runs >> Query.index 0 >> Query.hasNot [ Selector.text "Road" ]
+                        , runs >> Query.index 0 >> Query.has [ Selector.attribute (Html.Attributes.attribute "aria-label" "Take back one Footman") ]
+                        ]
+        , Test.test "during the assault the queue shows the orders still waiting to enter: one tick in, the first ram is on the field" <|
+            \_ ->
+                ordered
+                    |> updates [ StartAssault, FrameElapsed 20 ]
+                    |> runs
+                    |> Expect.all
+                        [ Query.count (Expect.equal 3)
+                        , Query.index 0 >> Query.has [ Selector.text "1 × Ram → North" ]
+                        , Query.index 1 >> Query.has [ Selector.text "1 × Footman → North" ]
+                        ]
         ]
 
 

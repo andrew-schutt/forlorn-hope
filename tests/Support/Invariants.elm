@@ -47,6 +47,7 @@ type Action
     | Start
     | Tick Int
     | Use Command Tile
+    | TakeBack Int
 
 
 {-| One army per wave (bought, then the wave started and run long enough
@@ -98,6 +99,7 @@ campaignFuzzer ticksPerWave level =
                 , Fuzz.constant Start
                 , Fuzz.map Tick (Fuzz.intRange 0 300)
                 , Fuzz.map2 Use (Fuzz.oneOfValues Command.all) tile
+                , Fuzz.map TakeBack (Fuzz.intRange -1 30)
                 ]
 
         waves : Int
@@ -140,6 +142,9 @@ apply action game =
         Use given at ->
             Game.command given at game
 
+        TakeBack place ->
+            takeBackAt place game
+
 
 describe : Action -> String
 describe action =
@@ -153,8 +158,23 @@ describe action =
         Tick n ->
             "tick " ++ String.fromInt n
 
+        TakeBack place ->
+            "take back order " ++ String.fromInt place
+
         Use given ( column, row ) ->
             (Command.stats given).name ++ " at (" ++ String.fromInt column ++ ", " ++ String.fromInt row ++ ")"
+
+
+{-| Take back whatever order is at that place in the queue, if any.
+-}
+takeBackAt : Int -> Game -> Game
+takeBackAt place game =
+    case List.head (List.drop place (Game.waiting game)) of
+        Just order ->
+            Game.takeBack place order game
+
+        Nothing ->
+            game
 
 
 start : Level -> Game

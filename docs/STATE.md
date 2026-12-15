@@ -36,6 +36,7 @@ type alias Session =
     , clock : Clock                -- turns frame times into simulation ticks
     , unitChoice : UnitChoice      -- which of the level's units the deploy buttons/clicks send
     , hoveredTile : Maybe Tile     -- tile under the mouse, if any
+    , aim : Hud.Aim                -- NotAiming | Aiming Command: whether the next board click uses a command
     }
 ```
 
@@ -88,8 +89,13 @@ and a 1280 × 720 window at 1× until `init` puts in the real one.
 (`startCampaign` is also how tests start campaigns of their own levels.)
 
 A new `Session` (`Main.startSession level seed`) is a new game on the level
-from that seed, a running clock, nothing hovered, and the level's first
-unit selected.
+from that seed, a running clock, nothing hovered, the level's first
+unit selected, and nothing aimed.
+
+`Hud.Aim` (Phase 10) is `NotAiming | Aiming Command`. `Hud.aimed aim
+game` is the aim that counts right now: a command picked but no longer
+usable (no assault, too dear, cooling down) counts as `NotAiming`, so the
+board goes back to sending units without the aim having to be cleared.
 
 `UnitChoice` (in `src/UnitChoice.elm`, Phase 9) is opaque: the level's
 units split around the selected one (those before it, it, those after
@@ -255,6 +261,9 @@ won levels' names changed (a first win, or a reset), the effect is
 | `ChangeSpeed speed` | "Speed up (2×)" or "Slow down (1×)" is clicked (shown during the assault, paused or not) | `Clock.setSpeed`, **only during the assault**; otherwise nothing. A paused clock stays paused. At 2× the status line reads "Assault in progress (2× speed)." |
 | `RestartGame` | "Restart" is clicked (always shown) | `Game.restart`: a fresh game on the same level, seeded from the old game's seed. `Clock.restart`: running, nothing carried over, so a pause never outlives the assault it interrupted; the speed is kept, since it is the player's choice. Choosing a level from the list starts at normal speed. The selected unit goes back to the level's first, as on a fresh level (owner's choice, Phase 8); the hovered tile and readout are kept |
 | `ToggleFrameTimeReadout` | the F key is pressed, or the "Show/Hide frame time (F)" button is clicked (the button exists only with `devControls`, on the dev server; the F key works everywhere) | `FrameReadout.toggle` while playing. On the list of levels it does nothing, because there is no readout to show there |
+| `AimCommand command` | a command's button ("Rally (cost 15)", or "Cancel rally" while aiming) is clicked; shown on levels that offer the command, disabled unless `Game.canCommand` | Toggles: the command being aimed is put down; otherwise, if `Game.canCommand`, it is picked up (`aim = Aiming command`). The line under the button then says "Click the board where your units should rally.", and the board shows the command's reach around the hovered tile (`Main.aimRing`) |
+| `UseCommandAt command tile` | a board click while a command is aimed (`Main.boardClick`) | `Game.command command tile` (it does nothing unless `canCommand`), and the aim goes. Restart also clears the aim |
+| `TakeBackOrder place order` | a run's "−" button in the queue ("Take back one Ram from North") | `Game.takeBack place order`: the order at that place in `Game.waiting` leaves the queue and is refunded, if it is still the order named. The queue (Phase 10) shows the orders not on the field, in order, as runs of the same unit on the same lane ("2 × Ram → North"; no lane on a one-lane level); each run's button takes back its last order. It is shown while planning, between waves and during the assault (orders still waiting to enter) |
 | `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`) | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP and description ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line is last in the panel, so when a long description wraps it pushes no button down (the Phase 8 player review saw Pause and Restart move mid-battle) |
 | `FrameElapsed ms` | every browser animation frame, while subscribed (see below) | `Clock.advance` decides how many fixed ticks to run (0–5, or 0–10 at 2× speed), and `Game.steps n` runs them. The raw delta is also recorded in the readout (if shown) |
 | `WindowResized width height` | the browser window is resized (`Browser.Events.onResize`, in CSS pixels) | sets `window`, on either screen, and forgets the hovered tile (the board moved under the mouse; the next mouse move picks again). Nothing in the game changes; the canvas, the camera and mouse picking follow it at the next draw |
@@ -284,9 +293,12 @@ state changes, never every frame. Every button and the "How to play"
 summary show a gold outline when focused from the keyboard
 (`style.css`, `:focus-visible`).
 
-**Board clicks.** A click on a lane tile becomes `DeployToLane lane`, using
-`Main.laneClick`, which asks `Level.laneAt` of the level being played. A click anywhere else produces **no message
-at all**, because the event decoder fails on purpose.
+**Board clicks.** `Main.boardClick session tile` decides (Phase 10): while
+a command is aimed (and still usable, `Hud.aimed`), a click on any tile
+becomes `UseCommandAt command tile`; otherwise a click on a lane tile
+becomes `DeployToLane lane` (`Level.laneAt` of the level being played). A
+click that does neither produces **no message at all**, because the event
+decoder fails on purpose.
 
 **Mouse positions.** These are `offsetX`/`offsetY` from the canvas, in CSS
 pixels. The decoder `Main.tileUnderMouse` passes them to
@@ -552,6 +564,11 @@ All pure: each takes a game and returns a new one.
   place: a unit that walks into the area afterwards isn't hurried.
   `commandCooldown` is the ticks until it is ready (zero when ready or no
   assault is under way).
+- `takeBack place order game` (Phase 10): the order at that place in
+  `waiting` leaves the queue, its cost is refunded, and it stops counting
+  against the level's limit, but only if it is still the order named (a
+  queue moves as units enter the field). Works while planning, between
+  waves and during the assault; not once the game is over.
 - `remaining kind game`: how many more of that kind the level lets the
   player use this game (its limit minus every one bought so far, dead or
   alive), or `Nothing` if the level doesn't limit it.

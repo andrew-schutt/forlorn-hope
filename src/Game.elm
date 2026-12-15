@@ -39,6 +39,7 @@ module Game exposing
     , startAssault
     , status
     , steps
+    , takeBack
     , towers
     , unitPosition
     , units
@@ -688,6 +689,73 @@ applyEffect effect center battle =
                         unit
             in
             { battle | units = List.map hurry battle.units }
+
+
+{-| Take back an order not yet on the field: the order at this place in
+`waiting` leaves the queue, its cost comes back, and it no longer counts
+against the level's limit. Does nothing unless the order at that place is
+the one named (so a queue that moved on, as units entered the field,
+can't lose the wrong order), or once the game is over.
+-}
+takeBack : Int -> Order -> Game -> Game
+takeBack place named (Game game) =
+    let
+        without : List Order -> Maybe (List Order)
+        without orders =
+            if List.head (List.drop place orders) == Just named && place >= 0 then
+                Just (List.take place orders ++ List.drop (place + 1) orders)
+
+            else
+                Nothing
+
+        refunded : Phase -> Game
+        refunded phase =
+            Game
+                { game
+                    | budget = game.budget + (Unit.stats named.kind).cost
+                    , phase = phase
+                    , bought = removeLast named.kind game.bought
+                }
+    in
+    case game.phase of
+        PlanningPhase orders ->
+            without orders
+                |> Maybe.map (\left -> refunded (PlanningPhase left))
+                |> Maybe.withDefault (Game game)
+
+        RegroupPhase next orders defences ->
+            without orders
+                |> Maybe.map (\left -> refunded (RegroupPhase next left defences))
+                |> Maybe.withDefault (Game game)
+
+        AssaultPhase current battle ->
+            without battle.waiting
+                |> Maybe.map (\left -> refunded (AssaultPhase current { battle | waiting = left }))
+                |> Maybe.withDefault (Game game)
+
+        OverPhase _ _ _ ->
+            Game game
+
+
+{-| The list without the last item equal to this one.
+-}
+removeLast : a -> List a -> List a
+removeLast item list =
+    List.reverse list |> removeFirst item |> List.reverse
+
+
+removeFirst : a -> List a -> List a
+removeFirst item list =
+    case list of
+        first :: rest ->
+            if first == item then
+                rest
+
+            else
+                first :: removeFirst item rest
+
+        [] ->
+            []
 
 
 startAssault : Game -> Game

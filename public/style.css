@@ -50,6 +50,11 @@ html, body { margin: 0; background: #1d1f24; color: #e8e4d8; font-family: system
 .hud .defenders { display: flex; gap: 8px; font-size: 13px; color: #b8b2a2; }
 .hud .defenders ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
 .hud .hover-line { min-height: 1.3em; font-size: 13px; }
+/* The queue (Phase 10): runs of orders as small chips that wrap, each
+   with a narrow take-back button, so a long army stays a few lines. */
+.hud .queue { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.hud .queue-run { display: inline-flex; align-items: center; gap: 4px; padding: 1px 2px 1px 7px; border-radius: 4px; background: #262a31; border: 1px solid #343842; white-space: nowrap; }
+.hud .queue-run button { padding: 0 6px; line-height: 1.3; }
 .hud .campaign-won { color: #f3d98b; font-weight: 600; }
 .levels .how-to-play { margin: 0 0 10px; color: #b8b2a2; font-size: 14px; }
 .levels .how-to-play summary { cursor: pointer; color: #e8e4d8; }

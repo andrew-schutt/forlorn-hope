@@ -368,6 +368,7 @@ type Action
     | Start
     | Tick Int
     | Use Command Tile
+    | TakeBack Int
 
 
 actionsFuzzer : Fuzzer (List Action)
@@ -382,6 +383,7 @@ actionFuzzer =
         , Fuzz.constant Start
         , Fuzz.map Tick (Fuzz.intRange 0 300)
         , Fuzz.map2 Use (Fuzz.oneOfValues Command.all) (Fuzz.pair (Fuzz.intRange -1 15) (Fuzz.intRange -1 9))
+        , Fuzz.map TakeBack (Fuzz.intRange -1 20)
         ]
 
 
@@ -399,6 +401,14 @@ apply action game =
 
         Use given tile ->
             Game.command given tile game
+
+        TakeBack place ->
+            case List.head (List.drop place (Game.waiting game)) of
+                Just order ->
+                    Game.takeBack place order game
+
+                Nothing ->
+                    game
 
 
 {-| Every state the game passes through, one entry per tick or action.

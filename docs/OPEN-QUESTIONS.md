@@ -522,7 +522,9 @@ now last in the panel). Open, each with the phase meant to take it:
   Restart select the level's first unit again.
 - **The queue's order is invisible** ("N ordered") though Kill Zone,
   Drawing Fire, Shield Wall and The Gauntlet depend on it, and Restart is
-  the only undo. Phase 10 (decisions in the assault) or a HUD round.
+  the only undo. Phase 10 (decisions in the assault) or a HUD round. **Done in
+  Phase 10:** the queue shows in order, as runs, each with a take-back
+  button.
 - **Lessons not enforced:** Shield Wall won with 4 rams and 12 footmen,
   no shieldbearers; Two Roads' lane choice doesn't matter (the same army
   wins either lane). Phase 11.

@@ -1273,3 +1273,21 @@ These come from running the real game, with the scripts in `tools/`.
 - The par armies don't rally and are unchanged; the browser runner still
   wins 15 of 15, and the layout check passes at every size.
 
+### Phase 10: the queue and taking orders back
+
+- **The queue shows as runs, in order:** "2 × Ram → North", then
+  "1 × Footman → North". The lane is left out on a one-lane level ("7 ×
+  Footman"). A list of single orders would not fit the side panel at
+  1280 x 720 for the longer armies; The Gauntlet's par army (eight runs)
+  fits exactly, with the dev-only frame-time button shown.
+- **The undo is "take back one":** each run has a "−" button (read out as
+  "Take back one Ram from North") that takes back the run's last order
+  and refunds it; it no longer counts against the level's limit. It works
+  while planning, between waves, and during the assault for orders still
+  waiting to enter. Units on the field can't be taken back.
+- **A take-back names the order and its place** (`Game.takeBack place
+  order`) and does nothing if they no longer match, because during the
+  assault the queue moves as units enter: a click on a stale panel can't
+  take back the wrong unit.
+- "N ordered" stays, since `tools/browser/webdriver.mjs` reads it.
+
