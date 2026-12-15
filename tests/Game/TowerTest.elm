@@ -52,6 +52,15 @@ suite =
                     |> List.filter (not << ok)
                     |> List.map .name
                     |> Expect.equal []
+        , Test.test "Tower.all lists every kind once, by following Tower.after from the archer tower to the last kind" <|
+            \_ ->
+                ( Tower.all
+                , List.map Tower.after Tower.all
+                )
+                    |> Expect.equal
+                        ( [ Archer, Ballista, Cauldron, Lookout ]
+                        , List.map Just (List.drop 1 Tower.all) ++ [ Nothing ]
+                        )
         , Test.test "every tower kind has a one-line description for the HUD" <|
             \_ ->
                 Tower.all

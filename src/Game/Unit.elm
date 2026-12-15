@@ -1,4 +1,4 @@
-module Game.Unit exposing (Ability(..), Healing, Ranged, Stats, UnitKind(..), all, healing, ranged, saps, stats, taunts, towerDamage)
+module Game.Unit exposing (Ability(..), Healing, Ranged, Stats, UnitKind(..), after, all, healing, ranged, saps, stats, taunts, towerDamage)
 
 {-| The kinds of attacking unit the player can deploy, and their numbers.
 -}
@@ -18,7 +18,8 @@ type UnitKind
     | Priest
 
 
-{-| Every kind of unit in the game. Levels choose which of them to offer
+{-| Every kind of unit in the game, in order: from the footman, each
+kind's `after`, until there is none. Levels choose which of them to offer
 (`Game.Level.units`).
 
 @test-helper: tests fuzz over every kind.
@@ -26,7 +27,49 @@ type UnitKind
 -}
 all : List UnitKind
 all =
-    [ Footman, Ram, Scout, Shieldbearer, Sapper, Catapult, Priest ]
+    allFrom Footman
+
+
+allFrom : UnitKind -> List UnitKind
+allFrom kind =
+    case after kind of
+        Just next ->
+            kind :: allFrom next
+
+        Nothing ->
+            [ kind ]
+
+
+{-| The kind after this one in `all`, or nothing for the last. It names
+every kind, so a new kind is a compile error here until it has a place in
+the list.
+
+@test-helper: only `all` and its test use it.
+
+-}
+after : UnitKind -> Maybe UnitKind
+after kind =
+    case kind of
+        Footman ->
+            Just Ram
+
+        Ram ->
+            Just Scout
+
+        Scout ->
+            Just Shieldbearer
+
+        Shieldbearer ->
+            Just Sapper
+
+        Sapper ->
+            Just Catapult
+
+        Catapult ->
+            Just Priest
+
+        Priest ->
+            Nothing
 
 
 {-| `description` is one line for the HUD saying what the unit is for.

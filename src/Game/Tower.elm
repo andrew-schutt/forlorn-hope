@@ -1,4 +1,4 @@
-module Game.Tower exposing (Damage(..), Role(..), Shooting, Stats, Targeting(..), TowerKind(..), all, shooting, stats)
+module Game.Tower exposing (Damage(..), Role(..), Shooting, Stats, Targeting(..), TowerKind(..), after, all, shooting, stats)
 
 {-| The kinds of defending tower a level can place, and their numbers.
 -}
@@ -14,11 +14,45 @@ type TowerKind
     | Lookout
 
 
-{-| Every kind, in the order the HUD lists them.
+{-| Every kind, in the order the HUD lists them: from the archer tower,
+each kind's `after`, until there is none.
 -}
 all : List TowerKind
 all =
-    [ Archer, Ballista, Cauldron, Lookout ]
+    allFrom Archer
+
+
+allFrom : TowerKind -> List TowerKind
+allFrom kind =
+    case after kind of
+        Just next ->
+            kind :: allFrom next
+
+        Nothing ->
+            [ kind ]
+
+
+{-| The kind after this one in `all`, or nothing for the last. It names
+every kind, so a new kind is a compile error here until it has a place in
+the list.
+
+@test-helper: only `all` and its test use it.
+
+-}
+after : TowerKind -> Maybe TowerKind
+after kind =
+    case kind of
+        Archer ->
+            Just Ballista
+
+        Ballista ->
+            Just Cauldron
+
+        Cauldron ->
+            Just Lookout
+
+        Lookout ->
+            Nothing
 
 
 {-| Every tower has a `range` and HP; what it does is its `role`. For a
