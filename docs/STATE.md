@@ -129,6 +129,13 @@ it.
   stale time around. In TS terms: `{ speed: "normal" | "double", run: {
   kind: "running", carriedMs: number } | { kind: "paused", reason:
   "tabHidden" | "playerPaused" } }`.
+- `Ticks` (in `Game.Ticks`) is a count of simulation ticks: every
+  cooldown, reload and lifetime (a tower's and a unit's cooldown, a
+  catapult's reload, a bolt's `ticksLeft`, and the tick counts in the unit
+  and tower stats). It is opaque, like a branded `number` in TS that only
+  `Ticks.fromInt` can make: a negative number becomes 0, and
+  `Ticks.countDown` stops at 0, so a cooldown can't go negative and can't
+  be mixed up with HP, damage or budget. `Ticks.toInt` reads it back.
 - `UnitKind` (in `Game.Unit`) is `Footman | Ram | Scout | Shieldbearer |
   Sapper | Catapult | Priest`, like `"footman" | "ram" | "scout" |
   "shieldbearer" | "sapper" | "catapult" | "priest"`. Its numbers come from `Unit.stats` (cost,
@@ -161,7 +168,7 @@ it.
 
   ```elm
   type Role
-      = Shoots { cooldownTicks : Int, damage : Damage, targeting : Targeting }
+      = Shoots { cooldownTicks : Ticks, damage : Damage, targeting : Targeting }
       | Spots { fasterPercent : Int } -- lookout: 25; other towers in its range fire 25% faster
 
   type Damage
@@ -420,7 +427,7 @@ type alias Defences =          -- what carries over between waves
 
     ```elm
     type TowerCondition
-        = Standing { hp : Int, cooldown : Int }
+        = Standing { hp : Int, cooldown : Ticks }
         | Destroyed
     ```
 
@@ -444,7 +451,7 @@ type alias Defences =          -- what carries over between waves
     levels, 80 on Heavy Bolts, 60 on Boiling Oil, 45 on Tar Road, 60 on
     The Lookout, 60 on The Gauntlet, 120 on Reinforcements) and never goes
     below 0. Between waves it carries over as it was.
-- `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction, abilityCooldown : Int }`.
+- `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction, abilityCooldown : Ticks }`.
   `abilityCooldown` is the ticks until the unit's ability may be used
   again (0 = ready). The catapult's `Shell` and the priest's `Heal` use
   it; it stays 0 for other units. A catapult fires at the nearest standing tower or
@@ -458,8 +465,8 @@ type alias Defences =          -- what carries over between waves
   ```elm
   type UnitAction
       = Walking
-      | Attacking { gate : Tile, cooldown : Int }
-      | Sapping { tower : Tile, cooldown : Int }
+      | Attacking { gate : Tile, cooldown : Ticks }
+      | Sapping { tower : Tile, cooldown : Ticks }
   ```
 
   Like `{ kind: "walking" } | { kind: "attacking", gate: Tile, cooldown: number }

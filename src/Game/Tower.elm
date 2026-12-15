@@ -3,6 +3,7 @@ module Game.Tower exposing (Damage(..), Role(..), Shooting, Stats, Targeting(..)
 {-| The kinds of defending tower a level can place, and their numbers.
 -}
 
+import Game.Ticks as Ticks exposing (Ticks)
 import Length exposing (Length)
 
 
@@ -54,7 +55,7 @@ simulation ticks (60 per second). `damage` is what one hit does to each
 unit hit, and `targeting` which units are hit.
 -}
 type alias Shooting =
-    { cooldownTicks : Int
+    { cooldownTicks : Ticks
     , damage : Damage
     , targeting : Targeting
     }
@@ -102,13 +103,13 @@ stats : TowerKind -> Stats
 stats kind =
     case kind of
         Archer ->
-            { name = "Archer tower", description = "Shoots the nearest unit in range, quickly, for light damage.", range = Length.meters 2.5, maxHp = 100, role = Shoots { cooldownTicks = 40, damage = Roll { min = 8, max = 12 }, targeting = Nearest } }
+            { name = "Archer tower", description = "Shoots the nearest unit in range, quickly, for light damage.", range = Length.meters 2.5, maxHp = 100, role = Shoots { cooldownTicks = Ticks.fromInt 40, damage = Roll { min = 8, max = 12 }, targeting = Nearest } }
 
         Ballista ->
-            { name = "Ballista", description = "Long reach, slow to reload. Shoots the unit with the most HP; each hit takes half its max HP.", range = Length.meters 3.5, maxHp = 100, role = Shoots { cooldownTicks = 120, damage = ShareOfMaxHp { percent = 50 }, targeting = MostHp } }
+            { name = "Ballista", description = "Long reach, slow to reload. Shoots the unit with the most HP; each hit takes half its max HP.", range = Length.meters 3.5, maxHp = 100, role = Shoots { cooldownTicks = Ticks.fromInt 120, damage = ShareOfMaxHp { percent = 50 }, targeting = MostHp } }
 
         Cauldron ->
-            { name = "Oil cauldron", description = "Short reach. Pours boiling oil on every unit near it at once.", range = Length.meters 1.5, maxHp = 100, role = Shoots { cooldownTicks = 150, damage = Fixed 15, targeting = Everyone } }
+            { name = "Oil cauldron", description = "Short reach. Pours boiling oil on every unit near it at once.", range = Length.meters 1.5, maxHp = 100, role = Shoots { cooldownTicks = Ticks.fromInt 150, damage = Fixed 15, targeting = Everyone } }
 
         Lookout ->
             { name = "Lookout tower", description = "Never shoots. Other towers within 2 m fire 25% faster while it stands.", range = Length.meters 2, maxHp = 100, role = Spots { fasterPercent = 25 } }

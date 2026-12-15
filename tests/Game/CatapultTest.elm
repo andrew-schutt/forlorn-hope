@@ -9,6 +9,7 @@ import Expect exposing (Expectation)
 import Game exposing (Game, TowerCondition(..), UnitSetup)
 import Game.Board exposing (Tile)
 import Game.Level as Level exposing (Lane)
+import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
@@ -79,8 +80,8 @@ suite =
                     \game ->
                         game
                             |> Expect.all
-                                [ Game.steps catapult.cooldownTicks >> towerHp ( 3, 6 ) >> Expect.equal (Just (archer.maxHp - catapult.damage))
-                                , Game.steps (catapult.cooldownTicks + 1) >> towerHp ( 3, 6 ) >> Expect.equal (Just (archer.maxHp - 2 * catapult.damage))
+                                [ Game.steps (Ticks.toInt catapult.cooldownTicks) >> towerHp ( 3, 6 ) >> Expect.equal (Just (archer.maxHp - catapult.damage))
+                                , Game.steps (Ticks.toInt catapult.cooldownTicks + 1) >> towerHp ( 3, 6 ) >> Expect.equal (Just (archer.maxHp - 2 * catapult.damage))
                                 ]
         , Test.test "each shot shows a bolt from the catapult to its target" <|
             \_ ->
@@ -100,7 +101,7 @@ suite =
                             |> Game.steps 1
                             |> Expect.all
                                 [ conditionAt ( 3, 6 ) >> Expect.equal (Just Destroyed)
-                                , Game.steps (catapult.cooldownTicks + 1) >> Game.shots >> List.length >> Expect.equal 0
+                                , Game.steps (Ticks.toInt catapult.cooldownTicks + 1) >> Game.shots >> List.length >> Expect.equal 0
                                 ]
         , Test.test "it hits a gate in range" <|
             \_ ->
@@ -149,10 +150,10 @@ archer =
 
 {-| The catapult's ranged attack.
 -}
-catapult : { range : Length.Length, damage : Int, cooldownTicks : Int }
+catapult : { range : Length.Length, damage : Int, cooldownTicks : Ticks.Ticks }
 catapult =
     Unit.ranged Catapult
-        |> Maybe.withDefault { range = Length.meters 0, damage = 0, cooldownTicks = 0 }
+        |> Maybe.withDefault { range = Length.meters 0, damage = 0, cooldownTicks = Ticks.fromInt 0 }
 
 
 setup : Game.Setup

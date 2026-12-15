@@ -50,6 +50,7 @@ import Duration exposing (Duration)
 import Game.Board as Board exposing (Tile)
 import Game.Clock as Clock
 import Game.Level as Level exposing (Lane, Level)
+import Game.Ticks as Ticks exposing (Ticks)
 import Game.Tower as Tower exposing (TowerKind)
 import Game.Unit as Unit exposing (UnitKind)
 import Game.World exposing (WorldCoordinates)
@@ -192,7 +193,7 @@ the ticks until it may fire again (0 = ready). A destroyed tower is rubble:
 it has neither, so it can't fire and can't have HP below zero.
 -}
 type TowerCondition
-    = Standing { hp : Int, cooldown : Int }
+    = Standing { hp : Int, cooldown : Ticks }
     | Destroyed
 
 
@@ -203,7 +204,7 @@ just shows it for `ticksLeft` more ticks.
 type alias Shot =
     { from : Point2d Meters WorldCoordinates
     , to : Point2d Meters WorldCoordinates
-    , ticksLeft : Int
+    , ticksLeft : Ticks
     }
 
 
@@ -218,7 +219,7 @@ type alias Unit =
     , progress : Length
     , hp : Int
     , action : UnitAction
-    , abilityCooldown : Int
+    , abilityCooldown : Ticks
     }
 
 
@@ -234,8 +235,8 @@ type alias Unit =
 -}
 type UnitAction
     = Walking
-    | Attacking { gate : Tile, cooldown : Int }
-    | Sapping { tower : Tile, cooldown : Int }
+    | Attacking { gate : Tile, cooldown : Ticks }
+    | Sapping { tower : Tile, cooldown : Ticks }
 
 
 {-| How far the last unit on a lane must have walked before the next one
@@ -246,9 +247,9 @@ spawnSpacing =
     Length.meters 0.75
 
 
-shotLifetimeTicks : Int
+shotLifetimeTicks : Ticks
 shotLifetimeTicks =
-    8
+    Ticks.fromInt 8
 
 
 {-| Upper bound on units on the field at once: the number the 200-unit
@@ -589,7 +590,7 @@ readyTowers givenLevel =
 
 readyTower : Level.TowerSite -> Tower
 readyTower site =
-    { tile = site.tile, kind = site.kind, condition = Standing { hp = (Tower.stats site.kind).maxHp, cooldown = 0 } }
+    { tile = site.tile, kind = site.kind, condition = Standing { hp = (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } }
 
 
 {-| Advance the simulation by one fixed tick (`Game.Clock.tickMs`).
@@ -659,7 +660,7 @@ regroup nextWave battle =
         ready tower =
             case tower.condition of
                 Standing standing ->
-                    { tower | condition = Standing { standing | cooldown = 0 } }
+                    { tower | condition = Standing { standing | cooldown = Ticks.zero } }
 
                 Destroyed ->
                     tower
@@ -802,7 +803,7 @@ assaultUnderWay given =
                         , progress = unit.progress |> Quantity.clamp Quantity.zero (furthestAllowed unit.lane)
                         , hp = clamp 1 (Unit.stats unit.kind).maxHp unit.hp
                         , action = Walking
-                        , abilityCooldown = 0
+                        , abilityCooldown = Ticks.zero
                         }
                     )
     in
@@ -819,7 +820,7 @@ assaultUnderWay given =
                 , gates = levelGates given.level
                 , shots =
                     List.drop (List.length given.shots - maxShots) given.shots
-                        |> List.map (\shot -> { shot | ticksLeft = clamp 1 shotLifetimeTicks shot.ticksLeft })
+                        |> List.map (\shot -> { shot | ticksLeft = Ticks.fromInt (clamp 1 (Ticks.toInt shotLifetimeTicks) (Ticks.toInt shot.ticksLeft)) })
                 , keepHp = clamp 1 (Level.keepHp given.level) given.keepHp
                 }
         , bought = List.map .kind keptUnits ++ List.map .kind keptWaiting
@@ -860,7 +861,7 @@ setTowerHp tile hp (Game game) =
                         { tower | condition = Standing { standing | hp = clamped } }
 
                     Destroyed ->
-                        { tower | condition = Standing { hp = clamped, cooldown = 0 } }
+                        { tower | condition = Standing { hp = clamped, cooldown = Ticks.zero } }
     in
     case game.phase of
         AssaultPhase current battle ->
@@ -976,14 +977,14 @@ nextStop battle unit =
         gateStops : List ( UnitAction, Length )
         gateStops =
             battle.gates
-                |> List.filterMap (\gate -> Level.gateStop unit.lane gate.tile |> Maybe.map (\stop -> ( Attacking { gate = gate.tile, cooldown = 0 }, stop )))
+                |> List.filterMap (\gate -> Level.gateStop unit.lane gate.tile |> Maybe.map (\stop -> ( Attacking { gate = gate.tile, cooldown = Ticks.zero }, stop )))
 
         towerStops : List ( UnitAction, Length )
         towerStops =
             if Unit.saps unit.kind then
                 battle.towers
                     |> List.filter (\tower -> tower.condition /= Destroyed)
-                    |> List.filterMap (\tower -> Level.sapStop unit.lane tower.tile |> Maybe.map (\stop -> ( Sapping { tower = tower.tile, cooldown = 0 }, stop )))
+                    |> List.filterMap (\tower -> Level.sapStop unit.lane tower.tile |> Maybe.map (\stop -> ( Sapping { tower = tower.tile, cooldown = Ticks.zero }, stop )))
 
             else
                 []
@@ -1008,11 +1009,11 @@ attackGates battle =
                         Attacking attack ->
                             if List.any (\gate -> gate.tile == attack.gate) battle.gates then
                                 let
-                                    cooldown : Int
+                                    cooldown : Ticks
                                     cooldown =
-                                        max 0 (attack.cooldown - 1)
+                                        Ticks.countDown attack.cooldown
                                 in
-                                if cooldown == 0 then
+                                if Ticks.isZero cooldown then
                                     ( done ++ [ { unit | action = Attacking { attack | cooldown = (Unit.stats unit.kind).attackCooldownTicks } } ]
                                     , ( attack.gate, (Unit.stats unit.kind).gateDamage ) :: dealt
                                     )
@@ -1061,11 +1062,11 @@ sapTowers battle =
                         Sapping sap ->
                             if isStandingAt sap.tower battle.towers then
                                 let
-                                    cooldown : Int
+                                    cooldown : Ticks
                                     cooldown =
-                                        max 0 (sap.cooldown - 1)
+                                        Ticks.countDown sap.cooldown
                                 in
-                                if cooldown == 0 then
+                                if Ticks.isZero cooldown then
                                     ( done ++ [ { unit | action = Sapping { sap | cooldown = (Unit.stats unit.kind).attackCooldownTicks } } ]
                                     , ( sap.tower, Unit.towerDamage unit.kind ) :: dealt
                                     )
@@ -1092,6 +1093,17 @@ type SiegeTarget
     | GateAt Tile
 
 
+{-| One catapult shell landing: what it hits, for how much, and where the
+bolt that shows it goes.
+-}
+type alias CatapultHit =
+    { target : SiegeTarget
+    , damage : Int
+    , from : Point2d Meters WorldCoordinates
+    , to : Point2d Meters WorldCoordinates
+    }
+
+
 {-| Every unit with a ranged attack (the catapult) counts down its reload
 and, when ready, hits the nearest standing tower or gate within range,
 whether it is walking or stopped. Each hit shows a bolt. Hits are dealt
@@ -1106,18 +1118,26 @@ fireCatapults battle =
                     case Unit.ranged unit.kind of
                         Just ranged ->
                             let
-                                reload : Int
+                                reload : Ticks
                                 reload =
-                                    max 0 (unit.abilityCooldown - 1)
-                            in
-                            case ( reload, siegeTarget ranged.range battle unit ) of
-                                ( 0, Just ( target, point ) ) ->
-                                    ( done ++ [ { unit | abilityCooldown = ranged.cooldownTicks } ]
-                                    , { target = target, damage = ranged.damage, from = unitPosition unit, to = point } :: dealt
-                                    )
+                                    Ticks.countDown unit.abilityCooldown
 
-                                _ ->
+                                waitOn : ( List Unit, List CatapultHit )
+                                waitOn =
                                     ( done ++ [ { unit | abilityCooldown = reload } ], dealt )
+                            in
+                            if Ticks.isZero reload then
+                                case siegeTarget ranged.range battle unit of
+                                    Just ( target, point ) ->
+                                        ( done ++ [ { unit | abilityCooldown = ranged.cooldownTicks } ]
+                                        , { target = target, damage = ranged.damage, from = unitPosition unit, to = point } :: dealt
+                                        )
+
+                                    Nothing ->
+                                        waitOn
+
+                            else
+                                waitOn
 
                         Nothing ->
                             ( done ++ [ unit ], dealt )
@@ -1295,11 +1315,11 @@ healUnits battle =
                     case Unit.healing unit.kind of
                         Just heal ->
                             let
-                                ready : Int
+                                ready : Ticks
                                 ready =
-                                    max 0 (unit.abilityCooldown - 1)
+                                    Ticks.countDown unit.abilityCooldown
                             in
-                            if ready == 0 && List.any (\(( other, _ ) as there) -> isHurt other && reaches here heal there) located then
+                            if Ticks.isZero ready && List.any (\(( other, _ ) as there) -> isHurt other && reaches here heal there) located then
                                 ( ( { unit | abilityCooldown = heal.cooldownTicks }, Tuple.second here ) :: done, ( here, heal ) :: given )
 
                             else
@@ -1343,7 +1363,7 @@ newUnit id order =
     , progress = Quantity.zero
     , hp = (Unit.stats order.kind).maxHp
     , action = Walking
-    , abilityCooldown = 0
+    , abilityCooldown = Ticks.zero
     }
 
 
@@ -1393,8 +1413,8 @@ ageShots battle =
     { battle
         | shots =
             battle.shots
-                |> List.map (\shot -> { shot | ticksLeft = shot.ticksLeft - 1 })
-                |> List.filter (\shot -> shot.ticksLeft > 0)
+                |> List.map (\shot -> { shot | ticksLeft = Ticks.countDown shot.ticksLeft })
+                |> List.filter (\shot -> not (Ticks.isZero shot.ticksLeft))
     }
 
 
@@ -1420,12 +1440,22 @@ fireTowers startSeed battle =
 
                         Just shooting ->
                             let
-                                cooldown : Int
+                                cooldown : Ticks
                                 cooldown =
-                                    max 0 (standing.cooldown - 1)
+                                    Ticks.countDown standing.cooldown
+
+                                waitOn : ( Battle, Random.Seed, List Tower )
+                                waitOn =
+                                    ( current, currentSeed, handled ++ [ { tower | condition = Standing { standing | cooldown = cooldown } } ] )
                             in
-                            case ( cooldown, chooseTargets tower shooting.targeting current.units ) of
-                                ( 0, (first :: _) as targets ) ->
+                            case
+                                if Ticks.isZero cooldown then
+                                    chooseTargets tower shooting.targeting current.units
+
+                                else
+                                    []
+                            of
+                                (first :: _) as targets ->
                                     let
                                         ( hitUnits, nextSeed ) =
                                             List.foldl
@@ -1447,8 +1477,8 @@ fireTowers startSeed battle =
                                     , handled ++ [ { tower | condition = Standing { standing | cooldown = cooldownAfterShot battle.towers tower shooting.cooldownTicks } } ]
                                     )
 
-                                _ ->
-                                    ( current, currentSeed, handled ++ [ { tower | condition = Standing { standing | cooldown = cooldown } } ] )
+                                [] ->
+                                    waitOn
         )
         ( battle, startSeed, [] )
         battle.towers
@@ -1514,11 +1544,11 @@ biggest speed-up of any other standing spotter (the lookout tower) that
 has it in range. 25% faster means 100/125 of the wait, rounded up, so
 an archer tower's 40 ticks become 32. Speed-ups don't stack.
 -}
-cooldownAfterShot : List Tower -> Tower -> Int -> Int
+cooldownAfterShot : List Tower -> Tower -> Ticks -> Ticks
 cooldownAfterShot allTowers tower usual =
     case List.maximum (List.filterMap (\other -> speedUp other tower) allTowers) of
         Just percent ->
-            max 1 ((usual * 100 + (100 + percent) - 1) // (100 + percent))
+            Ticks.fromInt (max 1 ((Ticks.toInt usual * 100 + (100 + percent) - 1) // (100 + percent)))
 
         Nothing ->
             usual

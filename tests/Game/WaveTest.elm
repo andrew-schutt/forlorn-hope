@@ -12,6 +12,7 @@ defeat needs the last wave spent.
 import Expect
 import Game exposing (Game, Outcome(..), Progress(..), Status(..), TowerCondition(..))
 import Game.Level as Level exposing (Lane, Level)
+import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
 import Length
@@ -119,16 +120,16 @@ suite =
                                 (List.map
                                     (\tile ->
                                         if tile == ( 3, 6 ) then
-                                            ( tile, Standing { hp = 40, cooldown = 0 } )
+                                            ( tile, Standing { hp = 40, cooldown = Ticks.zero } )
 
                                         else if tile == ( 7, 4 ) then
                                             ( tile, Destroyed )
 
                                         else
-                                            ( tile, Standing { hp = 100, cooldown = 0 } )
+                                            ( tile, Standing { hp = 100, cooldown = Ticks.zero } )
                                     )
                                     firstWaveTiles
-                                    ++ [ ( newTowerTile, Standing { hp = (Tower.stats Ballista).maxHp, cooldown = 0 } ) ]
+                                    ++ [ ( newTowerTile, Standing { hp = (Tower.stats Ballista).maxHp, cooldown = Ticks.zero } ) ]
                                 )
         , Test.test "at the break, every standing tower is ready to fire again" <|
             \_ ->
@@ -141,7 +142,7 @@ suite =
                                 (\tower ->
                                     case tower.condition of
                                         Standing standing ->
-                                            Just standing.cooldown
+                                            Just (Ticks.toInt standing.cooldown)
 
                                         Destroyed ->
                                             Nothing

@@ -12,6 +12,7 @@ import Expect
 import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Unit, UnitSetup)
 import Game.Level as Level exposing (Lane, Level)
+import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (Damage(..), Targeting(..), TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
@@ -38,7 +39,7 @@ suite =
                     cauldron.range |> Quantity.lessThan archer.range |> Expect.equal True
             , Test.test "it pours more slowly than the archer tower shoots" <|
                 \_ ->
-                    (shootingOf Cauldron).cooldownTicks |> Expect.greaterThan (shootingOf Archer).cooldownTicks
+                    Ticks.toInt (shootingOf Cauldron).cooldownTicks |> Expect.greaterThan (Ticks.toInt (shootingOf Archer).cooldownTicks)
             , Test.test "it hits every unit in range" <|
                 \_ ->
                     (shootingOf Cauldron).targeting |> Expect.equal Everyone
@@ -96,8 +97,8 @@ suite =
                 Levels.build oneCauldronDefinition <|
                     \oneCauldron ->
                         -- A ram at 2 m walks 0.8 m/s: still in range after 3 s.
-                        ( duel oneCauldron [ at Ram 2 ] |> Game.steps (shootingOf Cauldron).cooldownTicks |> Game.units |> List.map .hp
-                        , duel oneCauldron [ at Ram 2 ] |> Game.steps ((shootingOf Cauldron).cooldownTicks + 1) |> Game.units |> List.map .hp
+                        ( duel oneCauldron [ at Ram 2 ] |> Game.steps (Ticks.toInt (shootingOf Cauldron).cooldownTicks) |> Game.units |> List.map .hp
+                        , duel oneCauldron [ at Ram 2 ] |> Game.steps (Ticks.toInt (shootingOf Cauldron).cooldownTicks + 1) |> Game.units |> List.map .hp
                         )
                             |> Expect.equal ( [ 120 - pour ], [ 120 - 2 * pour ] )
         , Test.test "a pour on six units shows one bolt" <|
@@ -157,7 +158,7 @@ suite =
                             , keepHp = 100
                             , units = List.map (\i -> at Footman (2 + toFloat (modBy 20 i) / 10)) (List.range 1 count)
                             , waiting = []
-                            , shots = List.repeat Game.maxShots { from = Point2d.meters 0 0, to = Point2d.meters 1 1, ticksLeft = 8 }
+                            , shots = List.repeat Game.maxShots { from = Point2d.meters 0 0, to = Point2d.meters 1 1, ticksLeft = Ticks.fromInt 8 }
                             }
                             |> Game.steps 1
                             |> Game.shots
@@ -186,7 +187,7 @@ impossible roll, nearest first) makes every test that reads it fail.
 shootingOf : TowerKind -> Tower.Shooting
 shootingOf kind =
     Tower.shooting kind
-        |> Maybe.withDefault { cooldownTicks = 0, damage = Roll { min = 1, max = 0 }, targeting = Nearest }
+        |> Maybe.withDefault { cooldownTicks = Ticks.fromInt 0, damage = Roll { min = 1, max = 0 }, targeting = Nearest }
 
 
 {-| What one pour does to each unit it hits.

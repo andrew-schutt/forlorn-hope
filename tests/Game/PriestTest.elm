@@ -9,6 +9,7 @@ above their kind's maximum HP.
 import Expect
 import Game exposing (Game, UnitSetup)
 import Game.Level as Level exposing (Lane, Level)
+import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Quantity
@@ -48,7 +49,7 @@ suite =
         , Test.test "the heal is sensible: at least 1 HP, a cooldown of at least one tick, and less than a footman's HP" <|
             \_ ->
                 Unit.healing Priest
-                    |> Maybe.map (\numbers -> numbers.amount >= 1 && numbers.cooldownTicks >= 1 && numbers.amount < (Unit.stats Footman).maxHp)
+                    |> Maybe.map (\numbers -> numbers.amount >= 1 && Ticks.toInt numbers.cooldownTicks >= 1 && numbers.amount < (Unit.stats Footman).maxHp)
                     |> Expect.equal (Just True)
         , Test.test "only the priest heals" <|
             \_ ->
@@ -76,7 +77,7 @@ suite =
                 Levels.build quietLevelDefinition <|
                     \quietLevel ->
                         quiet quietLevel [ { kind = Priest, lane = north, progress = Length.meters 2, hp = 20 } ]
-                            |> Game.steps (heal.cooldownTicks * 3)
+                            |> Game.steps (Ticks.toInt heal.cooldownTicks * 3)
                             |> hps
                             |> Expect.equal [ 20 ]
         , Test.test "a unit more than 1 m away isn't healed" <|
@@ -119,8 +120,8 @@ suite =
             \_ ->
                 Levels.build quietLevelDefinition <|
                     \quietLevel ->
-                        ( quiet quietLevel [ priestAt 2, footmanAt 2.3 2 ] |> Game.steps heal.cooldownTicks |> hps
-                        , quiet quietLevel [ priestAt 2, footmanAt 2.3 2 ] |> Game.steps (heal.cooldownTicks + 1) |> hps
+                        ( quiet quietLevel [ priestAt 2, footmanAt 2.3 2 ] |> Game.steps (Ticks.toInt heal.cooldownTicks) |> hps
+                        , quiet quietLevel [ priestAt 2, footmanAt 2.3 2 ] |> Game.steps (Ticks.toInt heal.cooldownTicks + 1) |> hps
                         )
                             |> Expect.equal ( [ 50, 2 + heal.amount ], [ 50, 2 + 2 * heal.amount ] )
         , Test.test "with nobody hurt it doesn't spend its heal: it stays ready" <|
@@ -130,7 +131,7 @@ suite =
                         quiet quietLevel [ priestAt 2, footmanAt 2.3 footmanMax ]
                             |> Game.steps 10
                             |> Game.units
-                            |> List.map .abilityCooldown
+                            |> List.map (.abilityCooldown >> Ticks.toInt)
                             |> Expect.equal [ 0, 0 ]
         , Test.test "it keeps walking while it heals" <|
             \_ ->
@@ -160,10 +161,10 @@ suite =
 -- HELPERS
 
 
-heal : { range : Length.Length, amount : Int, cooldownTicks : Int }
+heal : { range : Length.Length, amount : Int, cooldownTicks : Ticks.Ticks }
 heal =
     Unit.healing Priest
-        |> Maybe.withDefault { range = Length.meters 0, amount = 0, cooldownTicks = 1 }
+        |> Maybe.withDefault { range = Length.meters 0, amount = 0, cooldownTicks = Ticks.fromInt 1 }
 
 
 footmanMax : Int

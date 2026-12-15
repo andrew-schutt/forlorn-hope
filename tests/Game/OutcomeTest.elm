@@ -3,6 +3,7 @@ module Game.OutcomeTest exposing (suite)
 import Expect
 import Game exposing (Game, Outcome(..), Progress(..), Status(..), UnitSetup)
 import Game.Level as Level exposing (Lane, Level)
+import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Point2d
@@ -82,7 +83,7 @@ suite =
                         |> Expect.equal (Assault Running)
             , Test.test "is not stalled while a bolt is still in flight, so the last shot isn't frozen on screen" <|
                 \_ ->
-                    battle { emptyBattle | shots = [ { from = Point2d.origin, to = Point2d.origin, ticksLeft = 3 } ] }
+                    battle { emptyBattle | shots = [ { from = Point2d.origin, to = Point2d.origin, ticksLeft = Ticks.fromInt 3 } ] }
                         |> Game.status
                         |> Expect.equal (Assault Running)
             , Test.test "deploying more ends the stall" <|

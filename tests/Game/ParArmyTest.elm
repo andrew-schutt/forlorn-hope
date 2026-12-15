@@ -10,6 +10,7 @@ import Game exposing (Outcome(..), Progress(..), Status(..))
 import Game.Board as Board
 import Game.Clock
 import Game.Level as Level exposing (Level)
+import Game.Ticks as Ticks
 import Game.Tower exposing (TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
@@ -487,7 +488,7 @@ isCoolingDown : Game.Tower -> Bool
 isCoolingDown tower =
     case tower.condition of
         Game.Standing standing ->
-            standing.cooldown > 0
+            Ticks.toInt standing.cooldown > 0
 
         Game.Destroyed ->
             False

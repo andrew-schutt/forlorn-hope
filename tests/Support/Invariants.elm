@@ -25,6 +25,7 @@ import Dict exposing (Dict)
 import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Progress(..), Status(..))
 import Game.Level as Level exposing (Lane, Level)
+import Game.Ticks as Ticks
 import Game.Tower as Tower
 import Game.Unit as Unit exposing (UnitKind)
 import Length exposing (Length)
@@ -261,7 +262,7 @@ stateProblem level game =
                 (\tower ->
                     case tower.condition of
                         Game.Standing { hp, cooldown } ->
-                            hp >= 1 && hp <= (Tower.stats tower.kind).maxHp && cooldown >= 0
+                            hp >= 1 && hp <= (Tower.stats tower.kind).maxHp && Ticks.toInt cooldown >= 0
 
                         Game.Destroyed ->
                             True

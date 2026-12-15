@@ -4,6 +4,7 @@ import Expect
 import Fuzz
 import Game exposing (Game, Unit, UnitSetup)
 import Game.Level as Level exposing (Lane, Level)
+import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Game.World exposing (WorldCoordinates)
@@ -46,8 +47,8 @@ suite =
             \_ ->
                 duel [ ramAt 3 ]
                     |> Expect.all
-                        [ hitsOver archerShooting.cooldownTicks >> Expect.equal 1
-                        , hitsOver (archerShooting.cooldownTicks + 1) >> Expect.equal 2
+                        [ hitsOver (Ticks.toInt archerShooting.cooldownTicks) >> Expect.equal 1
+                        , hitsOver (Ticks.toInt archerShooting.cooldownTicks + 1) >> Expect.equal 2
                         ]
         , Test.test "a unit whose health drops to zero is removed from the field" <|
             \_ ->
@@ -60,7 +61,7 @@ suite =
                 duel [ ramAt 3 ]
                     |> Expect.all
                         [ Game.steps 1 >> liveShots >> Expect.equal 1
-                        , Game.steps (Game.shotLifetimeTicks + 1) >> liveShots >> Expect.equal 0
+                        , Game.steps (Ticks.toInt Game.shotLifetimeTicks + 1) >> liveShots >> Expect.equal 0
                         ]
         , Test.test "live bolts are capped: a new bolt replaces the oldest when the cap is reached" <|
             \_ ->
@@ -104,7 +105,7 @@ suite =
                     |> Game.startAssault
                     |> Game.towers
                     |> List.map (\tower -> ( tower.tile, tower.condition ))
-                    |> Expect.equal (List.map (\site -> ( site.tile, Game.Standing { hp = (Tower.stats site.kind).maxHp, cooldown = 0 } )) (Level.towers Level.level))
+                    |> Expect.equal (List.map (\site -> ( site.tile, Game.Standing { hp = (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } )) (Level.towers Level.level))
         ]
 
 
@@ -138,7 +139,7 @@ impossible roll, fails every test that reads it.)
 archerShooting : Tower.Shooting
 archerShooting =
     Tower.shooting Archer
-        |> Maybe.withDefault { cooldownTicks = 0, damage = Tower.Roll { min = 1, max = 0 }, targeting = Tower.Nearest }
+        |> Maybe.withDefault { cooldownTicks = Ticks.fromInt 0, damage = Tower.Roll { min = 1, max = 0 }, targeting = Tower.Nearest }
 
 
 {-| The given units on the North lane, facing the one tower (ready to fire),
