@@ -506,12 +506,23 @@ kind, and the game is not over.
 -}
 canDeploy : UnitKind -> Game -> Bool
 canDeploy kind (Game game) =
+    let
+        allowed : Bool
+        allowed =
+            List.member kind (Level.units game.level) && canAfford kind (Game game) && remaining kind (Game game) /= Just 0
+    in
     case game.phase of
+        PlanningPhase _ ->
+            allowed
+
+        RegroupPhase _ _ _ ->
+            allowed
+
+        AssaultPhase _ _ ->
+            allowed
+
         OverPhase _ _ _ ->
             False
-
-        _ ->
-            List.member kind (Level.units game.level) && canAfford kind (Game game) && remaining kind (Game game) /= Just 0
 
 
 {-| How many more units of this kind the level lets the player use this
@@ -640,25 +651,35 @@ step (Game game) =
                 fieldIsClear : Bool
                 fieldIsClear =
                     List.isEmpty next.units && List.isEmpty next.waiting
-            in
-            case ( next.keepHp <= 0, fieldIsClear, Level.laterWave (current + 1) game.level ) of
-                ( True, _, _ ) ->
-                    Game { game | seed = nextSeed, phase = OverPhase Victory current next }
 
-                ( False, True, Just nextWave ) ->
-                    Game
-                        { game
-                            | seed = nextSeed
-                            , budget = game.budget + nextWave.budget
-                            , phase = RegroupPhase (current + 1) [] (regroup nextWave next)
-                        }
-
-                _ ->
+                -- Victory, defeat or the assault going on.
+                decided : Game
+                decided =
                     Game
                         { game
                             | seed = nextSeed
                             , phase = decidePhase (List.any (\kind -> canDeploy kind (Game game)) (Level.units game.level)) current next
                         }
+            in
+            if next.keepHp <= 0 then
+                Game { game | seed = nextSeed, phase = OverPhase Victory current next }
+
+            else
+                case Level.laterWave (current + 1) game.level of
+                    Just nextWave ->
+                        if fieldIsClear then
+                            Game
+                                { game
+                                    | seed = nextSeed
+                                    , budget = game.budget + nextWave.budget
+                                    , phase = RegroupPhase (current + 1) [] (regroup nextWave next)
+                                }
+
+                        else
+                            decided
+
+                    Nothing ->
+                        decided
 
         RegroupPhase _ _ _ ->
             Game game
@@ -1043,7 +1064,10 @@ attackGates battle =
                             else
                                 ( done ++ [ unit ], dealt )
 
-                        _ ->
+                        Walking ->
+                            ( done ++ [ unit ], dealt )
+
+                        Sapping _ ->
                             ( done ++ [ unit ], dealt )
                 )
                 ( [], [] )
@@ -1096,7 +1120,10 @@ sapTowers battle =
                             else
                                 ( done ++ [ unit ], dealt )
 
-                        _ ->
+                        Walking ->
+                            ( done ++ [ unit ], dealt )
+
+                        Attacking _ ->
                             ( done ++ [ unit ], dealt )
                 )
                 ( [], [] )
@@ -1614,7 +1641,13 @@ speedUp spotter tower =
             else
                 Nothing
 
-        _ ->
+        ( Tower.Spots _, Destroyed ) ->
+            Nothing
+
+        ( Tower.Shoots _, Standing _ ) ->
+            Nothing
+
+        ( Tower.Shoots _, Destroyed ) ->
             Nothing
 
 

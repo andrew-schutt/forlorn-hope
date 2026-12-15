@@ -91,7 +91,21 @@ type alias Healing =
 -}
 taunts : UnitKind -> Bool
 taunts kind =
-    (stats kind).ability == Taunt
+    case (stats kind).ability of
+        Taunt ->
+            True
+
+        NoAbility ->
+            False
+
+        Sap _ ->
+            False
+
+        Shell _ ->
+            False
+
+        Heal _ ->
+            False
 
 
 {-| Whether this kind stops to sap towers.
@@ -102,7 +116,16 @@ saps kind =
         Sap _ ->
             True
 
-        _ ->
+        NoAbility ->
+            False
+
+        Taunt ->
+            False
+
+        Shell _ ->
+            False
+
+        Heal _ ->
             False
 
 
@@ -115,7 +138,16 @@ towerDamage kind =
         Sap sap ->
             sap.towerDamage
 
-        _ ->
+        NoAbility ->
+            0
+
+        Taunt ->
+            0
+
+        Shell _ ->
+            0
+
+        Heal _ ->
             0
 
 
@@ -130,7 +162,16 @@ ranged kind =
         Shell attack ->
             Just attack
 
-        _ ->
+        NoAbility ->
+            Nothing
+
+        Taunt ->
+            Nothing
+
+        Sap _ ->
+            Nothing
+
+        Heal _ ->
             Nothing
 
 
@@ -145,7 +186,16 @@ healing kind =
         Heal heal ->
             Just heal
 
-        _ ->
+        NoAbility ->
+            Nothing
+
+        Taunt ->
+            Nothing
+
+        Sap _ ->
+            Nothing
+
+        Shell _ ->
             Nothing
 
 
