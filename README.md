@@ -81,11 +81,13 @@ the JavaScript side stays a one-line `Elm.Main.init` (see `main.js`).
   timestep), `Game.Level` (the level data and lane paths),
   `Game.Campaign` (which levels are won, open or locked), `Game.Board`
   (tiles), `Game.Unit` and `Game.Tower` (unit and tower stats),
+  `Game.Command` (the commander's abilities: rally), `Game.Ticks` (tick
+  counts),
   `Game.World` (the world coordinate
   type). The `NoRenderingInGame` review rule keeps these modules free of
   rendering, browser and HTML imports.
 - `src/Render/*` — turns game state into 3D entities (`Board`, `Structures`,
-  `Units`, `Shots`, range `Rings`, health `Bars`), lays out the page
+  `Units`, `Shots`, range and rally `Rings`, health `Bars`), lays out the page
   (`Layout`: the HUD panel and the canvas), fits the camera to the canvas
   (`Camera`), and maps the mouse to tiles (`Picking`).
 - `src/LevelInPlay.elm` — the game being played together with the board

@@ -44,6 +44,17 @@ suite =
                                     stats.cost < 1 || Ticks.toInt stats.cooldownTicks < 1 || Length.inMeters hasten.radius <= 0 || hasten.fasterPercent < 1 || Ticks.toInt hasten.durationTicks < 1
                         )
                     |> Expect.equal []
+        , Test.test "rally is offered from Drawing Fire (level 6, the first of \"Your new troops\") to the last level, and not before" <|
+            \_ ->
+                Level.all
+                    |> List.map (\level -> ( Level.name level, Level.commands level ))
+                    |> Expect.equal
+                        (List.map (\level -> ( Level.name level, [] )) (List.take 5 Level.all)
+                            ++ List.map (\level -> ( Level.name level, [ Rally ] )) (List.drop 5 Level.all)
+                        )
+        , Test.test "Drawing Fire is the sixth level" <|
+            \_ ->
+                List.drop 5 Level.all |> List.head |> Expect.equal (Just Level.drawingFire)
         , Test.test "a level offers no commands unless its definition lists them" <|
             \_ ->
                 ( Level.commands Level.level

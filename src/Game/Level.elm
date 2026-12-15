@@ -70,7 +70,7 @@ plain data a level is written as.
 -}
 
 import Game.Board as Board exposing (Tile)
-import Game.Command exposing (Command)
+import Game.Command exposing (Command(..))
 import Game.Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
 import Game.World exposing (WorldCoordinates)
@@ -482,7 +482,7 @@ drawingFire =
         , tarPits = []
         , unitLimits = []
         , waves = []
-        , commands = []
+        , commands = [ Rally ]
         }
 
 
@@ -516,7 +516,7 @@ shieldWall =
         , tarPits = []
         , unitLimits = [ ( Ram, 4 ) ]
         , waves = []
-        , commands = []
+        , commands = [ Rally ]
         }
 
 
@@ -551,7 +551,7 @@ sappersRoad =
         , tarPits = []
         , unitLimits = []
         , waves = []
-        , commands = []
+        , commands = [ Rally ]
         }
 
 
@@ -585,7 +585,7 @@ outOfReach =
         , tarPits = []
         , unitLimits = []
         , waves = []
-        , commands = []
+        , commands = [ Rally ]
         }
 
 
@@ -618,7 +618,7 @@ heavyBolts =
         , tarPits = []
         , unitLimits = []
         , waves = []
-        , commands = []
+        , commands = [ Rally ]
         }
 
 
@@ -654,7 +654,7 @@ boilingOil =
         , tarPits = []
         , unitLimits = [ ( Ram, 4 ) ]
         , waves = []
-        , commands = []
+        , commands = [ Rally ]
         }
 
 
@@ -690,7 +690,7 @@ tarRoad =
         , tarPits = [ ( 5, 4 ), ( 6, 4 ), ( 7, 4 ), ( 8, 4 ), ( 9, 4 ) ]
         , unitLimits = []
         , waves = []
-        , commands = []
+        , commands = [ Rally ]
         }
 
 
@@ -725,7 +725,7 @@ lookout =
         , tarPits = []
         , unitLimits = []
         , waves = []
-        , commands = []
+        , commands = [ Rally ]
         }
 
 
@@ -765,7 +765,7 @@ gauntlet =
         , tarPits = []
         , unitLimits = []
         , waves = []
-        , commands = []
+        , commands = [ Rally ]
         }
 
 
@@ -809,7 +809,7 @@ reinforcements =
                     ]
               }
             ]
-        , commands = []
+        , commands = [ Rally ]
         }
 
 

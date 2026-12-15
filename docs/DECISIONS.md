@@ -1232,3 +1232,44 @@ These come from running the real game, with the scripts in `tools/`.
 - No test quoted a briefing's text (the HUD tests read `Level.briefing`),
   so no test's expectation changed. The par armies all still win in the
   browser (15 of 15).
+
+### Phase 10: rally
+
+- **Rally's numbers:** cost 15, a 5 s cooldown; every unit within 1.5 m
+  of the chosen tile's centre, on any lane, walks 50% faster for 3 s
+  (tar still halves the step). The owner chose rally, paid from the
+  budget with a short cooldown; the numbers are first guesses, kept
+  because the checks below hold. Each wave starts with rally ready.
+- **A moment, not a place.** Rally hurries the units in reach when it is
+  used; units that walk in afterwards aren't hurried. It is aimed at a
+  tile (picking already gives tiles), not an exact point.
+- **Aiming:** a "Rally (cost 15)" button, then a click anywhere on the
+  board. The button reads "Cancel rally" while aiming, and an aim that
+  can no longer be used (no money, the wave over) lapses, so the board
+  goes back to sending units. While aiming, a light blue ring shows its
+  reach on the hovered tile; hurried units get a light blue ring at
+  their feet. Light blue keeps both apart from the cream and yellow
+  tower rings.
+- **Offered from Drawing Fire (level 6, the first of "Your new troops")
+  to the end, 10 of 15 levels; no teaching level.** The first chapter
+  stays as it was, so the basics come first; Drawing Fire is about units
+  catching up, which is what rally does. The button's line says what it
+  does, and "Use it once the assault is under way." while planning.
+- **Naive armies still lose with rally used.** A test player
+  (`Support.Siege.RallyTheCrowd`) rallies whenever it can, on the tile
+  under the unit with the most others in reach. Every level's naive army,
+  with units dropped from its end to keep money for 3 rallies and for 6,
+  wins on none of 20 seeds (a new par-army test per level that offers
+  rally). With rally made 300% faster for 10 s, one of these tests failed
+  (a naive army of 20 footmen won), so the test can fail.
+- **Rally is a real choice, measured with the same player** on copies of
+  every level offering rally, par armies with units dropped to keep money
+  for rallies (wins of 20, without rallying then with):
+  Kill Zone (4 rallies) 0 then 19, Drawing Fire (2) 0 then 17, Boiling
+  Oil (4) 0 then 20; but Heavy Bolts (4) 20 then 0, The Gauntlet (2) 8
+  then 0 and The Lookout (2) 16 then 4, where hurrying the crowd runs it
+  into the ballistas or leaves the priests behind. The Kill Zone case is
+  kept as a test, so the rallying player can't silently stop rallying.
+- The par armies don't rally and are unchanged; the browser runner still
+  wins 15 of 15, and the layout check passes at every size.
+

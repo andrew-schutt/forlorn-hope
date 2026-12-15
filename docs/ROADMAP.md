@@ -723,7 +723,7 @@ to send.
    rather than "send catapults first"). Unit descriptions keep the
    hints. The par-army tests don't change; the HUD tests that quote
    briefings do, and the commit says why.
-2. **Commander abilities** (from the Phase 6 menu), spent from the
+2. **Done 2026-12-15: rally only** (the owner's choice). **Commander abilities** (from the Phase 6 menu), spent from the
    budget or on a cooldown, used during the assault:
    - *smoke:* towers in an area can't fire for 3 s (holds their
      cooldowns);
@@ -735,7 +735,8 @@ to send.
    button, a way to aim it (click the board, using picking), a test
    for its rule, and fuzzed invariants (smoke never makes a cooldown
    negative; rally never makes progress go down).
-3. **One teaching level per ability** only if the ability needs it;
+3. **Done 2026-12-15:** rally is offered from Drawing Fire (level 6) on,
+   with no teaching level. **One teaching level per ability** only if the ability needs it;
    otherwise offer them on existing levels and re-check every par army
    (abilities must not make a level trivial: the naive armies must
    still lose with abilities used).
