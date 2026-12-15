@@ -818,6 +818,10 @@ winners on exam levels), a test that each level's mechanic happens,
 `SpamTest`, the army search's results recorded in OPEN-QUESTIONS, and
 `levels.mjs` after every change.
 
+**Moved here from Phase 10** (owner, 2026-12-15): **a defender that
+responds.** Before a later wave, the level's new towers go beside the
+lane the player used most, instead of fixed tiles.
+
 Design questions:
 
 - Change the ram, or keep it and rely on limits and ballistas?
