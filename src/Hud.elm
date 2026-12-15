@@ -213,7 +213,7 @@ runningStatusText : Clock -> Game -> String
 runningStatusText clock game =
     case Game.status game of
         Planning ->
-            "Planning: pick a unit, send it to a lane (button or click the lane), then start the assault."
+            "Planning: pick a unit, send it to a lane (button or click the lane), then start the assault. You can keep sending units once it's under way."
 
         BetweenWaves ->
             let

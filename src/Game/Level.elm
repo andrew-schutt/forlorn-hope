@@ -107,7 +107,7 @@ type alias Checked =
 
 
 {-| A level written out as plain data. `name` and `briefing` (one line on
-what the level teaches) are shown to the player. `units` are the kinds the
+the level's threat, not its answer) are shown to the player. `units` are the kinds the
 player may deploy on this level, in the order the HUD shows them.
 `waves` are the assaults after the first, in order; most levels have none
 (a single assault).
@@ -279,7 +279,7 @@ approach : Level
 approach =
     Level
         { name = "The Approach"
-        , briefing = "One road, two towers. Pick footmen, send them down the road, then start the assault."
+        , briefing = "One road, two archer towers, and the keep at the end of it."
         , units = ( Footman, [] )
         , size = { columns = 11, rows = 7 }
         , lanes = ( { name = "Road", start = ( 0, 3 ), legs = [ ( East, 9 ) ] }, [] )
@@ -383,7 +383,7 @@ killZone : Level
 killZone =
     Level
         { name = "Kill Zone"
-        , briefing = "Both roads run through a gauntlet of six towers. Send something that can take a beating, in front."
+        , briefing = "Both roads run between two rows of three towers, and whatever walks in front takes the arrows."
         , units = ( Footman, [ Ram ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
@@ -419,7 +419,7 @@ gatehouse : Level
 gatehouse =
     Level
         { name = "The Gatehouse"
-        , briefing = "A gate bars the south road. Footmen alone won't break it; rams will."
+        , briefing = "A 500 HP gate bars the Gated lane. The Open lane has no gate, but more towers watch it."
         , units = ( Footman, [ Ram ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
@@ -456,7 +456,7 @@ drawingFire : Level
 drawingFire =
     Level
         { name = "Drawing Fire"
-        , briefing = "Scouts are fast and cheap. Send them after your footmen: they catch up at the towers and draw the arrows."
+        , briefing = "Four archer towers wait together near the keep. Each shoots the nearest unit, and whatever reaches them first takes every arrow."
         , units = ( Footman, [ Scout ] )
         , size = { columns = 15, rows = 9 }
         , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
@@ -489,7 +489,7 @@ shieldWall : Level
 shieldWall =
     Level
         { name = "Shield Wall"
-        , briefing = "Towers must shoot a shieldbearer in range. Send shieldbearers behind your rams to take the arrows at the gate."
+        , briefing = "A 500 HP gate bars the road, and all four towers cover the spot where the attackers stop to break it."
         , units = ( Footman, [ Ram, Shieldbearer ] )
         , size = { columns = 15, rows = 9 }
         , lanes = ( { name = "Gated", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
@@ -521,7 +521,7 @@ sappersRoad : Level
 sappersRoad =
     Level
         { name = "Sappers' Road"
-        , briefing = "Every tower stands right beside the road. Send sappers first to tear them down; footmen follow through the gaps."
+        , briefing = "Six towers stand right beside the road, close enough to touch, and shoot whatever walks past."
         , units = ( Footman, [ Scout, Shieldbearer, Sapper ] )
         , size = { columns = 15, rows = 9 }
         , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
@@ -554,7 +554,7 @@ outOfReach : Level
 outOfReach =
     Level
         { name = "Out of Reach"
-        , briefing = "The towers stand back from the road, where sappers can't get at them. Catapults outrange them: send catapults first."
+        , briefing = "Six towers stand two tiles back from the road: out of reach of anything that stops beside it, yet their arrows cover all of it."
         , units = ( Footman, [ Scout, Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
         , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
@@ -588,7 +588,7 @@ heavyBolts : Level
 heavyBolts =
     Level
         { name = "Heavy Bolts"
-        , briefing = "Ballistas take half of any unit's strength with every bolt, so a ram falls as fast as a footman. Bring numbers, not rams."
+        , briefing = "Ballistas take half of a unit's full strength with every bolt, however tough it is."
         , units = ( Footman, [ Ram, Scout, Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
         , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
@@ -623,7 +623,7 @@ boilingOil : Level
 boilingOil =
     Level
         { name = "Boiling Oil"
-        , briefing = "Cauldrons pour on everyone near them at once. Footmen crowding at the gate get boiled: let rams break it, and keep the crowd small."
+        , briefing = "A gate bars the road under four cauldrons, which pour on everyone near them at once. Whoever crowds at the gate is boiled together."
         , units = ( Footman, [ Ram, Scout, Shieldbearer ] )
         , size = { columns = 15, rows = 9 }
         , lanes = ( { name = "Gated", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
@@ -658,7 +658,7 @@ tarRoad : Level
 tarRoad =
     Level
         { name = "Tar Road"
-        , briefing = "Tar slows everyone to half speed, right under the archers. Walking through means twice the arrows: bring the towers down first."
+        , briefing = "Tar slows everyone to half speed, right under the archers: walking through takes twice the arrows."
         , units = ( Footman, [ Scout, Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
         , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
@@ -691,7 +691,7 @@ lookout : Level
 lookout =
     Level
         { name = "The Lookout"
-        , briefing = "A lookout spots for the archers around it: they shoot 25% faster while it stands. Send sappers first to tear it down."
+        , briefing = "A lookout spots for the archers around it: they shoot 25% faster while it stands."
         , units = ( Footman, [ Scout, Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
         , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
@@ -728,7 +728,7 @@ gauntlet : Level
 gauntlet =
     Level
         { name = "The Gauntlet"
-        , briefing = "Seven archers line the road and wear down anyone who walks it. Send a war priest right behind each shieldbearer to keep them standing."
+        , briefing = "Seven archers line the road and wear down anyone who walks it, one arrow at a time."
         , units = ( Footman, [ Shieldbearer, Priest ] )
         , size = { columns = 15, rows = 9 }
         , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
@@ -766,7 +766,7 @@ reinforcements : Level
 reinforcements =
     Level
         { name = "Reinforcements"
-        , briefing = "Two waves. Wave 1 can't take the keep: send sappers to clear the road and keep some budget. Before wave 2 the defender raises three towers back from the road."
+        , briefing = "Two waves. Wave 1's budget can't take the keep alone. Before wave 2 the defender raises three more archers back from the road, and you get 120 more to spend."
         , units = ( Footman, [ Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
         , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
@@ -1185,7 +1185,8 @@ name (Level given) =
     given.name
 
 
-{-| One line on what the level teaches.
+{-| One line on what the level's defences do: the threat, never the
+answer (no unit is named; tests/Game/BriefingTest.elm).
 -}
 briefing : Level -> String
 briefing (Level given) =

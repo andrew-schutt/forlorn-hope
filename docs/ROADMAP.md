@@ -718,7 +718,7 @@ to send.
      hand, and the commander abilities add a third. Pair each with a
      function that `case`s over every kind and a test that the list
      holds them all, so a new kind can't be left out.
-1. **Rewrite every briefing** to describe the threat, not the answer
+1. **Done 2026-12-15.** **Rewrite every briefing** to describe the threat, not the answer
    ("The towers stand back from the road, out of a sapper's reach"
    rather than "send catapults first"). Unit descriptions keep the
    hints. The par-army tests don't change; the HUD tests that quote

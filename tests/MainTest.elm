@@ -389,7 +389,11 @@ defenders =
 waves : Test
 waves =
     Test.describe "waves in the HUD"
-        [ Test.test "a wave level says which wave it is; a single-assault level doesn't" <|
+        [ Test.test "while planning, the status line says units can still be sent once the assault is under way" <|
+            \_ ->
+                initial
+                    |> viewHas [ Selector.text "You can keep sending units once it's under way." ] []
+        , Test.test "a wave level says which wave it is; a single-assault level doesn't" <|
             \_ ->
                 Levels.build waveLevelDefinition <|
                     \waveLevel ->

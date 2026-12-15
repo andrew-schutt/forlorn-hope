@@ -79,7 +79,7 @@ howToPlay =
         [ Html.summary [] [ Html.text "How to play" ]
         , Html.ol []
             (List.map (\line -> Html.li [] [ Html.text line ])
-                [ "Pick a level. Its briefing says what it teaches."
+                [ "Pick a level. Its briefing says what you face there."
                 , "Choose a unit, then send it down a road: press \"Deploy to … lane\" or click the road on the board. Each unit costs budget."
                 , "Press \"Start assault\". Your units march on the keep while the towers shoot them. You can send more while budget lasts."
                 , "Bring the keep's HP to 0 to win. You lose if your army is gone and you can't afford another unit."

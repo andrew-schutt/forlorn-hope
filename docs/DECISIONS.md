@@ -1214,3 +1214,21 @@ These come from running the real game, with the scripts in `tools/`.
   list of levels, each new level's board, the "units are spent" message,
   rubble (with towers destroyed by a temporary edit), and The Gatehouse
   won by its par army with its gate drawn shorter as it took damage.
+
+### Phase 10: the briefing rewrite
+
+- **A briefing never names a unit.** The roadmap asked for briefings that
+  describe the threat, not the answer; the simplest rule a test can hold
+  is that no briefing names a kind of unit (`tests/Game/BriefingTest.elm`).
+  The units' own descriptions keep their hints. The Approach used to say
+  "Pick footmen, send them down the road"; the planning status line
+  already says how to order, and now also says "You can keep sending
+  units once it's under way." (the Phase 8 request).
+- **Lanes are named as their buttons are.** A briefing may call a road
+  north, south, east or west only if a lane has that name, and The
+  Gatehouse's names Open and Gated.
+- **Reinforcements says what wave 2 brings:** three more archers back
+  from the road and 120 more budget. Its balance is unchanged.
+- No test quoted a briefing's text (the HUD tests read `Level.briefing`),
+  so no test's expectation changed. The par armies all still win in the
+  browser (15 of 15).

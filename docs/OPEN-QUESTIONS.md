@@ -481,7 +481,10 @@ assault) and 11 (campaign depth):
   only the 4 sappers (60 kept), while the par army also sends 6 footmen in
   wave 1 (30 kept). The briefing doesn't say what wave 2 adds (120), and
   footmen outran the catapults sent "first" in wave 2. Briefing wording
-  and maybe the balance; the owner's call.
+  and maybe the balance; the owner's call. **Wording done in Phase 10:**
+  the briefing says wave 2 brings three more archers and 120 more budget,
+  and no longer says "keep some budget"; balance waits for the next
+  player review (the owner's choice).
 - **"Send X first" means deploy first, not arrive first:** faster units
   overtake (catapults, priests). Nothing on screen gives unit speeds.
 - **Range rings vanish when the assault starts** (the owner's Phase 8
@@ -512,7 +515,8 @@ now last in the panel). Open, each with the phase meant to take it:
   until the rams or catapults were spent). The planning line reads as
   if ordering ends at "Start assault". **The owner chose Phase 10** (its
   briefing work): add one line of guidance then, such as "You can keep
-  sending units once it's under way."
+  sending units once it's under way." **Done in Phase 10:** the planning
+  line ends "You can keep sending units once it's under way."
 - **Restart kept the selected unit**; the player expected the first unit
   back and sent 15 scouts by mistake. **Done:** the owner chose to have
   Restart select the level's first unit again.
@@ -530,7 +534,8 @@ now last in the panel). Open, each with the phase meant to take it:
   one.
 - **Text:** unit stats (HP, speed, damage) aren't shown; "within 2 m"
   means little without the ring; The Gatehouse's lanes are "Open" and
-  "Gated" while its briefing says "the south road". Phase 10.
+  "Gated" while its briefing says "the south road". Phase 10. **The lane
+  names are done in Phase 10:** the briefing names Open and Gated.
 - **Range rings spill past the board's edge** on some levels. Kept on
   purpose (DECISIONS): that is where the reach ends.
 - **The blue counter badge** is the dev server's Elm debugger (see the
