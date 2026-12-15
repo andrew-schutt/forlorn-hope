@@ -747,6 +747,13 @@ no cooldown to read; the `all` lists are complete); per-ability rule tests and f
 armies and naive armies re-run with abilities available; the all-levels
 fuzz test (Phase 7) with ability actions added to its random actions.
 
+**Answered 2026-12-15** (DECISIONS, "Phase 10"): rally only, paid
+from the budget with a short cooldown; on existing levels plus a
+teaching level only if needed; the responding defender moves to
+Phase 11. Added: the groundwork also splits `Main` into `Hud` and
+`LevelSelect`; the queue is shown in order with an undo; Reinforcements'
+briefing says what wave 2 brings.
+
 Design questions:
 
 - Which abilities, and are they paid from the budget or free on a

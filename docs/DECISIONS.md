@@ -1003,6 +1003,32 @@ input (both marked).
   `third`): plain values used about 170 times, so they keep a fallback,
   and `Support.LevelsTest` checks each kept its own name.
 
+## Phase 10: decisions in the assault
+
+- **The owner's answers to the Phase 10 design questions (2026-12-15).**
+  - **One commander ability: rally** (units in an area walk faster for a
+    few seconds). Smoke and volley are not built; they stay on the
+    Phase 6 menu.
+  - **Rally is paid from the budget**, like a unit, with a short cooldown
+    so it can't be used twice at once. Each use is a trade against the
+    army.
+  - **On existing levels from some point in the campaign, and a teaching
+    level only if rally needs one.** Every par army is re-checked, and the
+    naive armies must still lose with rally used.
+  - **The responding defender waits for Phase 11** (campaign depth), which
+    reworks the wave levels anyway.
+  - **Reinforcements: wording first.** Its briefing says what wave 2
+    brings as part of the briefing rewrite; its balance is looked at again
+    only if the next player review still loses it.
+  - **The queue becomes visible, with an undo**: the side panel shows the
+    ordered units in order, and a unit not yet sent can be taken back out
+    (Phase 8 and 9 player reviews).
+  - **The Elm groundwork also splits `Main`**: the HUD and the level list
+    move into their own modules (`Hud`, `LevelSelect`) with no change in
+    behaviour, leaving `Main` as wiring (Phase 9 review 7.10).
+  - Already chosen in Phase 8: one line of guidance saying units can be
+    sent once the assault is under way.
+
 ## Elm idioms, gradually (2026-12-13)
 
 - **Each phase from 9 to 12 starts with an "Elm groundwork" step**
