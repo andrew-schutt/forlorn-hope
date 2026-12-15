@@ -93,7 +93,13 @@ the JavaScript side stays a one-line `Elm.Main.init` (see `main.js`).
 - `src/FrameReadout.elm` — the HUD's frame-time readout.
 - `src/UnitChoice.elm` — which of the level's units the deploy buttons
   send; always one the level offers.
-- `src/Main.elm` — wires it together: model, messages, HUD, subscriptions.
+- `src/Hud.elm` — the side panel while a level is played: status line,
+  unit and deploy buttons, defenders, assault controls, hover text.
+- `src/LevelSelect.elm` — the list of levels, by chapter, and resetting
+  progress.
+- `src/Main.elm` — wires it together: model, messages, update,
+  subscriptions, and the board's scene. `Hud` and `LevelSelect` take a
+  record of the messages they send, which `Main` fills with its `Msg`s.
 - `tests/` — `elm-test` unit and fuzz tests, plus `elm-program-test` tests
   that drive `Main` through its HUD and mouse events. `tests/Support/` holds
   helpers shared by tests and the balance report (`Siege` plays whole

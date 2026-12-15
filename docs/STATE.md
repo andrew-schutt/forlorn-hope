@@ -2,7 +2,11 @@
 
 This file explains the `Model` (the app's state) and `Msg` (the events that
 change it) in `src/Main.elm`, and the simulation state in `src/Game.elm`, for
-a reader who knows TypeScript but not Elm. In Elm, `update` is a pure
+a reader who knows TypeScript but not Elm. The views live beside it in
+`src/Hud.elm` (the side panel) and `src/LevelSelect.elm` (the list of
+levels); each takes a record of the messages its buttons send (like a
+React component's `onPause`, `onRestart` props), which `Main` fills with
+its own `Msg`s, so `Msg` stays defined in one place. In Elm, `update` is a pure
 reducer: `(msg, model) => [newModel, effect]`. A "custom type" is a
 discriminated union. A `type alias` of a record is a plain object type.
 

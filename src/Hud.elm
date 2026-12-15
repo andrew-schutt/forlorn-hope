@@ -1,0 +1,466 @@
+module Hud exposing (Context, Messages, inAssault, title, view)
+
+{-| The side panel beside the board while a level is played: the level's
+name and briefing, the status line, budget and keep, the unit and deploy
+buttons, the defenders, the assault controls, and what the hovered tile
+holds. It has no game rules: it reads the game and sends `Messages`.
+-}
+
+import FrameReadout exposing (FrameReadout)
+import Game exposing (Game, Outcome(..), Progress(..), Status(..))
+import Game.Board exposing (Tile)
+import Game.Campaign as Campaign exposing (Campaign)
+import Game.Clock as Clock exposing (Clock)
+import Game.Level as Level exposing (Lane, Level)
+import Game.Tower as Tower
+import Game.Unit as Unit exposing (UnitKind)
+import Html exposing (Html)
+import Html.Attributes
+import Html.Events
+import Render.Layout as Layout
+import UnitChoice exposing (UnitChoice)
+
+
+{-| What the panel's buttons send: one message for each thing the player
+can ask for. `Main` fills it with its own `Msg`s.
+-}
+type alias Messages msg =
+    { selectUnitType : UnitKind -> msg
+    , deployToLane : Lane -> msg
+    , startAssault : msg
+    , pause : msg
+    , resume : msg
+    , changeSpeed : Clock.Speed -> msg
+    , restart : msg
+    , returnToLevelSelect : msg
+    , chooseLevel : Level -> msg
+    , toggleFrameTimeReadout : msg
+    }
+
+
+{-| What the panel shows: the game, the clock that runs it, the unit the
+deploy buttons send, the tile under the mouse, the campaign (for the next
+level after a win), whether the dev-only frame-time button shows, and the
+frame-time readout.
+-}
+type alias Context =
+    { game : Game
+    , clock : Clock
+    , unitChoice : UnitChoice
+    , hoveredTile : Maybe Tile
+    , campaign : Campaign
+    , devControls : Bool
+    , frameReadout : FrameReadout
+    }
+
+
+title : Html msg
+title =
+    Html.h1 [] [ Html.text "Forlorn Hope" ]
+
+
+view : Messages msg -> Context -> Html msg
+view messages context =
+    let
+        game : Game
+        game =
+            context.game
+    in
+    Html.section
+        [ Html.Attributes.class "hud"
+        , Html.Attributes.style "width" (String.fromInt Layout.panelWidth ++ "px")
+        ]
+        [ title
+        , Html.h2 [] [ Html.text (Level.name (Game.level game)) ]
+        , Html.p [ Html.Attributes.class "briefing" ] [ Html.text (Level.briefing (Game.level game)) ]
+        , -- A live region: screen readers announce each change (it changes
+          -- only when the game's phase or the clock's state does).
+          Html.p
+            [ Html.Attributes.class "status"
+            , Html.Attributes.attribute "role" "status"
+            , Html.Attributes.attribute "aria-live" "polite"
+            ]
+            [ Html.text (statusText context.clock game) ]
+        , Html.div [ Html.Attributes.class "row" ]
+            [ Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Budget: " ++ String.fromInt (Game.budget game)) ]
+            , Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Keep HP: " ++ String.fromInt (Game.keepHp game)) ]
+            , if Game.waveCount game > 1 then
+                Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Wave " ++ String.fromInt (Game.wave game) ++ " of " ++ String.fromInt (Game.waveCount game)) ]
+
+              else
+                Html.text ""
+            , viewGates game
+            , case Game.status game of
+                Planning ->
+                    Html.p [] [ Html.text (String.fromInt (List.length (Game.waiting game)) ++ " ordered") ]
+
+                BetweenWaves ->
+                    Html.p [] [ Html.text (String.fromInt (List.length (Game.waiting game)) ++ " ordered") ]
+
+                Assault _ ->
+                    viewBattleCounts game
+
+                Over _ ->
+                    viewBattleCounts game
+            ]
+        , Html.div [ Html.Attributes.class "row" ]
+            [ Html.div [ Html.Attributes.class "group" ]
+                (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton messages game (UnitChoice.selected context.unitChoice)) (Level.units (Game.level game)))
+            , Html.div [ Html.Attributes.class "group" ]
+                (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton messages (UnitChoice.selected context.unitChoice) game) (Level.lanes (Game.level game)))
+            ]
+        , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (Unit.stats (UnitChoice.selected context.unitChoice)).description ]
+        , viewDefenders (Game.level game)
+        , Html.div [ Html.Attributes.class "row" ]
+            [ case Game.status game of
+                Planning ->
+                    Html.button [ Html.Attributes.class "primary", Html.Events.onClick messages.startAssault ] [ Html.text "Start assault" ]
+
+                BetweenWaves ->
+                    Html.button [ Html.Attributes.class "primary", Html.Events.onClick messages.startAssault ] [ Html.text ("Start wave " ++ String.fromInt (Game.wave game)) ]
+
+                Over Victory ->
+                    -- The next level, if it can be played. (With the dev
+                    -- server's ?level=, a locked level can be won without
+                    -- unlocking the one after it.) After the last level,
+                    -- the campaign is won.
+                    case Campaign.next (Game.level game) context.campaign of
+                        Just nextLevel ->
+                            if Campaign.canPlay nextLevel context.campaign then
+                                Html.button [ Html.Attributes.class "primary", Html.Events.onClick (messages.chooseLevel nextLevel) ]
+                                    [ Html.text ("Next level: " ++ Level.name nextLevel) ]
+
+                            else
+                                Html.text ""
+
+                        Nothing ->
+                            Html.p [ Html.Attributes.class "campaign-won" ] [ Html.text "That was the last level: you have won every level." ]
+
+                Assault _ ->
+                    Html.text ""
+
+                Over Defeat ->
+                    Html.text ""
+            , if Clock.isPaused context.clock then
+                Html.button [ Html.Attributes.class "primary", Html.Events.onClick messages.resume ] [ Html.text "Resume" ]
+
+              else if inAssault game then
+                Html.button [ Html.Events.onClick messages.pause ] [ Html.text "Pause" ]
+
+              else
+                Html.text ""
+            , if inAssault game then
+                case Clock.speed context.clock of
+                    Clock.Normal ->
+                        Html.button [ Html.Events.onClick (messages.changeSpeed Clock.Double) ] [ Html.text "Speed up (2×)" ]
+
+                    Clock.Double ->
+                        Html.button [ Html.Events.onClick (messages.changeSpeed Clock.Normal) ] [ Html.text "Slow down (1×)" ]
+
+              else
+                Html.text ""
+            , Html.button [ Html.Events.onClick messages.restart ] [ Html.text "Restart" ]
+            , Html.button [ Html.Events.onClick messages.returnToLevelSelect ] [ Html.text "Back to levels" ]
+            , if context.devControls then
+                Html.button [ Html.Events.onClick messages.toggleFrameTimeReadout ]
+                    [ Html.text
+                        (case FrameReadout.summary context.frameReadout of
+                            Just _ ->
+                                "Hide frame time (F)"
+
+                            Nothing ->
+                                "Show frame time (F)"
+                        )
+                    ]
+
+              else
+                Html.text ""
+            , case FrameReadout.summary context.frameReadout of
+                Just text ->
+                    Html.p [ Html.Attributes.class "readout" ] [ Html.text text ]
+
+                Nothing ->
+                    Html.text ""
+            ]
+        , -- Last in the panel, so when it grows (a long tower description
+          -- wraps to two or three lines) it pushes nothing down: the Phase 8
+          -- player review saw it push Pause and Restart down mid-battle.
+          Html.p [ Html.Attributes.class "hover-line" ]
+            [ case context.hoveredTile |> Maybe.andThen (hoverText game) of
+                Just text ->
+                    Html.span [ Html.Attributes.class "hover-info" ] [ Html.text text ]
+
+                Nothing ->
+                    Html.text ""
+            ]
+        ]
+
+
+statusText : Clock -> Game -> String
+statusText clock game =
+    case Clock.pausedBecause clock of
+        Just Clock.TabHidden ->
+            "Paused (the tab was hidden)."
+
+        Just Clock.PlayerPaused ->
+            "Paused."
+
+        Nothing ->
+            runningStatusText clock game
+
+
+runningStatusText : Clock -> Game -> String
+runningStatusText clock game =
+    case Game.status game of
+        Planning ->
+            "Planning: pick a unit, send it to a lane (button or click the lane), then start the assault."
+
+        BetweenWaves ->
+            let
+                next : Int
+                next =
+                    Game.wave game
+
+                -- Whether the coming wave brings towers (a level may add
+                -- only budget).
+                newTowers : Bool
+                newTowers =
+                    Level.laterWave next (Game.level game)
+                        |> Maybe.map (\coming -> not (List.isEmpty coming.towers))
+                        |> Maybe.withDefault False
+            in
+            "Wave "
+                ++ String.fromInt (next - 1)
+                ++ " is over"
+                ++ (if newTowers then
+                        " and new towers stand"
+
+                    else
+                        ""
+                   )
+                ++ ". Send units for wave "
+                ++ String.fromInt next
+                ++ ", then start it."
+
+        Assault Stalled ->
+            "Your units are spent and the keep still stands. Send more, or restart."
+
+        Assault Running ->
+            case Clock.speed clock of
+                Clock.Normal ->
+                    "Assault in progress."
+
+                Clock.Double ->
+                    "Assault in progress (2× speed)."
+
+        Over Victory ->
+            "Victory! The keep has fallen."
+
+        Over Defeat ->
+            "Defeat: the assault is spent and the keep still stands."
+
+
+{-| A line for each kind of tower on the level, then gates and tar if it
+has any, saying what each does.
+-}
+viewDefenders : Level -> Html msg
+viewDefenders level =
+    let
+        towerLine : Tower.TowerKind -> Maybe (Html msg)
+        towerLine kind =
+            Level.firstWaveOf kind level
+                |> Maybe.map
+                    (\waveNumber ->
+                        line
+                            ((Tower.stats kind).name
+                                ++ (if waveNumber > 1 then
+                                        " (from wave " ++ String.fromInt waveNumber ++ ")"
+
+                                    else
+                                        ""
+                                   )
+                            )
+                            (Tower.stats kind).description
+                    )
+
+        line : String -> String -> Html msg
+        line name description =
+            Html.li [] [ Html.text (name ++ ": " ++ description) ]
+    in
+    Html.div [ Html.Attributes.class "defenders" ]
+        [ Html.span [] [ Html.text "Defenders:" ]
+        , Html.ul []
+            (List.filterMap towerLine Tower.all
+                ++ (if List.isEmpty (Level.gates level) then
+                        []
+
+                    else
+                        [ line "Gate" Level.gateDescription ]
+                   )
+                ++ (if List.isEmpty (Level.tarPits level) then
+                        []
+
+                    else
+                        [ line "Tar" Level.tarPitDescription ]
+                   )
+            )
+        ]
+
+
+{-| What the hovered tile holds, if anything worth describing: a tower (its
+HP and what it does, or how many towers a lookout is speeding up), a gate,
+or tar.
+-}
+hoverText : Game -> Tile -> Maybe String
+hoverText game tile =
+    let
+        level : Level
+        level =
+            Game.level game
+    in
+    case List.filter (\tower -> tower.tile == tile) (Game.towers game) of
+        tower :: _ ->
+            let
+                stats : Tower.Stats
+                stats =
+                    Tower.stats tower.kind
+            in
+            Just
+                (case tower.condition of
+                    Game.Standing standing ->
+                        stats.name
+                            ++ " ("
+                            ++ String.fromInt standing.hp
+                            ++ "/"
+                            ++ String.fromInt stats.maxHp
+                            ++ " HP): "
+                            ++ (case stats.role of
+                                    Tower.Shoots _ ->
+                                        stats.description
+
+                                    Tower.Spots _ ->
+                                        "speeding up " ++ countOf (List.length (Game.spedUpBy tile game)) "tower" "towers" ++ ", outlined in white."
+                               )
+
+                    Game.Destroyed ->
+                        stats.name ++ ": destroyed."
+                )
+
+        [] ->
+            if List.any (\site -> site.tile == tile) (Level.gates level) then
+                case List.filter (\gate -> gate.tile == tile) (Game.gates game) of
+                    gate :: _ ->
+                        Just ("Gate (" ++ String.fromInt gate.hp ++ "/" ++ String.fromInt gate.maxHp ++ " HP): " ++ Level.gateDescription)
+
+                    [] ->
+                        Just "Gate: broken."
+
+            else if List.member tile (Level.tarPits level) then
+                Just ("Tar: " ++ Level.tarPitDescription)
+
+            else
+                Nothing
+
+
+countOf : Int -> String -> String -> String
+countOf n one many =
+    if n == 1 then
+        "1 " ++ one
+
+    else
+        String.fromInt n ++ " " ++ many
+
+
+{-| Each standing gate's HP, if the level has gates at all.
+-}
+viewGates : Game -> Html msg
+viewGates game =
+    if List.isEmpty (Level.gates (Game.level game)) then
+        Html.text ""
+
+    else
+        Html.p [ Html.Attributes.class "stat" ]
+            [ Html.text
+                (case Game.gates game of
+                    [] ->
+                        "Gates: all broken"
+
+                    standing ->
+                        "Gates: "
+                            ++ String.join ", "
+                                (List.map (\gate -> String.fromInt gate.hp ++ " / " ++ String.fromInt gate.maxHp ++ " HP") standing)
+                )
+            ]
+
+
+viewBattleCounts : Game -> Html msg
+viewBattleCounts game =
+    Html.p []
+        [ Html.text
+            (String.fromInt (List.length (Game.units game))
+                ++ " on the field, "
+                ++ String.fromInt (List.length (Game.waiting game))
+                ++ " waiting to enter"
+            )
+        ]
+
+
+{-| A unit's button: its name and cost, and, if the level limits it, how
+many more may be used this game.
+-}
+unitButton : Messages msg -> Game -> UnitKind -> UnitKind -> Html msg
+unitButton messages game selected kind =
+    let
+        stats : Unit.Stats
+        stats =
+            Unit.stats kind
+
+        left : String
+        left =
+            case Game.remaining kind game of
+                Just count ->
+                    ", " ++ String.fromInt count ++ " left"
+
+                Nothing ->
+                    ""
+    in
+    Html.button
+        [ Html.Events.onClick (messages.selectUnitType kind)
+        , Html.Attributes.attribute "aria-pressed"
+            (if kind == selected then
+                "true"
+
+             else
+                "false"
+            )
+        ]
+        [ Html.text (stats.name ++ " (cost " ++ String.fromInt stats.cost ++ left ++ ")") ]
+
+
+deployButton : Messages msg -> UnitKind -> Game -> Lane -> Html msg
+deployButton messages selected game lane =
+    Html.button
+        [ Html.Events.onClick (messages.deployToLane lane)
+        , Html.Attributes.disabled (not (Game.canDeploy selected game))
+        ]
+        [ Html.text ("Deploy to " ++ lane.name ++ " lane") ]
+
+
+{-| Whether the assault is running: the only time anything moves, so the
+only time Pause and the speed control apply. Every status is named, so a
+new one is a compile error here until it says whether it counts.
+-}
+inAssault : Game -> Bool
+inAssault game =
+    case Game.status game of
+        Assault _ ->
+            True
+
+        Planning ->
+            False
+
+        BetweenWaves ->
+            False
+
+        Over _ ->
+            False
