@@ -16,6 +16,8 @@ ahead, the shield is in front). Its colour (`colorOf`) is chosen to stay
 apart from the other kinds' and from the ground under the three common
 kinds of colour-blindness (`Render.UnitsTest`). Wounds show in the health
 bar (`Render.Bars`), not by darkening the unit, so the colours stay true.
+A unit a rally has hurried has a light blue ring at its feet
+(`Render.Rings.hurried`).
 
 Parts are `Scene3d.block`s and `Scene3d.cylinder`s, which reuse
 elm-3d-scene's shared meshes and only place them: 3 or 4 draw calls a
@@ -37,6 +39,7 @@ import Length
 import Point2d
 import Point3d
 import Quantity
+import Render.Rings
 import Scene3d exposing (Entity)
 import Scene3d.Material as Material
 import Vector2d
@@ -169,9 +172,17 @@ unitEntity unit =
         at =
             Point2d.toMeters (Game.unitPosition unit)
     in
-    Scene3d.group (List.map partEntity (parts unit.kind))
-        |> Scene3d.rotateAround Axis3d.z (Angle.radians (heading unit))
-        |> Scene3d.translateBy (Vector3d.meters at.x at.y 0)
+    Scene3d.group
+        [ Scene3d.group (List.map partEntity (parts unit.kind))
+            |> Scene3d.rotateAround Axis3d.z (Angle.radians (heading unit))
+            |> Scene3d.translateBy (Vector3d.meters at.x at.y 0)
+        , case unit.hurry of
+            Game.Hurried _ ->
+                Render.Rings.hurried (Game.unitPosition unit)
+
+            Game.NotHurried ->
+                Scene3d.nothing
+        ]
 
 
 {-| Which way the unit walks, as an angle from east (anticlockwise), from

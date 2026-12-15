@@ -1091,6 +1091,20 @@ rallyInTheHud =
                                 [ boardClick ( 1, 7 ) >> Expect.equal (Just (DeployToLane north))
                                 , viewHas [ Selector.text "Rally (cost 15)" ] [ Selector.text "Cancel rally" ]
                                 ]
+        , Test.test "while aiming, the hovered tile shows rally's reach; not aiming, or hovering nothing, shows none" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        let
+                            ring : Main.Model -> Maybe { tile : Tile, radius : Length.Length }
+                            ring =
+                                sessionOf >> Maybe.andThen Main.aimRing
+                        in
+                        ( underWay rallyLevel |> updates [ AimCommand Rally, PointAtTile (Just ( 6, 4 )) ] |> ring
+                        , underWay rallyLevel |> updates [ PointAtTile (Just ( 6, 4 )) ] |> ring
+                        , underWay rallyLevel |> updates [ AimCommand Rally, PointAtTile Nothing ] |> ring
+                        )
+                            |> Expect.equal ( Just { tile = ( 6, 4 ), radius = Length.meters 1.5 }, Nothing, Nothing )
         , Test.test "restarting stops aiming" <|
             \_ ->
                 Levels.build rallyLevelDefinition <|

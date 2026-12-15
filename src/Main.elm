@@ -1,4 +1,4 @@
-port module Main exposing (Effect(..), LevelList, Model, Msg(..), Ring, Screen(..), Session, boardClick, init, keyDecoder, main, rangeRings, startCampaign, update, updateWithEffect, view, wantsAnimationFrames)
+port module Main exposing (Effect(..), LevelList, Model, Msg(..), Ring, Screen(..), Session, aimRing, boardClick, init, keyDecoder, main, rangeRings, startCampaign, update, updateWithEffect, view, wantsAnimationFrames)
 
 import Angle
 import Browser
@@ -10,7 +10,7 @@ import Game exposing (Game, Outcome(..), Progress(..), Status(..))
 import Game.Board exposing (Tile)
 import Game.Campaign as Campaign exposing (Campaign)
 import Game.Clock as Clock exposing (Clock)
-import Game.Command exposing (Command)
+import Game.Command as Command exposing (Command)
 import Game.Level as Level exposing (Lane, Level)
 import Game.Tower as Tower
 import Game.Unit exposing (UnitKind)
@@ -806,6 +806,13 @@ scene model session =
                 :: Render.Structures.entity (Game.level game) (Game.towers game) (Game.gates game)
                 :: Render.Board.hoverHighlight session.hoveredTile
                 :: Scene3d.group (Render.Rings.entities (rangeRings game session.hoveredTile))
+                :: (case aimRing session of
+                        Just ring ->
+                            Render.Rings.reach ring
+
+                        Nothing ->
+                            Scene3d.nothing
+                   )
                 :: Render.Board.outlines
                     (case session.hoveredTile of
                         Just tile ->
@@ -816,6 +823,25 @@ scene model session =
                     )
                 :: battleEntities game
         }
+
+
+{-| While the player aims a command, its reach around the hovered tile:
+where it would land if clicked. Nothing when not aiming (or the aim has
+lapsed) or when the mouse is off the board.
+-}
+aimRing : Session -> Maybe { tile : Tile, radius : Length.Length }
+aimRing session =
+    case ( Hud.aimed session.aim (gameOf session), session.hoveredTile ) of
+        ( Hud.Aiming command, Just tile ) ->
+            case (Command.stats command).effect of
+                Command.Hasten hasten ->
+                    Just { tile = tile, radius = hasten.radius }
+
+        ( Hud.Aiming _, Nothing ) ->
+            Nothing
+
+        ( Hud.NotAiming, _ ) ->
+            Nothing
 
 
 {-| A tower's range ring: centred on its tile, as wide as its kind's
