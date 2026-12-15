@@ -6,7 +6,7 @@ change on purpose, these expectations may change too; say so in the commit.
 -}
 
 import Expect
-import Game exposing (Outcome(..), Status(..))
+import Game exposing (Outcome(..), Progress(..), Status(..))
 import Game.Board as Board
 import Game.Clock
 import Game.Level as Level exposing (Level)
@@ -432,8 +432,8 @@ suite =
                 -- cooling down (a bolt lives 8 ticks, a cooldown is 40).
                 -- Running on to the tick limit would leave every tower ready.
                 Siege.playOut Level.approach (List.repeat 5 ( Footman, "Road" )) (Random.initialSeed 3)
-                    |> (\game -> ( Game.status game, Game.isStalled game, List.any isCoolingDown (Game.towers game) ))
-                    |> Expect.equal ( Assault, True, True )
+                    |> (\game -> ( Game.status game, List.any isCoolingDown (Game.towers game) ))
+                    |> Expect.equal ( Assault Stalled, True )
         , Test.test "orders for a lane the level doesn't have are skipped, not paid for" <|
             \_ ->
                 Siege.playOut Level.level [ ( Ram, "Nowhere" ) ] (Random.initialSeed 3)
@@ -469,7 +469,7 @@ healsDuring level army seed =
 
         go : Int -> Game.Game -> Bool
         go ticksLeft game =
-            if ticksLeft <= 0 || Game.status game /= Assault then
+            if ticksLeft <= 0 || not (inAssault game) then
                 False
 
             else
@@ -797,7 +797,7 @@ footmenAtKeep level army seed =
 
         count : Int -> Game.Game -> Int -> Int
         count ticksLeft game total =
-            if ticksLeft <= 0 || Game.isStalled game || Game.status game /= Assault then
+            if ticksLeft <= 0 || Game.status game /= Assault Running then
                 total
 
             else
@@ -935,3 +935,19 @@ fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
         \_ -> Levels.accepted [ heavyBoltsWithArchersDefinition, boilingOilWithArchersDefinition, tarRoadWithoutTarDefinition, reinforcementsWithoutNewTowersDefinition, lookoutRemovedDefinition ]
+
+
+inAssault : Game.Game -> Bool
+inAssault game =
+    case Game.status game of
+        Assault _ ->
+            True
+
+        Planning ->
+            False
+
+        BetweenWaves ->
+            False
+
+        Over _ ->
+            False

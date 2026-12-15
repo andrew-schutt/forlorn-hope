@@ -7,7 +7,7 @@ anything out of range, and these tests hold it to that.
 
 import Expect
 import Fuzz exposing (Fuzzer)
-import Game exposing (Status(..))
+import Game exposing (Progress(..), Status(..))
 import Game.Level as Level exposing (Lane)
 import Game.Tower as Tower
 import Game.Unit as Unit exposing (UnitKind(..))
@@ -31,7 +31,7 @@ suite =
                             ]
                     }
                     |> Expect.all
-                        [ Game.status >> Expect.equal Assault
+                        [ Game.status >> Expect.equal (Assault Running)
                         , Game.units
                             >> List.map (\unit -> ( unit.id, ( unit.kind, unit.lane.name ), ( Length.inMeters unit.progress, unit.hp ) ))
                             >> Expect.equal

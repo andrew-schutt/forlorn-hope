@@ -23,7 +23,7 @@ row.
 
 import Dict exposing (Dict)
 import Fuzz exposing (Fuzzer)
-import Game exposing (Game, Status(..))
+import Game exposing (Game, Progress(..), Status(..))
 import Game.Level as Level exposing (Lane, Level)
 import Game.Tower as Tower
 import Game.Unit as Unit exposing (UnitKind)
@@ -339,10 +339,19 @@ finished game.
 waitsForPlayer : Game -> Bool
 waitsForPlayer game =
     case Game.status game of
-        Assault ->
-            Game.isStalled game
+        Assault Stalled ->
+            True
 
-        _ ->
+        Assault Running ->
+            False
+
+        Planning ->
+            True
+
+        BetweenWaves ->
+            True
+
+        Over _ ->
             True
 
 

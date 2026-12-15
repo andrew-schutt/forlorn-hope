@@ -6,7 +6,7 @@ import Browser.Events exposing (Visibility(..))
 import Color
 import Direction3d
 import FrameReadout exposing (FrameReadout)
-import Game exposing (Game, Outcome(..), Status(..))
+import Game exposing (Game, Outcome(..), Progress(..), Status(..))
 import Game.Board exposing (Tile)
 import Game.Campaign as Campaign exposing (Campaign, Standing(..))
 import Game.Clock as Clock exposing (Clock)
@@ -309,7 +309,7 @@ recordVictory model =
                 BetweenWaves ->
                     model
 
-                Assault ->
+                Assault _ ->
                     model
 
         ChoosingLevel _ ->
@@ -486,7 +486,7 @@ updatePlaying msg session model =
 
         TabVisibilityChanged Hidden ->
             case Game.status (gameOf session) of
-                Assault ->
+                Assault _ ->
                     withSession { session | clock = Clock.pause Clock.TabHidden session.clock }
 
                 -- Nothing is moving while planning, between waves or after
@@ -533,7 +533,7 @@ new one is a compile error here until it says whether it counts.
 inAssault : Game -> Bool
 inAssault game =
     case Game.status game of
-        Assault ->
+        Assault _ ->
             True
 
         Planning ->
@@ -585,7 +585,7 @@ wantsAnimationFrames model =
     case model.screen of
         Playing session ->
             not (Clock.isPaused session.clock)
-                && ((inAssault (gameOf session) && not (Game.isStalled (gameOf session)))
+                && ((Game.status (gameOf session) == Assault Running)
                         || FrameReadout.isShown model.frameReadout
                    )
 
@@ -887,7 +887,7 @@ viewHud model session =
                 BetweenWaves ->
                     Html.p [] [ Html.text (String.fromInt (List.length (Game.waiting game)) ++ " ordered") ]
 
-                Assault ->
+                Assault _ ->
                     viewBattleCounts game
 
                 Over _ ->
@@ -926,7 +926,7 @@ viewHud model session =
                         Nothing ->
                             Html.p [ Html.Attributes.class "campaign-won" ] [ Html.text "That was the last level: you have won every level." ]
 
-                Assault ->
+                Assault _ ->
                     Html.text ""
 
                 Over Defeat ->
@@ -1032,17 +1032,16 @@ runningStatusText clock game =
                 ++ String.fromInt next
                 ++ ", then start it."
 
-        Assault ->
-            if Game.isStalled game then
-                "Your units are spent and the keep still stands. Send more, or restart."
+        Assault Stalled ->
+            "Your units are spent and the keep still stands. Send more, or restart."
 
-            else
-                case Clock.speed clock of
-                    Clock.Normal ->
-                        "Assault in progress."
+        Assault Running ->
+            case Clock.speed clock of
+                Clock.Normal ->
+                    "Assault in progress."
 
-                    Clock.Double ->
-                        "Assault in progress (2× speed)."
+                Clock.Double ->
+                    "Assault in progress (2× speed)."
 
         Over Victory ->
             "Victory! The keep has fallen."
@@ -1362,7 +1361,7 @@ rangeRings game hovered =
                 BetweenWaves ->
                     True
 
-                Assault ->
+                Assault _ ->
                     False
 
                 Over _ ->
@@ -1381,7 +1380,7 @@ from the assault on; while planning nothing is hurt.
 battleEntities : Game -> List (Scene3d.Entity WorldCoordinates)
 battleEntities game =
     case Game.status game of
-        Assault ->
+        Assault _ ->
             Render.Units.entities (Game.units game) ++ Render.Shots.entities (Game.shots game) ++ Render.Bars.entities (Render.Bars.bars game)
 
         Planning ->

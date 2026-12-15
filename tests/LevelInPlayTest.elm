@@ -31,7 +31,7 @@ suite =
                     |> LevelInPlay.mapGame Game.startAssault
                     |> LevelInPlay.game
                     |> Game.status
-                    |> Expect.equal Game.Assault
+                    |> Expect.equal (Game.Assault Game.Stalled)
         , Test.test "a change that would swap in a game on another level is ignored, so the board always matches" <|
             \_ ->
                 Levels.build otherLevelDefinition <|

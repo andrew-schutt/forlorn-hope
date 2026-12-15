@@ -125,8 +125,8 @@ suite =
             , Test.test "not while the assault is stalled: every unit is gone but money is left" <|
                 \_ ->
                     withGame (\game -> Game.assaultUnderWay { level = Level.level, seed = Game.seed game, budget = 50, keepHp = 60, units = [], waiting = [], shots = [] } |> Game.steps 1) assaultUnderWay
-                        |> (\model -> ( gameOf model |> Maybe.map Game.isStalled, Main.wantsAnimationFrames model ))
-                        |> Expect.equal ( Just True, False )
+                        |> (\model -> ( gameOf model |> Maybe.map Game.status, Main.wantsAnimationFrames model ))
+                        |> Expect.equal ( Just (Game.Assault Game.Stalled), False )
             , Test.test "while stalled, if the frame-time readout is shown" <|
                 \_ ->
                     withGame (\game -> Game.assaultUnderWay { level = Level.level, seed = Game.seed game, budget = 50, keepHp = 60, units = [], waiting = [], shots = [] } |> Game.steps 1) assaultUnderWay

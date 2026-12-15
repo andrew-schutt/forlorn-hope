@@ -4,7 +4,7 @@ module Support.Siege exposing (Army, playOut, playOutWaves, winsOver, winsOverWa
 balance report (`tools/balance`).
 -}
 
-import Game exposing (Game, Outcome(..), Status(..))
+import Game exposing (Game, Outcome(..), Progress(..), Status(..))
 import Game.Level as Level exposing (Level)
 import Game.Unit exposing (UnitKind)
 import Random
@@ -104,8 +104,11 @@ runUntilOver ticksLeft game =
         BetweenWaves ->
             game
 
-        Assault ->
-            if ticksLeft <= 0 || Game.isStalled game then
+        Assault Stalled ->
+            game
+
+        Assault Running ->
+            if ticksLeft <= 0 then
                 game
 
             else

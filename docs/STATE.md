@@ -316,8 +316,8 @@ auto-repeat from a held key, produce nothing.
 
 Animation frames are subscribed to only when `Main.wantsAnimationFrames` is
 true: a level is being played, its clock is not paused, and either its
-assault is running and not stalled (`Game.isStalled`), or the readout is
-shown. So on the list of levels, while planning, between waves, while stalled, after the
+game's status is `Assault Running` (not `Assault Stalled`), or the
+readout is shown. So on the list of levels, while planning, between waves, while stalled, after the
 game ends, or while paused, the app does no per-frame work and doesn't
 redraw the 3D scene every frame.
 
@@ -480,7 +480,7 @@ type alias Defences =          -- what carries over between waves
 
 | Function | Returns |
 | --- | --- |
-| `status` | `Planning`, `BetweenWaves`, `Assault` or `Over Victory` / `Over Defeat`. A plain union with no data inside (like `"planning" \| "betweenWaves" \| "assault" \| { over: "victory" \| "defeat" }`), so nothing can be built from it |
+| `status` | `Planning`, `BetweenWaves`, `Assault Running` / `Assault Stalled`, or `Over Victory` / `Over Defeat`. A plain union with no game data inside (like `"planning" \| "betweenWaves" \| { assault: "running" \| "stalled" } \| { over: "victory" \| "defeat" }`), so nothing can be built from it. Before Phase 10, "stalled" was a separate true/false (`isStalled`) that `Main` combined with the status by hand |
 | `wave`, `waveCount` | the wave being planned or fought (from 1), and how many the level has |
 | `level`, `budget`, `seed` | the fields of the same name |
 | `keepHp` | the level's value before the first assault, the battle's afterwards (between waves too) |
@@ -488,7 +488,7 @@ type alias Defences =          -- what carries over between waves
 | `towers` | the level's towers, every one standing at full HP and ready, before the first assault; then the battle's, standing or destroyed (between waves, with the next wave's towers added). The renderer draws this list directly |
 | `units`, `shots` | what's on the field; empty lists while planning and between waves. After the end, `shots` still returns the last tick's bolts; the view chooses not to draw them |
 | `waiting` | orders paid for but not on the field yet: all orders while planning or between waves, then those still waiting for their lane |
-| `isStalled` | true during the **last** wave's assault when nothing can happen until the player acts: no units on the field, none waiting, no bolts in flight (and so, since it isn't a defeat, money left to send more). Before the last wave an empty field isn't a stall: the next tick begins the break (this was a bug: the game stopped asking for frames and never reached the break). The HUD then says "Your units are spent and the keep still stands. Send more, or restart." and no animation frames are asked for |
+| `Assault Stalled` (in `status`) | during the **last** wave's assault, when nothing can happen until the player acts: no units on the field, none waiting, no bolts in flight (and so, since it isn't a defeat, money left to send more). Before the last wave an empty field isn't a stall: the next tick begins the break (this was a bug: the game stopped asking for frames and never reached the break). The HUD then says "Your units are spent and the keep still stands. Send more, or restart." and no animation frames are asked for |
 
 ### Changing a game
 

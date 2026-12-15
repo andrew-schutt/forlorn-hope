@@ -3,6 +3,7 @@ module Game exposing
     , Gate
     , Order
     , Outcome(..)
+    , Progress(..)
     , Setup
     , Shot
     , Status(..)
@@ -18,7 +19,6 @@ module Game exposing
     , deploy
     , gates
     , init
-    , isStalled
     , keepHp
     , level
     , maxShots
@@ -123,8 +123,25 @@ data to build anything from.
 type Status
     = Planning
     | BetweenWaves
-    | Assault
+    | Assault Progress
     | Over Outcome
+
+
+{-| How an assault under way is going.
+
+  - `Running`: something can still happen without the player: units on
+    the field or waiting to enter, or bolts in flight.
+  - `Stalled`: nothing can happen until the player acts: no units on the
+    field, none waiting to enter, and no bolts still in flight, in the
+    last wave (before it, an empty field begins the break on the next
+    tick). The game isn't lost, because there is money left to send more
+    (otherwise the last tick would have declared defeat). Nothing moves
+    until the player deploys again, restarts or leaves.
+
+-}
+type Progress
+    = Running
+    | Stalled
 
 
 type Outcome
@@ -283,11 +300,22 @@ status (Game game) =
         RegroupPhase _ _ _ ->
             BetweenWaves
 
-        AssaultPhase _ _ ->
-            Assault
+        AssaultPhase current battle ->
+            Assault (progress current battle game.level)
 
         OverPhase outcome _ _ ->
             Over outcome
+
+
+progress : Int -> Battle -> Level -> Progress
+progress current battle givenLevel =
+    -- Before the last wave, an empty field isn't stuck: the next tick
+    -- begins the break.
+    if List.isEmpty battle.units && List.isEmpty battle.waiting && List.isEmpty battle.shots && current > List.length (Level.waves givenLevel) then
+        Stalled
+
+    else
+        Running
 
 
 level : Game -> Level
@@ -441,30 +469,6 @@ battleField field (Game game) =
 
         OverPhase _ _ battle ->
             field battle
-
-
-{-| The assault is under way but nothing can happen until the player acts:
-no units on the field, none waiting to enter, and no bolts still in flight.
-The game isn't lost, because there is money left to send more (otherwise
-the last tick would have declared defeat). Nothing moves until the player
-deploys again, restarts or leaves.
--}
-isStalled : Game -> Bool
-isStalled (Game game) =
-    case game.phase of
-        AssaultPhase current battle ->
-            -- Before the last wave, an empty field isn't stuck: the next
-            -- tick begins the break.
-            List.isEmpty battle.units && List.isEmpty battle.waiting && List.isEmpty battle.shots && current >= waveCount (Game game)
-
-        PlanningPhase _ ->
-            False
-
-        RegroupPhase _ _ _ ->
-            False
-
-        OverPhase _ _ _ ->
-            False
 
 
 

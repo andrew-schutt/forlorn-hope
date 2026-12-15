@@ -7,7 +7,7 @@ everything; a cap only stops buying more of that kind.
 -}
 
 import Expect
-import Game exposing (Game, Outcome(..), Status(..))
+import Game exposing (Game, Outcome(..), Progress(..), Status(..))
 import Game.Level as Level exposing (Lane, Level)
 import Game.Unit exposing (UnitKind(..))
 import Random
@@ -115,8 +115,8 @@ suite =
                             |> Game.deploy Footman (north limited)
                             |> Game.startAssault
                             |> Game.steps 2000
-                            |> (\game -> ( Game.status game, Game.isStalled game ))
-                            |> Expect.equal ( Assault, True )
+                            |> Game.status
+                            |> Expect.equal (Assault Stalled)
         ]
 
 
