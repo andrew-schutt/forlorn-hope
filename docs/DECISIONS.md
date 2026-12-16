@@ -1274,6 +1274,37 @@ These come from running the real game, with the scripts in `tools/`.
   kept as a test, so the rallying player can't silently stop rallying.
 - The par armies don't rally and are unchanged; the browser runner still
   wins 15 of 15, and the layout check passes at every size.
+- **Made stronger after the player review** (owner's request,
+  2026-12-16). The reviewer found rally never helped: its 1.5 m reach
+  caught 1 to 4 units. Now **2.5 m for 4 s** (almost three times the
+  area, a second longer); cost 15, the 5 s cooldown and +50% are
+  unchanged. Measured as above (par armies keeping money for 2 or 4
+  rallies; wins of 20 without rallying, then with), the new numbers
+  against the old:
+
+  | Level | 2 rallies, old | 2 rallies, new | 4 rallies, old | 4 rallies, new |
+  | --- | --- | --- | --- | --- |
+  | Drawing Fire | 0 → 17 | 0 → 0 | 0 → 0 | 0 → 0 |
+  | Shield Wall | 3 → 0 | 3 → 1 | 0 → 0 | 0 → 0 |
+  | Sappers' Road | 0 → 0 | 0 → 11 | 0 → 0 | 0 → 0 |
+  | Out of Reach | 9 → 11 | 9 → 7 | 0 → 0 | 0 → 0 |
+  | Heavy Bolts | 20 → 20 | 20 → 20 | 20 → 0 | 20 → 20 |
+  | Boiling Oil | 20 → 20 | 20 → 20 | 0 → 20 | 0 → 20 |
+  | Tar Road | 20 → 20 | 20 → 20 | 0 → 0 | 0 → 0 |
+  | The Lookout | 16 → 4 | 16 → 8 | 0 → 0 | 0 → 0 |
+  | The Gauntlet | 8 → 0 | 8 → 0 | 0 → 0 | 0 → 0 |
+  | Reinforcements | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
+
+  The greedy test player is crude (it rallies the biggest crowd whenever
+  it can), so these say where rally can matter, not how well a person
+  does with it. Three stronger versions were tried and dropped: +75%
+  (cost 10 or 15) let Drawing Fire's naive army of 15 footmen win by
+  rallying, which the owner ruled out; +60% passed that but broke the
+  Kill Zone test that rally can turn a fight (the greedy player lost
+  more by hurrying the rams ahead). At the new numbers every par army
+  still wins without rallying, every naive army still loses with 3 or 6
+  rallies, and the Kill Zone copy still goes from 0 wins to at least 15
+  by rallying.
 
 ### Phase 10: the queue and taking orders back
 
@@ -1363,3 +1394,9 @@ found no weakened checks. What was done about each finding:
 - **Agreed: "naive armies still lose with rally"** is checked with one
   greedy rallying player, so it is a floor, not a proof; the player
   review is the other check.
+
+### Phase 10: Kill Zone stays hard
+
+The player review lost Kill Zone four times, and it locked the rest of
+the campaign. The owner (2026-12-16) beat it on their last playthrough
+and wants it to stay difficult, so it is unchanged.

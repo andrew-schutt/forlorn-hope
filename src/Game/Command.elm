@@ -76,8 +76,8 @@ stats command =
     case command of
         Rally ->
             { name = "Rally"
-            , description = "Units within 1.5 m of where you click walk 50% faster for 3 s."
+            , description = "Units within 2.5 m of where you click walk 50% faster for 4 s."
             , cost = 15
             , cooldownTicks = Ticks.fromInt 300
-            , effect = Hasten { radius = Length.meters 1.5, fasterPercent = 50, durationTicks = Ticks.fromInt 180 }
+            , effect = Hasten { radius = Length.meters 2.5, fasterPercent = 50, durationTicks = Ticks.fromInt 240 }
             }

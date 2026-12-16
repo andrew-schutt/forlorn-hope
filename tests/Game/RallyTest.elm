@@ -59,11 +59,11 @@ suite =
                                 ( [ about (toFloat duration * 1.5 * metersPerTick Footman) ]
                                 , [ about (metersPerTick Footman) ]
                                 )
-        , Test.test "units within 1.5 m of the tile's center are rallied, on any lane; units further away are not" <|
+        , Test.test "units within 2.5 m of the tile's center are rallied, on any lane; units further away are not" <|
             \_ ->
                 Levels.build rallyLevelDefinition <|
                     \rallyLevel ->
-                        battle rallyLevel [ footmanAt 0.6, footmanAt 3.4, footmanAt 3.6, { kind = Footman, lane = south, progress = Length.meters 2, hp = 30 } ]
+                        battle rallyLevel [ footmanAt 0, footmanAt 4.4, footmanAt 4.6, { kind = Footman, lane = south, progress = Length.meters 2, hp = 30 } ]
                             |> Game.command Rally ( 2, 7 )
                             |> Game.units
                             |> List.map (\unit -> unit.hurry /= NotHurried)

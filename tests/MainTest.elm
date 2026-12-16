@@ -1007,7 +1007,7 @@ rallyInTheHud =
                         playing rallyLevel
                             |> Expect.all
                                 [ rallyButton "Rally (cost 15)" >> Query.has [ Selector.disabled True ]
-                                , viewHas [ Selector.text "Units within 1.5 m of where you click walk 50% faster for 3 s. Use it once the assault is under way." ] []
+                                , viewHas [ Selector.text "Units within 2.5 m of where you click walk 50% faster for 4 s. Use it once the assault is under way." ] []
                                 ]
         , Test.test "during the assault the Rally button is enabled" <|
             \_ ->
@@ -1024,7 +1024,7 @@ rallyInTheHud =
                             |> updates [ DeployToLane north, StartAssault ]
                             |> Expect.all
                                 [ rallyButton "Rally (cost 15)" >> Query.has [ Selector.disabled True ]
-                                , viewHas [ Selector.text "Units within 1.5 m of where you click walk 50% faster for 3 s. Use it once your units are on the field." ] []
+                                , viewHas [ Selector.text "Units within 2.5 m of where you click walk 50% faster for 4 s. Use it once your units are on the field." ] []
                                 ]
         , Test.test "clicking Rally asks where: the button reads Cancel rally and the line under it says to click the board" <|
             \_ ->
@@ -1194,7 +1194,7 @@ rallyInTheHud =
                         , underWay rallyLevel |> updates [ PointAtTile (Just ( 6, 4 )) ] |> ring
                         , underWay rallyLevel |> updates [ AimCommand Rally, PointAtTile Nothing ] |> ring
                         )
-                            |> Expect.equal ( Just { tile = ( 6, 4 ), radius = Length.meters 1.5 }, Nothing, Nothing )
+                            |> Expect.equal ( Just { tile = ( 6, 4 ), radius = Length.meters 2.5 }, Nothing, Nothing )
         , Test.test "restarting stops aiming" <|
             \_ ->
                 Levels.build rallyLevelDefinition <|

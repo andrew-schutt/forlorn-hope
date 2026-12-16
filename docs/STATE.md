@@ -561,7 +561,7 @@ All pure: each takes a game and returns a new one.
   out, and at least one unit is on the field (units waiting to enter
   don't count). Then it pays the cost, starts the cooldown, and applies the effect
   around the tile's center. Rally (cost 15, cooldown 5 s) hurries every
-  unit within 1.5 m, on any lane, by 50% for 3 s. It is a moment, not a
+  unit within 2.5 m, on any lane, by 50% for 4 s. It is a moment, not a
   place: a unit that walks into the area afterwards isn't hurried.
   `commandCooldown` is the ticks until it is ready (zero when ready or no
   assault is under way).

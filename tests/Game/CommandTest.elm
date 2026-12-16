@@ -19,15 +19,15 @@ suite =
             \_ ->
                 ( Command.all, List.map Command.after Command.all )
                     |> Expect.equal ( [ Rally ], List.map Just (List.drop 1 Command.all) ++ [ Nothing ] )
-        , Test.test "rally's numbers: cost 15, a 5 s cooldown, units within 1.5 m walk 50% faster for 3 s" <|
+        , Test.test "rally's numbers: cost 15, a 5 s cooldown, units within 2.5 m walk 50% faster for 4 s (made stronger in Phase 10 at the owner's request)" <|
             \_ ->
                 Command.stats Rally
                     |> Expect.equal
                         { name = "Rally"
-                        , description = "Units within 1.5 m of where you click walk 50% faster for 3 s."
+                        , description = "Units within 2.5 m of where you click walk 50% faster for 4 s."
                         , cost = 15
                         , cooldownTicks = Ticks.fromInt 300
-                        , effect = Hasten { radius = Length.meters 1.5, fasterPercent = 50, durationTicks = Ticks.fromInt 180 }
+                        , effect = Hasten { radius = Length.meters 2.5, fasterPercent = 50, durationTicks = Ticks.fromInt 240 }
                         }
         , Test.test "every command's numbers are sensible: a cost of at least 1, a cooldown of at least one tick, and its effect's reach, size and length positive" <|
             \_ ->
