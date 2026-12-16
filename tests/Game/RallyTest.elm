@@ -195,6 +195,24 @@ suite =
                                     ( Game.canCommand Rally empty, Game.command Rally ( 2, 7 ) empty == empty )
                                 )
                             |> Expect.equal [ ( False, True ), ( False, True ) ]
+        , Test.test "while the assault is stalled, time stands still: its cooldown and everything else wait for the player (Phase 10 seed review)" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        let
+                            -- Rallied as it walks into the keep, so the next
+                            -- tick leaves the field empty with money left.
+                            stalled : Game
+                            stalled =
+                                Game.assaultUnderWay
+                                    { level = rallyLevel, seed = Random.initialSeed 1, budget = 100, keepHp = 100, units = [ footmanAt (Length.inMeters (Level.laneLength north) - 0.01) ], waiting = [], shots = [] }
+                                    |> Game.command Rally ( 2, 7 )
+                                    |> Game.steps 1
+                        in
+                        ( ( Game.status stalled, Ticks.toInt (Game.commandCooldown Rally stalled) )
+                        , Game.steps 500 stalled == stalled
+                        )
+                            |> Expect.equal ( ( Game.Assault Game.Stalled, 299 ), True )
         , Test.test "nothing happens while planning, between waves, or once the game is over" <|
             \_ ->
                 Levels.build rallyLevelDefinition <|

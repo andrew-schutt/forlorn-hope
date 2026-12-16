@@ -826,55 +826,65 @@ step (Game game) =
             Game game
 
         AssaultPhase current battle ->
-            let
-                ( afterFiring, nextSeed ) =
-                    battle
-                        |> coolCommands
-                        |> moveUnits (Level.tarPits game.level)
-                        |> attackGates
-                        |> sapTowers
-                        |> unitsReachKeep
-                        |> ageShots
-                        |> fireCatapults
-                        |> healUnits
-                        |> fireTowers game.seed
+            case progress current battle game.level of
+                Stalled ->
+                    -- Time stands still until the player sends more:
+                    -- cooldowns, reloads and the random state wait, so it
+                    -- doesn't matter how many frames arrive meanwhile (the
+                    -- frame-time readout asks for frames during a stall).
+                    -- Only the outcome is decided.
+                    Game { game | phase = decidePhase (List.any (\kind -> canDeploy kind (Game game)) (Level.units game.level)) current battle }
 
-                next : Battle
-                next =
-                    afterFiring |> removeDead |> spawnWaiting
+                Running ->
+                    let
+                        ( afterFiring, nextSeed ) =
+                            battle
+                                |> coolCommands
+                                |> moveUnits (Level.tarPits game.level)
+                                |> attackGates
+                                |> sapTowers
+                                |> unitsReachKeep
+                                |> ageShots
+                                |> fireCatapults
+                                |> healUnits
+                                |> fireTowers game.seed
 
-                fieldIsClear : Bool
-                fieldIsClear =
-                    List.isEmpty next.units && List.isEmpty next.waiting
+                        next : Battle
+                        next =
+                            afterFiring |> removeDead |> spawnWaiting
 
-                -- Victory, defeat or the assault going on.
-                decided : Game
-                decided =
-                    Game
-                        { game
-                            | seed = nextSeed
-                            , phase = decidePhase (List.any (\kind -> canDeploy kind (Game game)) (Level.units game.level)) current next
-                        }
-            in
-            if next.keepHp <= 0 then
-                Game { game | seed = nextSeed, phase = OverPhase Victory current next }
+                        fieldIsClear : Bool
+                        fieldIsClear =
+                            List.isEmpty next.units && List.isEmpty next.waiting
 
-            else
-                case Level.laterWave (current + 1) game.level of
-                    Just nextWave ->
-                        if fieldIsClear then
+                        -- Victory, defeat or the assault going on.
+                        decided : Game
+                        decided =
                             Game
                                 { game
                                     | seed = nextSeed
-                                    , budget = game.budget + nextWave.budget
-                                    , phase = RegroupPhase (current + 1) [] (regroup nextWave next)
+                                    , phase = decidePhase (List.any (\kind -> canDeploy kind (Game game)) (Level.units game.level)) current next
                                 }
+                    in
+                    if next.keepHp <= 0 then
+                        Game { game | seed = nextSeed, phase = OverPhase Victory current next }
 
-                        else
-                            decided
+                    else
+                        case Level.laterWave (current + 1) game.level of
+                            Just nextWave ->
+                                if fieldIsClear then
+                                    Game
+                                        { game
+                                            | seed = nextSeed
+                                            , budget = game.budget + nextWave.budget
+                                            , phase = RegroupPhase (current + 1) [] (regroup nextWave next)
+                                        }
 
-                    Nothing ->
-                        decided
+                                else
+                                    decided
+
+                            Nothing ->
+                                decided
 
         RegroupPhase _ _ _ ->
             Game game

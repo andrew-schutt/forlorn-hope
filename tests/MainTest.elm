@@ -9,6 +9,7 @@ import Game.Campaign as Campaign exposing (Standing(..))
 import Game.Clock as Clock
 import Game.Command exposing (Command(..))
 import Game.Level as Level
+import Game.Ticks as Ticks
 import Game.Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
 import Html.Attributes
@@ -1068,11 +1069,12 @@ rallyInTheHud =
                         , boardClick ( 1, 7 ) after
                         )
                             |> Expect.equal ( Just 15, Just [ True ], Just (DeployToLane north) )
-        , Test.test "after a rally the button counts down, disabled: ready in 5 s, then 3 s two seconds later" <|
+        , Test.test "after a rally the button counts down, disabled: ready in 5 s, then 3 s two seconds later (four footmen, so some are still on the field and the assault isn't stalled)" <|
             \_ ->
                 Levels.build rallyLevelDefinition <|
                     \rallyLevel ->
-                        underWay rallyLevel
+                        playing rallyLevel
+                            |> updates (List.repeat 4 (DeployToLane north) ++ [ StartAssault, FrameElapsed 50 ])
                             |> updates [ AimCommand Rally, UseCommandAt Rally ( 0, 7 ) ]
                             |> Expect.all
                                 [ rallyButton "Rally (ready in 5 s)" >> Query.has [ Selector.disabled True ]
@@ -1102,6 +1104,82 @@ rallyInTheHud =
                             |> Expect.all
                                 [ boardClick ( 1, 7 ) >> Expect.equal (Just (DeployToLane north))
                                 , viewHas [ Selector.text "Rally (cost 15)" ] [ Selector.text "Cancel rally" ]
+                                ]
+        , Test.test "while stalled, game time stands still whether or not the frame-time readout is shown: rally's countdown doesn't move (Phase 10 seed review)" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        let
+                            -- Rally the one footman, then run until it is gone
+                            -- (shot, or into the keep) and the assault stalls.
+                            stalled : Main.Model
+                            stalled =
+                                underWay rallyLevel
+                                    |> updates [ AimCommand Rally, UseCommandAt Rally ( 0, 7 ) ]
+                                    |> untilStalled 400
+
+                            untilStalled : Int -> Main.Model -> Main.Model
+                            untilStalled framesLeft model =
+                                if framesLeft <= 0 || (Maybe.map Game.status (gameOf model) == Just (Game.Assault Game.Stalled)) then
+                                    model
+
+                                else
+                                    untilStalled (framesLeft - 1) (updates [ FrameElapsed 50 ] model)
+
+                            cooldown : Main.Model -> Maybe Int
+                            cooldown =
+                                gameOf >> Maybe.map (Game.commandCooldown Rally >> Ticks.toInt)
+                        in
+                        ( Maybe.map Game.status (gameOf stalled)
+                        , cooldown stalled |> Maybe.map (\ticks -> ticks > 0)
+                        , ( cooldown (updates [ FrameElapsed 1000 ] stalled) == cooldown stalled
+                          , cooldown (updates [ ToggleFrameTimeReadout, FrameElapsed 1000 ] stalled) == cooldown stalled
+                          )
+                        )
+                            |> Expect.equal ( Just (Game.Assault Game.Stalled), Just True, ( True, True ) )
+        , Test.test "a lapsed aim stays down: spent below the cost, then refunded by a take-back, the board sends units (Phase 10 seed review)" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        let
+                            aimedThenSpent : Main.Model
+                            aimedThenSpent =
+                                underWay rallyLevel
+                                    |> updates [ AimCommand Rally ]
+                                    |> spendBelow 15
+
+                            spendBelow : Int -> Main.Model -> Main.Model
+                            spendBelow cost model =
+                                if Maybe.map Game.budget (gameOf model) |> Maybe.withDefault 0 |> (\budget -> budget < cost) then
+                                    model
+
+                                else
+                                    spendBelow cost (updates [ DeployToLane north ] model)
+
+                            refunded : Main.Model
+                            refunded =
+                                case gameOf aimedThenSpent |> Maybe.map Game.waiting |> Maybe.withDefault [] |> List.reverse of
+                                    last :: _ ->
+                                        updates [ TakeBackOrder (List.length (Maybe.map Game.waiting (gameOf aimedThenSpent) |> Maybe.withDefault []) - 1) last ] aimedThenSpent
+
+                                    [] ->
+                                        aimedThenSpent
+                        in
+                        ( gameOf refunded |> Maybe.map (Game.canCommand Rally)
+                        , boardClick ( 1, 7 ) refunded
+                        )
+                            |> Expect.equal ( Just True, Just (DeployToLane north) )
+        , Test.test "an aim lapses at the end of a wave and isn't there in the next (Phase 10 seed review)" <|
+            \_ ->
+                Levels.build rallyWaveLevelDefinition <|
+                    \rallyWaveLevel ->
+                        playing rallyWaveLevel
+                            |> updates [ DeployToLane north, StartAssault, FrameElapsed 50, AimCommand Rally ]
+                            |> withGame (\game -> Game.assaultUnderWay { level = rallyWaveLevel, seed = Game.seed game, budget = 100, keepHp = 100, units = [], waiting = [], shots = [] })
+                            |> updates [ FrameElapsed 50 ]
+                            |> Expect.all
+                                [ gameOf >> Maybe.map Game.status >> Expect.equal (Just Game.BetweenWaves)
+                                , updates [ DeployToLane north, StartAssault, FrameElapsed 50 ] >> boardClick ( 1, 7 ) >> Expect.equal (Just (DeployToLane north))
                                 ]
         , Test.test "while aiming, the hovered tile shows rally's reach; not aiming, or hovering nothing, shows none" <|
             \_ ->
@@ -1212,6 +1290,14 @@ rallyLevelDefinition =
         |> (\definition -> { definition | name = "Rally Roads", commands = [ Rally ] })
 
 
+{-| Rally Roads with a second wave that brings only money.
+-}
+rallyWaveLevelDefinition : Level.Definition
+rallyWaveLevelDefinition =
+    rallyLevelDefinition
+        |> (\definition -> { definition | name = "Rally Waves", waves = [ { budget = 60, towers = [] } ] })
+
+
 {-| Every fixture level here is accepted by `Level.fromDefinition`. Each
 test builds its level with `Support.Levels.build`, which fails the test on
 a rejected definition; this names the fixture on its own.
@@ -1219,7 +1305,7 @@ a rejected definition; this names the fixture on its own.
 fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
-        \_ -> Levels.accepted [ waveLevelDefinition, budgetOnlyWaveLevelDefinition, weakGateLevelDefinition, ramsOnlyDefinition, lookoutLevelDefinition, rallyLevelDefinition ]
+        \_ -> Levels.accepted [ waveLevelDefinition, budgetOnlyWaveLevelDefinition, weakGateLevelDefinition, ramsOnlyDefinition, lookoutLevelDefinition, rallyLevelDefinition, rallyWaveLevelDefinition ]
 
 
 savingProgress : Test

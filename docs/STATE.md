@@ -262,7 +262,7 @@ won levels' names changed (a first win, or a reset), the effect is
 | `RestartGame` | "Restart" is clicked (always shown) | `Game.restart`: a fresh game on the same level, seeded from the old game's seed. `Clock.restart`: running, nothing carried over, so a pause never outlives the assault it interrupted; the speed is kept, since it is the player's choice. Choosing a level from the list starts at normal speed. The selected unit goes back to the level's first, as on a fresh level (owner's choice, Phase 8); the hovered tile and readout are kept |
 | `ToggleFrameTimeReadout` | the F key is pressed, or the "Show/Hide frame time (F)" button is clicked (the button exists only with `devControls`, on the dev server; the F key works everywhere) | `FrameReadout.toggle` while playing. On the list of levels it does nothing, because there is no readout to show there |
 | `AimCommand command` | a command's button ("Rally (cost 15)", or "Cancel rally" while aiming) is clicked; shown on levels that offer the command, disabled unless `Game.canCommand` | Toggles: the command being aimed is put down; otherwise, if `Game.canCommand`, it is picked up (`aim = Aiming command`). The line under the button then says "Click the board where your units should rally.", and the board shows the command's reach around the hovered tile (`Main.aimRing`) |
-| `UseCommandAt command tile` | a board click while a command is aimed (`Main.boardClick`) | `Game.command command tile` (it does nothing unless `canCommand`), and the aim goes. Restart also clears the aim |
+| `UseCommandAt command tile` | a board click while a command is aimed (`Main.boardClick`) | `Game.command command tile` (it does nothing unless `canCommand`), and the aim goes. Restart also clears the aim, and so does every message after which the game no longer allows the command (out of money, no units on the field, the wave over), so a lapsed aim can't come back by itself after a refund or in the next wave (`Main.dropLapsedAim`, Phase 10 seed review) |
 | `TakeBackOrder place order` | a run's "−" button in the queue ("Take back one Ram from North") | `Game.takeBack place order`: the order at that place in `Game.waiting` leaves the queue and is refunded, if it is still the order named. The queue (Phase 10) shows the orders not on the field, in order, as runs of the same unit on the same lane ("2 × Ram → North"; no lane on a one-lane level); each run's button takes back its last order. It is shown while planning, between waves and during the assault (orders still waiting to enter) |
 | `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`) | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP and description ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line is last in the panel, so when a long description wraps it pushes no button down (the Phase 8 player review saw Pause and Restart move mid-battle) |
 | `FrameElapsed ms` | every browser animation frame, while subscribed (see below) | `Clock.advance` decides how many fixed ticks to run (0–5, or 0–10 at 2× speed), and `Game.steps n` runs them. The raw delta is also recorded in the readout (if shown) |
@@ -586,7 +586,8 @@ trusting them:
 - units are numbered 1, 2, 3, ... in the order given;
 - unit HP is kept between 1 and the unit's maximum, and progress on the
   lane and not past any gate (all of the level's gates stand, at full HP);
-  units start walking, with `abilityCooldown` 0 (a catapult is ready to fire); a
+  units start walking, with their `AbilityState` ready (a catapult is
+  ready to fire, a priest to heal); a
   unit placed exactly at a gate, or a sapper exactly beside a tower,
   starts attacking it on the next tick;
 - keep HP is kept between 1 and the level's keep HP;
@@ -608,8 +609,13 @@ It always starts in wave 1's assault, with only the first wave's towers. A
 test that needs a won or lost game, or a break between waves, sets up the
 situation and runs a tick, so the real rules decide the outcome.
 
-`steps n` runs n fixed ticks of 1/60 s. Each tick (internally, the
-unexported `step`) does this:
+`steps n` runs n fixed ticks of 1/60 s. A tick of a stalled assault
+(`Assault Stalled`) changes nothing but the outcome: cooldowns, reloads
+and the random state wait for the player, so it doesn't matter how many
+frames arrive during a stall (the frame-time readout asks for them).
+Before the Phase 10 seed review, a stall shown with the readout ran its
+cooldowns down and one without it didn't. Otherwise each tick
+(internally, the unexported `step`) does this:
 
 0. Count down every command's cooldown (`cooldowns`); a ready one leaves
    the list.
@@ -632,14 +638,15 @@ unexported `step`) does this:
 4. A unit that reaches the end of its lane hits the keep for its
    `keepDamage` (e.g. footman 10, ram 40) and leaves the field.
 5. Age the bolts and drop expired ones.
-6. Fire the catapults: each counts down its `abilityCooldown`, and a ready one hits
+6. Fire the catapults: each counts down the reload in its `Shells`
+   ability state, and a ready one hits
    the nearest standing tower or gate within its range (3.5 m; ties go to
    towers), walking or not, adds a bolt, and reloads (90 ticks). Towers
    and gates take the damage through the same `damageTowers` and
    `damageGates` as above. This comes before the towers fire, so a tower
    a catapult destroys doesn't fire this tick.
 6b. Heal (`Game.healUnits`): each war priest counts down its
-   `abilityCooldown`. A ready one with some other living unit within
+   heal timer (`Heals`). A ready one with some other living unit within
    1 m hurt heals every other living unit within 1 m by its amount
    (6 HP, then 60 ticks), never above that unit's max HP. Never itself;
    several priests' heals add up; reach is measured from where everyone

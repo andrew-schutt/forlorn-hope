@@ -332,7 +332,21 @@ updateModel msg model =
             updateLevelSelect msg list model
 
         Playing session ->
-            updatePlaying msg session model
+            updatePlaying msg session model |> dropLapsedAim
+
+
+{-| An aim the game no longer allows (out of money, no units on the field,
+the wave over) is put down for good, so it can't come back by itself when
+the command is allowed again (a refund, the next wave).
+-}
+dropLapsedAim : Model -> Model
+dropLapsedAim model =
+    case model.screen of
+        Playing session ->
+            { model | screen = Playing { session | aim = Hud.aimed session.aim (gameOf session) } }
+
+        ChoosingLevel _ ->
+            model
 
 
 {-| Messages on the list of levels. It has no game, board or readout, so
