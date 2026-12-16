@@ -6,10 +6,12 @@ change on purpose, these expectations may change too; say so in the commit.
 -}
 
 import Expect
-import Game exposing (Outcome(..), Status(..))
+import Game exposing (Outcome(..), Progress(..), Status(..))
 import Game.Board as Board
 import Game.Clock
+import Game.Command as Command
 import Game.Level as Level exposing (Level)
+import Game.Ticks as Ticks
 import Game.Tower exposing (TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
@@ -408,6 +410,20 @@ suite =
                                                                 , ( "The Lookout", True )
                                                                 , ( "Reinforcements", True )
                                                                 ]
+        , Test.test "the rallying player really rallies, and it can turn a fight: Kill Zone's par army, keeping money for 4 rallies (5 rams, 3 footmen), wins on none of 20 seeds without rallying and on at least 15 rallying, on a copy that offers rally" <|
+            \_ ->
+                Levels.build killZoneWithRallyDefinition <|
+                    \killZoneWithRally ->
+                        let
+                            army : Army
+                            army =
+                                Siege.leavingForRallies 4 (Level.budget killZoneWithRally) (List.repeat 5 ( Ram, "South" ) ++ List.repeat 9 ( Footman, "South" ))
+                        in
+                        ( army
+                        , Siege.winsOverWavesWith Siege.NoCommands seeds killZoneWithRally [ army ]
+                        , Siege.winsOverWavesWith Siege.RallyTheCrowd seeds killZoneWithRally [ army ] >= 15
+                        )
+                            |> Expect.equal ( List.repeat 5 ( Ram, "South" ) ++ List.repeat 3 ( Footman, "South" ), 0, True )
         , Test.test "every built-in level has par armies, in campaign order" <|
             \_ ->
                 List.map .level parArmies
@@ -432,8 +448,8 @@ suite =
                 -- cooling down (a bolt lives 8 ticks, a cooldown is 40).
                 -- Running on to the tick limit would leave every tower ready.
                 Siege.playOut Level.approach (List.repeat 5 ( Footman, "Road" )) (Random.initialSeed 3)
-                    |> (\game -> ( Game.status game, Game.isStalled game, List.any isCoolingDown (Game.towers game) ))
-                    |> Expect.equal ( Assault, True, True )
+                    |> (\game -> ( Game.status game, List.any isCoolingDown (Game.towers game) ))
+                    |> Expect.equal ( Assault Stalled, True )
         , Test.test "orders for a lane the level doesn't have are skipped, not paid for" <|
             \_ ->
                 Siege.playOut Level.level [ ( Ram, "Nowhere" ) ] (Random.initialSeed 3)
@@ -469,7 +485,7 @@ healsDuring level army seed =
 
         go : Int -> Game.Game -> Bool
         go ticksLeft game =
-            if ticksLeft <= 0 || Game.status game /= Assault then
+            if ticksLeft <= 0 || not (inAssault game) then
                 False
 
             else
@@ -487,7 +503,7 @@ isCoolingDown : Game.Tower -> Bool
 isCoolingDown tower =
     case tower.condition of
         Game.Standing standing ->
-            standing.cooldown > 0
+            Ticks.toInt standing.cooldown > 0
 
         Game.Destroyed ->
             False
@@ -648,6 +664,14 @@ rams n =
     List.repeat n ( Ram, "Road" )
 
 
+{-| Kill Zone as it ships, but offering rally.
+-}
+killZoneWithRallyDefinition : Level.Definition
+killZoneWithRallyDefinition =
+    Level.definition Level.killZone
+        |> (\definition -> { definition | name = "Kill Zone With Rally", commands = [ Command.Rally ] })
+
+
 {-| Heavy Bolts with every ballista made an archer tower, to show the
 ballistas are what the level's lesson depends on.
 -}
@@ -797,7 +821,7 @@ footmenAtKeep level army seed =
 
         count : Int -> Game.Game -> Int -> Int
         count ticksLeft game total =
-            if ticksLeft <= 0 || Game.isStalled game || Game.status game /= Assault then
+            if ticksLeft <= 0 || Game.status game /= Assault Running then
                 total
 
             else
@@ -906,20 +930,44 @@ wholeBudget level =
 
 
 {-| The par army must win on at least 18 of 20 seeds; the naive army on
-none.
+none. On a level that offers commands, the naive army must also lose
+when it keeps money back and uses them (Phase 10, the owner's rule):
+with units dropped from its end to keep money for 3 rallies, and for 6,
+rallying the biggest crowd whenever it can, it wins on none.
 -}
 parArmyTests : ParArmies -> Test
 parArmyTests { description, level, wins, loses } =
     Test.describe description
-        [ Test.test (Tuple.first wins ++ " win on at least 18 of 20 seeds") <|
+        ([ Test.test (Tuple.first wins ++ " win on at least 18 of 20 seeds") <|
             \_ ->
                 Siege.winsOverWaves seeds level (Tuple.second wins)
                     |> Expect.atLeast 18
-        , Test.test (Tuple.first loses ++ " win on none of 20 seeds") <|
+         , Test.test (Tuple.first loses ++ " win on none of 20 seeds") <|
             \_ ->
                 Siege.winsOverWaves seeds level (Tuple.second loses)
                     |> Expect.equal 0
-        ]
+         ]
+            ++ (if List.isEmpty (Level.commands level) then
+                    []
+
+                else
+                    [ Test.test (Tuple.first loses ++ ", keeping money for 3 rallies and for 6 and rallying whenever it can, win on none of 20 seeds") <|
+                        \_ ->
+                            let
+                                budgets : List Int
+                                budgets =
+                                    Level.budget level :: List.map .budget (Level.waves level)
+
+                                keeping : Int -> List Army
+                                keeping rallies =
+                                    List.map2 (Siege.leavingForRallies rallies) budgets (Tuple.second loses)
+                            in
+                            [ 3, 6 ]
+                                |> List.map (\rallies -> Siege.winsOverWavesWith Siege.RallyTheCrowd seeds level (keeping rallies))
+                                |> Expect.equal [ 0, 0 ]
+                    ]
+               )
+        )
 
 
 seeds : List Int
@@ -934,4 +982,20 @@ a rejected definition; this names the fixture on its own.
 fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
-        \_ -> Levels.accepted [ heavyBoltsWithArchersDefinition, boilingOilWithArchersDefinition, tarRoadWithoutTarDefinition, reinforcementsWithoutNewTowersDefinition, lookoutRemovedDefinition ]
+        \_ -> Levels.accepted [ heavyBoltsWithArchersDefinition, boilingOilWithArchersDefinition, tarRoadWithoutTarDefinition, reinforcementsWithoutNewTowersDefinition, lookoutRemovedDefinition, killZoneWithRallyDefinition ]
+
+
+inAssault : Game.Game -> Bool
+inAssault game =
+    case Game.status game of
+        Assault _ ->
+            True
+
+        Planning ->
+            False
+
+        BetweenWaves ->
+            False
+
+        Over _ ->
+            False

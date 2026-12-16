@@ -2,7 +2,11 @@
 
 This file explains the `Model` (the app's state) and `Msg` (the events that
 change it) in `src/Main.elm`, and the simulation state in `src/Game.elm`, for
-a reader who knows TypeScript but not Elm. In Elm, `update` is a pure
+a reader who knows TypeScript but not Elm. The views live beside it in
+`src/Hud.elm` (the side panel) and `src/LevelSelect.elm` (the list of
+levels); each takes a record of the messages its buttons send (like a
+React component's `onPause`, `onRestart` props), which `Main` fills with
+its own `Msg`s, so `Msg` stays defined in one place. In Elm, `update` is a pure
 reducer: `(msg, model) => [newModel, effect]`. A "custom type" is a
 discriminated union. A `type alias` of a record is a plain object type.
 
@@ -32,6 +36,7 @@ type alias Session =
     , clock : Clock                -- turns frame times into simulation ticks
     , unitChoice : UnitChoice      -- which of the level's units the deploy buttons/clicks send
     , hoveredTile : Maybe Tile     -- tile under the mouse, if any
+    , aim : Hud.Aim                -- NotAiming | Aiming Command: whether the next board click uses a command
     }
 ```
 
@@ -84,8 +89,13 @@ and a 1280 × 720 window at 1× until `init` puts in the real one.
 (`startCampaign` is also how tests start campaigns of their own levels.)
 
 A new `Session` (`Main.startSession level seed`) is a new game on the level
-from that seed, a running clock, nothing hovered, and the level's first
-unit selected.
+from that seed, a running clock, nothing hovered, the level's first
+unit selected, and nothing aimed.
+
+`Hud.Aim` (Phase 10) is `NotAiming | Aiming Command`. `Hud.aimed aim
+game` is the aim that counts right now: a command picked but no longer
+usable (no assault, too dear, cooling down) counts as `NotAiming`, so the
+board goes back to sending units without the aim having to be cleared.
 
 `UnitChoice` (in `src/UnitChoice.elm`, Phase 9) is opaque: the level's
 units split around the selected one (those before it, it, those after
@@ -129,6 +139,13 @@ it.
   stale time around. In TS terms: `{ speed: "normal" | "double", run: {
   kind: "running", carriedMs: number } | { kind: "paused", reason:
   "tabHidden" | "playerPaused" } }`.
+- `Ticks` (in `Game.Ticks`) is a count of simulation ticks: every
+  cooldown, reload and lifetime (a tower's and a unit's cooldown, a
+  catapult's reload, a bolt's `ticksLeft`, and the tick counts in the unit
+  and tower stats). It is opaque, like a branded `number` in TS that only
+  `Ticks.fromInt` can make: a negative number becomes 0, and
+  `Ticks.countDown` stops at 0, so a cooldown can't go negative and can't
+  be mixed up with HP, damage or budget. `Ticks.toInt` reads it back.
 - `UnitKind` (in `Game.Unit`) is `Footman | Ram | Scout | Shieldbearer |
   Sapper | Catapult | Priest`, like `"footman" | "ram" | "scout" |
   "shieldbearer" | "sapper" | "catapult" | "priest"`. Its numbers come from `Unit.stats` (cost,
@@ -161,7 +178,7 @@ it.
 
   ```elm
   type Role
-      = Shoots { cooldownTicks : Int, damage : Damage, targeting : Targeting }
+      = Shoots { cooldownTicks : Ticks, damage : Damage, targeting : Targeting }
       | Spots { fasterPercent : Int } -- lookout: 25; other towers in its range fire 25% faster
 
   type Damage
@@ -244,6 +261,9 @@ won levels' names changed (a first win, or a reset), the effect is
 | `ChangeSpeed speed` | "Speed up (2×)" or "Slow down (1×)" is clicked (shown during the assault, paused or not) | `Clock.setSpeed`, **only during the assault**; otherwise nothing. A paused clock stays paused. At 2× the status line reads "Assault in progress (2× speed)." |
 | `RestartGame` | "Restart" is clicked (always shown) | `Game.restart`: a fresh game on the same level, seeded from the old game's seed. `Clock.restart`: running, nothing carried over, so a pause never outlives the assault it interrupted; the speed is kept, since it is the player's choice. Choosing a level from the list starts at normal speed. The selected unit goes back to the level's first, as on a fresh level (owner's choice, Phase 8); the hovered tile and readout are kept |
 | `ToggleFrameTimeReadout` | the F key is pressed, or the "Show/Hide frame time (F)" button is clicked (the button exists only with `devControls`, on the dev server; the F key works everywhere) | `FrameReadout.toggle` while playing. On the list of levels it does nothing, because there is no readout to show there |
+| `AimCommand command` | a command's button ("Rally (cost 15)", or "Cancel rally" while aiming) is clicked; shown on levels that offer the command, disabled unless `Game.canCommand` | Toggles: the command being aimed is put down; otherwise, if `Game.canCommand`, it is picked up (`aim = Aiming command`). The line under the button then says "Click the board where your units should rally.", and the board shows the command's reach around the hovered tile (`Main.aimRing`) |
+| `UseCommandAt command tile` | a board click while a command is aimed (`Main.boardClick`) | `Game.command command tile` (it does nothing unless `canCommand`), and the aim goes. Restart also clears the aim, and so does every message after which the game no longer allows the command (out of money, no units on the field, the wave over), so a lapsed aim can't come back by itself after a refund or in the next wave (`Main.dropLapsedAim`, Phase 10 seed review) |
+| `TakeBackOrder place order` | a run's "−" button in the queue ("Take back one Ram from North") | `Game.takeBack place order`: the order at that place in `Game.waiting` leaves the queue and is refunded, if it is still the order named. The queue (Phase 10) shows the orders not on the field, in order, as runs of the same unit on the same lane ("2 × Ram → North"; no lane on a one-lane level); each run's button takes back its last order. It is shown while planning, between waves and during the assault (orders still waiting to enter) |
 | `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`) | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP and description ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line is last in the panel, so when a long description wraps it pushes no button down (the Phase 8 player review saw Pause and Restart move mid-battle) |
 | `FrameElapsed ms` | every browser animation frame, while subscribed (see below) | `Clock.advance` decides how many fixed ticks to run (0–5, or 0–10 at 2× speed), and `Game.steps n` runs them. The raw delta is also recorded in the readout (if shown) |
 | `WindowResized width height` | the browser window is resized (`Browser.Events.onResize`, in CSS pixels) | sets `window`, on either screen, and forgets the hovered tile (the board moved under the mouse; the next mouse move picks again). Nothing in the game changes; the canvas, the camera and mouse picking follow it at the next draw |
@@ -273,9 +293,12 @@ state changes, never every frame. Every button and the "How to play"
 summary show a gold outline when focused from the keyboard
 (`style.css`, `:focus-visible`).
 
-**Board clicks.** A click on a lane tile becomes `DeployToLane lane`, using
-`Main.laneClick`, which asks `Level.laneAt` of the level being played. A click anywhere else produces **no message
-at all**, because the event decoder fails on purpose.
+**Board clicks.** `Main.boardClick session tile` decides (Phase 10): while
+a command is aimed (and still usable, `Hud.aimed`), a click on any tile
+becomes `UseCommandAt command tile`; otherwise a click on a lane tile
+becomes `DeployToLane lane` (`Level.laneAt` of the level being played). A
+click that does neither produces **no message at all**, because the event
+decoder fails on purpose.
 
 **Mouse positions.** These are `offsetX`/`offsetY` from the canvas, in CSS
 pixels. The decoder `Main.tileUnderMouse` passes them to
@@ -316,8 +339,8 @@ auto-repeat from a held key, produce nothing.
 
 Animation frames are subscribed to only when `Main.wantsAnimationFrames` is
 true: a level is being played, its clock is not paused, and either its
-assault is running and not stalled (`Game.isStalled`), or the readout is
-shown. So on the list of levels, while planning, between waves, while stalled, after the
+game's status is `Assault Running` (not `Assault Stalled`), or the
+readout is shown. So on the list of levels, while planning, between waves, while stalled, after the
 game ends, or while paused, the app does no per-frame work and doesn't
 redraw the 3D scene every frame.
 
@@ -397,7 +420,11 @@ type alias Defences =          -- what carries over between waves
     "won but still running" can't be represented. The only way into it is
     a tick that decides the game is over.
 - `Order` is `{ kind : UnitKind, lane : Lane }`.
-- `Battle` (internal) is `{ units, waiting, nextUnitId, towers, gates, shots, keepHp }`.
+- `Battle` (internal) is `{ units, waiting, nextUnitId, towers, gates, shots, keepHp, cooldowns }`.
+  - `cooldowns : List ( Command, Ticks )` (Phase 10): the commands used
+    this wave that aren't ready yet, with the ticks left. A command whose
+    cooldown runs out leaves the list, so a listed one always has at least
+    a tick left. Each wave starts with none.
   - `gates : List Gate`: `Gate` is `{ tile, hp, maxHp }`, a gate still
     standing. They come from the level's gates when the assault starts, at
     full HP (`maxHp` is the level's number). A gate whose HP reaches 0 is
@@ -420,7 +447,7 @@ type alias Defences =          -- what carries over between waves
 
     ```elm
     type TowerCondition
-        = Standing { hp : Int, cooldown : Int }
+        = Standing { hp : Int, cooldown : Ticks }
         | Destroyed
     ```
 
@@ -444,10 +471,36 @@ type alias Defences =          -- what carries over between waves
     levels, 80 on Heavy Bolts, 60 on Boiling Oil, 45 on Tar Road, 60 on
     The Lookout, 60 on The Gauntlet, 120 on Reinforcements) and never goes
     below 0. Between waves it carries over as it was.
-- `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction, abilityCooldown : Int }`.
-  `abilityCooldown` is the ticks until the unit's ability may be used
-  again (0 = ready). The catapult's `Shell` and the priest's `Heal` use
-  it; it stays 0 for other units. A catapult fires at the nearest standing tower or
+- `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction, ability : AbilityState, hurry : Hurry }`.
+  `hurry` (Phase 10) is whether a rally has the unit walking faster:
+
+  ```elm
+  type Hurry
+      = NotHurried
+      | Hurried { fasterPercent : Int, ticksLeft : Ticks }
+  ```
+
+  Like `{ kind: "notHurried" } | { kind: "hurried", fasterPercent, ticksLeft }`.
+  A hurried unit's step is its kind's step plus `fasterPercent` (tar
+  still halves it). `ticksLeft` counts down every tick, walking or
+  stopped, and at zero the unit is `NotHurried` again, so a `Hurried`
+  unit always has at least a tick left (fuzz-tested).
+  `ability` is the kind's ability with its own timer, the ticks until it
+  may be used again (zero = ready):
+
+  ```elm
+  type AbilityState
+      = NoTimedAbility
+      | Shells Unit.Ranged Ticks  -- the catapult: its shell's numbers and reload
+      | Heals Unit.Healing Ticks  -- the priest: its heal's numbers and cooldown
+  ```
+
+  Like `{ kind: "none" } | { kind: "shells", shell: Ranged, reload: Ticks }
+  | { kind: "heals", heal: Healing, cooldown: Ticks }`. A unit gets it
+  from its kind on entering the field and keeps that case for life; only
+  the timer changes. A footman, ram, scout, shieldbearer or sapper has no
+  cooldown to read (before Phase 10 every unit had an `abilityCooldown`
+  that stayed 0 for them). A catapult fires at the nearest standing tower or
   gate within its range whether it is walking or stopped, and each shot
   shows a bolt, like a tower's.
   `progress` is the distance walked along the lane, in meters (an
@@ -458,8 +511,8 @@ type alias Defences =          -- what carries over between waves
   ```elm
   type UnitAction
       = Walking
-      | Attacking { gate : Tile, cooldown : Int }
-      | Sapping { tower : Tile, cooldown : Int }
+      | Attacking { gate : Tile, cooldown : Ticks }
+      | Sapping { tower : Tile, cooldown : Ticks }
   ```
 
   Like `{ kind: "walking" } | { kind: "attacking", gate: Tile, cooldown: number }
@@ -480,7 +533,7 @@ type alias Defences =          -- what carries over between waves
 
 | Function | Returns |
 | --- | --- |
-| `status` | `Planning`, `BetweenWaves`, `Assault` or `Over Victory` / `Over Defeat`. A plain union with no data inside (like `"planning" \| "betweenWaves" \| "assault" \| { over: "victory" \| "defeat" }`), so nothing can be built from it |
+| `status` | `Planning`, `BetweenWaves`, `Assault Running` / `Assault Stalled`, or `Over Victory` / `Over Defeat`. A plain union with no game data inside (like `"planning" \| "betweenWaves" \| { assault: "running" \| "stalled" } \| { over: "victory" \| "defeat" }`), so nothing can be built from it. Before Phase 10, "stalled" was a separate true/false (`isStalled`) that `Main` combined with the status by hand |
 | `wave`, `waveCount` | the wave being planned or fought (from 1), and how many the level has |
 | `level`, `budget`, `seed` | the fields of the same name |
 | `keepHp` | the level's value before the first assault, the battle's afterwards (between waves too) |
@@ -488,7 +541,7 @@ type alias Defences =          -- what carries over between waves
 | `towers` | the level's towers, every one standing at full HP and ready, before the first assault; then the battle's, standing or destroyed (between waves, with the next wave's towers added). The renderer draws this list directly |
 | `units`, `shots` | what's on the field; empty lists while planning and between waves. After the end, `shots` still returns the last tick's bolts; the view chooses not to draw them |
 | `waiting` | orders paid for but not on the field yet: all orders while planning or between waves, then those still waiting for their lane |
-| `isStalled` | true during the **last** wave's assault when nothing can happen until the player acts: no units on the field, none waiting, no bolts in flight (and so, since it isn't a defeat, money left to send more). Before the last wave an empty field isn't a stall: the next tick begins the break (this was a bug: the game stopped asking for frames and never reached the break). The HUD then says "Your units are spent and the keep still stands. Send more, or restart." and no animation frames are asked for |
+| `Assault Stalled` (in `status`) | during the **last** wave's assault, when nothing can happen until the player acts: no units on the field, none waiting, no bolts in flight (and so, since it isn't a defeat, money left to send more). Before the last wave an empty field isn't a stall: the next tick begins the break (this was a bug: the game stopped asking for frames and never reached the break). The HUD then says "Your units are spent and the keep still stands. Send more, or restart." and no animation frames are asked for |
 
 ### Changing a game
 
@@ -500,6 +553,23 @@ All pure: each takes a game and returns a new one.
   `startAssault`, `restart`, and `steps n`;
 - `canAfford`, `canDeploy` (the level offers it, it's affordable, it isn't
   at the level's limit for its kind, and the game isn't over) to ask first;
+- `canCommand command game`, `command command tile game` and
+  `commandCooldown command game` (Phase 10): a commander's ability
+  (`Game.Command`; rally is the only one). `command` does nothing unless
+  an assault is under way, the level offers the command
+  (`Level.commands`), the player can afford it, its cooldown has run
+  out, and at least one unit is on the field (units waiting to enter
+  don't count). Then it pays the cost, starts the cooldown, and applies the effect
+  around the tile's center. Rally (cost 15, cooldown 5 s) hurries every
+  unit within 2.5 m, on any lane, by 50% for 4 s. It is a moment, not a
+  place: a unit that walks into the area afterwards isn't hurried.
+  `commandCooldown` is the ticks until it is ready (zero when ready or no
+  assault is under way).
+- `takeBack place order game` (Phase 10): the order at that place in
+  `waiting` leaves the queue, its cost is refunded, and it stops counting
+  against the level's limit, but only if it is still the order named (a
+  queue moves as units enter the field). Works while planning, between
+  waves and during the assault; not once the game is over.
 - `remaining kind game`: how many more of that kind the level lets the
   player use this game (its limit minus every one bought so far, dead or
   alive), or `Nothing` if the level doesn't limit it.
@@ -516,7 +586,8 @@ trusting them:
 - units are numbered 1, 2, 3, ... in the order given;
 - unit HP is kept between 1 and the unit's maximum, and progress on the
   lane and not past any gate (all of the level's gates stand, at full HP);
-  units start walking, with `abilityCooldown` 0 (a catapult is ready to fire); a
+  units start walking, with their `AbilityState` ready (a catapult is
+  ready to fire, a priest to heal); a
   unit placed exactly at a gate, or a sapper exactly beside a tower,
   starts attacking it on the next tick;
 - keep HP is kept between 1 and the level's keep HP;
@@ -538,11 +609,20 @@ It always starts in wave 1's assault, with only the first wave's towers. A
 test that needs a won or lost game, or a break between waves, sets up the
 situation and runs a tick, so the real rules decide the outcome.
 
-`steps n` runs n fixed ticks of 1/60 s. Each tick (internally, the
-unexported `step`) does this:
+`steps n` runs n fixed ticks of 1/60 s. A tick of a stalled assault
+(`Assault Stalled`) changes nothing but the outcome: cooldowns, reloads
+and the random state wait for the player, so it doesn't matter how many
+frames arrive during a stall (the frame-time readout asks for them).
+Before the Phase 10 seed review, a stall shown with the readout ran its
+cooldowns down and one without it didn't. Otherwise each tick
+(internally, the unexported `step`) does this:
 
+0. Count down every command's cooldown (`cooldowns`); a ready one leaves
+   the list.
 1. Move every walking unit (and every unit whose gate or tower has
-   fallen) one tick at its kind's speed, or half that if it stands on a
+   fallen) one tick at its kind's speed (plus its hurry's percent, if a
+   rally hurried it; then its hurry counts down a tick, walking or not),
+   or half that if it stands on a
    tar pit at the start of the tick (`Level.tileAt`: tile k of a lane runs
    from k − 0.5 m to just short of k + 0.5 m along it), never past its
    next stop: the next standing gate on its lane,
@@ -558,14 +638,15 @@ unexported `step`) does this:
 4. A unit that reaches the end of its lane hits the keep for its
    `keepDamage` (e.g. footman 10, ram 40) and leaves the field.
 5. Age the bolts and drop expired ones.
-6. Fire the catapults: each counts down its `abilityCooldown`, and a ready one hits
+6. Fire the catapults: each counts down the reload in its `Shells`
+   ability state, and a ready one hits
    the nearest standing tower or gate within its range (3.5 m; ties go to
    towers), walking or not, adds a bolt, and reloads (90 ticks). Towers
    and gates take the damage through the same `damageTowers` and
    `damageGates` as above. This comes before the towers fire, so a tower
    a catapult destroys doesn't fire this tick.
 6b. Heal (`Game.healUnits`): each war priest counts down its
-   `abilityCooldown`. A ready one with some other living unit within
+   heal timer (`Heals`). A ready one with some other living unit within
    1 m hurt heals every other living unit within 1 m by its amount
    (6 HP, then 60 ticks), never above that unit's max HP. Never itself;
    several priests' heals add up; reach is measured from where everyone
@@ -614,7 +695,7 @@ needs no fallback; `units` and `lanes` still give plain lists.
 ```elm
 type alias Definition =
     { name : String              -- shown to the player, e.g. "Two Roads"
-    , briefing : String          -- one line on what the level teaches
+    , briefing : String          -- one line on the level's threat, never naming a unit
     , units : List UnitKind      -- what the player may deploy, in HUD order
     , size : Board.Size          -- { columns : Int, rows : Int }
     , lanes : List Lane          -- { name, start : Tile, legs : List ( Heading, Int ) }
@@ -626,6 +707,7 @@ type alias Definition =
     , tarPits : List Tile        -- lane tiles where units walk at half speed
     , unitLimits : List ( UnitKind, Int ) -- most of a kind per game; unlisted kinds: budget only
     , waves : List Wave          -- assaults after the first: { budget : Int, towers : List TowerSite }
+    , commands : List Command    -- the commander's abilities offered here (Phase 10), in HUD order
     }
 ```
 

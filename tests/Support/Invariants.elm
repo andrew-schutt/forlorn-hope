@@ -11,7 +11,8 @@ level, for `Game.AllLevelsFuzzTest` and the weekly long run
 Each game buys a random army for every wave from the level's own units
 and lanes, starts the wave and runs it for a set number of ticks, then
 plays a few random actions (which may try units the level doesn't
-offer). Every state the game passes through, one per tick or action, is
+offer). During each wave it uses a few commands at random tiles, offered
+by the level or not. Every state the game passes through, one per tick or action, is
 checked against the rules below, and so is every pair of states in a
 row.
 
@@ -23,8 +24,11 @@ row.
 
 import Dict exposing (Dict)
 import Fuzz exposing (Fuzzer)
-import Game exposing (Game, Status(..))
+import Game exposing (Game, Progress(..), Status(..))
+import Game.Board exposing (Tile)
+import Game.Command as Command exposing (Command)
 import Game.Level as Level exposing (Lane, Level)
+import Game.Ticks as Ticks
 import Game.Tower as Tower
 import Game.Unit as Unit exposing (UnitKind)
 import Length exposing (Length)
@@ -42,13 +46,21 @@ type Action
     = Deploy UnitKind Lane
     | Start
     | Tick Int
+    | Use Command Tile
+    | TakeBack Int
+      -- Any order named at any place, so mismatches are tried too.
+    | TakeBackNamed Int UnitKind Lane
 
 
 {-| One army per wave (bought, then the wave started and run long enough
-to finish), then a few random actions.
+to finish), with commands used during each wave, then a few random
+actions. `commands` has one list per wave: each command is used after
+waiting the ticks given since the last (the wave still runs
+`ticksPerWave` in all, or longer if the waits add up to more).
 -}
 type alias Campaign =
     { armies : List (List ( UnitKind, Lane ))
+    , commands : List (List ( Int, Command, Tile ))
     , ticksPerWave : Int
     , afterwards : List Action
     }
@@ -72,23 +84,50 @@ campaignFuzzer ticksPerWave level =
         mostOrders =
             moneyOf level // cheapest level + 3
 
+        -- Any tile on the board or one beyond its edge.
+        tile : Fuzzer Tile
+        tile =
+            Fuzz.pair (Fuzz.intRange -1 (Level.size level).columns) (Fuzz.intRange -1 (Level.size level).rows)
+
+        -- Every command, offered here or not, so refusals are tried too.
+        use : Fuzzer ( Int, Command, Tile )
+        use =
+            Fuzz.map3 (\wait given at -> ( wait, given, at )) (Fuzz.intRange 0 400) (Fuzz.oneOfValues Command.all) tile
+
         action : Fuzzer Action
         action =
             Fuzz.oneOf
                 [ Fuzz.map2 Deploy (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes level))
                 , Fuzz.constant Start
                 , Fuzz.map Tick (Fuzz.intRange 0 300)
+                , Fuzz.map2 Use (Fuzz.oneOfValues Command.all) tile
+                , Fuzz.map TakeBack (Fuzz.intRange -1 30)
+                , Fuzz.map3 TakeBackNamed (Fuzz.intRange -1 30) (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes level))
                 ]
+
+        waves : Int
+        waves =
+            1 + List.length (Level.waves level)
     in
-    Fuzz.map2 (\armies afterwards -> Campaign armies ticksPerWave afterwards)
-        (Fuzz.listOfLength (1 + List.length (Level.waves level)) (Fuzz.listOfLengthBetween (mostOrders // 2) mostOrders order))
+    Fuzz.map3 (\armies commands afterwards -> Campaign armies commands ticksPerWave afterwards)
+        (Fuzz.listOfLength waves (Fuzz.listOfLengthBetween (mostOrders // 2) mostOrders order))
+        (Fuzz.listOfLength waves (Fuzz.listOfLengthBetween 0 4 use))
         (Fuzz.listOfLengthBetween 0 6 action)
 
 
 actions : Campaign -> List Action
 actions campaign =
-    List.concatMap (\army -> List.map (\( kind, lane ) -> Deploy kind lane) army ++ [ Start, Tick campaign.ticksPerWave ]) campaign.armies
-        ++ campaign.afterwards
+    List.map2
+        (\army uses ->
+            List.map (\( kind, lane ) -> Deploy kind lane) army
+                ++ [ Start ]
+                ++ List.concatMap (\( wait, given, at ) -> [ Tick wait, Use given at ]) uses
+                ++ [ Tick (max 0 (campaign.ticksPerWave - List.sum (List.map (\( wait, _, _ ) -> wait) uses))) ]
+        )
+        campaign.armies
+        (campaign.commands ++ List.repeat (List.length campaign.armies) [])
+        |> List.concat
+        |> (\played -> played ++ campaign.afterwards)
 
 
 apply : Action -> Game -> Game
@@ -103,6 +142,15 @@ apply action game =
         Tick n ->
             Game.steps n game
 
+        Use given at ->
+            Game.command given at game
+
+        TakeBack place ->
+            takeBackAt place game
+
+        TakeBackNamed place kind lane ->
+            Game.takeBack place { kind = kind, lane = lane } game
+
 
 describe : Action -> String
 describe action =
@@ -115,6 +163,27 @@ describe action =
 
         Tick n ->
             "tick " ++ String.fromInt n
+
+        TakeBack place ->
+            "take back order " ++ String.fromInt place
+
+        TakeBackNamed place kind lane ->
+            "take back " ++ (Unit.stats kind).name ++ " on " ++ lane.name ++ " at " ++ String.fromInt place
+
+        Use given ( column, row ) ->
+            (Command.stats given).name ++ " at (" ++ String.fromInt column ++ ", " ++ String.fromInt row ++ ")"
+
+
+{-| Take back whatever order is at that place in the queue, if any.
+-}
+takeBackAt : Int -> Game -> Game
+takeBackAt place game =
+    case List.head (List.drop place (Game.waiting game)) of
+        Just order ->
+            Game.takeBack place order game
+
+        Nothing ->
+            game
 
 
 start : Level -> Game
@@ -239,6 +308,12 @@ stateProblem level game =
     , ( "a unit is on a lane that isn't the level's"
       , List.all (\unit -> List.member unit.lane (Level.lanes level)) units
       )
+    , ( "a unit is hurried by more than a command gives, for longer than one lasts, or for no time at all"
+      , List.all (\unit -> hurryAllowed unit.hurry) units
+      )
+    , ( "a command's cooldown left is more than its own"
+      , List.all (\given -> Ticks.toInt (Game.commandCooldown given game) <= Ticks.toInt (Command.stats given).cooldownTicks) Command.all
+      )
     , ( "more units on the field than the cap", List.length units <= Game.maxUnitsOnField )
     , ( "more units on the field than the money of the waves begun buys"
       , List.length units <= moneyBegun game // cheapest level
@@ -261,7 +336,7 @@ stateProblem level game =
                 (\tower ->
                     case tower.condition of
                         Game.Standing { hp, cooldown } ->
-                            hp >= 1 && hp <= (Tower.stats tower.kind).maxHp && cooldown >= 0
+                            hp >= 1 && hp <= (Tower.stats tower.kind).maxHp && Ticks.toInt cooldown >= 0
 
                         Game.Destroyed ->
                             True
@@ -339,11 +414,39 @@ finished game.
 waitsForPlayer : Game -> Bool
 waitsForPlayer game =
     case Game.status game of
-        Assault ->
-            Game.isStalled game
-
-        _ ->
+        Assault Stalled ->
             True
+
+        Assault Running ->
+            False
+
+        Planning ->
+            True
+
+        BetweenWaves ->
+            True
+
+        Over _ ->
+            True
+
+
+{-| A hurry some command could give: as fast as one makes a unit, with
+1 tick left up to as long as one lasts.
+-}
+hurryAllowed : Game.Hurry -> Bool
+hurryAllowed hurry =
+    case hurry of
+        Game.NotHurried ->
+            True
+
+        Game.Hurried { fasterPercent, ticksLeft } ->
+            Command.all
+                |> List.any
+                    (\given ->
+                        case (Command.stats given).effect of
+                            Command.Hasten hasten ->
+                                fasterPercent == hasten.fasterPercent && Ticks.toInt ticksLeft >= 1 && Ticks.toInt ticksLeft <= Ticks.toInt hasten.durationTicks
+                    )
 
 
 isOver : Game -> Bool

@@ -1,0 +1,126 @@
+module Game.BriefingTest exposing (suite)
+
+{-| A briefing describes the level's threat, not the answer (Phase 10): it
+never names a unit to send, it calls lanes by the names on the HUD's
+buttons, and Reinforcements says what wave 2 brings.
+-}
+
+import Expect
+import Game.Level as Level
+import Game.Unit as Unit
+import Test exposing (Test)
+
+
+suite : Test
+suite =
+    Test.describe "level briefings"
+        [ Test.test "no briefing names a kind of unit (the units' own descriptions carry the hints)" <|
+            \_ ->
+                Level.all
+                    |> List.filterMap
+                        (\level ->
+                            case List.filter (\word -> List.member word unitWords) (words (Level.briefing level)) of
+                                [] ->
+                                    Nothing
+
+                                named ->
+                                    Just ( Level.name level, named )
+                        )
+                    |> Expect.equal []
+        , Test.test "a briefing calls a road north, south, east or west only if the level has a lane of that name" <|
+            \_ ->
+                Level.all
+                    |> List.filterMap
+                        (\level ->
+                            let
+                                laneNames : List String
+                                laneNames =
+                                    List.map (.name >> String.toLower) (Level.lanes level)
+                            in
+                            case List.filter (\word -> List.member word [ "north", "south", "east", "west" ] && not (List.member word laneNames)) (words (Level.briefing level)) of
+                                [] ->
+                                    Nothing
+
+                                wrong ->
+                                    Just ( Level.name level, wrong )
+                        )
+                    |> Expect.equal []
+        , Test.test "The Gatehouse's briefing names both lanes as their buttons do" <|
+            \_ ->
+                Level.lanes Level.gatehouse
+                    |> List.map (\lane -> ( lane.name, String.contains lane.name (Level.briefing Level.gatehouse) ))
+                    |> Expect.equal [ ( "Open", True ), ( "Gated", True ) ]
+        , Test.test "Reinforcements' briefing says what wave 2 brings: its budget, and how many towers" <|
+            \_ ->
+                Level.laterWave 2 Level.reinforcements
+                    |> Maybe.map
+                        (\wave ->
+                            ( String.contains (String.fromInt wave.budget) (Level.briefing Level.reinforcements)
+                            , String.contains (numberWord (List.length wave.towers)) (Level.briefing Level.reinforcements)
+                            )
+                        )
+                    |> Expect.equal (Just ( True, True ))
+        ]
+
+
+{-| The words a briefing would use for a unit: each kind's name and its
+plural, lower case ("war priest" gives "priest" and "priests").
+-}
+unitWords : List String
+unitWords =
+    Unit.all
+        |> List.concatMap
+            (\kind ->
+                let
+                    last : String
+                    last =
+                        (Unit.stats kind).name
+                            |> String.toLower
+                            |> String.words
+                            |> List.reverse
+                            |> List.head
+                            |> Maybe.withDefault ""
+                in
+                [ last, last ++ "s", String.replace "man" "men" last ]
+            )
+
+
+{-| A briefing's words, lower case, without punctuation ("sapper's" gives
+"sapper").
+-}
+words : String -> List String
+words text =
+    text
+        |> String.toLower
+        |> String.map
+            (\char ->
+                if Char.isAlpha char then
+                    char
+
+                else
+                    ' '
+            )
+        |> String.words
+        |> List.filter (\word -> word /= "s")
+
+
+numberWord : Int -> String
+numberWord n =
+    case n of
+        1 ->
+            "one"
+
+        2 ->
+            "two"
+
+        3 ->
+            "three"
+
+        4 ->
+            "four"
+
+        5 ->
+            "five"
+
+        _ ->
+            String.fromInt n

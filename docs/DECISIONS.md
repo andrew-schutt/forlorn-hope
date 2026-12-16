@@ -33,6 +33,8 @@ input (both marked).
 | 2026-12-13 | **Narrows** CI: the level runner job runs only for pull requests into `main`, pushes to `main` and manual runs, not on every push. `npm run check` still runs on every push and pull request | Owner's choice, to save CI minutes (recorded late: the Phase 8 review found it missing here) | `d6d2465` |
 | 2026-12-13 | **Loosens a test because the design changed (approved by the owner, 2026-12-13):** PickingTest's "the center of the screen picks the tile the camera is aimed at" became "picks a tile near the middle of the board (within a fifth of its length, or one tile)" | Phase 8's camera centres the picture rather than aiming at the board's middle, and in perspective that moves the aim south on a long board (two rows on a 5 x 21 board). Every other picking test still checks exact tiles, and the new framing tests check the picture is centred to 1% | `3919657` |
 | 2026-12-13 | **Adds** the layout check (`tools/browser/layout.mjs`) to CI's level runner job | So the fold problem can't come back unnoticed. Phase 8 review | "Fixes from the Phase 8 review" |
+| 2026-12-16 | `NoRenderingInGame` also forbids `Game.*` from importing `Hud` and `LevelSelect` | Phase 10 split them out of `Main`, so a game module could otherwise reach the HUD through them. Phase 10 seed review; owner approved 2026-12-16 | "Two new review rules" |
+| 2026-12-16 | **Adds** the `NoCatchAllInGame` review rule, with its own tests: no case branch in `src/Game.elm` or `src/Game/*` may match anything (`_`, a plain name, a record pattern, or a tuple of those), unless it is the case's only branch. Tests are not covered (their modules are also named `Game.*`). The rule can't see types, so it also applies to cases on lists and numbers. Three branches were rewritten to name their cases, with no change in behaviour | The groundwork removed the catch-alls by hand; this keeps them out. Owner's choice, 2026-12-16 | "Two new review rules" |
 
 ## Where the project departs from the seed
 
@@ -1003,6 +1005,32 @@ input (both marked).
   `third`): plain values used about 170 times, so they keep a fallback,
   and `Support.LevelsTest` checks each kept its own name.
 
+## Phase 10: decisions in the assault
+
+- **The owner's answers to the Phase 10 design questions (2026-12-15).**
+  - **One commander ability: rally** (units in an area walk faster for a
+    few seconds). Smoke and volley are not built; they stay on the
+    Phase 6 menu.
+  - **Rally is paid from the budget**, like a unit, with a short cooldown
+    so it can't be used twice at once. Each use is a trade against the
+    army.
+  - **On existing levels from some point in the campaign, and a teaching
+    level only if rally needs one.** Every par army is re-checked, and the
+    naive armies must still lose with rally used.
+  - **The responding defender waits for Phase 11** (campaign depth), which
+    reworks the wave levels anyway.
+  - **Reinforcements: wording first.** Its briefing says what wave 2
+    brings as part of the briefing rewrite; its balance is looked at again
+    only if the next player review still loses it.
+  - **The queue becomes visible, with an undo**: the side panel shows the
+    ordered units in order, and a unit not yet sent can be taken back out
+    (Phase 8 and 9 player reviews).
+  - **The Elm groundwork also splits `Main`**: the HUD and the level list
+    move into their own modules (`Hud`, `LevelSelect`) with no change in
+    behaviour, leaving `Main` as wiring (Phase 9 review 7.10).
+  - Already chosen in Phase 8: one line of guidance saying units can be
+    sent once the assault is under way.
+
 ## Elm idioms, gradually (2026-12-13)
 
 - **Each phase from 9 to 12 starts with an "Elm groundwork" step**
@@ -1188,3 +1216,187 @@ These come from running the real game, with the scripts in `tools/`.
   list of levels, each new level's board, the "units are spent" message,
   rubble (with towers destroyed by a temporary edit), and The Gatehouse
   won by its par army with its gate drawn shorter as it took damage.
+
+### Phase 10: the briefing rewrite
+
+- **A briefing never names a unit.** The roadmap asked for briefings that
+  describe the threat, not the answer; the simplest rule a test can hold
+  is that no briefing names a kind of unit (`tests/Game/BriefingTest.elm`).
+  The units' own descriptions keep their hints. The Approach used to say
+  "Pick footmen, send them down the road"; the planning status line
+  already says how to order, and now also says "You can keep sending
+  units once it's under way." (the Phase 8 request).
+- **Lanes are named as their buttons are.** A briefing may call a road
+  north, south, east or west only if a lane has that name, and The
+  Gatehouse's names Open and Gated.
+- **Reinforcements says what wave 2 brings:** three more archers back
+  from the road and 120 more budget. Its balance is unchanged.
+- No test quoted a briefing's text (the HUD tests read `Level.briefing`),
+  so no test's expectation changed. The par armies all still win in the
+  browser (15 of 15).
+
+### Phase 10: rally
+
+- **Rally's numbers:** cost 15, a 5 s cooldown; every unit within 1.5 m
+  of the chosen tile's centre, on any lane, walks 50% faster for 3 s
+  (tar still halves the step). The owner chose rally, paid from the
+  budget with a short cooldown; the numbers are first guesses, kept
+  because the checks below hold. Each wave starts with rally ready.
+- **A moment, not a place.** Rally hurries the units in reach when it is
+  used; units that walk in afterwards aren't hurried. It is aimed at a
+  tile (picking already gives tiles), not an exact point.
+- **Aiming:** a "Rally (cost 15)" button, then a click anywhere on the
+  board. The button reads "Cancel rally" while aiming, and an aim that
+  can no longer be used (no money, the wave over) lapses, so the board
+  goes back to sending units. While aiming, a light blue ring shows its
+  reach on the hovered tile; hurried units get a light blue ring at
+  their feet. Light blue keeps both apart from the cream and yellow
+  tower rings.
+- **Offered from Drawing Fire (level 6, the first of "Your new troops")
+  to the end, 10 of 15 levels; no teaching level.** The first chapter
+  stays as it was, so the basics come first; Drawing Fire is about units
+  catching up, which is what rally does. The button's line says what it
+  does, and "Use it once the assault is under way." while planning.
+- **Naive armies still lose with rally used.** A test player
+  (`Support.Siege.RallyTheCrowd`) rallies whenever it can, on the tile
+  under the unit with the most others in reach. Every level's naive army,
+  with units dropped from its end to keep money for 3 rallies and for 6,
+  wins on none of 20 seeds (a new par-army test per level that offers
+  rally). With rally made 300% faster for 10 s, one of these tests failed
+  (a naive army of 20 footmen won), so the test can fail.
+- **Rally is a real choice, measured with the same player** on copies of
+  every level offering rally, par armies with units dropped to keep money
+  for rallies (wins of 20, without rallying then with):
+  Kill Zone (4 rallies) 0 then 19, Drawing Fire (2) 0 then 17, Boiling
+  Oil (4) 0 then 20; but Heavy Bolts (4) 20 then 0, The Gauntlet (2) 8
+  then 0 and The Lookout (2) 16 then 4, where hurrying the crowd runs it
+  into the ballistas or leaves the priests behind. The Kill Zone case is
+  kept as a test, so the rallying player can't silently stop rallying.
+- The par armies don't rally and are unchanged; the browser runner still
+  wins 15 of 15, and the layout check passes at every size.
+- **Made stronger after the player review** (owner's request,
+  2026-12-16). The reviewer found rally never helped: its 1.5 m reach
+  caught 1 to 4 units. Now **2.5 m for 4 s** (almost three times the
+  area, a second longer); cost 15, the 5 s cooldown and +50% are
+  unchanged. Measured as above (par armies keeping money for 2 or 4
+  rallies; wins of 20 without rallying, then with), the new numbers
+  against the old:
+
+  | Level | 2 rallies, old | 2 rallies, new | 4 rallies, old | 4 rallies, new |
+  | --- | --- | --- | --- | --- |
+  | Drawing Fire | 0 → 17 | 0 → 0 | 0 → 0 | 0 → 0 |
+  | Shield Wall | 3 → 0 | 3 → 1 | 0 → 0 | 0 → 0 |
+  | Sappers' Road | 0 → 0 | 0 → 11 | 0 → 0 | 0 → 0 |
+  | Out of Reach | 9 → 11 | 9 → 7 | 0 → 0 | 0 → 0 |
+  | Heavy Bolts | 20 → 20 | 20 → 20 | 20 → 0 | 20 → 20 |
+  | Boiling Oil | 20 → 20 | 20 → 20 | 0 → 20 | 0 → 20 |
+  | Tar Road | 20 → 20 | 20 → 20 | 0 → 0 | 0 → 0 |
+  | The Lookout | 16 → 4 | 16 → 8 | 0 → 0 | 0 → 0 |
+  | The Gauntlet | 8 → 0 | 8 → 0 | 0 → 0 | 0 → 0 |
+  | Reinforcements | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
+
+  The greedy test player is crude (it rallies the biggest crowd whenever
+  it can), so these say where rally can matter, not how well a person
+  does with it. Three stronger versions were tried and dropped: +75%
+  (cost 10 or 15) let Drawing Fire's naive army of 15 footmen win by
+  rallying, which the owner ruled out; +60% passed that but broke the
+  Kill Zone test that rally can turn a fight (the greedy player lost
+  more by hurrying the rams ahead). At the new numbers every par army
+  still wins without rallying, every naive army still loses with 3 or 6
+  rallies, and the Kill Zone copy still goes from 0 wins to at least 15
+  by rallying.
+
+### Phase 10: the queue and taking orders back
+
+- **The queue shows as runs, in order:** "2 × Ram → North", then
+  "1 × Footman → North". The lane is left out on a one-lane level ("7 ×
+  Footman"). A list of single orders would not fit the side panel at
+  1280 x 720 for the longer armies; The Gauntlet's par army (eight runs)
+  fits exactly, with the dev-only frame-time button shown.
+- **The undo is "take back one":** each run has a "−" button (read out as
+  "Take back one Ram from North") that takes back the run's last order
+  and refunds it; it no longer counts against the level's limit. It works
+  while planning, between waves, and during the assault for orders still
+  waiting to enter. Units on the field can't be taken back.
+- **A take-back names the order and its place** (`Game.takeBack place
+  order`) and does nothing if they no longer match, because during the
+  assault the queue moves as units enter: a click on a stale panel can't
+  take back the wrong unit.
+- "N ordered" stays, since `tools/browser/webdriver.mjs` reads it.
+
+
+### Phase 10: after the player review
+
+The player review (`docs/reviews/2026-12-15-phase10-decisions-in-the-assault-player.md`)
+reported three things as bugs. One was, and is fixed; two are not bugs:
+
+- **Fixed: rally needs a unit on the field.** The reviewer paid 15 to
+  rally an empty field. With nothing on the field and nothing waiting
+  the assault stalls, so the game clock stops and the button stuck at
+  "ready in 5 s". `Game.canCommand` is now false until at least one unit
+  is on the field (units waiting to enter don't count), and the line
+  under the button says "Use it once your units are on the field."
+  A rally aimed where no unit stands still costs 15: the ring shows the
+  reach before the click.
+- **Not changed: Restart keeps 2x speed.** That was chosen in Phase 6
+  ("Pause and 2x speed"): a player replaying a long level wants it to
+  stick.
+- **Not changed: "catapults also hit the keep".** A catapult's shell only
+  ever hits towers and gates (`siegeTarget`). The keep damage the
+  reviewer saw is the 20 every catapult deals when it reaches the keep,
+  as every unit does on arrival.
+- **The blue counter box** in the bottom-right corner is Elm's debugger,
+  which vite-plugin-elm shows only on the dev server; the built game
+  (`vite build`, as deployed) doesn't have it.
+
+### Phase 10: after the seed review
+
+The independent review (`docs/reviews/2026-12-15-phase10-decisions-in-the-assault.md`)
+found no weakened checks. What was done about each finding:
+
+- **Fixed: a lapsed aim came back by itself** (after a refund, or in the
+  next wave). `Main.dropLapsedAim` puts it down after every message.
+- **Fixed: game time during a stall depended on the frame-time
+  readout.** A stalled assault's ticks now change nothing but the
+  outcome (`Game.step`), however many frames arrive. This is also the
+  root of the player review's frozen "ready in 5 s": the countdown now
+  waits during a stall whether the readout is shown or not, and resumes
+  when units are sent.
+- **Fixed: STATE.md still described `abilityCooldown`.**
+- **Fixed: a level could offer a command twice** (two Rally buttons).
+  `Level.fromDefinition` now rejects it (`CommandListedTwice`).
+- **Fixed: the queue showed take-back buttons after the game ended**,
+  which did nothing. The queue goes once the game is over.
+- **Fixed: the fuzzers never named the wrong order in a take-back.** Both
+  fuzzers (`GameFuzzTest`, and every level's through
+  `Support.Invariants`) now also take back any order named at any place.
+  Broken on purpose (the order check removed), GameFuzzTest's "money is
+  never made" failed.
+- **Recorded: rally can be aimed and used while paused.** On purpose: a
+  player may stop the battle to pick where to rally, as the player
+  review did. Game time doesn't move until they resume.
+- **Done after the owner approved it (2026-12-16):** `Hud` and
+  `LevelSelect` added to the `NoRenderingInGame` rule's list.
+- **Not changed:** the click decoder deciding a board click from the
+  session at the last render (`Main.boardClick`, tested on its own). A
+  single `BoardClicked tile` message decided in `update` would be
+  easier to test end to end; it is a refactor for a later groundwork
+  step, with no player-visible bug today.
+- **Not changed:** a unit's ability isn't tied to its kind by the type,
+  and the cooldown list could in principle hold a command twice. Only
+  `abilityStateOf` builds abilities, and `Game.command` adds a cooldown
+  only when `canCommand` finds none, so neither can happen through the
+  game's API; making them impossible in the types is groundwork for a
+  later phase.
+- **Open: the 200-unit stress check with rally.** Each hurried unit adds
+  one draw call (its mark). The stress check hasn't been rerun with
+  every unit hurried.
+- **Agreed: "naive armies still lose with rally"** is checked with one
+  greedy rallying player, so it is a floor, not a proof; the player
+  review is the other check.
+
+### Phase 10: Kill Zone stays hard
+
+The player review lost Kill Zone four times, and it locked the rest of
+the campaign. The owner (2026-12-16) beat it on their last playthrough
+and wants it to stay difficult, so it is unchanged.

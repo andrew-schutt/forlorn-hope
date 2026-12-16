@@ -695,8 +695,10 @@ Today every decision is made before the first unit moves, assaults last
 the player choices while the assault runs and makes them work out what
 to send.
 
-0. **Elm groundwork** (first, test-first, no change in behaviour). This
-   phase changes the assault's flow and adds timed abilities, so:
+0. **Elm groundwork** (first, test-first, no change in behaviour). **Done
+   2026-12-15**, with `Main` split into `Hud` and `LevelSelect` (the
+   owner's addition). This phase changes the assault's flow and adds
+   timed abilities, so:
    - **"Stalled" joins the status.** Today it is a `Bool`
      (`Game.isStalled`) beside `Status`, combined by hand in `Main`.
      Make it a case of the status (for example
@@ -716,12 +718,12 @@ to send.
      hand, and the commander abilities add a third. Pair each with a
      function that `case`s over every kind and a test that the list
      holds them all, so a new kind can't be left out.
-1. **Rewrite every briefing** to describe the threat, not the answer
+1. **Done 2026-12-15.** **Rewrite every briefing** to describe the threat, not the answer
    ("The towers stand back from the road, out of a sapper's reach"
    rather than "send catapults first"). Unit descriptions keep the
    hints. The par-army tests don't change; the HUD tests that quote
    briefings do, and the commit says why.
-2. **Commander abilities** (from the Phase 6 menu), spent from the
+2. **Done 2026-12-15: rally only** (the owner's choice). **Commander abilities** (from the Phase 6 menu), spent from the
    budget or on a cooldown, used during the assault:
    - *smoke:* towers in an area can't fire for 3 s (holds their
      cooldowns);
@@ -733,7 +735,8 @@ to send.
    button, a way to aim it (click the board, using picking), a test
    for its rule, and fuzzed invariants (smoke never makes a cooldown
    negative; rally never makes progress go down).
-3. **One teaching level per ability** only if the ability needs it;
+3. **Done 2026-12-15:** rally is offered from Drawing Fire (level 6) on,
+   with no teaching level. **One teaching level per ability** only if the ability needs it;
    otherwise offer them on existing levels and re-check every par army
    (abilities must not make a level trivial: the naive armies must
    still lose with abilities used).
@@ -746,6 +749,14 @@ Tests that guard it: the groundwork's tests (a unit with no ability has
 no cooldown to read; the `all` lists are complete); per-ability rule tests and fuzz invariants; par
 armies and naive armies re-run with abilities available; the all-levels
 fuzz test (Phase 7) with ability actions added to its random actions.
+
+**Answered 2026-12-15** (DECISIONS, "Phase 10"): rally only, paid
+from the budget with a short cooldown; on existing levels plus a
+teaching level only if needed; the responding defender moves to
+Phase 11. Added: the groundwork also splits `Main` into `Hud` and
+`LevelSelect`; the queue is shown in order with an undo (**done
+2026-12-15**); Reinforcements'
+briefing says what wave 2 brings.
 
 Design questions:
 
@@ -810,6 +821,10 @@ Tests that guard it: par-army tests for every new level (several
 winners on exam levels), a test that each level's mechanic happens,
 `SpamTest`, the army search's results recorded in OPEN-QUESTIONS, and
 `levels.mjs` after every change.
+
+**Moved here from Phase 10** (owner, 2026-12-15): **a defender that
+responds.** Before a later wave, the level's new towers go beside the
+lane the player used most, instead of fixed tiles.
 
 Design questions:
 

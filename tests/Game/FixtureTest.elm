@@ -7,8 +7,9 @@ anything out of range, and these tests hold it to that.
 
 import Expect
 import Fuzz exposing (Fuzzer)
-import Game exposing (Status(..))
+import Game exposing (Progress(..), Status(..))
 import Game.Level as Level exposing (Lane)
+import Game.Ticks as Ticks
 import Game.Tower as Tower
 import Game.Unit as Unit exposing (UnitKind(..))
 import Game.World exposing (WorldCoordinates)
@@ -31,7 +32,7 @@ suite =
                             ]
                     }
                     |> Expect.all
-                        [ Game.status >> Expect.equal Assault
+                        [ Game.status >> Expect.equal (Assault Running)
                         , Game.units
                             >> List.map (\unit -> ( unit.id, ( unit.kind, unit.lane.name ), ( Length.inMeters unit.progress, unit.hp ) ))
                             >> Expect.equal
@@ -51,7 +52,7 @@ suite =
             \_ ->
                 Game.assaultUnderWay setup
                     |> Game.towers
-                    |> Expect.equal (List.map (\site -> { tile = site.tile, kind = site.kind, condition = Game.Standing { hp = (Tower.stats site.kind).maxHp, cooldown = 0 } }) (Level.towers Level.level))
+                    |> Expect.equal (List.map (\site -> { tile = site.tile, kind = site.kind, condition = Game.Standing { hp = (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } }) (Level.towers Level.level))
         , Test.test "unit HP is kept between 1 and the unit's maximum" <|
             \_ ->
                 Game.assaultUnderWay
@@ -109,7 +110,7 @@ suite =
 
                     bolt : Int -> Game.Shot
                     bolt i =
-                        { from = start i, to = start i, ticksLeft = 3 }
+                        { from = start i, to = start i, ticksLeft = Ticks.fromInt 3 }
                 in
                 Game.assaultUnderWay { setup | shots = List.map bolt (List.range 1 (Game.maxShots + 5)) }
                     |> Game.shots
@@ -120,12 +121,12 @@ suite =
                 let
                     bolt : Int -> Game.Shot
                     bolt ticksLeft =
-                        { from = Level.pointOnLane north (Length.meters 0), to = Level.pointOnLane north (Length.meters 0), ticksLeft = ticksLeft }
+                        { from = Level.pointOnLane north (Length.meters 0), to = Level.pointOnLane north (Length.meters 0), ticksLeft = Ticks.fromInt ticksLeft }
                 in
                 Game.assaultUnderWay { setup | shots = List.map bolt [ -4, 0, 3, 9999 ] }
                     |> Game.shots
-                    |> List.map .ticksLeft
-                    |> Expect.equal [ 1, 1, 3, Game.shotLifetimeTicks ]
+                    |> List.map (.ticksLeft >> Ticks.toInt)
+                    |> Expect.equal [ 1, 1, 3, Ticks.toInt Game.shotLifetimeTicks ]
         , Test.test "the budget is at most the level's starting budget (budgets only go down)" <|
             \_ ->
                 Game.assaultUnderWay { setup | budget = Level.budget Level.level + 1 }
@@ -148,7 +149,7 @@ suite =
                     |> Expect.all
                         [ Game.budget >> Expect.all [ Expect.atLeast 0, Expect.atMost (Level.budget given.level) ]
                         , Game.shots
-                            >> List.all (\shot -> shot.ticksLeft >= 1 && shot.ticksLeft <= Game.shotLifetimeTicks)
+                            >> List.all (\shot -> Ticks.toInt shot.ticksLeft >= 1 && Ticks.toInt shot.ticksLeft <= Ticks.toInt Game.shotLifetimeTicks)
                             >> Expect.equal True
                             >> Expect.onFail "a bolt's remaining life is out of range"
                         , Game.keepHp >> Expect.all [ Expect.atLeast 1, Expect.atMost (Level.keepHp given.level) ]
@@ -195,7 +196,7 @@ setupFuzzer =
                 , waiting = waiting
                 , shots =
                     List.map
-                        (\ticksLeft -> { from = Level.pointOnLane north (Length.meters 0), to = Level.pointOnLane north (Length.meters 0), ticksLeft = ticksLeft })
+                        (\ticksLeft -> { from = Level.pointOnLane north (Length.meters 0), to = Level.pointOnLane north (Length.meters 0), ticksLeft = Ticks.fromInt ticksLeft })
                         shotLives
             }
         )

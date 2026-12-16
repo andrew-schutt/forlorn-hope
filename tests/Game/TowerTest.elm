@@ -3,6 +3,7 @@ module Game.TowerTest exposing (suite)
 import Expect
 import Game
 import Game.Level as Level
+import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (Damage(..), Role(..), Targeting(..), TowerKind(..))
 import Length
 import Random
@@ -20,7 +21,7 @@ suite =
                         , description = "Shoots the nearest unit in range, quickly, for light damage."
                         , range = Length.meters 2.5
                         , maxHp = 100
-                        , role = Shoots { cooldownTicks = 40, damage = Roll { min = 8, max = 12 }, targeting = Nearest }
+                        , role = Shoots { cooldownTicks = Ticks.fromInt 40, damage = Roll { min = 8, max = 12 }, targeting = Nearest }
                         }
         , Test.test "every kind's numbers are sensible: a shooter's damage (a roll the right way round and not negative, a fixed amount of at least 1, or a share of max HP from 1% to 100%) and a positive cooldown; a spotter's speed-up at least 1%" <|
             \_ ->
@@ -41,7 +42,7 @@ suite =
                     ok stats =
                         case stats.role of
                             Shoots shooting ->
-                                sensible shooting.damage && shooting.cooldownTicks >= 1
+                                sensible shooting.damage && Ticks.toInt shooting.cooldownTicks >= 1
 
                             Spots spotting ->
                                 spotting.fasterPercent >= 1
@@ -51,6 +52,15 @@ suite =
                     |> List.filter (not << ok)
                     |> List.map .name
                     |> Expect.equal []
+        , Test.test "Tower.all lists every kind once, by following Tower.after from the archer tower to the last kind" <|
+            \_ ->
+                ( Tower.all
+                , List.map Tower.after Tower.all
+                )
+                    |> Expect.equal
+                        ( [ Archer, Ballista, Cauldron, Lookout ]
+                        , List.map Just (List.drop 1 Tower.all) ++ [ Nothing ]
+                        )
         , Test.test "every tower kind has a one-line description for the HUD" <|
             \_ ->
                 Tower.all
@@ -100,7 +110,7 @@ suite =
                     |> Game.towers
                     |> Expect.equal
                         (Level.towers Level.level
-                            |> List.map (\site -> { tile = site.tile, kind = site.kind, condition = Game.Standing { hp = (Tower.stats site.kind).maxHp, cooldown = 0 } })
+                            |> List.map (\site -> { tile = site.tile, kind = site.kind, condition = Game.Standing { hp = (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } })
                         )
         , Test.test "starting the assault doesn't change the towers" <|
             \_ ->

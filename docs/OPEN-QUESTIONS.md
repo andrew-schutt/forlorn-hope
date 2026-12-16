@@ -424,14 +424,17 @@ there. Record the results here.
     `Level.firstWaveOf`, used by `Game.step` and `Main` alike.
   - "Stalled" is a `Bool` beside `Status`; `Main` combines them by hand
     in two places (2.2). An `Assault Running | Assault Stalled` status
-    would remove that.
+    would remove that. **Done in Phase 10's groundwork** (`Game.Progress`).
   - `Session.selectedUnit` can name a unit the level doesn't offer, and
     `SelectUnitType` isn't checked against the level (1.2, 2.3);
     `Game.deploy` refuses such a kind, so no rule breaks.
   - The wave number is a plain `Int` inside `Game` (2.1), guarded by the
     all-levels fuzz test's "the wave left 1 to the level's count" rather
     than by a type; `abilityCooldown` and a lookout's cooldown exist for
-    kinds that never use them (2.4).
+    kinds that never use them (2.4). **`abilityCooldown` done in Phase
+    10's groundwork** (`Game.AbilityState`: only catapults and priests
+    have a timer). A lookout's `Standing` still has a cooldown it never
+    uses; the wave number is Phase 11's.
   - Real games number units from 0, the test fixture from 1 (1.1); STATE
     now says so. Nothing depends on it.
   - The weekly sieges (200 units at a gate, hundreds waiting) are the
@@ -463,7 +466,11 @@ Independent review (`reviews/2026-12-13-phase9-ship-it.md`), deferred:
   and a `LevelSelect` module would leave `Main` as wiring: a candidate for
   Phase 10's Elm groundwork, with the "can't happen" `Maybe.withDefault
   False` in the between-waves status line (2.2) and the older notes on
-  `Unit.abilityCooldown` and `Attacking { gate }` (2.5).
+  `Unit.abilityCooldown` and `Attacking { gate }` (2.5). **Done in Phase
+  10's groundwork:** `Hud` and `LevelSelect` (Main is 847 lines), and
+  `abilityCooldown`. Still open: the between-waves line's
+  `Maybe.withDefault False` (now in `Hud.runningStatusText`) and
+  `Attacking { gate }` naming a gate by its tile.
 
 Player review (`reviews/2026-12-13-phase9-ship-it-player.md`): 14 of 15
 won, 11 at the first try. For Phases 10 (wording, decisions in the
@@ -474,7 +481,10 @@ assault) and 11 (campaign depth):
   only the 4 sappers (60 kept), while the par army also sends 6 footmen in
   wave 1 (30 kept). The briefing doesn't say what wave 2 adds (120), and
   footmen outran the catapults sent "first" in wave 2. Briefing wording
-  and maybe the balance; the owner's call.
+  and maybe the balance; the owner's call. **Wording done in Phase 10:**
+  the briefing says wave 2 brings three more archers and 120 more budget,
+  and no longer says "keep some budget"; balance waits for the next
+  player review (the owner's choice).
 - **"Send X first" means deploy first, not arrive first:** faster units
   overtake (catapults, priests). Nothing on screen gives unit speeds.
 - **Range rings vanish when the assault starts** (the owner's Phase 8
@@ -505,13 +515,16 @@ now last in the panel). Open, each with the phase meant to take it:
   until the rams or catapults were spent). The planning line reads as
   if ordering ends at "Start assault". **The owner chose Phase 10** (its
   briefing work): add one line of guidance then, such as "You can keep
-  sending units once it's under way."
+  sending units once it's under way." **Done in Phase 10:** the planning
+  line ends "You can keep sending units once it's under way."
 - **Restart kept the selected unit**; the player expected the first unit
   back and sent 15 scouts by mistake. **Done:** the owner chose to have
   Restart select the level's first unit again.
 - **The queue's order is invisible** ("N ordered") though Kill Zone,
   Drawing Fire, Shield Wall and The Gauntlet depend on it, and Restart is
-  the only undo. Phase 10 (decisions in the assault) or a HUD round.
+  the only undo. Phase 10 (decisions in the assault) or a HUD round. **Done in
+  Phase 10:** the queue shows in order, as runs, each with a take-back
+  button.
 - **Lessons not enforced:** Shield Wall won with 4 rams and 12 footmen,
   no shieldbearers; Two Roads' lane choice doesn't matter (the same army
   wins either lane). Phase 11.
@@ -523,7 +536,8 @@ now last in the panel). Open, each with the phase meant to take it:
   one.
 - **Text:** unit stats (HP, speed, damage) aren't shown; "within 2 m"
   means little without the ring; The Gatehouse's lanes are "Open" and
-  "Gated" while its briefing says "the south road". Phase 10.
+  "Gated" while its briefing says "the south road". Phase 10. **The lane
+  names are done in Phase 10:** the briefing names Open and Gated.
 - **Range rings spill past the board's edge** on some levels. Kept on
   purpose (DECISIONS): that is where the reach ends.
 - **The blue counter badge** is the dev server's Elm debugger (see the

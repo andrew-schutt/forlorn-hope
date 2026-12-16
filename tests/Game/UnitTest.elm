@@ -54,6 +54,15 @@ suite =
                         , ( Catapult, "shell" )
                         , ( Priest, "heal" )
                         ]
+        , Test.test "Unit.all lists every kind once, by following Unit.after from the footman to the last kind" <|
+            \_ ->
+                ( Unit.all
+                , List.map Unit.after Unit.all
+                )
+                    |> Expect.equal
+                        ( [ Footman, Ram, Scout, Shieldbearer, Sapper, Catapult, Priest ]
+                        , List.map Just (List.drop 1 Unit.all) ++ [ Nothing ]
+                        )
         , Test.test "every unit has a one-line description for the HUD" <|
             \_ ->
                 Unit.all

@@ -7,6 +7,7 @@ import Expect exposing (Expectation)
 import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Unit, UnitAction(..), UnitSetup)
 import Game.Level as Level exposing (Lane)
+import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Quantity
@@ -42,7 +43,7 @@ suite =
                 battle 300 [ footmanAt 3.5 ] <|
                     \game ->
                         game
-                            |> Game.steps (1 + (Unit.stats Footman).attackCooldownTicks)
+                            |> Game.steps (1 + Ticks.toInt (Unit.stats Footman).attackCooldownTicks)
                             |> gateHp
                             |> Expect.equal (Just (300 - 2 * (Unit.stats Footman).gateDamage))
         , Test.test "a ram breaks gates much faster than a footman: at least 5 times the damage per second" <|
@@ -50,14 +51,14 @@ suite =
                 let
                     perSecond : UnitKind -> Float
                     perSecond kind =
-                        toFloat (Unit.stats kind).gateDamage * 60 / toFloat (Unit.stats kind).attackCooldownTicks
+                        toFloat (Unit.stats kind).gateDamage * 60 / toFloat (Ticks.toInt (Unit.stats kind).attackCooldownTicks)
                 in
                 perSecond Ram
                     |> Expect.atLeast (5 * perSecond Footman)
         , Test.test "every unit kind damages gates, so no gate holds a unit forever" <|
             \_ ->
                 Unit.all
-                    |> List.filter (\kind -> (Unit.stats kind).gateDamage < 1 || (Unit.stats kind).attackCooldownTicks < 1)
+                    |> List.filter (\kind -> (Unit.stats kind).gateDamage < 1 || Ticks.toInt (Unit.stats kind).attackCooldownTicks < 1)
                     |> Expect.equal []
         , Test.test "when the gate falls it is gone, and the units walk on" <|
             \_ ->

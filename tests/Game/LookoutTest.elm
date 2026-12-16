@@ -10,6 +10,7 @@ import Expect exposing (Expectation)
 import Game exposing (Game, TowerCondition(..), UnitSetup)
 import Game.Board exposing (Tile)
 import Game.Level as Level exposing (Lane, Level)
+import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (Role(..), TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
@@ -304,7 +305,7 @@ cooldownAt tile game =
             (\tower ->
                 case tower.condition of
                     Standing standing ->
-                        Just standing.cooldown
+                        Just (Ticks.toInt standing.cooldown)
 
                     Destroyed ->
                         Nothing

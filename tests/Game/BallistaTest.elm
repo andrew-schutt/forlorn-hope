@@ -14,6 +14,7 @@ import Expect
 import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Unit, UnitSetup)
 import Game.Level as Level exposing (Lane, Level)
+import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (Damage(..), Targeting(..), TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
@@ -43,7 +44,7 @@ suite =
                     (shootingOf Ballista).damage |> Expect.equal (ShareOfMaxHp { percent = 50 })
             , Test.test "it fires more slowly than the archer tower" <|
                 \_ ->
-                    (shootingOf Ballista).cooldownTicks |> Expect.greaterThan (shootingOf Archer).cooldownTicks
+                    Ticks.toInt (shootingOf Ballista).cooldownTicks |> Expect.greaterThan (Ticks.toInt (shootingOf Archer).cooldownTicks)
             , Test.test "it targets the unit with the most HP" <|
                 \_ ->
                     (shootingOf Ballista).targeting |> Expect.equal MostHp
@@ -79,7 +80,7 @@ suite =
                         -- Two seconds of walking keeps both in range: the ram to
                         -- 4.6 m, the footman (from 1 m) to 4.2 m.
                         ( duel oneBallista [ at Ram 3 120 ], duel oneBallista [ at Footman 1 30 ] )
-                            |> Tuple.mapBoth (Game.steps ((shootingOf Ballista).cooldownTicks + 1) >> Game.units) (Game.steps ((shootingOf Ballista).cooldownTicks + 1) >> Game.units)
+                            |> Tuple.mapBoth (Game.steps (Ticks.toInt (shootingOf Ballista).cooldownTicks + 1) >> Game.units) (Game.steps (Ticks.toInt (shootingOf Ballista).cooldownTicks + 1) >> Game.units)
                             |> Expect.equal ( [], [] )
         , Test.test "it shoots a ram in range even when a footman is nearer" <|
             \_ ->
@@ -167,7 +168,7 @@ impossible roll, nearest first) makes every test that reads it fail.
 shootingOf : TowerKind -> Tower.Shooting
 shootingOf kind =
     Tower.shooting kind
-        |> Maybe.withDefault { cooldownTicks = 0, damage = Roll { min = 1, max = 0 }, targeting = Nearest }
+        |> Maybe.withDefault { cooldownTicks = Ticks.fromInt 0, damage = Roll { min = 1, max = 0 }, targeting = Nearest }
 
 
 {-| Two Roads with only the tower at (3, 6), next to the North lane's

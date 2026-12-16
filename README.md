@@ -81,11 +81,13 @@ the JavaScript side stays a one-line `Elm.Main.init` (see `main.js`).
   timestep), `Game.Level` (the level data and lane paths),
   `Game.Campaign` (which levels are won, open or locked), `Game.Board`
   (tiles), `Game.Unit` and `Game.Tower` (unit and tower stats),
+  `Game.Command` (the commander's abilities: rally), `Game.Ticks` (tick
+  counts),
   `Game.World` (the world coordinate
   type). The `NoRenderingInGame` review rule keeps these modules free of
   rendering, browser and HTML imports.
 - `src/Render/*` — turns game state into 3D entities (`Board`, `Structures`,
-  `Units`, `Shots`, range `Rings`, health `Bars`), lays out the page
+  `Units`, `Shots`, range and rally `Rings`, health `Bars`), lays out the page
   (`Layout`: the HUD panel and the canvas), fits the camera to the canvas
   (`Camera`), and maps the mouse to tiles (`Picking`).
 - `src/LevelInPlay.elm` — the game being played together with the board
@@ -93,7 +95,13 @@ the JavaScript side stays a one-line `Elm.Main.init` (see `main.js`).
 - `src/FrameReadout.elm` — the HUD's frame-time readout.
 - `src/UnitChoice.elm` — which of the level's units the deploy buttons
   send; always one the level offers.
-- `src/Main.elm` — wires it together: model, messages, HUD, subscriptions.
+- `src/Hud.elm` — the side panel while a level is played: status line,
+  unit and deploy buttons, defenders, assault controls, hover text.
+- `src/LevelSelect.elm` — the list of levels, by chapter, and resetting
+  progress.
+- `src/Main.elm` — wires it together: model, messages, update,
+  subscriptions, and the board's scene. `Hud` and `LevelSelect` take a
+  record of the messages they send, which `Main` fills with its `Msg`s.
 - `tests/` — `elm-test` unit and fuzz tests, plus `elm-program-test` tests
   that drive `Main` through its HUD and mouse events. `tests/Support/` holds
   helpers shared by tests and the balance report (`Siege` plays whole
@@ -151,3 +159,10 @@ lookout falls.
   `Game.*`, so the pure simulation can't accidentally depend on rendering.
   The `Svg`, `VirtualDom` and `Math` prefixes were added after the final
   review, also with the owner's approval.
+  `LevelInPlay`, `FrameReadout`, `Hud` and `LevelSelect` (the app's own
+  modules) were added later, each with the owner's approval.
+- A second project rule, `NoCatchAllInGame` (Phase 10, with the owner's
+  approval), rejects case branches in the game's source (`Game` /
+  `Game.*` under `src/`) that match anything (`_`, a plain name, or a
+  tuple of those), so a new case of a custom type is a compile error
+  wherever it isn't handled.

@@ -1,8 +1,9 @@
-module Game.Tower exposing (Damage(..), Role(..), Shooting, Stats, Targeting(..), TowerKind(..), all, shooting, stats)
+module Game.Tower exposing (Damage(..), Role(..), Shooting, Stats, Targeting(..), TowerKind(..), after, all, shooting, stats)
 
 {-| The kinds of defending tower a level can place, and their numbers.
 -}
 
+import Game.Ticks as Ticks exposing (Ticks)
 import Length exposing (Length)
 
 
@@ -13,11 +14,45 @@ type TowerKind
     | Lookout
 
 
-{-| Every kind, in the order the HUD lists them.
+{-| Every kind, in the order the HUD lists them: from the archer tower,
+each kind's `after`, until there is none.
 -}
 all : List TowerKind
 all =
-    [ Archer, Ballista, Cauldron, Lookout ]
+    allFrom Archer
+
+
+allFrom : TowerKind -> List TowerKind
+allFrom kind =
+    case after kind of
+        Just next ->
+            kind :: allFrom next
+
+        Nothing ->
+            [ kind ]
+
+
+{-| The kind after this one in `all`, or nothing for the last. It names
+every kind, so a new kind is a compile error here until it has a place in
+the list.
+
+@test-helper: only `all` and its test use it.
+
+-}
+after : TowerKind -> Maybe TowerKind
+after kind =
+    case kind of
+        Archer ->
+            Just Ballista
+
+        Ballista ->
+            Just Cauldron
+
+        Cauldron ->
+            Just Lookout
+
+        Lookout ->
+            Nothing
 
 
 {-| Every tower has a `range` and HP; what it does is its `role`. For a
@@ -54,7 +89,7 @@ simulation ticks (60 per second). `damage` is what one hit does to each
 unit hit, and `targeting` which units are hit.
 -}
 type alias Shooting =
-    { cooldownTicks : Int
+    { cooldownTicks : Ticks
     , damage : Damage
     , targeting : Targeting
     }
@@ -102,13 +137,13 @@ stats : TowerKind -> Stats
 stats kind =
     case kind of
         Archer ->
-            { name = "Archer tower", description = "Shoots the nearest unit in range, quickly, for light damage.", range = Length.meters 2.5, maxHp = 100, role = Shoots { cooldownTicks = 40, damage = Roll { min = 8, max = 12 }, targeting = Nearest } }
+            { name = "Archer tower", description = "Shoots the nearest unit in range, quickly, for light damage.", range = Length.meters 2.5, maxHp = 100, role = Shoots { cooldownTicks = Ticks.fromInt 40, damage = Roll { min = 8, max = 12 }, targeting = Nearest } }
 
         Ballista ->
-            { name = "Ballista", description = "Long reach, slow to reload. Shoots the unit with the most HP; each hit takes half its max HP.", range = Length.meters 3.5, maxHp = 100, role = Shoots { cooldownTicks = 120, damage = ShareOfMaxHp { percent = 50 }, targeting = MostHp } }
+            { name = "Ballista", description = "Long reach, slow to reload. Shoots the unit with the most HP; each hit takes half its max HP.", range = Length.meters 3.5, maxHp = 100, role = Shoots { cooldownTicks = Ticks.fromInt 120, damage = ShareOfMaxHp { percent = 50 }, targeting = MostHp } }
 
         Cauldron ->
-            { name = "Oil cauldron", description = "Short reach. Pours boiling oil on every unit near it at once.", range = Length.meters 1.5, maxHp = 100, role = Shoots { cooldownTicks = 150, damage = Fixed 15, targeting = Everyone } }
+            { name = "Oil cauldron", description = "Short reach. Pours boiling oil on every unit near it at once.", range = Length.meters 1.5, maxHp = 100, role = Shoots { cooldownTicks = Ticks.fromInt 150, damage = Fixed 15, targeting = Everyone } }
 
         Lookout ->
             { name = "Lookout tower", description = "Never shoots. Other towers within 2 m fire 25% faster while it stands.", range = Length.meters 2, maxHp = 100, role = Spots { fasterPercent = 25 } }

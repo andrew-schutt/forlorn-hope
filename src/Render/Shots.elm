@@ -9,6 +9,7 @@ simulation (`Game.maxShots`).
 
 import Color
 import Game exposing (Shot)
+import Game.Ticks as Ticks
 import Game.World exposing (WorldCoordinates)
 import Length
 import Point2d
@@ -28,7 +29,7 @@ shotEntity shot =
     let
         travelled : Float
         travelled =
-            1 - toFloat shot.ticksLeft / toFloat Game.shotLifetimeTicks
+            1 - toFloat (Ticks.toInt shot.ticksLeft) / toFloat (Ticks.toInt Game.shotLifetimeTicks)
 
         { x, y } =
             Point2d.toMeters (Point2d.interpolateFrom shot.from shot.to travelled)

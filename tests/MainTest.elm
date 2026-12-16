@@ -7,7 +7,9 @@ import Game exposing (Game)
 import Game.Board exposing (Tile)
 import Game.Campaign as Campaign exposing (Standing(..))
 import Game.Clock as Clock
+import Game.Command exposing (Command(..))
 import Game.Level as Level
+import Game.Ticks as Ticks
 import Game.Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
 import Html.Attributes
@@ -21,6 +23,7 @@ import Random
 import SavedProgress
 import Support.Levels as Levels exposing (first, second, third, threeLevels)
 import Test exposing (Test)
+import Test.Html.Event as Event
 import Test.Html.Query as Query
 import Test.Html.Selector as Selector
 import UnitChoice
@@ -35,6 +38,8 @@ suite =
         , rangeRings
         , savingProgress
         , levelList
+        , rallyInTheHud
+        , theQueue
         , Test.test "on a level that offers only rams, the ram starts selected and is the only unit button" <|
             \_ ->
                 Levels.build ramsOnlyDefinition <|
@@ -125,8 +130,8 @@ suite =
             , Test.test "not while the assault is stalled: every unit is gone but money is left" <|
                 \_ ->
                     withGame (\game -> Game.assaultUnderWay { level = Level.level, seed = Game.seed game, budget = 50, keepHp = 60, units = [], waiting = [], shots = [] } |> Game.steps 1) assaultUnderWay
-                        |> (\model -> ( gameOf model |> Maybe.map Game.isStalled, Main.wantsAnimationFrames model ))
-                        |> Expect.equal ( Just True, False )
+                        |> (\model -> ( gameOf model |> Maybe.map Game.status, Main.wantsAnimationFrames model ))
+                        |> Expect.equal ( Just (Game.Assault Game.Stalled), False )
             , Test.test "while stalled, if the frame-time readout is shown" <|
                 \_ ->
                     withGame (\game -> Game.assaultUnderWay { level = Level.level, seed = Game.seed game, budget = 50, keepHp = 60, units = [], waiting = [], shots = [] } |> Game.steps 1) assaultUnderWay
@@ -389,7 +394,11 @@ defenders =
 waves : Test
 waves =
     Test.describe "waves in the HUD"
-        [ Test.test "a wave level says which wave it is; a single-assault level doesn't" <|
+        [ Test.test "while planning, the status line says units can still be sent once the assault is under way" <|
+            \_ ->
+                initial
+                    |> viewHas [ Selector.text "You can keep sending units once it's under way." ] []
+        , Test.test "a wave level says which wave it is; a single-assault level doesn't" <|
             \_ ->
                 Levels.build waveLevelDefinition <|
                     \waveLevel ->
@@ -966,6 +975,349 @@ stepsDirectly n model =
     ( withGame (Game.steps n) model, Cmd.none )
 
 
+{-| Rally in the side panel (Phase 10): a button on levels that offer it,
+usable during the assault; clicking it aims, and the next board click
+rallies there.
+-}
+rallyInTheHud : Test
+rallyInTheHud =
+    let
+        -- A footman sent, the assault started, and a few frames run, so it
+        -- is on the field.
+        underWay : Level.Level -> Main.Model
+        underWay level =
+            playing level |> updates [ DeployToLane north, StartAssault, FrameElapsed 50 ]
+
+        rallyButton : String -> Main.Model -> Query.Single Msg
+        rallyButton label model =
+            Main.view model |> Query.fromHtml |> Query.find [ Selector.tag "button", Selector.containing [ Selector.text label ] ]
+
+        boardClick : Tile -> Main.Model -> Maybe Msg
+        boardClick tile model =
+            sessionOf model |> Maybe.andThen (\session -> Main.boardClick session tile)
+    in
+    Test.describe "rally in the HUD"
+        [ Test.test "a level that offers no commands shows no Rally button" <|
+            \_ ->
+                initial |> updates [ DeployToLane north, StartAssault ] |> viewHas [] [ Selector.text "Rally" ]
+        , Test.test "while planning, the Rally button shows its cost, disabled, and its description says what it does" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        playing rallyLevel
+                            |> Expect.all
+                                [ rallyButton "Rally (cost 15)" >> Query.has [ Selector.disabled True ]
+                                , viewHas [ Selector.text "Units within 2.5 m of where you click walk 50% faster for 4 s. Use it once the assault is under way." ] []
+                                ]
+        , Test.test "during the assault the Rally button is enabled" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        underWay rallyLevel
+                            |> rallyButton "Rally (cost 15)"
+                            |> Query.has [ Selector.disabled False ]
+        , Test.test "during the assault with no units on the field yet, the Rally button is disabled and its description says why" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        playing rallyLevel
+                            |> updates [ DeployToLane north, StartAssault ]
+                            |> Expect.all
+                                [ rallyButton "Rally (cost 15)" >> Query.has [ Selector.disabled True ]
+                                , viewHas [ Selector.text "Units within 2.5 m of where you click walk 50% faster for 4 s. Use it once your units are on the field." ] []
+                                ]
+        , Test.test "clicking Rally asks where: the button reads Cancel rally and the line under it says to click the board" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        underWay rallyLevel
+                            |> updates [ AimCommand Rally ]
+                            |> viewHas [ Selector.text "Cancel rally", Selector.text "Click the board where your units should rally." ] [ Selector.text "Rally (cost 15)" ]
+        , Test.test "clicking Cancel rally stops asking" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        underWay rallyLevel
+                            |> updates [ AimCommand Rally, AimCommand Rally ]
+                            |> viewHas [ Selector.text "Rally (cost 15)" ] [ Selector.text "Cancel rally" ]
+        , Test.test "while aiming, a click on any tile rallies there; otherwise a lane tile sends the unit and other tiles do nothing" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        ( underWay rallyLevel |> updates [ AimCommand Rally ] |> (\model -> ( boardClick ( 6, 4 ) model, boardClick ( 1, 7 ) model ))
+                        , underWay rallyLevel |> (\model -> ( boardClick ( 6, 4 ) model, boardClick ( 1, 7 ) model ))
+                        )
+                            |> Expect.equal
+                                ( ( Just (UseCommandAt Rally ( 6, 4 )), Just (UseCommandAt Rally ( 1, 7 )) )
+                                , ( Nothing, Just (DeployToLane north) )
+                                )
+        , Test.test "rallying pays its cost, hurries the units near the tile, and stops aiming" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        let
+                            before : Main.Model
+                            before =
+                                underWay rallyLevel
+
+                            after : Main.Model
+                            after =
+                                before |> updates [ AimCommand Rally, UseCommandAt Rally ( 0, 7 ) ]
+                        in
+                        ( Maybe.map2 (\was now -> Game.budget was - Game.budget now) (gameOf before) (gameOf after)
+                        , gameOf after |> Maybe.map (Game.units >> List.map (\unit -> unit.hurry /= Game.NotHurried))
+                        , boardClick ( 1, 7 ) after
+                        )
+                            |> Expect.equal ( Just 15, Just [ True ], Just (DeployToLane north) )
+        , Test.test "after a rally the button counts down, disabled: ready in 5 s, then 3 s two seconds later (four footmen, so some are still on the field and the assault isn't stalled)" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        playing rallyLevel
+                            |> updates (List.repeat 4 (DeployToLane north) ++ [ StartAssault, FrameElapsed 50 ])
+                            |> updates [ AimCommand Rally, UseCommandAt Rally ( 0, 7 ) ]
+                            |> Expect.all
+                                [ rallyButton "Rally (ready in 5 s)" >> Query.has [ Selector.disabled True ]
+                                , withGame (Game.steps 120) >> rallyButton "Rally (ready in 3 s)" >> Query.has [ Selector.disabled True ]
+                                ]
+        , Test.test "while it can't be used, the Rally button does nothing and the board sends units as usual" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        playing rallyLevel
+                            |> updates [ AimCommand Rally ]
+                            |> Expect.all
+                                [ boardClick ( 1, 7 ) >> Expect.equal (Just (DeployToLane north))
+                                , viewHas [ Selector.text "Rally (cost 15)" ] [ Selector.text "Cancel rally" ]
+                                ]
+        , Test.test "an aim that can no longer be used lapses: out of money, the board sends units again and the button reads Rally" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        underWay rallyLevel
+                            |> updates [ AimCommand Rally ]
+                            |> withGame
+                                (\game ->
+                                    Game.assaultUnderWay
+                                        { level = rallyLevel, seed = Game.seed game, budget = 14, keepHp = 100, units = [], waiting = [ { kind = Footman, lane = north } ], shots = [] }
+                                )
+                            |> Expect.all
+                                [ boardClick ( 1, 7 ) >> Expect.equal (Just (DeployToLane north))
+                                , viewHas [ Selector.text "Rally (cost 15)" ] [ Selector.text "Cancel rally" ]
+                                ]
+        , Test.test "while stalled, game time stands still whether or not the frame-time readout is shown: rally's countdown doesn't move (Phase 10 seed review)" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        let
+                            -- Rally the one footman, then run until it is gone
+                            -- (shot, or into the keep) and the assault stalls.
+                            stalled : Main.Model
+                            stalled =
+                                underWay rallyLevel
+                                    |> updates [ AimCommand Rally, UseCommandAt Rally ( 0, 7 ) ]
+                                    |> untilStalled 400
+
+                            untilStalled : Int -> Main.Model -> Main.Model
+                            untilStalled framesLeft model =
+                                if framesLeft <= 0 || (Maybe.map Game.status (gameOf model) == Just (Game.Assault Game.Stalled)) then
+                                    model
+
+                                else
+                                    untilStalled (framesLeft - 1) (updates [ FrameElapsed 50 ] model)
+
+                            cooldown : Main.Model -> Maybe Int
+                            cooldown =
+                                gameOf >> Maybe.map (Game.commandCooldown Rally >> Ticks.toInt)
+                        in
+                        ( Maybe.map Game.status (gameOf stalled)
+                        , cooldown stalled |> Maybe.map (\ticks -> ticks > 0)
+                        , ( cooldown (updates [ FrameElapsed 1000 ] stalled) == cooldown stalled
+                          , cooldown (updates [ ToggleFrameTimeReadout, FrameElapsed 1000 ] stalled) == cooldown stalled
+                          )
+                        )
+                            |> Expect.equal ( Just (Game.Assault Game.Stalled), Just True, ( True, True ) )
+        , Test.test "a lapsed aim stays down: spent below the cost, then refunded by a take-back, the board sends units (Phase 10 seed review)" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        let
+                            aimedThenSpent : Main.Model
+                            aimedThenSpent =
+                                underWay rallyLevel
+                                    |> updates [ AimCommand Rally ]
+                                    |> spendBelow 15
+
+                            spendBelow : Int -> Main.Model -> Main.Model
+                            spendBelow cost model =
+                                if Maybe.map Game.budget (gameOf model) |> Maybe.withDefault 0 |> (\budget -> budget < cost) then
+                                    model
+
+                                else
+                                    spendBelow cost (updates [ DeployToLane north ] model)
+
+                            refunded : Main.Model
+                            refunded =
+                                case gameOf aimedThenSpent |> Maybe.map Game.waiting |> Maybe.withDefault [] |> List.reverse of
+                                    last :: _ ->
+                                        updates [ TakeBackOrder (List.length (Maybe.map Game.waiting (gameOf aimedThenSpent) |> Maybe.withDefault []) - 1) last ] aimedThenSpent
+
+                                    [] ->
+                                        aimedThenSpent
+                        in
+                        ( gameOf refunded |> Maybe.map (Game.canCommand Rally)
+                        , boardClick ( 1, 7 ) refunded
+                        )
+                            |> Expect.equal ( Just True, Just (DeployToLane north) )
+        , Test.test "an aim lapses at the end of a wave and isn't there in the next (Phase 10 seed review)" <|
+            \_ ->
+                Levels.build rallyWaveLevelDefinition <|
+                    \rallyWaveLevel ->
+                        playing rallyWaveLevel
+                            |> updates [ DeployToLane north, StartAssault, FrameElapsed 50, AimCommand Rally ]
+                            |> withGame (\game -> Game.assaultUnderWay { level = rallyWaveLevel, seed = Game.seed game, budget = 100, keepHp = 100, units = [], waiting = [], shots = [] })
+                            |> updates [ FrameElapsed 50 ]
+                            |> Expect.all
+                                [ gameOf >> Maybe.map Game.status >> Expect.equal (Just Game.BetweenWaves)
+                                , updates [ DeployToLane north, StartAssault, FrameElapsed 50 ] >> boardClick ( 1, 7 ) >> Expect.equal (Just (DeployToLane north))
+                                ]
+        , Test.test "while aiming, the hovered tile shows rally's reach; not aiming, or hovering nothing, shows none" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        let
+                            ring : Main.Model -> Maybe { tile : Tile, radius : Length.Length }
+                            ring =
+                                sessionOf >> Maybe.andThen Main.aimRing
+                        in
+                        ( underWay rallyLevel |> updates [ AimCommand Rally, PointAtTile (Just ( 6, 4 )) ] |> ring
+                        , underWay rallyLevel |> updates [ PointAtTile (Just ( 6, 4 )) ] |> ring
+                        , underWay rallyLevel |> updates [ AimCommand Rally, PointAtTile Nothing ] |> ring
+                        )
+                            |> Expect.equal ( Just { tile = ( 6, 4 ), radius = Length.meters 2.5 }, Nothing, Nothing )
+        , Test.test "restarting stops aiming" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        underWay rallyLevel
+                            |> updates [ AimCommand Rally, RestartGame, DeployToLane north, StartAssault ]
+                            |> viewHas [ Selector.text "Rally (cost 15)" ] [ Selector.text "Cancel rally" ]
+        ]
+
+
+{-| The queue in the side panel (Phase 10, the owner's request): the
+orders not yet on the field, in order, as runs of the same unit on the
+same lane, each with a button that takes the run's last order back.
+-}
+theQueue : Test
+theQueue =
+    let
+        ordered : Main.Model
+        ordered =
+            initial
+                |> updates
+                    [ SelectUnitType Ram
+                    , DeployToLane north
+                    , DeployToLane north
+                    , SelectUnitType Footman
+                    , DeployToLane north
+                    , SelectUnitType Ram
+                    , DeployToLane north
+                    ]
+
+        runs : Main.Model -> Query.Multiple Msg
+        runs model =
+            Main.view model |> Query.fromHtml |> Query.findAll [ Selector.class "queue-run" ]
+    in
+    Test.describe "the queue in the HUD"
+        [ Test.test "nothing ordered, no queue" <|
+            \_ ->
+                initial |> runs |> Query.count (Expect.equal 0)
+        , Test.test "the orders show in order, a run of the same unit on the same lane as one entry" <|
+            \_ ->
+                ordered
+                    |> runs
+                    |> Expect.all
+                        [ Query.count (Expect.equal 3)
+                        , Query.index 0 >> Query.has [ Selector.text "2 × Ram → North" ]
+                        , Query.index 1 >> Query.has [ Selector.text "1 × Footman → North" ]
+                        , Query.index 2 >> Query.has [ Selector.text "1 × Ram → North" ]
+                        ]
+        , Test.test "a run's take-back button names what it takes back, and takes back the run's last order" <|
+            \_ ->
+                ordered
+                    |> runs
+                    |> Query.index 0
+                    |> Query.find [ Selector.tag "button", Selector.attribute (Html.Attributes.attribute "aria-label" "Take back one Ram from North") ]
+                    |> Event.simulate Event.click
+                    |> Event.expect (TakeBackOrder 1 { kind = Ram, lane = north })
+        , Test.test "taking back an order refunds it and the queue closes up" <|
+            \_ ->
+                ordered
+                    |> updates [ TakeBackOrder 2 { kind = Footman, lane = north } ]
+                    |> Expect.all
+                        [ runs >> Query.count (Expect.equal 1)
+                        , runs >> Query.index 0 >> Query.has [ Selector.text "3 × Ram → North" ]
+                        , gameOf >> Maybe.map Game.budget >> Expect.equal (Just (Level.budget Level.level - 90))
+                        ]
+        , Test.test "on a level with one lane, the queue doesn't name it" <|
+            \_ ->
+                playing Level.approach
+                    |> updates [ DeployToLane (firstLane Level.approach), DeployToLane (firstLane Level.approach) ]
+                    |> Expect.all
+                        [ runs >> Query.index 0 >> Query.has [ Selector.text "2 × Footman" ]
+                        , runs >> Query.index 0 >> Query.hasNot [ Selector.text "Road" ]
+                        , runs >> Query.index 0 >> Query.has [ Selector.attribute (Html.Attributes.attribute "aria-label" "Take back one Footman") ]
+                        ]
+        , Test.test "during the assault the queue shows the orders still waiting to enter: one tick in, the first ram is on the field" <|
+            \_ ->
+                ordered
+                    |> updates [ StartAssault, FrameElapsed 20 ]
+                    |> runs
+                    |> Expect.all
+                        [ Query.count (Expect.equal 3)
+                        , Query.index 0 >> Query.has [ Selector.text "1 × Ram → North" ]
+                        , Query.index 1 >> Query.has [ Selector.text "1 × Footman → North" ]
+                        ]
+        , Test.test "once the game is over the queue goes, since its orders can neither enter nor be taken back (Phase 10 seed review)" <|
+            \_ ->
+                let
+                    -- A footman walking into a keep with 1 HP left, two rams waiting
+                    -- (one enters on the winning tick).
+                    won : Main.Model
+                    won =
+                        initial
+                            |> withGame
+                                (\game ->
+                                    Game.assaultUnderWay
+                                        { level = Level.level, seed = Game.seed game, budget = 50, keepHp = 1, units = [ { kind = Footman, lane = north, progress = Level.laneLength north, hp = 30 } ], waiting = [ { kind = Ram, lane = north }, { kind = Ram, lane = north } ], shots = [] }
+                                )
+                            |> updates [ FrameElapsed 20 ]
+                in
+                won
+                    |> Expect.all
+                        [ gameOf >> Maybe.map (\game -> ( Game.status game, List.length (Game.waiting game) )) >> Expect.equal (Just ( Game.Over Game.Victory, 1 ))
+                        , runs >> Query.count (Expect.equal 0)
+                        ]
+        ]
+
+
+{-| Two Roads offering rally.
+-}
+rallyLevelDefinition : Level.Definition
+rallyLevelDefinition =
+    Level.definition Level.level
+        |> (\definition -> { definition | name = "Rally Roads", commands = [ Rally ] })
+
+
+{-| Rally Roads with a second wave that brings only money.
+-}
+rallyWaveLevelDefinition : Level.Definition
+rallyWaveLevelDefinition =
+    rallyLevelDefinition
+        |> (\definition -> { definition | name = "Rally Waves", waves = [ { budget = 60, towers = [] } ] })
+
+
 {-| Every fixture level here is accepted by `Level.fromDefinition`. Each
 test builds its level with `Support.Levels.build`, which fails the test on
 a rejected definition; this names the fixture on its own.
@@ -973,7 +1325,7 @@ a rejected definition; this names the fixture on its own.
 fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
-        \_ -> Levels.accepted [ waveLevelDefinition, budgetOnlyWaveLevelDefinition, weakGateLevelDefinition, ramsOnlyDefinition, lookoutLevelDefinition ]
+        \_ -> Levels.accepted [ waveLevelDefinition, budgetOnlyWaveLevelDefinition, weakGateLevelDefinition, ramsOnlyDefinition, lookoutLevelDefinition, rallyLevelDefinition, rallyWaveLevelDefinition ]
 
 
 savingProgress : Test

@@ -10,6 +10,7 @@ inside the `review/` directory (never edit `review/elm.json` by hand).
 
 -}
 
+import NoCatchAllInGame
 import NoDebug.Log
 import NoDebug.TodoOrToString
 import NoExposingEverything
@@ -59,4 +60,7 @@ config =
 
     -- project-specific (added after Step 0 with the owner's approval)
     , NoRenderingInGame.rule
+
+    -- added in Phase 10 with the owner's approval
+    , NoCatchAllInGame.rule
     ]

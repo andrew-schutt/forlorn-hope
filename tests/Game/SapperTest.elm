@@ -10,6 +10,7 @@ import Expect
 import Game exposing (Game, TowerCondition(..), UnitAction(..), UnitSetup)
 import Game.Board exposing (Tile)
 import Game.Level as Level exposing (Lane, Level)
+import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
@@ -104,7 +105,7 @@ sapping =
                             arrived =
                                 duel oneTower [ sapperAt 3 ] |> Game.steps 1
                         in
-                        ( towerHp arrived, towerHp (Game.steps sapper.attackCooldownTicks arrived) )
+                        ( towerHp arrived, towerHp (Game.steps (Ticks.toInt sapper.attackCooldownTicks) arrived) )
                             |> Expect.equal
                                 ( Just (archer.maxHp - sapperDamage)
                                 , Just (archer.maxHp - 2 * sapperDamage)

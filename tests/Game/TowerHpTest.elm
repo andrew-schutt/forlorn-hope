@@ -9,6 +9,7 @@ import Expect
 import Fuzz
 import Game exposing (Game, TowerCondition(..), UnitSetup)
 import Game.Level as Level exposing (Lane, Level)
+import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
@@ -30,7 +31,7 @@ suite =
                     |> Game.startAssault
                     |> Game.towers
                     |> List.map .condition
-                    |> Expect.equal (List.map (\site -> Standing { hp = (Tower.stats site.kind).maxHp, cooldown = 0 }) (Level.towers Level.level))
+                    |> Expect.equal (List.map (\site -> Standing { hp = (Tower.stats site.kind).maxHp, cooldown = Ticks.zero }) (Level.towers Level.level))
         , Test.test "a destroyed tower never fires" <|
             \_ ->
                 duel [ ramAt 3 ]
@@ -55,8 +56,8 @@ suite =
                     |> Expect.equal
                         [ Just Destroyed
                         , Just Destroyed
-                        , Just (Standing { hp = 1, cooldown = 0 })
-                        , Just (Standing { hp = archer.maxHp, cooldown = 0 })
+                        , Just (Standing { hp = 1, cooldown = Ticks.zero })
+                        , Just (Standing { hp = archer.maxHp, cooldown = Ticks.zero })
                         ]
         , Test.test "setting HP while planning changes nothing (there are no towers on the field yet)" <|
             \_ ->

@@ -1,8 +1,9 @@
-module Game.Unit exposing (Ability(..), Healing, Ranged, Stats, UnitKind(..), all, healing, ranged, saps, stats, taunts, towerDamage)
+module Game.Unit exposing (Ability(..), Healing, Ranged, Stats, UnitKind(..), after, all, healing, ranged, saps, stats, taunts, towerDamage)
 
 {-| The kinds of attacking unit the player can deploy, and their numbers.
 -}
 
+import Game.Ticks as Ticks exposing (Ticks)
 import Length exposing (Length)
 import Speed exposing (Speed)
 
@@ -17,7 +18,8 @@ type UnitKind
     | Priest
 
 
-{-| Every kind of unit in the game. Levels choose which of them to offer
+{-| Every kind of unit in the game, in order: from the footman, each
+kind's `after`, until there is none. Levels choose which of them to offer
 (`Game.Level.units`).
 
 @test-helper: tests fuzz over every kind.
@@ -25,7 +27,49 @@ type UnitKind
 -}
 all : List UnitKind
 all =
-    [ Footman, Ram, Scout, Shieldbearer, Sapper, Catapult, Priest ]
+    allFrom Footman
+
+
+allFrom : UnitKind -> List UnitKind
+allFrom kind =
+    case after kind of
+        Just next ->
+            kind :: allFrom next
+
+        Nothing ->
+            [ kind ]
+
+
+{-| The kind after this one in `all`, or nothing for the last. It names
+every kind, so a new kind is a compile error here until it has a place in
+the list.
+
+@test-helper: only `all` and its test use it.
+
+-}
+after : UnitKind -> Maybe UnitKind
+after kind =
+    case kind of
+        Footman ->
+            Just Ram
+
+        Ram ->
+            Just Scout
+
+        Scout ->
+            Just Shieldbearer
+
+        Shieldbearer ->
+            Just Sapper
+
+        Sapper ->
+            Just Catapult
+
+        Catapult ->
+            Just Priest
+
+        Priest ->
+            Nothing
 
 
 {-| `description` is one line for the HUD saying what the unit is for.
@@ -41,7 +85,7 @@ type alias Stats =
     , speed : Speed
     , keepDamage : Int
     , gateDamage : Int
-    , attackCooldownTicks : Int
+    , attackCooldownTicks : Ticks
     , ability : Ability
     }
 
@@ -72,7 +116,7 @@ type Ability
 type alias Ranged =
     { range : Length
     , damage : Int
-    , cooldownTicks : Int
+    , cooldownTicks : Ticks
     }
 
 
@@ -82,7 +126,7 @@ above its kind's max HP, then `cooldownTicks` until the next.
 type alias Healing =
     { range : Length
     , amount : Int
-    , cooldownTicks : Int
+    , cooldownTicks : Ticks
     }
 
 
@@ -90,7 +134,21 @@ type alias Healing =
 -}
 taunts : UnitKind -> Bool
 taunts kind =
-    (stats kind).ability == Taunt
+    case (stats kind).ability of
+        Taunt ->
+            True
+
+        NoAbility ->
+            False
+
+        Sap _ ->
+            False
+
+        Shell _ ->
+            False
+
+        Heal _ ->
+            False
 
 
 {-| Whether this kind stops to sap towers.
@@ -101,7 +159,16 @@ saps kind =
         Sap _ ->
             True
 
-        _ ->
+        NoAbility ->
+            False
+
+        Taunt ->
+            False
+
+        Shell _ ->
+            False
+
+        Heal _ ->
             False
 
 
@@ -114,11 +181,23 @@ towerDamage kind =
         Sap sap ->
             sap.towerDamage
 
-        _ ->
+        NoAbility ->
+            0
+
+        Taunt ->
+            0
+
+        Shell _ ->
+            0
+
+        Heal _ ->
             0
 
 
 {-| This kind's ranged attack, if it has one.
+
+@test-helper: the game reads it from the unit's `Game.AbilityState`; tests read a kind's numbers here.
+
 -}
 ranged : UnitKind -> Maybe Ranged
 ranged kind =
@@ -126,11 +205,23 @@ ranged kind =
         Shell attack ->
             Just attack
 
-        _ ->
+        NoAbility ->
+            Nothing
+
+        Taunt ->
+            Nothing
+
+        Sap _ ->
+            Nothing
+
+        Heal _ ->
             Nothing
 
 
 {-| This kind's heal, if it has one.
+
+@test-helper: the game reads it from the unit's `Game.AbilityState`; tests read a kind's numbers here.
+
 -}
 healing : UnitKind -> Maybe Healing
 healing kind =
@@ -138,7 +229,16 @@ healing kind =
         Heal heal ->
             Just heal
 
-        _ ->
+        NoAbility ->
+            Nothing
+
+        Taunt ->
+            Nothing
+
+        Sap _ ->
+            Nothing
+
+        Shell _ ->
             Nothing
 
 
@@ -146,22 +246,22 @@ stats : UnitKind -> Stats
 stats kind =
     case kind of
         Footman ->
-            { name = "Footman", description = "Quick and cheap: the backbone of any assault.", cost = 10, maxHp = 30, speed = Speed.metersPerSecond 1.6, keepDamage = 10, gateDamage = 2, attackCooldownTicks = 60, ability = NoAbility }
+            { name = "Footman", description = "Quick and cheap: the backbone of any assault.", cost = 10, maxHp = 30, speed = Speed.metersPerSecond 1.6, keepDamage = 10, gateDamage = 2, attackCooldownTicks = Ticks.fromInt 60, ability = NoAbility }
 
         Ram ->
-            { name = "Ram", description = "Slow and tough. Breaks gates and hits the keep hard.", cost = 30, maxHp = 120, speed = Speed.metersPerSecond 0.8, keepDamage = 40, gateDamage = 30, attackCooldownTicks = 60, ability = NoAbility }
+            { name = "Ram", description = "Slow and tough. Breaks gates and hits the keep hard.", cost = 30, maxHp = 120, speed = Speed.metersPerSecond 0.8, keepDamage = 40, gateDamage = 30, attackCooldownTicks = Ticks.fromInt 60, ability = NoAbility }
 
         Scout ->
-            { name = "Scout", description = "Fast and fragile. Sent after footmen, scouts catch up and draw the towers' fire.", cost = 5, maxHp = 15, speed = Speed.metersPerSecond 2.4, keepDamage = 3, gateDamage = 1, attackCooldownTicks = 60, ability = NoAbility }
+            { name = "Scout", description = "Fast and fragile. Sent after footmen, scouts catch up and draw the towers' fire.", cost = 5, maxHp = 15, speed = Speed.metersPerSecond 2.4, keepDamage = 3, gateDamage = 1, attackCooldownTicks = Ticks.fromInt 60, ability = NoAbility }
 
         Shieldbearer ->
-            { name = "Shieldbearer", description = "Towers in range must shoot a shieldbearer before anything else.", cost = 20, maxHp = 70, speed = Speed.metersPerSecond 1.2, keepDamage = 10, gateDamage = 3, attackCooldownTicks = 60, ability = Taunt }
+            { name = "Shieldbearer", description = "Towers in range must shoot a shieldbearer before anything else.", cost = 20, maxHp = 70, speed = Speed.metersPerSecond 1.2, keepDamage = 10, gateDamage = 3, attackCooldownTicks = Ticks.fromInt 60, ability = Taunt }
 
         Sapper ->
-            { name = "Sapper", description = "Stops at the first tower beside its road and tears it down, then walks on.", cost = 25, maxHp = 60, speed = Speed.metersPerSecond 1.4, keepDamage = 5, gateDamage = 1, attackCooldownTicks = 30, ability = Sap { towerDamage = 25 } }
+            { name = "Sapper", description = "Stops at the first tower beside its road and tears it down, then walks on.", cost = 25, maxHp = 60, speed = Speed.metersPerSecond 1.4, keepDamage = 5, gateDamage = 1, attackCooldownTicks = Ticks.fromInt 30, ability = Sap { towerDamage = 25 } }
 
         Catapult ->
-            { name = "Catapult", description = "Slow and costly. Shells towers and gates from beyond an archer's reach as it walks.", cost = 45, maxHp = 80, speed = Speed.metersPerSecond 0.6, keepDamage = 20, gateDamage = 5, attackCooldownTicks = 60, ability = Shell { range = Length.meters 3.5, damage = 25, cooldownTicks = 90 } }
+            { name = "Catapult", description = "Slow and costly. Shells towers and gates from beyond an archer's reach as it walks.", cost = 45, maxHp = 80, speed = Speed.metersPerSecond 0.6, keepDamage = 20, gateDamage = 5, attackCooldownTicks = Ticks.fromInt 60, ability = Shell { range = Length.meters 3.5, damage = 25, cooldownTicks = Ticks.fromInt 90 } }
 
         Priest ->
-            { name = "War priest", description = "Heals the units around it as it walks, but never itself.", cost = 30, maxHp = 50, speed = Speed.metersPerSecond 1.2, keepDamage = 5, gateDamage = 1, attackCooldownTicks = 60, ability = Heal { range = Length.meters 1, amount = 6, cooldownTicks = 60 } }
+            { name = "War priest", description = "Heals the units around it as it walks, but never itself.", cost = 30, maxHp = 50, speed = Speed.metersPerSecond 1.2, keepDamage = 5, gateDamage = 1, attackCooldownTicks = Ticks.fromInt 60, ability = Heal { range = Length.meters 1, amount = 6, cooldownTicks = Ticks.fromInt 60 } }
