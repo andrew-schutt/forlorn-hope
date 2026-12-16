@@ -1315,3 +1315,50 @@ reported three things as bugs. One was, and is fixed; two are not bugs:
 - **The blue counter box** in the bottom-right corner is Elm's debugger,
   which vite-plugin-elm shows only on the dev server; the built game
   (`vite build`, as deployed) doesn't have it.
+
+### Phase 10: after the seed review
+
+The independent review (`docs/reviews/2026-12-15-phase10-decisions-in-the-assault.md`)
+found no weakened checks. What was done about each finding:
+
+- **Fixed: a lapsed aim came back by itself** (after a refund, or in the
+  next wave). `Main.dropLapsedAim` puts it down after every message.
+- **Fixed: game time during a stall depended on the frame-time
+  readout.** A stalled assault's ticks now change nothing but the
+  outcome (`Game.step`), however many frames arrive. This is also the
+  root of the player review's frozen "ready in 5 s": the countdown now
+  waits during a stall whether the readout is shown or not, and resumes
+  when units are sent.
+- **Fixed: STATE.md still described `abilityCooldown`.**
+- **Fixed: a level could offer a command twice** (two Rally buttons).
+  `Level.fromDefinition` now rejects it (`CommandListedTwice`).
+- **Fixed: the queue showed take-back buttons after the game ended**,
+  which did nothing. The queue goes once the game is over.
+- **Fixed: the fuzzers never named the wrong order in a take-back.** Both
+  fuzzers (`GameFuzzTest`, and every level's through
+  `Support.Invariants`) now also take back any order named at any place.
+  Broken on purpose (the order check removed), GameFuzzTest's "money is
+  never made" failed.
+- **Recorded: rally can be aimed and used while paused.** On purpose: a
+  player may stop the battle to pick where to rally, as the player
+  review did. Game time doesn't move until they resume.
+- **Not changed, for the owner:** adding `Hud` and `LevelSelect` to the
+  `NoRenderingInGame` rule's list. It would make the rule stricter, but
+  it is a change to the checks, so it waits for the owner's say.
+- **Not changed:** the click decoder deciding a board click from the
+  session at the last render (`Main.boardClick`, tested on its own). A
+  single `BoardClicked tile` message decided in `update` would be
+  easier to test end to end; it is a refactor for a later groundwork
+  step, with no player-visible bug today.
+- **Not changed:** a unit's ability isn't tied to its kind by the type,
+  and the cooldown list could in principle hold a command twice. Only
+  `abilityStateOf` builds abilities, and `Game.command` adds a cooldown
+  only when `canCommand` finds none, so neither can happen through the
+  game's API; making them impossible in the types is groundwork for a
+  later phase.
+- **Open: the 200-unit stress check with rally.** Each hurried unit adds
+  one draw call (its mark). The stress check hasn't been rerun with
+  every unit hurried.
+- **Agreed: "naive armies still lose with rally"** is checked with one
+  greedy rallying player, so it is a floor, not a proof; the player
+  review is the other check.

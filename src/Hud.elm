@@ -237,7 +237,25 @@ order. Nothing when nothing waits.
 -}
 viewQueue : Messages msg -> Game -> Html msg
 viewQueue messages game =
-    case runsOf 0 (Game.waiting game) of
+    let
+        -- Once the game is over, orders still waiting can neither enter
+        -- nor be taken back, so the queue goes.
+        stillWaiting : List Game.Order
+        stillWaiting =
+            case Game.status game of
+                Over _ ->
+                    []
+
+                Planning ->
+                    Game.waiting game
+
+                BetweenWaves ->
+                    Game.waiting game
+
+                Assault _ ->
+                    Game.waiting game
+    in
+    case runsOf 0 stillWaiting of
         [] ->
             Html.text ""
 

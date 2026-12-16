@@ -1279,6 +1279,26 @@ theQueue =
                         , Query.index 0 >> Query.has [ Selector.text "1 × Ram → North" ]
                         , Query.index 1 >> Query.has [ Selector.text "1 × Footman → North" ]
                         ]
+        , Test.test "once the game is over the queue goes, since its orders can neither enter nor be taken back (Phase 10 seed review)" <|
+            \_ ->
+                let
+                    -- A footman walking into a keep with 1 HP left, two rams waiting
+                    -- (one enters on the winning tick).
+                    won : Main.Model
+                    won =
+                        initial
+                            |> withGame
+                                (\game ->
+                                    Game.assaultUnderWay
+                                        { level = Level.level, seed = Game.seed game, budget = 50, keepHp = 1, units = [ { kind = Footman, lane = north, progress = Level.laneLength north, hp = 30 } ], waiting = [ { kind = Ram, lane = north }, { kind = Ram, lane = north } ], shots = [] }
+                                )
+                            |> updates [ FrameElapsed 20 ]
+                in
+                won
+                    |> Expect.all
+                        [ gameOf >> Maybe.map (\game -> ( Game.status game, List.length (Game.waiting game) )) >> Expect.equal (Just ( Game.Over Game.Victory, 1 ))
+                        , runs >> Query.count (Expect.equal 0)
+                        ]
         ]
 
 

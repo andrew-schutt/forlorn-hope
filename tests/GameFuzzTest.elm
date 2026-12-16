@@ -369,6 +369,8 @@ type Action
     | Tick Int
     | Use Command Tile
     | TakeBack Int
+      -- Any order named at any place, so mismatches are tried too.
+    | TakeBackNamed Int UnitKind Lane
 
 
 actionsFuzzer : Fuzzer (List Action)
@@ -384,6 +386,7 @@ actionFuzzer =
         , Fuzz.map Tick (Fuzz.intRange 0 300)
         , Fuzz.map2 Use (Fuzz.oneOfValues Command.all) (Fuzz.pair (Fuzz.intRange -1 15) (Fuzz.intRange -1 9))
         , Fuzz.map TakeBack (Fuzz.intRange -1 20)
+        , Fuzz.map3 TakeBackNamed (Fuzz.intRange -1 20) (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.level))
         ]
 
 
@@ -409,6 +412,9 @@ apply action game =
 
                 Nothing ->
                     game
+
+        TakeBackNamed place kind lane ->
+            Game.takeBack place { kind = kind, lane = lane } game
 
 
 {-| Every state the game passes through, one entry per tick or action.

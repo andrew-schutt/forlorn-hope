@@ -208,6 +208,7 @@ type Problem
     = BlankLevelName
     | NoUnits
     | UnitListedTwice UnitKind
+    | CommandListedTwice Command
     | NoLanes
     | DuplicateLaneName String
     | BlankLaneName
@@ -895,6 +896,9 @@ describeProblem problem =
         UnitListedTwice kind ->
             "The level lists " ++ (Game.Unit.stats kind).name ++ " more than once."
 
+        CommandListedTwice given ->
+            "The level offers " ++ (Game.Command.stats given).name ++ " more than once."
+
         NoLanes ->
             "The level has no lanes."
 
@@ -1019,6 +1023,7 @@ problems given =
         [ when (String.isEmpty (String.trim given.name)) BlankLevelName
         , when (List.isEmpty given.units) NoUnits
         , List.map UnitListedTwice (duplicates given.units)
+        , List.map CommandListedTwice (duplicates given.commands)
         , when (List.isEmpty given.lanes) NoLanes
         , List.map DuplicateLaneName (duplicates (List.map .name given.lanes))
         , List.concatMap (laneProblems given.size keepArea) given.lanes

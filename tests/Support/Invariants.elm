@@ -48,6 +48,8 @@ type Action
     | Tick Int
     | Use Command Tile
     | TakeBack Int
+      -- Any order named at any place, so mismatches are tried too.
+    | TakeBackNamed Int UnitKind Lane
 
 
 {-| One army per wave (bought, then the wave started and run long enough
@@ -100,6 +102,7 @@ campaignFuzzer ticksPerWave level =
                 , Fuzz.map Tick (Fuzz.intRange 0 300)
                 , Fuzz.map2 Use (Fuzz.oneOfValues Command.all) tile
                 , Fuzz.map TakeBack (Fuzz.intRange -1 30)
+                , Fuzz.map3 TakeBackNamed (Fuzz.intRange -1 30) (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes level))
                 ]
 
         waves : Int
@@ -145,6 +148,9 @@ apply action game =
         TakeBack place ->
             takeBackAt place game
 
+        TakeBackNamed place kind lane ->
+            Game.takeBack place { kind = kind, lane = lane } game
+
 
 describe : Action -> String
 describe action =
@@ -160,6 +166,9 @@ describe action =
 
         TakeBack place ->
             "take back order " ++ String.fromInt place
+
+        TakeBackNamed place kind lane ->
+            "take back " ++ (Unit.stats kind).name ++ " on " ++ lane.name ++ " at " ++ String.fromInt place
 
         Use given ( column, row ) ->
             (Command.stats given).name ++ " at (" ++ String.fromInt column ++ ", " ++ String.fromInt row ++ ")"

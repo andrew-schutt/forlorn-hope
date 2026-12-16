@@ -3,6 +3,7 @@ module Game.LevelTest exposing (suite)
 import Expect
 import Fuzz exposing (Fuzzer)
 import Game.Board as Board exposing (Tile)
+import Game.Command exposing (Command(..))
 import Game.Level as Level exposing (Definition, Heading(..), Lane, Problem(..))
 import Game.Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
@@ -175,6 +176,8 @@ checkingDefinitions =
             { base | units = [] }
         , rejects "a unit listed twice" (UnitListedTwice Ram) <|
             { base | units = [ Ram, Footman, Ram ] }
+        , rejects "a command offered twice, which would draw two of its buttons (Phase 10 seed review)" (CommandListedTwice Rally) <|
+            { base | commands = [ Rally, Rally ] }
         , Test.test "a level can offer only some units, in its own order" <|
             \_ ->
                 Level.fromDefinition { base | units = [ Ram ] }
@@ -287,7 +290,7 @@ checkingDefinitions =
                     |> Expect.equal [ "Reinforcements" ]
         , Test.test "describes problems in plain English, naming the lane or tile" <|
             \_ ->
-                [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName, BlankLevelName, NoUnits, UnitListedTwice Ram, GateOffLane ( 5, 5 ), GateTooCloseToSpawn ( 1, 7 ), GatesShareTile ( 4, 7 ), GateHpBelowOne ( 4, 7 ), TarPitOffLane ( 5, 5 ), TarPitsShareTile ( 4, 7 ), TarPitOnGate ( 4, 7 ), LimitForUnitNotOffered Scout, UnitLimitBelowOne Ram, UnitLimitedTwice Ram, NegativeWaveBudget 2 ]
+                [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName, BlankLevelName, NoUnits, UnitListedTwice Ram, CommandListedTwice Rally, GateOffLane ( 5, 5 ), GateTooCloseToSpawn ( 1, 7 ), GatesShareTile ( 4, 7 ), GateHpBelowOne ( 4, 7 ), TarPitOffLane ( 5, 5 ), TarPitsShareTile ( 4, 7 ), TarPitOnGate ( 4, 7 ), LimitForUnitNotOffered Scout, UnitLimitBelowOne Ram, UnitLimitedTwice Ram, NegativeWaveBudget 2 ]
                     |> List.map Level.describeProblem
                     |> Expect.equal
                         [ "A tower at (4, 7) stands on a lane."
@@ -298,6 +301,7 @@ checkingDefinitions =
                         , "The level has a blank name."
                         , "The level offers no units to deploy."
                         , "The level lists Ram more than once."
+                        , "The level offers Rally more than once."
                         , "A gate at (5, 5) isn't on a lane."
                         , "A gate at (1, 7) is less than two tiles from its lane's spawn."
                         , "More than one gate stands at (4, 7)."
