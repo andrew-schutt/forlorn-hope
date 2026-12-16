@@ -33,6 +33,8 @@ input (both marked).
 | 2026-12-13 | **Narrows** CI: the level runner job runs only for pull requests into `main`, pushes to `main` and manual runs, not on every push. `npm run check` still runs on every push and pull request | Owner's choice, to save CI minutes (recorded late: the Phase 8 review found it missing here) | `d6d2465` |
 | 2026-12-13 | **Loosens a test because the design changed (approved by the owner, 2026-12-13):** PickingTest's "the center of the screen picks the tile the camera is aimed at" became "picks a tile near the middle of the board (within a fifth of its length, or one tile)" | Phase 8's camera centres the picture rather than aiming at the board's middle, and in perspective that moves the aim south on a long board (two rows on a 5 x 21 board). Every other picking test still checks exact tiles, and the new framing tests check the picture is centred to 1% | `3919657` |
 | 2026-12-13 | **Adds** the layout check (`tools/browser/layout.mjs`) to CI's level runner job | So the fold problem can't come back unnoticed. Phase 8 review | "Fixes from the Phase 8 review" |
+| 2026-12-16 | `NoRenderingInGame` also forbids `Game.*` from importing `Hud` and `LevelSelect` | Phase 10 split them out of `Main`, so a game module could otherwise reach the HUD through them. Phase 10 seed review; owner approved 2026-12-16 | "Two new review rules" |
+| 2026-12-16 | **Adds** the `NoCatchAllInGame` review rule, with its own tests: no case branch in `src/Game.elm` or `src/Game/*` may match anything (`_`, a plain name, a record pattern, or a tuple of those), unless it is the case's only branch. Tests are not covered (their modules are also named `Game.*`). The rule can't see types, so it also applies to cases on lists and numbers. Three branches were rewritten to name their cases, with no change in behaviour | The groundwork removed the catch-alls by hand; this keeps them out. Owner's choice, 2026-12-16 | "Two new review rules" |
 
 ## Where the project departs from the seed
 
@@ -1342,9 +1344,8 @@ found no weakened checks. What was done about each finding:
 - **Recorded: rally can be aimed and used while paused.** On purpose: a
   player may stop the battle to pick where to rally, as the player
   review did. Game time doesn't move until they resume.
-- **Not changed, for the owner:** adding `Hud` and `LevelSelect` to the
-  `NoRenderingInGame` rule's list. It would make the rule stricter, but
-  it is a change to the checks, so it waits for the owner's say.
+- **Done after the owner approved it (2026-12-16):** `Hud` and
+  `LevelSelect` added to the `NoRenderingInGame` rule's list.
 - **Not changed:** the click decoder deciding a board click from the
   session at the last render (`Main.boardClick`, tested on its own). A
   single `BoardClicked tile` message decided in `update` would be

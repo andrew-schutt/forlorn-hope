@@ -868,10 +868,17 @@ fromDefinition given =
                     }
                 )
 
-        ( _, _, found ) ->
-            -- No units or no lanes is among the problems (`NoUnits`,
-            -- `NoLanes`), so `found` is never empty here.
+        ( _, _, (_ :: _) as found ) ->
             Err found
+
+        -- With no problems found the level has units and lanes, since
+        -- `problems` reports their absence; these name it anyway, so
+        -- every case is spelled out (`NoCatchAllInGame`).
+        ( [], _, [] ) ->
+            Err [ NoUnits ]
+
+        ( _, [], [] ) ->
+            Err [ NoLanes ]
 
 
 {-| A problem as a sentence, for a person fixing the level.

@@ -159,3 +159,10 @@ lookout falls.
   `Game.*`, so the pure simulation can't accidentally depend on rendering.
   The `Svg`, `VirtualDom` and `Math` prefixes were added after the final
   review, also with the owner's approval.
+  `LevelInPlay`, `FrameReadout`, `Hud` and `LevelSelect` (the app's own
+  modules) were added later, each with the owner's approval.
+- A second project rule, `NoCatchAllInGame` (Phase 10, with the owner's
+  approval), rejects case branches in the game's source (`Game` /
+  `Game.*` under `src/`) that match anything (`_`, a plain name, or a
+  tuple of those), so a new case of a custom type is a compile error
+  wherever it isn't handled.

@@ -66,6 +66,18 @@ a = 1
                         [ forbidden "LevelInPlay"
                         , forbidden "FrameReadout"
                         ]
+        , Test.test "reports the HUD and level-select modules (Hud, LevelSelect; added in Phase 10 with the owner's approval)" <|
+            \_ ->
+                """module Game.Units exposing (a)
+import Hud
+import LevelSelect
+a = 1
+"""
+                    |> Review.Test.run rule
+                    |> Review.Test.expectErrors
+                        [ forbidden "Hud"
+                        , forbidden "LevelSelect"
+                        ]
         , Test.test "allows geometry and units in Game modules" <|
             \_ ->
                 """module Game.Units exposing (a)

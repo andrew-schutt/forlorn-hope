@@ -1636,24 +1636,26 @@ healUnits battle =
 
         healed : ( Unit, Point2d Meters WorldCoordinates ) -> Unit
         healed (( unit, _ ) as here) =
-            case
-                List.sum
-                    (List.map
-                        (\( healer, heal ) ->
-                            if reaches healer heal here then
-                                heal.amount
+            let
+                gained : Int
+                gained =
+                    List.sum
+                        (List.map
+                            (\( healer, heal ) ->
+                                if reaches healer heal here then
+                                    heal.amount
 
-                            else
-                                0
+                                else
+                                    0
+                            )
+                            heals
                         )
-                        heals
-                    )
-            of
-                0 ->
-                    unit
+            in
+            if gained == 0 then
+                unit
 
-                gained ->
-                    { unit | hp = min (Unit.stats unit.kind).maxHp (unit.hp + gained) }
+            else
+                { unit | hp = min (Unit.stats unit.kind).maxHp (unit.hp + gained) }
     in
     { battle | units = List.reverse (List.map healed countedBackwards) }
 
@@ -1847,7 +1849,7 @@ chooseTargets tower targeting candidates =
                 [] ->
                     inRange
 
-                taunting ->
+                (_ :: _) as taunting ->
                     taunting
     in
     case targeting of
