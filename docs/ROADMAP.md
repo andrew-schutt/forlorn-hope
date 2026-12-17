@@ -22,17 +22,20 @@ This is a plan, not a contract. When a phase starts, its design questions
 | 6. Ideas menu | Pick from the list; each item is small and stands alone | per item | **First round done** (pause and 2×, tower descriptions, war priest, waves; review `reviews/2026-12-11-phase6-ideas.md`). The rest of the menu is open |
 | 7. Safety net | The same game, with every level fuzzed, the checks run in CI, and a player review beside the code review | yes | **Done** (merged through PR #1; reviews `reviews/2026-12-12-phase7-safety-net.md` and the player review) |
 | 8. See the battle | The board fills the window, sharp on high-DPI screens, with tower ranges, health bars and units you can tell apart | yes | **Done** (merged through PR #2; reviews `reviews/2026-12-13-phase8-see-the-battle.md` and `-player.md`) |
-| 9. Ship it | Progress that survives a reload, a better level select screen, and the game hosted online | yes | Planned (from the audit) |
-| 10. Decisions in the assault | Commander abilities, and briefings that describe the threat instead of the answer | yes | Planned (from the audit) |
+| 9. Ship it | Progress that survives a reload, a better level select screen, and the game hosted online | yes | **Done** (merged through PR #4; reviews `reviews/2026-12-13-phase9-ship-it.md` and `-player.md`) |
+| 10. Decisions in the assault | Commander abilities, and briefings that describe the threat instead of the answer | yes | **Done** (merged through PR #5; reviews `reviews/2026-12-15-phase10-decisions-in-the-assault.md` and `-player.md`) |
 | 11. Campaign depth | New layouts, levels that mix mechanics, an optional goal per level, and a ram that isn't the best at everything | yes | Planned (from the audit) |
-| 12. Juice | Units that fall, distinct shots, a heal effect, a keep that shakes; maybe sound | yes | Planned (from the audit) |
+| 12. The attacker's campaign | Renown earned by how well you win, an armory of upgrades between levels, and levels with several ways in where you choose who enters where | yes | Planned (from the owner's playtest) |
+| 13. Juice | Units that fall, distinct shots, a heal effect, a keep that shakes; maybe sound | yes | Planned (from the audit) |
 
-Phases 7–12 come from the audit of 2026-12-12
+Phases 7–11 and 13 come from the audit of 2026-12-12
 (`audits/2026-12-12-state-of-the-game.md`), which found the engineering
 in good shape and the game still a tutorial. The order puts cheap
 protection first (7), then what every player sees in the first second
 (8), then what makes it an online game (9), then depth (10–11), then
-polish (12).
+polish (13). Phase 12 comes from the owner's own playthrough of the
+whole campaign (2026-12-16, `PLAYTESTS.md`): it turns the campaign
+into a war you build up over many levels.
 
 Every review's findings were addressed in the commit that added the review
 file; what was deliberately left for later is in `OPEN-QUESTIONS.md`.
@@ -375,7 +378,7 @@ rest of the menu below is still open.*
 *After the audit (2026-12-12), some menu items moved into the planned
 phases below: the window-sized canvas and high-DPI rendering (Phase 8),
 commander abilities (Phase 10), a random seed per game (Phase 11), and
-juice and sound (Phase 12). They stay listed here so the menu reads as
+juice and sound (Phase 13). They stay listed here so the menu reads as
 it was. Still only on this menu: scouting and fog, branching and merging
 lanes, the level editor, replays, camera pan and zoom, and render
 interpolation.*
@@ -513,7 +516,7 @@ recommendations. Where each one went:
 | 5 | Rewrite briefings; hide locked levels' briefings | 9 (screen), 10 (wording) |
 | 6 | Commander abilities | 10 |
 | 7 | Campaign depth: new layouts, mixed levels, optional goals, ram numbers, an army search | 11 |
-| 8 | Unit readability: health bars and shapes (8); death, shots, heal effects (12) | 8, 12 |
+| 8 | Unit readability: health bars and shapes (8); death, shots, heal effects (13) | 8, 13 |
 | 9 | Host it: deploy, favicon, no-WebGL message, desktop-only or touch | 9 |
 | 10 | Measure on real low-end hardware, Firefox and Safari | 9 |
 
@@ -835,7 +838,110 @@ Design questions:
   progress (needs Phase 9)?
 - Branching lanes now, or still later?
 
-## Phase 12: Juice
+## Phase 12: The attacker's campaign
+
+From the owner's playthrough of the whole campaign (2026-12-16,
+`PLAYTESTS.md`). What made it dull:
+
+- **Early levels fall to troop spam.** The budget is loose enough that
+  numbers beat thinking.
+- **The ram is overpowered but necessary**: it is the only real answer
+  to a gate.
+- **New troop types don't feel useful**, "just something else to use,
+  not necessary".
+- **The skill is the order you send troops in**, not skill or timing.
+
+What was fun: **Kill Zone**, "because it was challenging and stretched my
+unit mixture".
+
+What the owner wants: **performance in one level carries into the
+next**, the way a tower defense game lets you upgrade towers over time
+(here, upgrading units), and **more control over deployment**, a way to
+flank, where "where the soldiers enter and what type enters where
+matter".
+
+The owner's answers (2026-12-16, DECISIONS "Phase 12: the attacker's
+campaign"): a won level pays out **renown**; the armory's upgrades are
+**a choice of one of two** at each step; deployment control is
+**several entry points plus Hold and Charge**; this is a **new phase
+after Phase 11**, which stays as planned.
+
+0. **Elm groundwork** (first, test-first, no change in behaviour):
+   - **A unit's stats come from one function of its kind and the
+     army's upgrades.** Today they come from the kind alone; with no
+     upgrades bought, every stat stays as it is. Upgrades are a record
+     with a field per unit kind, as unit limits become in Phase 11, so a
+     new unit kind makes the compiler ask for its upgrades.
+   - **A `Campaign` value beside `Game`:** the renown, the upgrades
+     bought and each level's best result. `Game` plays one level and
+     knows nothing of the campaign except the upgrades it is given.
+   - **A versioned save format**, so saves from Phase 9 onwards still
+     load (as wins with no renown yet).
+1. **Renown.** Each won level pays renown for how well it was won: for
+   example money left and units alive. Each level's best result is
+   kept; replaying a level pays only the improvement on its best.
+   Losing never costs renown, so a bad run can't leave the player
+   stuck, and replaying old levels has a purpose. This takes the place
+   of the audit's "star per level" if Phase 11 hasn't built one, or
+   builds on it if it has. Saved with progress.
+2. **The armory**, a screen between levels. Each unit kind has a few
+   upgrade steps, and each step is **a choice of one of two**: rams
+   with an iron head (more gate damage) or a covered roof (more HP),
+   footmen with shields or with speed, and so on. The player's army
+   ends up with a build of its own. Unlocking a unit kind could cost
+   renown too (a design question below).
+3. **A job for every unit.** Each unit kind gets something only it does
+   well, and the levels after it are built so that job is needed. The
+   ram stays the gate breaker, necessary but not the answer to
+   everything (Phase 11 looks at the ram's numbers first; this phase
+   builds on what it decides). Tested by the army search (Phase 11): on
+   every level, no army of a single unit kind wins, at any upgrade
+   level.
+4. **Several entry points.** A level can have more than one way in
+   (the west road, a north track, a south gate). The player chooses
+   where each group enters, and the defence covers the entries
+   unevenly: a gate on one, tar on another, ballistas watching a
+   third. What type enters where should decide the battle. This
+   changes how a click picks a lane, and needs Phase 11's new layouts.
+5. **Hold and Charge.** Units sent to an entry gather at its muster
+   point instead of walking in. **Charge** sends a group in, in the
+   order it was mustered, so rams can go first and footmen follow in
+   their cover on purpose, not by timing clicks. Holding one entry
+   while charging another is the flank.
+6. **The campaign re-tuned for upgrades.** Early levels stop yielding
+   to spam (tighter budgets, defences that punish an army of one
+   kind), and later levels expect some upgrades without needing one
+   particular build. Par armies are recorded with the upgrades they
+   assume.
+
+Tests that guard it: renown never decreases and a replay pays only
+the improvement (fuzz tests); with no upgrades bought every unit's
+stats are unchanged (a test per kind); every upgrade path changes only
+what it says; old saves still load; par armies for every level at the
+upgrades they assume, each recorded in both places as today; the army
+search finds no single-kind winner on any level; a test per level that
+its entries' differences matter (the same army does worse at the
+wrong entry, as Two Roads' lesson should have shown, OPEN-QUESTIONS);
+`SpamTest`; `levels.mjs` after every change.
+
+Design questions:
+
+- How is renown counted: money left, units alive, time, or a mix? Is
+  it shown as a number or as stars that pay renown?
+- Can upgrades be refunded or swapped between levels, or is a choice
+  final?
+- Must every level be winnable with no upgrades (a purist run), or may
+  later levels assume some?
+- How many upgrade steps per unit kind? Does unlocking a new kind cost
+  renown, or come free with its level?
+- Do the first levels already offer a choice of entry, or is it taught
+  partway through the campaign?
+- One Charge for everything, or a Charge per entry? Can mustered units
+  change entry before they charge?
+- Do survivors carry over as veterans as well (left out for now: the
+  owner chose renown alone)?
+
+## Phase 13: Juice
 
 Visual feedback, within the effect cap. Each item is small.
 
@@ -873,7 +979,7 @@ Design questions:
 
 The owner asked (2026-12-13) for the code to move gradually towards
 idiomatic Elm and stronger types, a step in each phase rather than one
-big rewrite. Each phase from 9 to 12 starts with its "Elm groundwork"
+big rewrite. Each phase from 9 to 13 starts with its "Elm groundwork"
 step, chosen because it touches the code that phase changes anyway. The
 rules for that step:
 

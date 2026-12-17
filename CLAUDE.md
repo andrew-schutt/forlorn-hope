@@ -16,15 +16,19 @@ Gauntlet) and waves (level 15, Reinforcements). The review
 (`docs/reviews/2026-12-11-phase6-ideas.md`) also covered the ram limits
 and the level runner. The rest of the Phase 6 menu is still open.
 An audit on 2026-12-12 (`docs/audits/2026-12-12-state-of-the-game.md`)
-led to Phases 7–12 in the roadmap (safety net, see the battle, ship it,
-decisions in the assault, campaign depth, juice). Phase 7 (safety net:
+led to Phases 7–11 and 13 in the roadmap (safety net, see the battle,
+ship it, decisions in the assault, campaign depth, juice); Phase 12
+(the attacker's campaign: renown, an armory, several ways in) comes
+from the owner's playtest of 2026-12-16. Phase 7 (safety net:
 all-levels fuzzing, CI, the weekly long fuzz run, a quick local check,
 the player review and a playtest log, plus a Kill Zone retune after the
 player review) is done, reviewed and merged. Phase 8 (see the battle:
 the board fills the window beside a HUD side panel, a fitted camera,
 high-DPI drawing, range rings, health bars, unit shapes with checked
 colours, and the layout check) is done, reviewed and merged through
-PR #2; Phases 9–12 are not started. The repo is public, and `main` is protected: changes reach it
+PR #2. Phase 9 (ship it) and Phase 10 (decisions in the assault:
+rally, the queue with take-back, new briefings) are done, reviewed and
+merged through PRs #4 and #5; Phases 11–13 are not started. The repo is public, and `main` is protected: changes reach it
 through a pull request whose CI is green.
 
 ## Read first
@@ -133,7 +137,7 @@ what was verified and how.
   `main` accepts a change. A weekly long fuzz run (`tools/fuzz/run.sh`)
   explores long and crowded games. Human playtests go in
   `docs/PLAYTESTS.md`.
-- Phases 9–12 each start with an "Elm groundwork" step (ROADMAP,
+- Phases 9–13 each start with an "Elm groundwork" step (ROADMAP,
   "Bringing in Elm idioms"): the owner wants the code moved gradually
   towards idiomatic Elm and stronger types. Do it first, with no change
   in behaviour, and add no new catch-all `_ ->` branches on the game's
