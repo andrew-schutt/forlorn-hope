@@ -1031,6 +1031,33 @@ input (both marked).
   - Already chosen in Phase 8: one line of guidance saying units can be
     sent once the assault is under way.
 
+## Phase 12: the attacker's campaign
+
+Planned on 2026-12-16 after the owner's playthrough of the whole
+campaign (`PLAYTESTS.md`): spam won the early levels, the ram is
+overpowered but necessary, new units felt optional, and the skill was
+the sending order; Kill Zone was fun because it stretched their unit
+mix. They want performance to carry from level to level, like
+upgrading towers in a tower defense game, and control over where
+troops enter. Their answers:
+
+- **A won level pays renown**, a reward for how well it was won, not
+  leftover cash or surviving units. Renown is never lost, and replaying
+  a level pays only the improvement on its best. Chosen over carrying
+  cash (a poor win could leave the player short later), veterans
+  (hardest to balance), and renown plus veterans.
+- **Armory upgrades are a choice of one of two** at each step, so
+  armies end up with different builds. Chosen over simple tiers
+  (every army the same) and upgrades that only unlock abilities.
+- **Deployment control: several entry points and Hold and Charge.**
+  Where soldiers enter, and which type enters where, should matter.
+  Branching roads and reordering the queue were not chosen.
+- **A new phase after Phase 11**, which stays as planned. Juice moves
+  from Phase 12 to Phase 13. Older entries here, and the reviews,
+  still call it Phase 12.
+
+The roadmap's Phase 12 has the plan and its open design questions.
+
 ## Elm idioms, gradually (2026-12-13)
 
 - **Each phase from 9 to 12 starts with an "Elm groundwork" step**

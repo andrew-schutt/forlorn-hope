@@ -529,10 +529,10 @@ now last in the panel). Open, each with the phase meant to take it:
   no shieldbearers; Two Roads' lane choice doesn't matter (the same army
   wins either lane). Phase 11.
 - **No visible oil pour**, and the gate and cauldrons hide units behind
-  them. Phase 12.
+  them. Phase 13 (juice).
 - **The campaign's ending is a line of text** (Phase 9): "That was the
   last level: you have won every level." in the HUD, and "Every level
-  won" on the list. No screen or celebration; Phase 12 (juice) could add
+  won" on the list. No screen or celebration; Phase 13 (juice) could add
   one.
 - **Text:** unit stats (HP, speed, damage) aren't shown; "within 2 m"
   means little without the ring; The Gatehouse's lanes are "Open" and
@@ -568,7 +568,7 @@ meant to take it; only Kill Zone was changed in Phase 7.
   together (the lower lane is off-screen); units show no health; unit
   speeds aren't stated; the gate looks like a ram; healing has no visible
   effect; the lookout's speed-up can't be seen, and nothing says you can
-  hover. Phase 8 (fit the board, ranges, health bars), Phase 12
+  hover. Phase 8 (fit the board, ranges, health bars), Phase 13
   (effects). **Done in Phase 8:** the board fits beside the HUD at
   1280×720 and up (the scripts' default 1000×800 is below that; use
   `WINDOW`), health bars, range rings (the lookout's shows its reach),
