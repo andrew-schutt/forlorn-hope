@@ -71,6 +71,30 @@ entry says what was chosen for now and why.
   Restart. Only wins are saved, so nothing is lost but the game in
   progress.
 
+## Army search results (Phase 11)
+
+`tools/balance/search.sh` plays random armies on every level
+(`tools/README.md`). The first run, on 2026-12-19, before the ram
+change (80 armies drawn per level; each "won" army won at least 4 of
+seeds 1–5 and all 20 of seeds 1–20):
+
+- **An army of a single kind wins** on six levels: The Approach (10
+  footmen; it is the first level), **The Long Way (20 footmen)**,
+  **Heavy Bolts (20 footmen, or 40 scouts)**, **Out of Reach (5
+  catapults)**, **Tar Road (4 catapults)** and **The Lookout (4
+  catapults)**. This is the owner's playtest finding (early levels fall
+  to spam) in numbers. Phase 12 ("the campaign re-tuned") is where the
+  levels are changed so that no single kind wins; Phase 11's ram change
+  may move some of these.
+- **Every other level needs a mix**: Two Roads, Kill Zone and The
+  Gatehouse only fall to rams with footmen, Drawing Fire to footmen with
+  scouts, Shield Wall and Boiling Oil to rams with company, Sappers' Road
+  to sappers with company, The Gauntlet only to shieldbearers, war
+  priests and footmen (19 of 20), and Reinforcements to catapults in
+  wave 1 then a mix in wave 2.
+- **Catapults are strong wherever they are offered**: they win alone on
+  three levels and take part in most winners on the others.
+
 ## Player and units
 
 - **Budget: 200 (set per level), paid when a unit is ordered.** There is no refund, income,

@@ -39,6 +39,25 @@ report is a single test that always "fails" with the table as its message.
 The script copies `BalanceReport.elm` into `tests/` for one run and removes it
 afterwards.
 
+## Army search
+
+```sh
+tools/balance/search.sh                    # every level, 80 armies each
+tools/balance/search.sh "Kill Zone" 200    # one level, 200 armies
+```
+
+Plays random armies on each level (Phase 11) and prints, per level: how
+many different armies it tried and how many won at least 4 of seeds 1–5,
+the cheapest such winner, the best five played again on seeds 1–20, and
+any army of a single kind that won. It finds cheap or one-sided wins
+(like ram spam) before a player does, and par armies for a changed level.
+Each army keeps to the level's budget and unit limits: one to three of
+the kinds the level offers, bought in groups, all on one lane or each
+group on a lane of its own; a level with waves gets one army per wave.
+Armies are drawn from a fixed seed, so a run repeats. No commands are
+used. About 3 minutes for every level. `tools/check.sh` compiles it but
+doesn't run it; run it by hand after changing a level or a unit.
+
 ## Long fuzz run
 
 ```sh

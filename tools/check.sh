@@ -38,5 +38,17 @@ fi
 cp tools/fuzz/LongFuzzTest.elm "$target"
 trap 'rm -f "$target"' EXIT
 npx elm-test make "$target" > /dev/null
+rm -f "$target"
+
+# The army search compiles against the current game (running it takes
+# minutes; run tools/balance/search.sh by hand after changing a level).
+target=tests/ArmySearch.elm
+if [ -e "$target" ]; then
+  echo "$target already exists; remove it first." >&2
+  exit 1
+fi
+cp tools/balance/ArmySearch.elm "$target"
+trap 'rm -f "$target"' EXIT
+npx elm-test make "$target" > /dev/null
 
 echo "tools: ok"
