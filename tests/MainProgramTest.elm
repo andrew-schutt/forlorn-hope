@@ -4,7 +4,7 @@ import Browser.Events exposing (Visibility(..))
 import Expect
 import Game exposing (Game, Outcome(..))
 import Game.Board as Board exposing (Tile)
-import Game.Level as Level
+import Game.Level as Level exposing (noLimits)
 import Game.Unit exposing (UnitKind(..))
 import Html.Attributes
 import Json.Encode as Encode
@@ -493,7 +493,7 @@ ramLimitedDefinition =
         base =
             Level.definition Level.level
     in
-    { base | name = "Limited", unitLimits = [ ( Ram, 2 ) ] }
+    { base | name = "Limited", unitLimits = { noLimits | ram = Just 2 } }
 
 
 gatedLane : Level.Lane

@@ -8,7 +8,7 @@ everything; a cap only stops buying more of that kind.
 
 import Expect
 import Game exposing (Game, Outcome(..), Progress(..), Status(..))
-import Game.Level as Level exposing (Lane, Level)
+import Game.Level as Level exposing (Lane, Level, noLimits)
 import Game.Unit exposing (UnitKind(..))
 import Random
 import Support.Levels as Levels
@@ -129,7 +129,7 @@ suite =
 limitedDefinition : Level.Definition
 limitedDefinition =
     Level.definition Level.level
-        |> (\definition -> { definition | units = [ Footman, Ram ], unitLimits = [ ( Ram, 2 ), ( Footman, 1 ) ] })
+        |> (\definition -> { definition | units = [ Footman, Ram ], unitLimits = { noLimits | ram = Just 2, footman = Just 1 } })
 
 
 fresh : Level -> Game

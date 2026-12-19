@@ -11,7 +11,7 @@ defeat needs the last wave spent.
 
 import Expect
 import Game exposing (Game, Outcome(..), Progress(..), Status(..), TowerCondition(..))
-import Game.Level as Level exposing (Lane, Level)
+import Game.Level as Level exposing (Lane, Level, noLimits)
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
@@ -334,7 +334,7 @@ waveLevelDefinition =
 
 limitedWaveLevelDefinition : Level.Definition
 limitedWaveLevelDefinition =
-    withWaves (\definition -> { definition | unitLimits = [ ( Ram, 3 ) ] })
+    withWaves (\definition -> { definition | unitLimits = { noLimits | ram = Just 3 } })
 
 
 {-| The wave level with a 2 HP gate on the North lane: one footman's hit
@@ -351,7 +351,7 @@ withWaves change =
         |> (\definition ->
                 { definition
                     | name = "Two Waves"
-                    , unitLimits = []
+                    , unitLimits = noLimits
                     , waves = [ { budget = 60, towers = [ { tile = newTowerTile, kind = Ballista } ] } ]
                 }
            )

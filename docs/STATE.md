@@ -705,7 +705,7 @@ type alias Definition =
     , towers : List TowerSite    -- { tile : Tile, kind : TowerKind }
     , gates : List GateSite      -- { tile : Tile, hp : Int }
     , tarPits : List Tile        -- lane tiles where units walk at half speed
-    , unitLimits : List ( UnitKind, Int ) -- most of a kind per game; unlisted kinds: budget only
+    , unitLimits : UnitLimits    -- { footman : Maybe Int, ram : Maybe Int, … }: most of a kind per game, Nothing = budget only; levels write { noLimits | ram = Just 4 }
     , waves : List Wave          -- assaults after the first: { budget : Int, towers : List TowerSite }
     , commands : List Command    -- the commander's abilities offered here (Phase 10), in HUD order
     }
@@ -732,8 +732,8 @@ A valid level has:
   spacing and block that lane for good), one per tile, with at least 1 HP;
 - tar pits on lane tiles (a spawn tile is allowed), one per tile, never
   under a gate. A tar pit has no HP: nothing attacks it or destroys it;
-- unit limits only for units the level offers, each at least 1, one per
-  kind. `Level.unitLimit kind level` reads one.
+- unit limits only for units the level offers, each at least 1 (one per
+  kind by the record's type). `Level.unitLimit kind level` reads one.
 
 Each broken rule is reported as a `Problem`, naming the lane or tile, for
 example `TowerOnLane ( 4, 7 )` or `LaneDoesNotReachKeep "North"`. `Level.describeProblem` turns one into a sentence, such as "A tower

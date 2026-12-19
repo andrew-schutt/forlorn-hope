@@ -20,10 +20,8 @@ type UnitKind
 
 {-| Every kind of unit in the game, in order: from the footman, each
 kind's `after`, until there is none. Levels choose which of them to offer
-(`Game.Level.units`).
-
-@test-helper: tests fuzz over every kind.
-
+(`Game.Level.units`). `Game.Level` also walks it to check a level's unit
+limits, and tests fuzz over it.
 -}
 all : List UnitKind
 all =

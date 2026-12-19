@@ -7,6 +7,7 @@ module Game.Level exposing
     , Level
     , Problem(..)
     , TowerSite
+    , UnitLimits
     , Wave
     , all
     , approach
@@ -42,6 +43,7 @@ module Game.Level exposing
     , longWay
     , lookout
     , name
+    , noLimits
     , outOfReach
     , pointOnLane
     , reinforcements
@@ -103,7 +105,7 @@ type alias Checked =
     , towers : List TowerSite
     , gates : List GateSite
     , tarPits : List Tile
-    , unitLimits : List ( UnitKind, Int )
+    , unitLimits : UnitLimits
     , waves : List Wave
     , commands : List Command
     }
@@ -127,9 +129,40 @@ type alias Definition =
     , towers : List TowerSite
     , gates : List GateSite
     , tarPits : List Tile
-    , unitLimits : List ( UnitKind, Int )
+    , unitLimits : UnitLimits
     , waves : List Wave
     , commands : List Command
+    }
+
+
+{-| The most units of each kind the player may use in one game on a
+level, or `Nothing` where only the budget limits it. A field per kind, so
+a kind can't be limited twice, and a new kind is a compile error in
+`unitLimit` until it has a field. Most levels write
+`{ noLimits | ram = Just 4 }`.
+-}
+type alias UnitLimits =
+    { footman : Maybe Int
+    , ram : Maybe Int
+    , scout : Maybe Int
+    , shieldbearer : Maybe Int
+    , sapper : Maybe Int
+    , catapult : Maybe Int
+    , priest : Maybe Int
+    }
+
+
+{-| No unit kind limited: only the budget limits the army.
+-}
+noLimits : UnitLimits
+noLimits =
+    { footman = Nothing
+    , ram = Nothing
+    , scout = Nothing
+    , shieldbearer = Nothing
+    , sapper = Nothing
+    , catapult = Nothing
+    , priest = Nothing
     }
 
 
@@ -237,7 +270,6 @@ type Problem
     | TarPitOnGate Tile
     | LimitForUnitNotOffered UnitKind
     | UnitLimitBelowOne UnitKind
-    | UnitLimitedTwice UnitKind
     | NegativeWaveBudget Int
 
 
@@ -297,7 +329,7 @@ approach =
             ]
         , gates = []
         , tarPits = []
-        , unitLimits = []
+        , unitLimits = noLimits
         , waves = []
         , commands = []
         }
@@ -332,7 +364,7 @@ level =
             ]
         , gates = []
         , tarPits = []
-        , unitLimits = [ ( Ram, 4 ) ]
+        , unitLimits = { noLimits | ram = Just 4 }
         , waves = []
         , commands = []
         }
@@ -372,7 +404,7 @@ longWay =
             ]
         , gates = []
         , tarPits = []
-        , unitLimits = [ ( Ram, 4 ) ]
+        , unitLimits = { noLimits | ram = Just 4 }
         , waves = []
         , commands = []
         }
@@ -411,7 +443,7 @@ killZone =
             ]
         , gates = []
         , tarPits = []
-        , unitLimits = [ ( Ram, 5 ), ( Footman, 20 ) ]
+        , unitLimits = { noLimits | ram = Just 5, footman = Just 20 }
         , waves = []
         , commands = []
         }
@@ -449,7 +481,7 @@ gatehouse =
             ]
         , gates = [ { tile = ( 7, 3 ), hp = 500 } ]
         , tarPits = []
-        , unitLimits = [ ( Ram, 4 ) ]
+        , unitLimits = { noLimits | ram = Just 4 }
         , waves = []
         , commands = []
         }
@@ -481,7 +513,7 @@ drawingFire =
             ]
         , gates = []
         , tarPits = []
-        , unitLimits = []
+        , unitLimits = noLimits
         , waves = []
         , commands = [ Rally ]
         }
@@ -515,7 +547,7 @@ shieldWall =
             ]
         , gates = [ { tile = ( 7, 4 ), hp = 500 } ]
         , tarPits = []
-        , unitLimits = [ ( Ram, 4 ) ]
+        , unitLimits = { noLimits | ram = Just 4 }
         , waves = []
         , commands = [ Rally ]
         }
@@ -550,7 +582,7 @@ sappersRoad =
             ]
         , gates = []
         , tarPits = []
-        , unitLimits = []
+        , unitLimits = noLimits
         , waves = []
         , commands = [ Rally ]
         }
@@ -584,7 +616,7 @@ outOfReach =
             ]
         , gates = []
         , tarPits = []
-        , unitLimits = []
+        , unitLimits = noLimits
         , waves = []
         , commands = [ Rally ]
         }
@@ -617,7 +649,7 @@ heavyBolts =
             ]
         , gates = []
         , tarPits = []
-        , unitLimits = []
+        , unitLimits = noLimits
         , waves = []
         , commands = [ Rally ]
         }
@@ -653,7 +685,7 @@ boilingOil =
             ]
         , gates = [ { tile = ( 7, 4 ), hp = 300 } ]
         , tarPits = []
-        , unitLimits = [ ( Ram, 4 ) ]
+        , unitLimits = { noLimits | ram = Just 4 }
         , waves = []
         , commands = [ Rally ]
         }
@@ -689,7 +721,7 @@ tarRoad =
             ]
         , gates = []
         , tarPits = [ ( 5, 4 ), ( 6, 4 ), ( 7, 4 ), ( 8, 4 ), ( 9, 4 ) ]
-        , unitLimits = []
+        , unitLimits = noLimits
         , waves = []
         , commands = [ Rally ]
         }
@@ -724,7 +756,7 @@ lookout =
             ]
         , gates = []
         , tarPits = []
-        , unitLimits = []
+        , unitLimits = noLimits
         , waves = []
         , commands = [ Rally ]
         }
@@ -764,7 +796,7 @@ gauntlet =
             ]
         , gates = []
         , tarPits = []
-        , unitLimits = []
+        , unitLimits = noLimits
         , waves = []
         , commands = [ Rally ]
         }
@@ -800,7 +832,7 @@ reinforcements =
             ]
         , gates = []
         , tarPits = []
-        , unitLimits = []
+        , unitLimits = noLimits
         , waves =
             [ { budget = 120
               , towers =
@@ -839,8 +871,8 @@ valid level has:
     at least 1 HP;
   - tar pits on lane tiles (a spawn tile is fine: it slows units but never
     stops them), one per tile, never under a gate;
-  - unit limits only for units the level offers, each at least 1, at most
-    one limit per unit.
+  - unit limits only for units the level offers, each at least 1 (the
+    record allows one limit per kind).
 
 @test-helper: only tests use this so far.
 
@@ -990,9 +1022,6 @@ describeProblem problem =
         UnitLimitBelowOne kind ->
             "The level limits " ++ (Game.Unit.stats kind).name ++ " to fewer than 1; leave " ++ (Game.Unit.stats kind).name ++ " out of the units instead."
 
-        UnitLimitedTwice kind ->
-            "The level limits " ++ (Game.Unit.stats kind).name ++ " more than once."
-
         NegativeWaveBudget wave ->
             "Wave " ++ String.fromInt wave ++ "'s budget can't be negative."
 
@@ -1079,15 +1108,19 @@ problems given =
                         ]
                 )
         , List.map TarPitsShareTile (duplicates given.tarPits)
-        , given.unitLimits
+        , Game.Unit.all
             |> List.concatMap
-                (\( kind, most ) ->
-                    List.concat
-                        [ when (not (List.member kind given.units)) (LimitForUnitNotOffered kind)
-                        , when (most < 1) (UnitLimitBelowOne kind)
-                        ]
+                (\kind ->
+                    case limitIn given.unitLimits kind of
+                        Just most ->
+                            List.concat
+                                [ when (not (List.member kind given.units)) (LimitForUnitNotOffered kind)
+                                , when (most < 1) (UnitLimitBelowOne kind)
+                                ]
+
+                        Nothing ->
+                            []
                 )
-        , List.map UnitLimitedTwice (duplicates (List.map Tuple.first given.unitLimits))
         ]
 
 
@@ -1324,10 +1357,32 @@ or `Nothing` if only the budget limits it.
 -}
 unitLimit : UnitKind -> Level -> Maybe Int
 unitLimit kind (Level given) =
-    given.unitLimits
-        |> List.filter (\( limited, _ ) -> limited == kind)
-        |> List.head
-        |> Maybe.map Tuple.second
+    limitIn given.unitLimits kind
+
+
+limitIn : UnitLimits -> UnitKind -> Maybe Int
+limitIn limits kind =
+    case kind of
+        Footman ->
+            limits.footman
+
+        Ram ->
+            limits.ram
+
+        Scout ->
+            limits.scout
+
+        Shieldbearer ->
+            limits.shieldbearer
+
+        Sapper ->
+            limits.sapper
+
+        Catapult ->
+            limits.catapult
+
+        Priest ->
+            limits.priest
 
 
 {-| The lane tiles covered in tar: units on them walk at half speed.

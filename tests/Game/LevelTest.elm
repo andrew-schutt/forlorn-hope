@@ -4,7 +4,7 @@ import Expect
 import Fuzz exposing (Fuzzer)
 import Game.Board as Board exposing (Tile)
 import Game.Command exposing (Command(..))
-import Game.Level as Level exposing (Definition, Heading(..), Lane, Problem(..))
+import Game.Level as Level exposing (Definition, Heading(..), Lane, Problem(..), noLimits)
 import Game.Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
 import Test exposing (Test)
@@ -211,15 +211,13 @@ checkingDefinitions =
             { base | gates = [ { tile = ( 4, 7 ), hp = 100 } ], tarPits = [ ( 4, 7 ) ] }
         , Test.test "accepts unit limits for units the level offers; a unit with no limit has none" <|
             \_ ->
-                Level.fromDefinition { base | unitLimits = [ ( Ram, 3 ) ] }
+                Level.fromDefinition { base | unitLimits = { noLimits | ram = Just 3 } }
                     |> Result.map (\level -> ( Level.unitLimit Ram level, Level.unitLimit Footman level ))
                     |> Expect.equal (Ok ( Just 3, Nothing ))
         , rejects "a limit for a unit the level doesn't offer" (LimitForUnitNotOffered Scout) <|
-            { base | unitLimits = [ ( Scout, 2 ) ] }
+            { base | unitLimits = { noLimits | scout = Just 2 } }
         , rejects "a limit below 1 (leave the unit out instead)" (UnitLimitBelowOne Ram) <|
-            { base | unitLimits = [ ( Ram, 0 ) ] }
-        , rejects "a unit limited twice" (UnitLimitedTwice Ram) <|
-            { base | unitLimits = [ ( Ram, 2 ), ( Ram, 4 ) ] }
+            { base | unitLimits = { noLimits | ram = Just 0 } }
         , rejects "a level with no lanes" NoLanes <|
             { base | lanes = [] }
         , rejects "two lanes with the same name" (DuplicateLaneName "North") <|
@@ -290,7 +288,7 @@ checkingDefinitions =
                     |> Expect.equal [ "Reinforcements" ]
         , Test.test "describes problems in plain English, naming the lane or tile" <|
             \_ ->
-                [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName, BlankLevelName, NoUnits, UnitListedTwice Ram, CommandListedTwice Rally, GateOffLane ( 5, 5 ), GateTooCloseToSpawn ( 1, 7 ), GatesShareTile ( 4, 7 ), GateHpBelowOne ( 4, 7 ), TarPitOffLane ( 5, 5 ), TarPitsShareTile ( 4, 7 ), TarPitOnGate ( 4, 7 ), LimitForUnitNotOffered Scout, UnitLimitBelowOne Ram, UnitLimitedTwice Ram, NegativeWaveBudget 2 ]
+                [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName, BlankLevelName, NoUnits, UnitListedTwice Ram, CommandListedTwice Rally, GateOffLane ( 5, 5 ), GateTooCloseToSpawn ( 1, 7 ), GatesShareTile ( 4, 7 ), GateHpBelowOne ( 4, 7 ), TarPitOffLane ( 5, 5 ), TarPitsShareTile ( 4, 7 ), TarPitOnGate ( 4, 7 ), LimitForUnitNotOffered Scout, UnitLimitBelowOne Ram, NegativeWaveBudget 2 ]
                     |> List.map Level.describeProblem
                     |> Expect.equal
                         [ "A tower at (4, 7) stands on a lane."
@@ -311,7 +309,6 @@ checkingDefinitions =
                         , "A tar pit at (4, 7) lies under a gate."
                         , "The level limits Scout, which it doesn't offer."
                         , "The level limits Ram to fewer than 1; leave Ram out of the units instead."
-                        , "The level limits Ram more than once."
                         , "Wave 2's budget can't be negative."
                         ]
         , Test.test "keepTowers filters every wave's towers, not just the first wave's" <|
@@ -500,8 +497,24 @@ followsTheRules definition =
         && (List.length (unique (List.map .tile definition.gates)) == List.length definition.gates)
         && List.all (\tile -> List.member tile laneArea && not (List.member tile (List.map .tile definition.gates))) definition.tarPits
         && (List.length (unique definition.tarPits) == List.length definition.tarPits)
-        && List.all (\( kind, most ) -> most >= 1 && List.member kind definition.units) definition.unitLimits
-        && (List.length (uniqueUnits (List.map Tuple.first definition.unitLimits)) == List.length definition.unitLimits)
+        && List.all
+            (\( kind, limit ) ->
+                case limit of
+                    Just most ->
+                        most >= 1 && List.member kind definition.units
+
+                    Nothing ->
+                        True
+            )
+            -- Written out here, not with Level's own lookup, so the two can disagree.
+            [ ( Footman, definition.unitLimits.footman )
+            , ( Ram, definition.unitLimits.ram )
+            , ( Scout, definition.unitLimits.scout )
+            , ( Shieldbearer, definition.unitLimits.shieldbearer )
+            , ( Sapper, definition.unitLimits.sapper )
+            , ( Catapult, definition.unitLimits.catapult )
+            , ( Priest, definition.unitLimits.priest )
+            ]
 
 
 {-| The tiles a lane covers, worked out one step at a time (on purpose not
@@ -664,8 +677,10 @@ changeFuzzer =
                 )
           )
         , ( 3
-          , Fuzz.map (\limits d -> { d | unitLimits = limits })
-                (Fuzz.listOfLengthBetween 0 2 (Fuzz.pair (Fuzz.oneOfValues [ Footman, Ram, Scout ]) (Fuzz.intRange -1 5)))
+          , Fuzz.map3 (\footman ram scout d -> { d | unitLimits = { noLimits | footman = footman, ram = ram, scout = scout } })
+                (Fuzz.maybe (Fuzz.intRange -1 5))
+                (Fuzz.maybe (Fuzz.intRange -1 5))
+                (Fuzz.maybe (Fuzz.intRange -1 5))
           )
         , ( 3
           , Fuzz.map (\waves d -> { d | waves = waves })
