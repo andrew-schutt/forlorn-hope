@@ -1058,6 +1058,40 @@ troops enter. Their answers:
 
 The roadmap's Phase 12 has the plan and its open design questions.
 
+## Telemetry for Rastro (2026-12-18)
+
+- **The owner approved a second port under hard rule 5 (2026-12-16).**
+  The owner is building Rastro, an observability tool for JavaScript
+  frontends, and chose this game as its first target, to find out how
+  players behave: where they click and what they do. Two layers were
+  chosen: the page's clicks, which Rastro records with no game code
+  (including where on the board, scaled 0 to 1), and the game's own
+  events, which only the game can name. The second needs the
+  `telemetry` port (`src/Telemetry.elm`): the game sends, nothing comes
+  back.
+
+- **Which messages become events is a pure function, tested like
+  `Effect`:** `Main.telemetry msg before after`. Player decisions are
+  sent (choosing, leaving and restarting a level, selecting and ordering
+  units, taking orders back, starting the assault, pause, resume, speed,
+  aiming and using a command, and resetting progress). Frames, pointing
+  at tiles, resizing, the tab and the frame-time readout are not: they
+  are not decisions, and frames come sixty a second. A level is won or
+  lost by the frame that ends it, so the outcome is found by comparing
+  the game's status before and after a message. An action that changed
+  nothing (a locked level, pausing while planning) sends nothing; orders
+  and commands are sent either way, with `accepted` saying whether they
+  were paid for. Every event on a level carries the level's name.
+
+- **Dev server only, and only when asked.** `main.js` connects the port
+  to Rastro when `VITE_RASTRO_DIR` names a rastro checkout; otherwise
+  nothing listens and Elm drops what is sent. Rastro's packages are not
+  published yet, so the game has no npm dependency on them, and CI, the
+  level runner and the hosted game are unchanged. A production build was
+  checked to contain no Rastro code, with and without the variable.
+  Turning it on for real players waits for a hosted collector and a
+  privacy note (Rastro's `docs/ROADMAP.md`, phase 6).
+
 ## Elm idioms, gradually (2026-12-13)
 
 - **Each phase from 9 to 12 starts with an "Elm groundwork" step**

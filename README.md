@@ -74,6 +74,24 @@ it does not serve pages; a built-in server only exists in the 2.0 beta. Vite
 with `vite-plugin-elm` gives compile-on-save and a dev server in one tool, and
 the JavaScript side stays a one-line `Elm.Main.init` (see `main.js`).
 
+## Seeing how the game is played (Rastro)
+
+On the dev server the game can report how it is played to
+[Rastro](https://github.com/andrew-schutt/rastro): every click on the page,
+including where on the board, and the player's actions (levels started,
+won, lost and left, units ordered, commands used). It is off unless asked
+for, and never in the hosted game.
+
+1. In a rastro checkout: `pnpm install && pnpm build`, then start its
+   collector (`node apps/collector/dist/server.js`, port 4318) and, to look
+   at sessions, its dashboard (`pnpm --filter dashboard dev`, app
+   `forlorn-hope`).
+2. Here: `VITE_RASTRO_DIR=/absolute/path/to/rastro npm run dev`.
+   `VITE_RASTRO_ENDPOINT` changes where events go (default
+   `http://localhost:4318/v1/logs`).
+
+The browser console says when Rastro is recording, and names the session.
+
 ## Layout
 
 - `src/Game.elm`, `src/Game/*` — the pure, deterministic simulation:
