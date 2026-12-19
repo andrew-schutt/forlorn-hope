@@ -119,10 +119,10 @@ waveLevel =
                 { definition
                     | name = "Two Roads, three waves"
                     , units = Unit.all
-                    , tarPits = [ ( 4, 7 ), ( 5, 2 ) ]
+                    , tarPits = [ { column = 4, row = 7 }, { column = 5, row = 2 } ]
                     , waves =
-                        [ { budget = 80, towers = [ { tile = ( 1, 4 ), kind = Tower.Ballista }, { tile = ( 12, 4 ), kind = Tower.Archer } ] }
-                        , { budget = 40, towers = [ { tile = ( 13, 7 ), kind = Tower.Archer } ] }
+                        [ { budget = 80, towers = [ { tile = { column = 1, row = 4 }, kind = Tower.Ballista }, { tile = { column = 12, row = 4 }, kind = Tower.Archer } ] }
+                        , { budget = 40, towers = [ { tile = { column = 13, row = 7 }, kind = Tower.Archer } ] }
                         ]
                 }
            )
@@ -140,7 +140,7 @@ siege level =
                 { definition
                     | budget = cheapest level * 600
                     , gates = List.map (\gate -> { gate | hp = 100000 }) definition.gates
-                    , lanes = List.filter (\lane -> List.any (\gate -> List.member gate.tile (Level.laneTiles lane)) definition.gates) definition.lanes
+                    , lanes = List.filter (\lane -> List.any (\gate -> List.member gate.tile (Level.laneTiles (Level.laneFrom lane))) definition.gates) definition.lanes
                 }
            )
 
