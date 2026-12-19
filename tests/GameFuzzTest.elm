@@ -501,12 +501,17 @@ isOver game =
 so random orders are never refused for their kind and every unit's rules
 are fuzzed, with a tar pit on each lane (North at (4, 7), within the first
 tower's range; South at (5, 2), on its first corner) so the invariants
-cover slowed units too.
+cover slowed units too. Its keep has 80 HP, not Two Roads' 120 (Phase 11:
+with rams hitting it for 10, random armies never took the 120 HP keep,
+and the endings test needs victories). At 80 about a third of random
+games end in victory and three fifths in defeat, the old mix; at 50,
+defeats fell to about 20%, on the test's floor, and elm-test played
+games for over an hour to decide.
 -}
 fuzzLevelDefinition : Level.Definition
 fuzzLevelDefinition =
     Level.definition Level.level
-        |> (\definition -> { definition | units = Unit.all, tarPits = [ { column = 4, row = 7 }, { column = 5, row = 2 } ], commands = Command.all })
+        |> (\definition -> { definition | units = Unit.all, tarPits = [ { column = 4, row = 7 }, { column = 5, row = 2 } ], commands = Command.all, keepHp = 80 })
 
 
 units : Game -> List Unit

@@ -22,10 +22,10 @@ suite =
                         [ Game.keepHp >> Expect.equal (Level.keepHp Level.level - (Unit.stats Footman).keepDamage)
                         , Game.units >> Expect.equal []
                         ]
-        , Test.test "a ram hits the keep harder than a footman" <|
+        , Test.test "a ram hits the keep no harder than a footman (Phase 11: rams are for gates)" <|
             \_ ->
                 (Unit.stats Ram).keepDamage
-                    |> Expect.greaterThan (Unit.stats Footman).keepDamage
+                    |> Expect.atMost (Unit.stats Footman).keepDamage
         , Test.test "when the keep's HP reaches zero the assault is won" <|
             \_ ->
                 battle { emptyBattle | units = [ footmanNearKeep ], keepHp = 3 }

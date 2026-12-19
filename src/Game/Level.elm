@@ -360,9 +360,13 @@ approach =
 
 
 {-| Level 2, the first level ever built: two lanes, North and South, six
-towers. Teaches picking one lane and committing to it: 4 rams (the limit)
-with 8 footmen win down either lane; the same army split across both
-loses, and so do footmen alone.
+towers. Teaches reading the defence and committing to one lane: two
+towers watch only the North road and four the South (two of them shared
+with the North road in the middle), so 24 footmen down the North road
+win, and the same army down the South road, or split across both, loses.
+Phase 11 moved the tower at (11, 6) to (12, 2): with the roads even and
+rams hitting the keep for 10, footmen split across both roads beat any
+army committed to one (DECISIONS, Phase 11).
 -}
 level : Level
 level =
@@ -377,14 +381,14 @@ level =
             )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 120
-        , budget = 200
+        , budget = 240
         , towers =
             [ { tile = { column = 3, row = 6 }, kind = Archer }
             , { tile = { column = 3, row = 2 }, kind = Archer }
             , { tile = { column = 7, row = 4 }, kind = Archer }
             , { tile = { column = 10, row = 4 }, kind = Archer }
-            , { tile = { column = 11, row = 6 }, kind = Archer }
             , { tile = { column = 11, row = 2 }, kind = Archer }
+            , { tile = { column = 12, row = 2 }, kind = Archer }
             ]
         , gates = []
         , tarPits = []
@@ -437,12 +441,16 @@ longWay =
 
 {-| Level 4. Both lanes run side by side between two rows of three towers,
 level with each other, so either road plays the same. Footmen are shot to
-pieces there; rams can take it. Rams are limited to 5 and footmen to 20:
-5 rams then 9 footmen down either road win; footmen first, rams alone,
-footmen alone, and armies split across both roads lose. (Phase 7 retune:
-the north row stood one tile further from the keep, and the par army won
-only 8 of 20 on the North road; with the rows level, 24 footmen split
-across both roads won 12 of 50, hence the footman limit.)
+pieces there; rams can take it. Rams are limited to 5 and footmen to 18,
+and the budget buys exactly that: 5 rams then 18 footmen down either road
+win; footmen first, rams alone, footmen alone, and armies split across
+both roads lose. (Phase 7 retune: the north row stood one tile further
+from the keep, and the par army won only 8 of 20 on the North road; with
+the rows level, 24 footmen split across both roads won 12 of 50, hence
+the footman limit. Phase 11: once the ram hit the keep for 10, not 40,
+the footmen behind the rams do the keep's damage, so the keep went from
+120 to 90 HP and the budget from 240 to 330, and the footman limit from
+20 to 18 so footmen split across both roads still lose.)
 -}
 killZone : Level
 killZone =
@@ -456,8 +464,8 @@ killZone =
             , [ laneFrom { name = "South", start = { column = 0, row = 1 }, legs = [ ( East, 5 ), ( North, 3 ), ( East, 8 ) ] } ]
             )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
-        , keepHp = 120
-        , budget = 240
+        , keepHp = 90
+        , budget = 330
         , towers =
             [ { tile = { column = 8, row = 6 }, kind = Archer }
             , { tile = { column = 10, row = 6 }, kind = Archer }
@@ -468,7 +476,7 @@ killZone =
             ]
         , gates = []
         , tarPits = []
-        , unitLimits = { noLimits | ram = Just 5, footman = Just 20 }
+        , unitLimits = { noLimits | ram = Just 5, footman = Just 18 }
         , waves = []
         , commands = []
         }
@@ -479,7 +487,8 @@ killZone =
 lane. The Open lane runs past five towers. Footmen (2 damage a second
 each) die at the gate before it falls; rams (30 a second) break it. Rams
 are limited to 4, too few to take the keep alone: 4 rams with 8 footmen
-win.
+win. (Phase 11: the keep went from 120 to 60 HP when the ram's keep
+damage went from 40 to 10; the same army wins.)
 -}
 gatehouse : Level
 gatehouse =
@@ -493,7 +502,7 @@ gatehouse =
             , [ laneFrom { name = "Gated", start = { column = 0, row = 1 }, legs = [ ( East, 5 ), ( North, 2 ), ( East, 8 ) ] } ]
             )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
-        , keepHp = 120
+        , keepHp = 60
         , budget = 200
         , towers =
             [ { tile = { column = 3, row = 6 }, kind = Archer }
@@ -551,7 +560,9 @@ take every arrow while the rams break it. Shieldbearers are faster than
 rams, so sent after them they arrive together. 4 rams, then 4
 shieldbearers, then 4 footmen win; the same units with the shieldbearers
 first lose (they reach the gate alone), and so do footmen alone. Rams are
-limited to 4, which alone can't win (8 rams used to).
+limited to 4, which alone can't win (8 rams used to). (Phase 11: the keep
+went from 60 to 40 HP when the ram's keep damage went from 40 to 10; the
+same army wins.)
 -}
 shieldWall : Level
 shieldWall =
@@ -562,7 +573,7 @@ shieldWall =
         , size = { columns = 15, rows = 9 }
         , lanes = ( laneFrom { name = "Gated", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
-        , keepHp = 60
+        , keepHp = 40
         , budget = 240
         , towers =
             [ { tile = { column = 6, row = 3 }, kind = Archer }
@@ -654,6 +665,8 @@ costly units are wasted here, and numbers win. 20 footmen win; Two Roads'
 winning army (6 rams and 2 footmen) and 4 rams with 8 footmen lose. With
 archer towers in the same places, the lesson flips: the rams win and the
 footmen lose. Every unit is offered, so the choice is the player's.
+(Phase 11: the keep went from 80 to 70 HP when the ram's keep damage
+went from 40 to 10, so the rams still win against archers.)
 -}
 heavyBolts : Level
 heavyBolts =
@@ -664,7 +677,7 @@ heavyBolts =
         , size = { columns = 15, rows = 9 }
         , lanes = ( laneFrom { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
-        , keepHp = 80
+        , keepHp = 70
         , budget = 200
         , towers =
             [ { tile = { column = 5, row = 2 }, kind = Ballista }
@@ -689,7 +702,9 @@ are limited to 4, so they need tough company: 4 rams, 4 shieldbearers and
 shieldbearers and 5 footmen, since the taunt doesn't stop oil) lose; with
 archer towers in the same places, both win. Sappers and catapults aren't offered: cauldrons
 are short-ranged and beside the road, so either beats them easily, which
-would teach nothing about the cauldron.
+would teach nothing about the cauldron. (Phase 11: the keep went from 60
+to 30 HP when the ram's keep damage went from 40 to 10; the same armies
+win and lose.)
 -}
 boilingOil : Level
 boilingOil =
@@ -700,7 +715,7 @@ boilingOil =
         , size = { columns = 15, rows = 9 }
         , lanes = ( laneFrom { name = "Gated", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
-        , keepHp = 60
+        , keepHp = 30
         , budget = 240
         , towers =
             [ { tile = { column = 6, row = 3 }, kind = Cauldron }

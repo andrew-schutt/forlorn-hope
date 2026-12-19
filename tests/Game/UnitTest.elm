@@ -41,6 +41,17 @@ suite =
                     (Unit.stats Shieldbearer).cost
                         |> Expect.lessThan (Unit.stats Ram).cost
             ]
+        , Test.describe "the ram is a gate breaker (Phase 11): necessary at a gate, poor at the keep"
+            [ Test.test "per coin, it does more gate damage than any other unit" <|
+                \_ ->
+                    others Ram
+                        |> List.filter (\kind -> perCoin .gateDamage kind >= perCoin .gateDamage Ram)
+                        |> Expect.equal []
+            , Test.test "per coin, it does less keep damage than a footman, and less than half as much" <|
+                \_ ->
+                    (perCoin .keepDamage Ram * 2)
+                        |> Expect.lessThan (perCoin .keepDamage Footman)
+            ]
         , Test.test "each kind's special ability is data on its stats: the shieldbearer taunts, the sapper saps, the catapult shells, the priest heals" <|
             \_ ->
                 Unit.all
@@ -106,3 +117,8 @@ abilityName ability =
 
         Heal _ ->
             "heal"
+
+
+perCoin : (Unit.Stats -> Int) -> UnitKind -> Float
+perCoin field kind =
+    toFloat (field (Unit.stats kind)) / toFloat (Unit.stats kind).cost

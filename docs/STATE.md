@@ -652,7 +652,7 @@ cooldowns down and one without it didn't. Otherwise each tick
 3. Sappers at a standing tower hit it the same way, for their tower damage
    (25, every 30 ticks). A tower at 0 HP is destroyed (`damageTowers`).
 4. A unit that reaches the end of its lane hits the keep for its
-   `keepDamage` (e.g. footman 10, ram 40) and leaves the field.
+   `keepDamage` (e.g. footman 10, ram 10) and leaves the field.
 5. Age the bolts and drop expired ones.
 6. Fire the catapults: each counts down the reload in its `Shells`
    ability state, and a ready one hits

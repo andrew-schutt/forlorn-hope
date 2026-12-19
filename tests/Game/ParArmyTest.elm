@@ -9,7 +9,6 @@ import Expect
 import Game exposing (Outcome(..), Progress(..), Status(..))
 import Game.Board as Board exposing (Tile)
 import Game.Clock
-import Game.Command as Command
 import Game.Hp as Hp
 import Game.Level as Level exposing (Level)
 import Game.Ticks as Ticks
@@ -40,37 +39,53 @@ suite =
                                 |> List.isEmpty
                         )
                     |> Expect.equal []
-        , Test.test "Two Roads: the par army (4 rams, 8 footmen) split across both lanes wins on none of 20 seeds" <|
-            \_ ->
-                -- Pick one road and commit: either road wins with the whole
-                -- army (the ram limit stops rams winning alone).
-                Siege.winsOver seeds Level.level (List.concat (List.repeat 2 [ ( Ram, "North" ), ( Ram, "South" ) ]) ++ List.concat (List.repeat 4 [ ( Footman, "North" ), ( Footman, "South" ) ]))
-                    |> Expect.equal 0
+        , Test.describe "Two Roads: read the defence and commit to the weaker road"
+            [ Test.test "the par army (24 footmen) down the South road, which more towers watch, wins on none of 20 seeds" <|
+                \_ ->
+                    Siege.winsOver seeds Level.level (List.repeat 24 ( Footman, "South" ))
+                        |> Expect.equal 0
+            , Test.test "4 rams then 12 footmen win on at least 18 of 20 seeds on the North road, and on none split across both roads or down the South road" <|
+                \_ ->
+                    -- Phase 11: with rams hitting the keep for 10, Two Roads'
+                    -- old army (4 rams, 8 footmen) can't take a 120 HP keep;
+                    -- the moved tower makes the North road the weaker one.
+                    ( Siege.winsOver seeds Level.level (List.repeat 4 ( Ram, "North" ) ++ List.repeat 12 ( Footman, "North" )) >= 18
+                    , Siege.winsOver seeds Level.level (List.concat (List.repeat 2 [ ( Ram, "North" ), ( Ram, "South" ) ]) ++ List.concat (List.repeat 6 [ ( Footman, "North" ), ( Footman, "South" ) ]))
+                    , Siege.winsOver seeds Level.level (List.repeat 4 ( Ram, "South" ) ++ List.repeat 12 ( Footman, "South" ))
+                    )
+                        |> Expect.equal ( True, 0, 0 )
+            ]
         , Test.describe "Kill Zone: rams in front take the arrows, on either road"
-            [ Test.test "the par army (5 rams, then 9 footmen) wins on at least 18 of 20 seeds on the North road too, not only the South" <|
+            [ Test.test "the par army (5 rams, then 18 footmen) wins on at least 18 of 20 seeds on the North road too, not only the South" <|
                 \_ ->
                     -- The first player review lost here four times on the
-                    -- North road, where this army won 8 of 20: the two rows
-                    -- of towers were offset (Phase 7 retune).
-                    Siege.winsOver seeds Level.killZone (List.repeat 5 ( Ram, "North" ) ++ List.repeat 9 ( Footman, "North" ))
+                    -- North road, where the old par army won 8 of 20: the two
+                    -- rows of towers were offset (Phase 7 retune).
+                    Siege.winsOver seeds Level.killZone (List.repeat 5 ( Ram, "North" ) ++ List.repeat 18 ( Footman, "North" ))
                         |> Expect.atLeast 18
             , Test.test "the par army's units with the footmen sent first win on none of 20 seeds, on either road" <|
                 \_ ->
                     [ "North", "South" ]
-                        |> List.map (\road -> Siege.winsOver seeds Level.killZone (List.repeat 9 ( Footman, road ) ++ List.repeat 5 ( Ram, road )))
+                        |> List.map (\road -> Siege.winsOver seeds Level.killZone (List.repeat 18 ( Footman, road ) ++ List.repeat 5 ( Ram, road )))
                         |> Expect.equal [ 0, 0 ]
             , Test.test "the par army's rams on one road and footmen on the other win on none of 20 seeds" <|
                 \_ ->
-                    Siege.winsOver seeds Level.killZone (List.repeat 5 ( Ram, "North" ) ++ List.repeat 9 ( Footman, "South" ))
+                    Siege.winsOver seeds Level.killZone (List.repeat 5 ( Ram, "North" ) ++ List.repeat 18 ( Footman, "South" ))
+                        |> Expect.equal 0
+            , Test.test "one ram fewer (4 rams, then 18 footmen) wins on none of 20 seeds: the level takes the whole army" <|
+                \_ ->
+                    Siege.winsOver seeds Level.killZone (List.repeat 4 ( Ram, "South" ) ++ List.repeat 18 ( Footman, "South" ))
                         |> Expect.equal 0
 
-            -- Why 20: before the limit, 24 footmen split across both roads
+            -- Why 18: before the limit, 24 footmen split across both roads
             -- won 12 of 50 seeds once the tower rows were mirrored
-            -- (DECISIONS, Kill Zone retune). This test checks only the limit.
-            , Test.test "footmen are limited to 20" <|
+            -- (DECISIONS, Kill Zone retune); in Phase 11, with a 90 HP keep
+            -- and rams hitting it for 10, 20 footmen split won 4 of 20 and
+            -- 18 won none. This test checks only the limit.
+            , Test.test "footmen are limited to 18" <|
                 \_ ->
                     Level.unitLimit Footman Level.killZone
-                        |> Expect.equal (Just 20)
+                        |> Expect.equal (Just 18)
             ]
         , Test.describe "Drawing Fire: scouts win by drawing fire, and only when they follow the footmen"
             [ Test.test "10 footmen alone win on none of 20 seeds" <|
@@ -411,20 +426,20 @@ suite =
                                                                 , ( "The Lookout", True )
                                                                 , ( "Reinforcements", True )
                                                                 ]
-        , Test.test "the rallying player really rallies, and it can turn a fight: Kill Zone's par army, keeping money for 4 rallies (5 rams, 3 footmen), wins on none of 20 seeds without rallying and on at least 15 rallying, on a copy that offers rally" <|
+        , Test.test "the rallying player really rallies, and it can turn a fight: Boiling Oil's par army, keeping money for 4 rallies (4 rams, 3 shieldbearers), wins on none of 20 seeds without rallying and on at least 15 rallying" <|
             \_ ->
-                Levels.build killZoneWithRallyDefinition <|
-                    \killZoneWithRally ->
-                        let
-                            army : Army
-                            army =
-                                Siege.leavingForRallies 4 (Level.budget killZoneWithRally) (List.repeat 5 ( Ram, "South" ) ++ List.repeat 9 ( Footman, "South" ))
-                        in
-                        ( army
-                        , Siege.winsOverWavesWith Siege.NoCommands seeds killZoneWithRally [ army ]
-                        , Siege.winsOverWavesWith Siege.RallyTheCrowd seeds killZoneWithRally [ army ] >= 15
-                        )
-                            |> Expect.equal ( List.repeat 5 ( Ram, "South" ) ++ List.repeat 3 ( Footman, "South" ), 0, True )
+                -- Kill Zone showed this until Phase 11's ram change; Boiling
+                -- Oil offers rally as it ships.
+                let
+                    army : Army
+                    army =
+                        Siege.leavingForRallies 4 (Level.budget Level.boilingOil) (oilRams 4 ++ List.repeat 4 ( Shieldbearer, "Gated" ) ++ oilFootmen 4)
+                in
+                ( army
+                , Siege.winsOverWavesWith Siege.NoCommands seeds Level.boilingOil [ army ]
+                , Siege.winsOverWavesWith Siege.RallyTheCrowd seeds Level.boilingOil [ army ] >= 15
+                )
+                    |> Expect.equal ( oilRams 4 ++ List.repeat 3 ( Shieldbearer, "Gated" ), 0, True )
         , Test.test "every built-in level has par armies, in campaign order" <|
             \_ ->
                 List.map .level parArmies
@@ -533,8 +548,8 @@ parArmies =
       }
     , { description = "Two Roads (teaches choosing a lane)"
       , level = Level.level
-      , wins = ( "4 rams (the level's limit) and 8 footmen on the North lane", [ List.repeat 4 ( Ram, "North" ) ++ List.repeat 8 ( Footman, "North" ) ] )
-      , loses = ( "20 footmen split across both lanes", [ List.concat (List.repeat 10 [ ( Footman, "North" ), ( Footman, "South" ) ]) ] )
+      , wins = ( "24 footmen, the whole budget, on the North lane", [ List.repeat 24 ( Footman, "North" ) ] )
+      , loses = ( "24 footmen split across both lanes", [ List.concat (List.repeat 12 [ ( Footman, "North" ), ( Footman, "South" ) ]) ] )
       }
     , { description = "The Long Way (teaches that the short road isn't always best)"
       , level = Level.longWay
@@ -543,8 +558,8 @@ parArmies =
       }
     , { description = "Kill Zone (teaches sending rams to soak fire)"
       , level = Level.killZone
-      , wins = ( "5 rams (the level's limit) and 9 footmen on the South lane", [ List.repeat 5 ( Ram, "South" ) ++ List.repeat 9 ( Footman, "South" ) ] )
-      , loses = ( "20 footmen (the level's limit) split across both lanes", [ List.concat (List.repeat 10 [ ( Footman, "North" ), ( Footman, "South" ) ]) ] )
+      , wins = ( "5 rams then 18 footmen (both limits, the whole budget) on the South lane", [ List.repeat 5 ( Ram, "South" ) ++ List.repeat 18 ( Footman, "South" ) ] )
+      , loses = ( "18 footmen (the level's limit) split across both lanes", [ List.concat (List.repeat 9 [ ( Footman, "North" ), ( Footman, "South" ) ]) ] )
       }
     , { description = "The Gatehouse (teaches that a gate needs a ram)"
       , level = Level.gatehouse
@@ -663,14 +678,6 @@ gateFootmen n =
 rams : Int -> Army
 rams n =
     List.repeat n ( Ram, "Road" )
-
-
-{-| Kill Zone as it ships, but offering rally.
--}
-killZoneWithRallyDefinition : Level.Definition
-killZoneWithRallyDefinition =
-    Level.definition Level.killZone
-        |> (\definition -> { definition | name = "Kill Zone With Rally", commands = [ Command.Rally ] })
 
 
 {-| Heavy Bolts with every ballista made an archer tower, to show the
@@ -983,7 +990,7 @@ a rejected definition; this names the fixture on its own.
 fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
-        \_ -> Levels.accepted [ heavyBoltsWithArchersDefinition, boilingOilWithArchersDefinition, tarRoadWithoutTarDefinition, reinforcementsWithoutNewTowersDefinition, lookoutRemovedDefinition, killZoneWithRallyDefinition ]
+        \_ -> Levels.accepted [ heavyBoltsWithArchersDefinition, boilingOilWithArchersDefinition, tarRoadWithoutTarDefinition, reinforcementsWithoutNewTowersDefinition, lookoutRemovedDefinition ]
 
 
 inAssault : Game.Game -> Bool

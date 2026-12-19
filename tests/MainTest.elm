@@ -662,7 +662,7 @@ rangeRings =
 
         allSix : List Tile
         allSix =
-            [ { column = 3, row = 6 }, { column = 3, row = 2 }, { column = 7, row = 4 }, { column = 10, row = 4 }, { column = 11, row = 6 }, { column = 11, row = 2 } ]
+            [ { column = 3, row = 6 }, { column = 3, row = 2 }, { column = 7, row = 4 }, { column = 10, row = 4 }, { column = 11, row = 2 }, { column = 12, row = 2 } ]
     in
     Test.describe "range rings (the owner's choice: every tower's while planning, the hovered tower's in battle)"
         [ Test.test "while planning, every tower has its ring, hovered or not" <|

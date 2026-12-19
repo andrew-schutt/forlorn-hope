@@ -38,7 +38,7 @@ suite =
                         [ Selector.text "Forlorn Hope"
                         , Selector.text "Two Roads"
                         , Selector.text "Two lanes, six towers. Choose where to strike."
-                        , Selector.text "Budget: 200"
+                        , Selector.text "Budget: 240"
                         , Selector.class "board"
                         ]
         , levelSelect
@@ -64,7 +64,7 @@ levelSelect =
             \_ ->
                 onCampaign threeLevels identity
                     |> ProgramTest.clickButton "First"
-                    |> ProgramTest.expectViewHas [ Selector.tag "h2", Selector.text "First", Selector.text "Budget: 200", Selector.class "board" ]
+                    |> ProgramTest.expectViewHas [ Selector.tag "h2", Selector.text "First", Selector.text "Budget: 240", Selector.class "board" ]
         , Test.test "Back to levels leaves the level and shows the list again" <|
             \_ ->
                 onCampaign threeLevels identity
@@ -110,7 +110,7 @@ levelSelect =
             \_ ->
                 onCampaign threeLevels (winLevel first)
                     |> ProgramTest.clickButton "Next level: Second"
-                    |> ProgramTest.expectViewHas [ Selector.tag "h2", Selector.text "Second", Selector.text "Budget: 200", Selector.text "Start assault" ]
+                    |> ProgramTest.expectViewHas [ Selector.tag "h2", Selector.text "Second", Selector.text "Budget: 240", Selector.text "Start assault" ]
         , Test.test "a level with gates shows each gate's HP; a level without gates shows none" <|
             \_ ->
                 Levels.build gatedLevelDefinition <|
@@ -163,13 +163,13 @@ hudFlows =
             \_ ->
                 start
                     |> ProgramTest.clickButton "Deploy to North lane"
-                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 190", Selector.text "1 ordered" ]
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 230", Selector.text "1 ordered" ]
         , Test.test "picking the ram first makes the deploy button send a ram (cost 30)" <|
             \_ ->
                 start
                     |> ProgramTest.clickButton "Ram (cost 30, 4 left)"
                     |> ProgramTest.clickButton "Deploy to South lane"
-                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 170" ]
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 210" ]
         , Test.test "the HUD says what the selected unit does, and changes when another is picked" <|
             \_ ->
                 start
@@ -188,10 +188,10 @@ hudFlows =
         , Test.test "deploy buttons are disabled once the selected unit is unaffordable" <|
             \_ ->
                 -- Footmen: Two Roads doesn't limit them, so only the money
-                -- (200, 20 footmen) can disable the button. (Rams would hit
+                -- (240, 24 footmen) can disable the button. (Rams would hit
                 -- their limit of 4 first.)
                 start
-                    |> clickTimes 20 "Deploy to North lane"
+                    |> clickTimes 24 "Deploy to North lane"
                     |> ProgramTest.ensureViewHas [ Selector.text "Budget: 0" ]
                     |> ProgramTest.expectView
                         (Query.find [ Selector.tag "button", Selector.containing [ Selector.text "Deploy to North lane" ] ]
@@ -213,7 +213,7 @@ hudFlows =
                         onCampaign [ ramLimited ] (Main.update (ChooseLevel ramLimited) >> Tuple.first)
                             |> ProgramTest.clickButton "Ram (cost 30, 2 left)"
                             |> clickTimes 2 "Deploy to North lane"
-                            |> ProgramTest.ensureViewHas [ Selector.text "Budget: 140", Selector.text "Ram (cost 30, 0 left)" ]
+                            |> ProgramTest.ensureViewHas [ Selector.text "Budget: 180", Selector.text "Ram (cost 30, 0 left)" ]
                             |> ProgramTest.expectView
                                 (Query.find [ Selector.tag "button", Selector.containing [ Selector.text "Deploy to North lane" ] ]
                                     >> Query.has [ Selector.disabled True ]
@@ -255,12 +255,12 @@ hudFlows =
                     |> ProgramTest.clickButton "Deploy to North lane"
                     |> ProgramTest.clickButton "Start assault"
                     |> ProgramTest.clickButton "Restart"
-                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 200", Selector.text "Start assault", Selector.text "0 ordered" ]
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 240", Selector.text "Start assault", Selector.text "0 ordered" ]
         , Test.test "Restart is offered after a defeat" <|
             \_ ->
                 startWith (withGame (endedIn Defeat))
                     |> ProgramTest.clickButton "Restart"
-                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 200", Selector.text "Start assault" ]
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 240", Selector.text "Start assault" ]
         , Test.test "the frame-time button is a developer control: not shown in the hosted game" <|
             \_ ->
                 start
@@ -346,7 +346,7 @@ mouseOverBoard =
             \_ ->
                 start
                     |> clickTile Render.Layout.smallestWindow { column = 7, row = 3 }
-                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 190", Selector.text "1 ordered" ]
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 230", Selector.text "1 ordered" ]
         , Test.test "after the window grows, the mouse picks tiles on the bigger canvas: the corner tiles are where the new camera draws them" <|
             \_ ->
                 let
@@ -370,7 +370,7 @@ mouseOverBoard =
                 start
                     |> ProgramTest.update (WindowResized 1920 1080)
                     |> clickTile { width = 1920, height = 1080 } { column = 10, row = 3 }
-                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 190", Selector.text "1 ordered" ]
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 230", Selector.text "1 ordered" ]
         ]
 
 

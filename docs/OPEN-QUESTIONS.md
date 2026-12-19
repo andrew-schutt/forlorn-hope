@@ -104,7 +104,7 @@ seeds 1–5 and all 20 of seeds 1–20):
   | Unit | Cost | HP | Speed | Keep damage | Gate damage | Special |
   | --- | --- | --- | --- | --- | --- | --- |
   | Footman | 10 | 30 | 1.6 m/s | 10 | 2 per second | |
-  | Ram | 30 | 120 | 0.8 m/s | 40 | 30 per second | |
+  | Ram | 30 | 120 | 0.8 m/s | 10 (40 before Phase 11) | 30 per second | Breaks gates; little use at the keep |
   | Scout | 5 | 15 | 2.4 m/s | 3 | 1 per second | |
   | Shieldbearer | 20 | 70 | 1.2 m/s | 10 | 3 per second | Towers in range must shoot it first |
   | Sapper | 25 | 60 | 1.4 m/s | 5 | 2 per second | Saps the first tower beside its lane: 25 twice a second (50 per second) |
@@ -523,7 +523,9 @@ assault) and 11 (campaign depth):
 - **A unit's description shows only once it is selected**, and **unit
   limits differ by level** with no word why.
 - **Lessons not needed** (known, Phase 11): Two Roads' lane choice, and
-  Shield Wall without shieldbearers. Most briefings name the answer, so
+  Shield Wall without shieldbearers. **Two Roads' lane choice is done
+  in Phase 11:** its roads are uneven, and 24 footmen win on North but
+  lose split or on South (`ParArmyTest`). Most briefings name the answer, so
   the first try wins.
 - **Entering The Gauntlet's pairs is tedious** (eight unit switches).
 - The blue counter badge is the dev server's Elm debugger (as in Phase 8);
@@ -556,7 +558,8 @@ now last in the panel). Open, each with the phase meant to take it:
   button.
 - **Lessons not enforced:** Shield Wall won with 4 rams and 12 footmen,
   no shieldbearers; Two Roads' lane choice doesn't matter (the same army
-  wins either lane). Phase 11.
+  wins either lane). Phase 11. **Two Roads is done in Phase 11** (uneven
+  roads; the weaker road wins, the other or a split loses).
 - **No visible oil pour**, and the gate and cauldrons hide units behind
   them. Phase 13 (juice).
 - **The campaign's ending is a line of text** (Phase 9): "That was the

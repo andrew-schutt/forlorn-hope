@@ -97,7 +97,7 @@ suite =
             \_ ->
                 Levels.build limitedDefinition <|
                     \limited ->
-                        -- Budget 200: after 1 footman and 2 rams, 130 is left, but
+                        -- Budget 240: after 1 footman and 2 rams, 170 is left, but
                         -- nothing more may be bought. The three die to the towers.
                         fresh limited
                             |> Game.deploy Footman (north limited)
@@ -106,7 +106,7 @@ suite =
                             |> Game.startAssault
                             |> Game.steps 6000
                             |> (\game -> ( Game.status game, Game.budget game ))
-                            |> Expect.equal ( Over Defeat, 130 )
+                            |> Expect.equal ( Over Defeat, 170 )
         , Test.test "with money left and a unit still under its limit, an empty field is a stall, not a defeat" <|
             \_ ->
                 Levels.build limitedDefinition <|

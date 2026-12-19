@@ -407,12 +407,13 @@ started waveLevel orders =
         |> Game.startAssault
 
 
-{-| Buy footmen down North until nothing more is affordable.
+{-| Buy footmen down South, the road more towers watch (Phase 11), until
+nothing more is affordable.
 -}
 spendAll : Game -> Game
 spendAll game =
     if Game.canAfford Footman game then
-        spendAll (deployNamed Footman "North" game)
+        spendAll (deployNamed Footman "South" game)
 
     else
         game

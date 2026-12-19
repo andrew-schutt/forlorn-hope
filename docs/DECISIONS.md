@@ -36,6 +36,7 @@ input (both marked).
 | 2026-12-16 | `NoRenderingInGame` also forbids `Game.*` from importing `Hud` and `LevelSelect` | Phase 10 split them out of `Main`, so a game module could otherwise reach the HUD through them. Phase 10 seed review; owner approved 2026-12-16 | "Two new review rules" |
 | 2026-12-16 | **Adds** the `NoCatchAllInGame` review rule, with its own tests: no case branch in `src/Game.elm` or `src/Game/*` may match anything (`_`, a plain name, a record pattern, or a tuple of those), unless it is the case's only branch. Tests are not covered (their modules are also named `Game.*`). The rule can't see types, so it also applies to cases on lists and numbers. Three branches were rewritten to name their cases, with no change in behaviour | The groundwork removed the catch-alls by hand; this keeps them out. Owner's choice, 2026-12-16 | "Two new review rules" |
 | 2026-12-18 | **Removes a test the types made impossible:** LevelTest's "a unit limited twice" (and `UnitLimitedTwice` from the problem list and its description) | Phase 11 groundwork: unit limits became a record with a field per unit kind (the owner's choice, 2026-12-13), so a kind can no longer be limited twice. The other limit checks (a limit for a unit not offered, a limit below 1) and their fuzz oracle stay | "Groundwork: unit limits are a record" |
+| 2026-12-19 | **Changes a fuzzer's input because the design changed (awaiting the owner's approval):** GameFuzzTest's fuzzed level (Two Roads with every unit) has an 80 HP keep instead of the shipped 120. Every assertion and all three distribution floors are unchanged | The Phase 11 ram change (keep damage 40 → 10): random armies never took the 120 HP keep, so the endings test (at least 20% victories) failed. At 80, about 33% of random games end in victory and 59% in defeat, close to the old mix. 50 was tried first: defeats fell to about 20%, on the floor, and elm-test played games for 72 minutes to decide | "The ram is a gate breaker" |
 
 ## Where the project departs from the seed
 
@@ -1066,6 +1067,32 @@ input (both marked).
   and gates live in maps by id, units and catapult shots hold ids, and
   new fuzz checks say no two towers or gates share an id, a tower keeps
   its id, and no unit saps a tower the game doesn't have.
+
+- **The ram is a gate breaker (2026-12-19).** Its keep damage went from
+  40 to 10; HP, speed, cost and gate damage are unchanged. Per coin it
+  still does the most gate damage of any unit, and at the keep it does
+  less than half a footman's damage per coin (`UnitTest`, "the ram is a
+  gate breaker"). Six levels relied on rams hitting the keep and were
+  re-tuned, each keeping its lesson (`ParArmyTest` checks the lesson,
+  not only the par army):
+  - **Two Roads** now really teaches reading the defence: the archer at
+    (11, 6) moved to (12, 2), so two towers watch only the North road
+    and four the South. 24 footmen win on North, lose on South or split.
+    The budget went from 200 to 240. Chosen by the owner over keeping
+    the roads even ("Uneven roads"). The ram limit stays.
+  - **Kill Zone**: keep 120 → 90, budget 240 → 330, footman limit
+    20 → 18. 5 rams then 18 footmen win on either road; footmen first,
+    a split, or one ram fewer lose.
+  - **The Gatehouse** keep 120 → 60, **Shield Wall** 60 → 40, **Heavy
+    Bolts** 80 → 70, **Boiling Oil** 60 → 30: the same armies win and
+    lose as before.
+  - **The rally test moved from a Kill Zone copy to Boiling Oil as it
+    ships**: with the new numbers the Kill Zone copy no longer needed a
+    rally. On Boiling Oil, 4 rams then 3 shieldbearers win 0 of 20
+    without a rally and at least 15 with one.
+  - **Ram limits stay where they were for now.** `SpamTest` still passes
+    with them; whether any can go is left for the level work later in
+    the phase.
 
 ## Phase 12: the attacker's campaign
 

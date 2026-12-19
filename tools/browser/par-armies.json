@@ -1,8 +1,8 @@
 [
   {"name": "The Approach", "orders": [["Footman", "Road", 10]]},
-  {"name": "Two Roads", "orders": [["Ram", "North", 4], ["Footman", "North", 8]]},
+  {"name": "Two Roads", "orders": [["Footman", "North", 24]]},
   {"name": "The Long Way", "orders": [["Footman", "Long", 20]]},
-  {"name": "Kill Zone", "orders": [["Ram", "South", 5], ["Footman", "South", 9]]},
+  {"name": "Kill Zone", "orders": [["Ram", "South", 5], ["Footman", "South", 18]]},
   {"name": "The Gatehouse", "orders": [["Ram", "Gated", 4], ["Footman", "Gated", 8]]},
   {"name": "Drawing Fire", "orders": [["Footman", "Road", 10], ["Scout", "Road", 10]]},
   {"name": "Shield Wall", "orders": [["Ram", "Gated", 4], ["Shieldbearer", "Gated", 4], ["Footman", "Gated", 4]]},
