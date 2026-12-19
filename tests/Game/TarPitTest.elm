@@ -11,6 +11,7 @@ import Fuzz exposing (Fuzzer)
 import Game exposing (Game, UnitSetup)
 import Game.Board exposing (Tile)
 import Game.Clock as Clock
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
@@ -79,7 +80,7 @@ suite =
                         duel onePit [ at Footman 3.6 ]
                             |> Game.steps 60
                             |> Game.units
-                            |> List.map .hp
+                            |> List.map (.hp >> Hp.left)
                             |> Expect.equal [ (Unit.stats Footman).maxHp ]
         , Test.test "units never stop on it: every kind, walking a lane that is tar from end to end, reaches the keep within twice its usual time" <|
             \_ ->

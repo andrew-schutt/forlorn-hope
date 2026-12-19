@@ -7,6 +7,7 @@ import Expect exposing (Expectation)
 import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Unit, UnitAction(..), UnitSetup)
 import Game.Board exposing (Tile)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane)
 import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (UnitKind(..))
@@ -115,7 +116,7 @@ suite =
                     \level ->
                         Game.init level (Random.initialSeed 1)
                             |> Game.gates
-                            |> List.map (\gate -> { tile = gate.tile, hp = gate.hp, maxHp = gate.maxHp })
+                            |> List.map (\gate -> { tile = gate.tile, hp = Hp.left gate.hp, maxHp = Hp.most gate.hp })
                             |> Expect.equal [ { tile = gateTile, hp = 300, maxHp = 300 } ]
         , Test.test "the test fixture won't place a unit past a standing gate: it stands at the gate instead" <|
             \_ ->
@@ -147,7 +148,7 @@ suite =
                             broken : Game -> Bool
                             broken game =
                                 List.any (\unit -> List.any (\gate -> isPast gate.tile unit) (Game.gates game)) (Game.units game)
-                                    || List.any (\gate -> gate.hp < 1 || gate.hp > gate.maxHp) (Game.gates game)
+                                    || List.any (\gate -> Hp.left gate.hp < 1 || Hp.left gate.hp > Hp.most gate.hp) (Game.gates game)
                         in
                         List.range 1 ticks
                             |> List.foldl
@@ -246,7 +247,7 @@ battle hp fieldUnits test =
 
 gateHp : Game -> Maybe Int
 gateHp =
-    Game.gates >> List.head >> Maybe.map .hp
+    Game.gates >> List.head >> Maybe.map (.hp >> Hp.left)
 
 
 isAttacking : Unit -> Bool

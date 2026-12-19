@@ -8,6 +8,7 @@ anything out of range, and these tests hold it to that.
 import Expect
 import Fuzz exposing (Fuzzer)
 import Game exposing (Progress(..), Status(..))
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane)
 import Game.Ticks as Ticks
 import Game.Tower as Tower
@@ -34,7 +35,7 @@ suite =
                     |> Expect.all
                         [ Game.status >> Expect.equal (Assault Running)
                         , Game.units
-                            >> List.map (\unit -> ( unit.id, ( unit.kind, Level.laneName unit.lane ), ( Length.inMeters unit.progress, unit.hp ) ))
+                            >> List.map (\unit -> ( unit.id, ( unit.kind, Level.laneName unit.lane ), ( Length.inMeters unit.progress, Hp.left unit.hp ) ))
                             >> Expect.equal
                                 [ ( 1, ( Ram, "North" ), ( 2, 50 ) )
                                 , ( 2, ( Footman, "South" ), ( 1, 20 ) )
@@ -53,7 +54,7 @@ suite =
                 Game.assaultUnderWay setup
                     |> Game.towers
                     |> List.map (\tower -> { tile = tower.tile, kind = tower.kind, condition = tower.condition })
-                    |> Expect.equal (List.map (\site -> { tile = site.tile, kind = site.kind, condition = Game.Standing { hp = (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } }) (Level.towers Level.level))
+                    |> Expect.equal (List.map (\site -> { tile = site.tile, kind = site.kind, condition = Game.Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } }) (Level.towers Level.level))
         , Test.test "unit HP is kept between 1 and the unit's maximum" <|
             \_ ->
                 Game.assaultUnderWay
@@ -64,7 +65,7 @@ suite =
                             ]
                     }
                     |> Game.units
-                    |> List.map .hp
+                    |> List.map (.hp >> Hp.left)
                     |> Expect.equal [ 1, (Unit.stats Footman).maxHp ]
         , Test.test "progress is kept on the lane" <|
             \_ ->
@@ -142,7 +143,7 @@ suite =
                                 |> List.map (\i -> { kind = Footman, lane = north, progress = Length.meters 1, hp = i })
                     }
                     |> Game.units
-                    |> List.map .hp
+                    |> List.map (.hp >> Hp.left)
                     |> Expect.equal (List.range 1 Game.maxUnitsOnField |> List.map (min (Unit.stats Footman).maxHp))
         , Test.fuzz setupFuzzer "whatever it is given, the result obeys the game's invariants" <|
             \given ->
@@ -156,7 +157,7 @@ suite =
                         , Game.keepHp >> Expect.all [ Expect.atLeast 1, Expect.atMost (Level.keepHp given.level) ]
                         , Game.shots >> List.length >> Expect.atMost Game.maxShots
                         , Game.units
-                            >> List.all (\unit -> unit.hp >= 1 && unit.hp <= (Unit.stats unit.kind).maxHp)
+                            >> List.all (\unit -> Hp.left unit.hp >= 1 && Hp.left unit.hp <= (Unit.stats unit.kind).maxHp)
                             >> Expect.equal True
                             >> Expect.onFail "a unit's HP is out of range"
                         , Game.units

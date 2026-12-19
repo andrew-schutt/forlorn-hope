@@ -2,6 +2,7 @@ module Game.TowerTest exposing (suite)
 
 import Expect
 import Game
+import Game.Hp as Hp
 import Game.Level as Level
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (Damage(..), Role(..), Targeting(..), TowerKind(..))
@@ -111,7 +112,7 @@ suite =
                     |> List.map (\tower -> { tile = tower.tile, kind = tower.kind, condition = tower.condition })
                     |> Expect.equal
                         (Level.towers Level.level
-                            |> List.map (\site -> { tile = site.tile, kind = site.kind, condition = Game.Standing { hp = (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } })
+                            |> List.map (\site -> { tile = site.tile, kind = site.kind, condition = Game.Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } })
                         )
         , Test.test "starting the assault doesn't change the towers" <|
             \_ ->

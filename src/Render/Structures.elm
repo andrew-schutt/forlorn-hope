@@ -17,6 +17,7 @@ import Cylinder3d
 import Direction3d
 import Game exposing (TowerCondition(..))
 import Game.Board as Board exposing (Tile)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Keep, Level)
 import Game.Tower exposing (TowerKind(..))
 import Game.World exposing (WorldCoordinates)
@@ -158,14 +159,14 @@ filling it. The barrier is 0.9 m tall at full HP and shrinks with damage
 (never below 0.15 m, so a battered gate is still visible).
 -}
 gate : Game.Gate -> Entity WorldCoordinates
-gate { tile, hp, maxHp } =
+gate { tile, hp } =
     let
         { x, y } =
             Point2d.toMeters (Board.tileCenter tile)
 
         height : Float
         height =
-            max 0.15 (0.9 * toFloat hp / toFloat (max 1 maxHp))
+            max 0.15 (0.9 * Hp.fraction hp)
 
         post : Float -> Float -> Entity WorldCoordinates
         post dx dy =
@@ -196,10 +197,10 @@ isRubble given =
 
 -}
 towerHealth : Game.Tower -> Float
-towerHealth { kind, condition } =
+towerHealth { condition } =
     case condition of
         Standing { hp } ->
-            toFloat hp / toFloat (max 1 (Game.Tower.stats kind).maxHp)
+            Hp.fraction hp
 
         Destroyed ->
             0

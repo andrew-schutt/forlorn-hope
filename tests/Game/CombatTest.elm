@@ -3,6 +3,7 @@ module Game.CombatTest exposing (suite)
 import Expect
 import Fuzz
 import Game exposing (Game, Unit, UnitSetup)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
@@ -41,7 +42,7 @@ suite =
                 duel [ footmanAt 1.5, footmanAt 3 ]
                     |> Game.steps 1
                     |> units
-                    |> List.map (\unit -> ( unit.id, unit.hp < (Unit.stats Footman).maxHp ))
+                    |> List.map (\unit -> ( unit.id, Hp.left unit.hp < (Unit.stats Footman).maxHp ))
                     |> Expect.equal [ ( 1, False ), ( 2, True ) ]
         , Test.test "after firing, a tower waits its cooldown before firing again" <|
             \_ ->
@@ -105,7 +106,7 @@ suite =
                     |> Game.startAssault
                     |> Game.towers
                     |> List.map (\tower -> ( tower.tile, tower.condition ))
-                    |> Expect.equal (List.map (\site -> ( site.tile, Game.Standing { hp = (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } )) (Level.towers Level.level))
+                    |> Expect.equal (List.map (\site -> ( site.tile, Game.Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } )) (Level.towers Level.level))
         ]
 
 
@@ -202,7 +203,7 @@ units =
 
 unitHps : Game -> List Int
 unitHps =
-    units >> List.map .hp
+    units >> List.map (.hp >> Hp.left)
 
 
 liveShots : Game -> Int

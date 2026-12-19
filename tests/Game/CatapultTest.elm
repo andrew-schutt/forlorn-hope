@@ -8,6 +8,7 @@ that can't hit back yet.
 import Expect exposing (Expectation)
 import Game exposing (Game, TowerCondition(..), UnitSetup)
 import Game.Board exposing (Tile)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane)
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
@@ -52,7 +53,7 @@ suite =
                             |> Game.steps 1
                             |> Expect.all
                                 [ towerHp { column = 3, row = 6 } >> Expect.equal (Just (archer.maxHp - catapult.damage))
-                                , Game.units >> List.map .hp >> Expect.equal [ (Unit.stats Catapult).maxHp ]
+                                , Game.units >> List.map (.hp >> Hp.left) >> Expect.equal [ (Unit.stats Catapult).maxHp ]
                                 ]
         , Test.test "it doesn't fire at a tower out of its range" <|
             \_ ->
@@ -261,7 +262,7 @@ towerHp : Tile -> Game -> Maybe Int
 towerHp tile game =
     case conditionAt tile game of
         Just (Standing standing) ->
-            Just standing.hp
+            Just (Hp.left standing.hp)
 
         _ ->
             Nothing
@@ -269,4 +270,4 @@ towerHp tile game =
 
 gateHp : Game -> Maybe Int
 gateHp =
-    Game.gates >> List.head >> Maybe.map .hp
+    Game.gates >> List.head >> Maybe.map (.hp >> Hp.left)

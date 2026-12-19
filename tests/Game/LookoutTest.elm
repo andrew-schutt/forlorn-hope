@@ -9,6 +9,7 @@ one helps nobody.
 import Expect exposing (Expectation)
 import Game exposing (Game, TowerCondition(..), UnitSetup)
 import Game.Board exposing (Tile)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (Role(..), TowerKind(..))
@@ -42,7 +43,7 @@ suite =
                     \fight ->
                         fight
                             |> Game.steps 200
-                            |> (\game -> ( Game.units game |> List.map .hp, Game.shots game ))
+                            |> (\game -> ( Game.units game |> List.map (.hp >> Hp.left), Game.shots game ))
                             |> Expect.equal ( [ 120, 120, 120 ], [] )
         , Test.test "an archer tower within its range waits 32 ticks after a shot instead of 40" <|
             \_ ->
@@ -339,7 +340,7 @@ hitsOver ticks start =
 
                     hp : Game -> List Int
                     hp =
-                        Game.units >> List.map .hp
+                        Game.units >> List.map (.hp >> Hp.left)
                 in
                 if hp next /= hp current then
                     ( next, hits + 1 )

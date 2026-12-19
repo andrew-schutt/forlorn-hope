@@ -8,6 +8,7 @@ Otherwise towers shoot the nearest unit in range, as before.
 import Expect
 import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Unit, UnitSetup)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
@@ -128,7 +129,7 @@ at kind meters =
 -}
 hit : Game -> List ( UnitKind, Bool )
 hit game =
-    Game.units game |> List.map (\unit -> ( unit.kind, unit.hp < (Unit.stats unit.kind).maxHp ))
+    Game.units game |> List.map (\unit -> ( unit.kind, Hp.left unit.hp < (Unit.stats unit.kind).maxHp ))
 
 
 {-| The kinds of the units that lost HP (or died) between two states.
@@ -140,7 +141,7 @@ hitKinds before after =
             (\unit ->
                 case List.filter (\later -> later.id == unit.id) (Game.units after) of
                     later :: _ ->
-                        later.hp < unit.hp
+                        Hp.left later.hp < Hp.left unit.hp
 
                     [] ->
                         True

@@ -10,6 +10,7 @@ import Game exposing (Outcome(..), Progress(..), Status(..))
 import Game.Board as Board exposing (Tile)
 import Game.Clock
 import Game.Command as Command
+import Game.Hp as Hp
 import Game.Level as Level exposing (Level)
 import Game.Ticks as Ticks
 import Game.Tower exposing (TowerKind(..))
@@ -481,7 +482,7 @@ healsDuring level army seed =
 
         gained : Game.Game -> Game.Game -> Bool
         gained before after =
-            List.any (\unit -> List.any (\earlier -> earlier.id == unit.id && unit.hp > earlier.hp) (Game.units before)) (Game.units after)
+            List.any (\unit -> List.any (\earlier -> earlier.id == unit.id && Hp.left unit.hp > Hp.left earlier.hp) (Game.units before)) (Game.units after)
 
         go : Int -> Game.Game -> Bool
         go ticksLeft game =
@@ -863,7 +864,7 @@ shieldedTicks seed =
 
         hpOf : Game.Game -> Int -> Maybe Int
         hpOf game id =
-            Game.units game |> List.filter (\unit -> unit.id == id) |> List.head |> Maybe.map .hp
+            Game.units game |> List.filter (\unit -> unit.id == id) |> List.head |> Maybe.map (.hp >> Hp.left)
 
         check : Int -> Game.Game -> List ( Int, Bool ) -> List ( Int, Bool )
         check ticksLeft before found =
@@ -887,7 +888,7 @@ shieldedTicks seed =
                     othersHurt =
                         Game.units before
                             |> List.filter (\unit -> unit.kind /= Shieldbearer)
-                            |> List.any (\unit -> Maybe.withDefault 0 (hpOf after unit.id) < unit.hp)
+                            |> List.any (\unit -> Maybe.withDefault 0 (hpOf after unit.id) < Hp.left unit.hp)
                 in
                 case shielding of
                     id :: _ ->

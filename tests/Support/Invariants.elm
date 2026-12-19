@@ -27,6 +27,7 @@ import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Progress(..), Status(..))
 import Game.Board exposing (Tile)
 import Game.Command as Command exposing (Command)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Ticks as Ticks
 import Game.Tower as Tower
@@ -299,8 +300,8 @@ stateProblem level game =
     , ( "money was made: budget plus the cost of every unit on the field or waiting is more than the money of the waves begun"
       , Game.budget game + List.sum (List.map costOf ordered) <= moneyBegun game
       )
-    , ( "a unit's HP left 0 to its kind's maximum"
-      , List.all (\unit -> unit.hp >= 0 && unit.hp <= (Unit.stats unit.kind).maxHp) units
+    , ( "a unit's HP left 0 to its kind's maximum, or its maximum isn't its kind's"
+      , List.all (\unit -> Hp.left unit.hp >= 0 && Hp.left unit.hp <= (Unit.stats unit.kind).maxHp && Hp.most unit.hp == (Unit.stats unit.kind).maxHp) units
       )
     , ( "a unit the level doesn't offer is on the field or waiting"
       , List.all (\kind -> List.member kind (Level.units level)) ordered
@@ -336,14 +337,14 @@ stateProblem level game =
                 (\tower ->
                     case tower.condition of
                         Game.Standing { hp, cooldown } ->
-                            hp >= 1 && hp <= (Tower.stats tower.kind).maxHp && Ticks.toInt cooldown >= 0
+                            Hp.left hp >= 1 && Hp.most hp == (Tower.stats tower.kind).maxHp && Ticks.toInt cooldown >= 0
 
                         Game.Destroyed ->
                             True
                 )
       )
     , ( "a gate's HP left 1 to the HP the level gave it, or a gate stands where the level has none"
-      , Game.gates game |> List.all (\gate -> gate.hp >= 1 && gate.hp <= gate.maxHp && gateMaxHp gate == Just gate.maxHp)
+      , Game.gates game |> List.all (\gate -> Hp.left gate.hp >= 1 && Hp.left gate.hp <= Hp.most gate.hp && gateMaxHp gate == Just (Hp.most gate.hp))
       )
     , ( "the keep's HP left 0 to the level's", Game.keepHp game >= 0 && Game.keepHp game <= Level.keepHp level )
     , ( "more live bolts than the cap", List.length (Game.shots game) <= Game.maxShots )
@@ -402,7 +403,7 @@ pairProblem before after =
       , Game.gates after
             |> List.all
                 (\later ->
-                    List.any (\earlier -> earlier.tile == later.tile && earlier.hp >= later.hp) (Game.gates before)
+                    List.any (\earlier -> earlier.tile == later.tile && Hp.left earlier.hp >= Hp.left later.hp) (Game.gates before)
                 )
       )
     , ( "the keep healed", Game.keepHp after <= Game.keepHp before )
@@ -433,7 +434,7 @@ towerHeld earlierTowers later =
         ( { condition } :: _, Game.Standing now ) ->
             case condition of
                 Game.Standing earlier ->
-                    now.hp <= earlier.hp
+                    Hp.left now.hp <= Hp.left earlier.hp
 
                 Game.Destroyed ->
                     False
@@ -544,7 +545,7 @@ the final state isn't enough).
 -}
 unitHurt : Level -> Campaign -> Bool
 unitHurt =
-    seen (Game.units >> List.any (\unit -> unit.hp < (Unit.stats unit.kind).maxHp))
+    seen (Game.units >> List.any (\unit -> Hp.left unit.hp < (Unit.stats unit.kind).maxHp))
 
 
 {-| At some tick the keep, a gate or a tower has less HP than it started
@@ -557,7 +558,7 @@ defenceDamaged level campaign =
         towerHurt tower =
             case tower.condition of
                 Game.Standing { hp } ->
-                    hp < (Tower.stats tower.kind).maxHp
+                    not (Hp.isFull hp)
 
                 Game.Destroyed ->
                     True
@@ -567,7 +568,7 @@ defenceDamaged level campaign =
             (Game.keepHp game < Level.keepHp level)
                 || List.any towerHurt (Game.towers game)
                 || (List.length (Game.gates game) < List.length (Level.gates level))
-                || List.any (\gate -> gate.hp < gate.maxHp) (Game.gates game)
+                || List.any (\gate -> Hp.left gate.hp < Hp.most gate.hp) (Game.gates game)
         )
         level
         campaign

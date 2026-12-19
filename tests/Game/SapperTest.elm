@@ -9,6 +9,7 @@ destroyed (fuzzed in `GameTest`).
 import Expect
 import Game exposing (Game, TowerCondition(..), UnitAction(..), UnitSetup)
 import Game.Board exposing (Tile)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
@@ -286,7 +287,7 @@ towerHpAt : Tile -> Game -> Maybe Int
 towerHpAt tile game =
     case conditionAt tile game of
         Just (Standing standing) ->
-            Just standing.hp
+            Just (Hp.left standing.hp)
 
         _ ->
             Nothing

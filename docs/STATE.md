@@ -198,6 +198,10 @@ it.
   unit in range whose kind taunts (the shieldbearer) overrides the rule:
   the tower picks among taunting units only. `Everyone` ignores the
   taunt.
+- `Hp` (`Game.Hp`, Phase 11) is HP with its maximum: `Hp.left` and
+  `Hp.most` read it, `Hp.damage` stops at 0 and `Hp.heal` stops at the
+  maximum, so a unit's, tower's, gate's or the keep's HP can't leave
+  0 to its maximum. `Game.keepHp` still gives a plain number.
 - `Tile` is `{ column : Int, row : Int }`, like `{ column: number; row: number }`
   (Phase 11; it was a bare pair, which could be swapped or mistaken for
   any other pair of numbers).
@@ -380,7 +384,7 @@ type Phase                     -- internal, not exported
     | OverPhase Outcome WaveNumber Battle        -- the wave it ended in
 
 type alias Defences =          -- what carries over between waves
-    { towers : Dict Int Tower, gates : Dict Int Gate, keepHp : Int, nextUnitId : Int }
+    { towers : Dict Int Tower, gates : Dict Int Gate, keepHp : Hp, nextUnitId : Int }
 ```
 
 - `level` is fixed for the whole game. Tests can run the same rules on a
@@ -431,12 +435,12 @@ type alias Defences =          -- what carries over between waves
     this wave that aren't ready yet, with the ticks left. A command whose
     cooldown runs out leaves the list, so a listed one always has at least
     a tick left. Each wave starts with none.
-  - `gates : Dict Int Gate`: `Gate` is `{ id : GateId, tile, hp, maxHp }`,
+  - `gates : Dict Int Gate`: `Gate` is `{ id : GateId, tile, hp : Hp }`,
     a gate still standing, in a map by id (Phase 11; like a
     `Map<number, Gate>`). Gates are numbered from 1 in the level's order;
     only the game makes a `GateId`. They come from the level's gates when the assault starts, at
-    full HP (`maxHp` is the level's number). A gate whose HP reaches 0 is
-    removed, so every gate in the list has 1 to `maxHp` HP.
+    full HP (the level's number is its `Hp.most`). A gate whose HP reaches
+    0 is removed, so every gate in the list has 1 HP or more.
   - `waiting` holds orders not yet on the field. Each tick, a waiting order
     enters if its lane is clear: the newest unit on that lane has walked at
     least `spawnSpacing` (0.75 m), and fewer than `maxUnitsOnField` (200)
@@ -459,7 +463,7 @@ type alias Defences =          -- what carries over between waves
 
     ```elm
     type TowerCondition
-        = Standing { hp : Int, cooldown : Ticks }
+        = Standing { hp : Hp, cooldown : Ticks }
         | Destroyed
     ```
 
@@ -483,7 +487,7 @@ type alias Defences =          -- what carries over between waves
     levels, 80 on Heavy Bolts, 60 on Boiling Oil, 45 on Tar Road, 60 on
     The Lookout, 60 on The Gauntlet, 120 on Reinforcements) and never goes
     below 0. Between waves it carries over as it was.
-- `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction, ability : AbilityState, hurry : Hurry }`.
+- `Unit` is `{ id, kind, lane, progress : Length, hp : Hp, action : UnitAction, ability : AbilityState, hurry : Hurry }`.
   `hurry` (Phase 10) is whether a rally has the unit walking faster:
 
   ```elm

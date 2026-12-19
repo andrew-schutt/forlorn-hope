@@ -3,6 +3,7 @@ module GameTest exposing (suite)
 import Expect
 import Game exposing (Game, Status(..), Unit)
 import Game.Clock as Clock
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
@@ -174,7 +175,7 @@ startingTheAssault =
                     |> Game.startAssault
                     |> Game.steps 1
                     |> units
-                    |> List.map (\unit -> ( Length.inMeters unit.progress, unit.hp ))
+                    |> List.map (\unit -> ( Length.inMeters unit.progress, Hp.left unit.hp ))
                     |> Expect.equal [ ( 0, (Unit.stats Ram).maxHp ) ]
         , Test.test "starting twice changes nothing the second time" <|
             \_ ->

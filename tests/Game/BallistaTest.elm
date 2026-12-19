@@ -13,6 +13,7 @@ DECISIONS, Phase 5).
 import Expect
 import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Unit, UnitSetup)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (Damage(..), Targeting(..), TowerKind(..))
@@ -137,11 +138,11 @@ suite =
 
                             mostHp : Int
                             mostHp =
-                                targets |> List.map .hp |> List.maximum |> Maybe.withDefault 0
+                                targets |> List.map (.hp >> Hp.left) |> List.maximum |> Maybe.withDefault 0
                         in
                         case hitUnits before (Game.steps 1 before) of
                             [ target ] ->
-                                ( target.hp, List.isEmpty targets ) |> Expect.equal ( mostHp, False )
+                                ( Hp.left target.hp, List.isEmpty targets ) |> Expect.equal ( mostHp, False )
 
                             others ->
                                 ( List.length others, List.isEmpty targets ) |> Expect.equal ( 0, True )
@@ -230,7 +231,7 @@ struck oneBallista fieldUnits =
 -}
 struckHp : Level -> List UnitSetup -> List ( UnitKind, Int )
 struckHp oneBallista fieldUnits =
-    duel oneBallista fieldUnits |> Game.steps 1 |> Game.units |> List.map (\unit -> ( unit.kind, unit.hp ))
+    duel oneBallista fieldUnits |> Game.steps 1 |> Game.units |> List.map (\unit -> ( unit.kind, Hp.left unit.hp ))
 
 
 {-| The units that lost HP (or died) between two states, as they were
@@ -243,7 +244,7 @@ hitUnits before after =
             (\unit ->
                 case List.filter (\later -> later.id == unit.id) (Game.units after) of
                     later :: _ ->
-                        later.hp < unit.hp
+                        Hp.left later.hp < Hp.left unit.hp
 
                     [] ->
                         True

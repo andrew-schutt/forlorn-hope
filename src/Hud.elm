@@ -13,6 +13,7 @@ import Game.Board exposing (Tile)
 import Game.Campaign as Campaign exposing (Campaign)
 import Game.Clock as Clock exposing (Clock)
 import Game.Command as Command exposing (Command)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Ticks as Ticks
 import Game.Tower as Tower
@@ -552,7 +553,7 @@ hoverText game tile =
                     Game.Standing standing ->
                         stats.name
                             ++ " ("
-                            ++ String.fromInt standing.hp
+                            ++ String.fromInt (Hp.left standing.hp)
                             ++ "/"
                             ++ String.fromInt stats.maxHp
                             ++ " HP): "
@@ -572,7 +573,7 @@ hoverText game tile =
             if List.any (\site -> site.tile == tile) (Level.gates level) then
                 case List.filter (\gate -> gate.tile == tile) (Game.gates game) of
                     gate :: _ ->
-                        Just ("Gate (" ++ String.fromInt gate.hp ++ "/" ++ String.fromInt gate.maxHp ++ " HP): " ++ Level.gateDescription)
+                        Just ("Gate (" ++ String.fromInt (Hp.left gate.hp) ++ "/" ++ String.fromInt (Hp.most gate.hp) ++ " HP): " ++ Level.gateDescription)
 
                     [] ->
                         Just "Gate: broken."
@@ -610,7 +611,7 @@ viewGates game =
                     standing ->
                         "Gates: "
                             ++ String.join ", "
-                                (List.map (\gate -> String.fromInt gate.hp ++ " / " ++ String.fromInt gate.maxHp ++ " HP") standing)
+                                (List.map (\gate -> String.fromInt (Hp.left gate.hp) ++ " / " ++ String.fromInt (Hp.most gate.hp) ++ " HP") standing)
                 )
             ]
 

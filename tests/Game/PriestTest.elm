@@ -8,6 +8,7 @@ above their kind's maximum HP.
 
 import Expect
 import Game exposing (Game, UnitSetup)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (UnitKind(..))
@@ -250,4 +251,4 @@ footmanAt meters hp =
 
 hps : Game -> List Int
 hps =
-    Game.units >> List.map .hp
+    Game.units >> List.map (.hp >> Hp.left)

@@ -12,6 +12,7 @@ import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Status(..), Unit)
 import Game.Board exposing (Tile)
 import Game.Command as Command exposing (Command)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Tower
 import Game.Unit as Unit exposing (UnitKind)
@@ -47,13 +48,13 @@ invariants fuzzLevel =
             \actions ->
                 history fuzzLevel actions
                     |> List.concatMap units
-                    |> List.all (\unit -> unit.hp >= 0)
+                    |> List.all (\unit -> Hp.left unit.hp >= 0)
                     |> Expect.equal True
         , Test.fuzz actionsFuzzer "unit health never goes above its kind's maximum (the priest's heal is capped)" <|
             \actions ->
                 history fuzzLevel actions
                     |> List.concatMap units
-                    |> List.filter (\unit -> unit.hp > (Unit.stats unit.kind).maxHp)
+                    |> List.filter (\unit -> Hp.left unit.hp > (Unit.stats unit.kind).maxHp)
                     |> Expect.equal []
         , Test.fuzz actionsFuzzer "a unit's progress along its lane never decreases" <|
             \actions ->
@@ -75,7 +76,7 @@ invariants fuzzLevel =
                 campaignHistory campaign
                     |> Expect.all
                         [ List.map Game.keepHp >> List.all (\hp -> hp >= 0) >> Expect.equal True >> Expect.onFail "keep HP went negative"
-                        , List.all (\game -> Game.budget game >= 0 && List.all (\unit -> unit.hp >= 0) (units game)) >> Expect.equal True >> Expect.onFail "budget or unit HP went negative"
+                        , List.all (\game -> Game.budget game >= 0 && List.all (\unit -> Hp.left unit.hp >= 0) (units game)) >> Expect.equal True >> Expect.onFail "budget or unit HP went negative"
                         , List.map isOver
                             >> List.foldl (\over ( seenOver, ok ) -> ( seenOver || over, ok && (over || not seenOver) )) ( False, True )
                             >> Tuple.second
@@ -139,7 +140,7 @@ waveInvariants waveFuzzLevel =
                         >= 0
                         && Game.keepHp game
                         >= 0
-                        && List.all (\unit -> unit.hp >= 0 && unit.hp <= (Unit.stats unit.kind).maxHp) (units game)
+                        && List.all (\unit -> Hp.left unit.hp >= 0 && Hp.left unit.hp <= (Unit.stats unit.kind).maxHp) (units game)
                 )
                 >> Expect.equal True
         , check "the wave is always from 1 to the level's count, and never goes back" <|
@@ -457,7 +458,7 @@ towersNeverRecover before after =
                     ( { condition } :: _, Game.Standing now ) ->
                         case condition of
                             Game.Standing earlier ->
-                                now.hp <= earlier.hp
+                                Hp.left now.hp <= Hp.left earlier.hp
 
                             Game.Destroyed ->
                                 False

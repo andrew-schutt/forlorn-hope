@@ -3,6 +3,7 @@ module Render.BarsTest exposing (suite)
 import Expect exposing (Expectation)
 import Game exposing (Game)
 import Game.Board as Board
+import Game.Hp as Hp
 import Game.Level as Level exposing (Level)
 import Game.Unit exposing (UnitKind(..))
 import Length
@@ -39,7 +40,7 @@ suite =
 
                     hurt : List { x : Float, y : Float }
                     hurt =
-                        Game.units game |> List.filter (\unit -> unit.hp == 12) |> List.map (Game.unitPosition >> Point2d.toMeters)
+                        Game.units game |> List.filter (\unit -> Hp.left unit.hp == 12) |> List.map (Game.unitPosition >> Point2d.toMeters)
                 in
                 Render.Bars.bars game
                     |> List.map (\bar -> ( groundOf bar, bar.fraction ))
@@ -76,7 +77,7 @@ suite =
 
                             gateHp : List Float
                             gateHp =
-                                Game.gates game |> List.map (\gate -> toFloat gate.hp / toFloat gate.maxHp)
+                                Game.gates game |> List.map (\gate -> toFloat (Hp.left gate.hp) / toFloat (Hp.most gate.hp))
                         in
                         ( List.all (\share -> share < 1) gateHp
                         , Render.Bars.bars game
