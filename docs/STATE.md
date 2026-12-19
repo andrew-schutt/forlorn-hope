@@ -694,13 +694,21 @@ keeps its units and lanes as a first one and the rest (Phase 9), so a
 level with no units or no lanes can't be written, and `Level.firstUnit`
 needs no fallback; `units` and `lanes` still give plain lists.
 
+A level's lanes are written as `LaneDefinition`s (plain data), and the
+level turns each into a `Lane` once (Phase 11): an opaque value holding
+its tiles, its path and its length, so a unit walking or a tower
+measuring reads them instead of working them out again. Units and orders
+carry a `Lane`; `Level.laneName lane` gives its name and
+`Level.laneDefinition lane` the data it was built from. Tests can build
+one outside a level with `Level.laneFrom`.
+
 ```elm
 type alias Definition =
     { name : String              -- shown to the player, e.g. "Two Roads"
     , briefing : String          -- one line on the level's threat, never naming a unit
     , units : List UnitKind      -- what the player may deploy, in HUD order
     , size : Board.Size          -- { columns : Int, rows : Int }
-    , lanes : List Lane          -- { name, start : Tile, legs : List ( Heading, Int ) }
+    , lanes : List LaneDefinition -- { name, start : Tile, legs : List ( Heading, Int ) }
     , keep : Keep                -- { southWest : Tile, northEast : Tile }
     , keepHp : Int
     , budget : Int               -- what the player starts with

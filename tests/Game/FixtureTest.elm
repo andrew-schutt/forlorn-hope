@@ -34,7 +34,7 @@ suite =
                     |> Expect.all
                         [ Game.status >> Expect.equal (Assault Running)
                         , Game.units
-                            >> List.map (\unit -> ( unit.id, ( unit.kind, unit.lane.name ), ( Length.inMeters unit.progress, unit.hp ) ))
+                            >> List.map (\unit -> ( unit.id, ( unit.kind, Level.laneName unit.lane ), ( Length.inMeters unit.progress, unit.hp ) ))
                             >> Expect.equal
                                 [ ( 1, ( Ram, "North" ), ( 2, 50 ) )
                                 , ( 2, ( Footman, "South" ), ( 1, 20 ) )
@@ -233,12 +233,12 @@ south =
 
 nowhere : Lane
 nowhere =
-    { name = "Nowhere", start = { column = 0, row = 0 }, legs = [ ( Level.East, 3 ) ] }
+    Level.laneFrom { name = "Nowhere", start = { column = 0, row = 0 }, legs = [ ( Level.East, 3 ) ] }
 
 
 laneNamed : String -> Lane
 laneNamed name =
     Level.lanes Level.level
-        |> List.filter (\lane -> lane.name == name)
+        |> List.filter (\lane -> Level.laneName lane == name)
         |> List.head
         |> Maybe.withDefault nowhere

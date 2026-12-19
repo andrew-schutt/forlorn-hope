@@ -139,7 +139,7 @@ fresh limited =
 
 north : Level -> Lane
 north limited =
-    Level.lanes limited |> List.head |> Maybe.withDefault { name = "", start = { column = 0, row = 0 }, legs = [] }
+    Level.lanes limited |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 {-| Every fixture level here is accepted by `Level.fromDefinition`. Each

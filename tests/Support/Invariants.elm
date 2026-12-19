@@ -156,7 +156,7 @@ describe : Action -> String
 describe action =
     case action of
         Deploy kind lane ->
-            "deploy " ++ (Unit.stats kind).name ++ " on " ++ lane.name
+            "deploy " ++ (Unit.stats kind).name ++ " on " ++ Level.laneName lane
 
         Start ->
             "start"
@@ -168,7 +168,7 @@ describe action =
             "take back order " ++ String.fromInt place
 
         TakeBackNamed place kind lane ->
-            "take back " ++ (Unit.stats kind).name ++ " on " ++ lane.name ++ " at " ++ String.fromInt place
+            "take back " ++ (Unit.stats kind).name ++ " on " ++ Level.laneName lane ++ " at " ++ String.fromInt place
 
         Use given { column, row } ->
             (Command.stats given).name ++ " at (" ++ String.fromInt column ++ ", " ++ String.fromInt row ++ ")"

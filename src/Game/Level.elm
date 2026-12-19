@@ -4,6 +4,7 @@ module Game.Level exposing
     , Heading(..)
     , Keep
     , Lane
+    , LaneDefinition
     , Level
     , Problem(..)
     , TowerSite
@@ -35,7 +36,10 @@ module Game.Level exposing
     , keepTowers
     , killZone
     , laneAt
+    , laneDefinition
+    , laneFrom
     , laneLength
+    , laneName
     , laneTiles
     , lanes
     , laterWave
@@ -122,7 +126,7 @@ type alias Definition =
     , briefing : String
     , units : List UnitKind
     , size : Board.Size
-    , lanes : List Lane
+    , lanes : List LaneDefinition
     , keep : Keep
     , keepHp : Int
     , budget : Int
@@ -176,15 +180,30 @@ type alias Wave =
     }
 
 
-{-| A lane is a path from its spawn tile, `start`, to the keep. It is written
-as straight legs, each a compass heading and a number of tiles, so a lane
-cannot contain a diagonal step.
+{-| A lane as a level writes it: a path from its spawn tile, `start`, to
+the keep, as straight legs, each a compass heading and a number of tiles,
+so a lane cannot contain a diagonal step.
 -}
-type alias Lane =
+type alias LaneDefinition =
     { name : String
     , start : Tile
     , legs : List ( Heading, Int )
     }
+
+
+{-| A lane of a valid level, with its tiles, path and length worked out
+once when the level is made (`fromDefinition`), not every time a unit
+walks or a tower measures. Units and orders carry it. It can only come
+from a level (or `laneFrom` in tests), so its tiles and path always match
+its definition.
+-}
+type Lane
+    = Lane
+        { definition : LaneDefinition
+        , tiles : List Tile
+        , path : Polyline2d Meters WorldCoordinates
+        , length : Length
+        }
 
 
 type Heading
@@ -319,7 +338,7 @@ approach =
         , briefing = "One road, two archer towers, and the keep at the end of it."
         , units = ( Footman, [] )
         , size = { columns = 11, rows = 7 }
-        , lanes = ( { name = "Road", start = { column = 0, row = 3 }, legs = [ ( East, 9 ) ] }, [] )
+        , lanes = ( laneFrom { name = "Road", start = { column = 0, row = 3 }, legs = [ ( East, 9 ) ] }, [] )
         , keep = { southWest = { column = 10, row = 2 }, northEast = { column = 10, row = 4 } }
         , keepHp = 50
         , budget = 100
@@ -348,8 +367,8 @@ level =
         , units = ( Footman, [ Ram ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
-            ( { name = "North", start = { column = 0, row = 7 }, legs = [ ( East, 8 ), ( South, 2 ), ( East, 5 ) ] }
-            , [ { name = "South", start = { column = 0, row = 1 }, legs = [ ( East, 5 ), ( North, 2 ), ( East, 8 ) ] } ]
+            ( laneFrom { name = "North", start = { column = 0, row = 7 }, legs = [ ( East, 8 ), ( South, 2 ), ( East, 5 ) ] }
+            , [ laneFrom { name = "South", start = { column = 0, row = 1 }, legs = [ ( East, 5 ), ( North, 2 ), ( East, 8 ) ] } ]
             )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 120
@@ -383,11 +402,12 @@ longWay =
         , units = ( Footman, [ Ram ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
-            ( { name = "Short", start = { column = 0, row = 5 }, legs = [ ( East, 13 ) ] }
-            , [ { name = "Long"
-                , start = { column = 0, row = 2 }
-                , legs = [ ( East, 3 ), ( South, 2 ), ( East, 4 ), ( North, 2 ), ( East, 3 ), ( South, 2 ), ( East, 3 ), ( North, 4 ) ]
-                }
+            ( laneFrom { name = "Short", start = { column = 0, row = 5 }, legs = [ ( East, 13 ) ] }
+            , [ laneFrom
+                    { name = "Long"
+                    , start = { column = 0, row = 2 }
+                    , legs = [ ( East, 3 ), ( South, 2 ), ( East, 4 ), ( North, 2 ), ( East, 3 ), ( South, 2 ), ( East, 3 ), ( North, 4 ) ]
+                    }
               ]
             )
         , keep = { southWest = { column = 14, row = 4 }, northEast = { column = 14, row = 6 } }
@@ -427,8 +447,8 @@ killZone =
         , units = ( Footman, [ Ram ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
-            ( { name = "North", start = { column = 0, row = 7 }, legs = [ ( East, 5 ), ( South, 2 ), ( East, 8 ) ] }
-            , [ { name = "South", start = { column = 0, row = 1 }, legs = [ ( East, 5 ), ( North, 3 ), ( East, 8 ) ] } ]
+            ( laneFrom { name = "North", start = { column = 0, row = 7 }, legs = [ ( East, 5 ), ( South, 2 ), ( East, 8 ) ] }
+            , [ laneFrom { name = "South", start = { column = 0, row = 1 }, legs = [ ( East, 5 ), ( North, 3 ), ( East, 8 ) ] } ]
             )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 120
@@ -464,8 +484,8 @@ gatehouse =
         , units = ( Footman, [ Ram ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
-            ( { name = "Open", start = { column = 0, row = 7 }, legs = [ ( East, 8 ), ( South, 2 ), ( East, 5 ) ] }
-            , [ { name = "Gated", start = { column = 0, row = 1 }, legs = [ ( East, 5 ), ( North, 2 ), ( East, 8 ) ] } ]
+            ( laneFrom { name = "Open", start = { column = 0, row = 7 }, legs = [ ( East, 8 ), ( South, 2 ), ( East, 5 ) ] }
+            , [ laneFrom { name = "Gated", start = { column = 0, row = 1 }, legs = [ ( East, 5 ), ( North, 2 ), ( East, 8 ) ] } ]
             )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 120
@@ -501,7 +521,7 @@ drawingFire =
         , briefing = "Four archer towers wait together near the keep. Each shoots the nearest unit, and whatever reaches them first takes every arrow."
         , units = ( Footman, [ Scout ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , lanes = ( laneFrom { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 40
         , budget = 150
@@ -535,7 +555,7 @@ shieldWall =
         , briefing = "A 500 HP gate bars the road, and all four towers cover the spot where the attackers stop to break it."
         , units = ( Footman, [ Ram, Shieldbearer ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Gated", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , lanes = ( laneFrom { name = "Gated", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 60
         , budget = 240
@@ -568,7 +588,7 @@ sappersRoad =
         , briefing = "Six towers stand right beside the road, close enough to touch, and shoot whatever walks past."
         , units = ( Footman, [ Scout, Shieldbearer, Sapper ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , lanes = ( laneFrom { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 60
         , budget = 200
@@ -602,7 +622,7 @@ outOfReach =
         , briefing = "Six towers stand two tiles back from the road: out of reach of anything that stops beside it, yet their arrows cover all of it."
         , units = ( Footman, [ Scout, Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , lanes = ( laneFrom { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 60
         , budget = 250
@@ -637,7 +657,7 @@ heavyBolts =
         , briefing = "Ballistas take half of a unit's full strength with every bolt, however tough it is."
         , units = ( Footman, [ Ram, Scout, Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , lanes = ( laneFrom { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 80
         , budget = 200
@@ -673,7 +693,7 @@ boilingOil =
         , briefing = "A gate bars the road under four cauldrons, which pour on everyone near them at once. Whoever crowds at the gate is boiled together."
         , units = ( Footman, [ Ram, Scout, Shieldbearer ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Gated", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , lanes = ( laneFrom { name = "Gated", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 60
         , budget = 240
@@ -709,7 +729,7 @@ tarRoad =
         , briefing = "Tar slows everyone to half speed, right under the archers: walking through takes twice the arrows."
         , units = ( Footman, [ Scout, Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , lanes = ( laneFrom { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 45
         , budget = 200
@@ -743,7 +763,7 @@ lookout =
         , briefing = "A lookout spots for the archers around it: they shoot 25% faster while it stands."
         , units = ( Footman, [ Scout, Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , lanes = ( laneFrom { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 60
         , budget = 200
@@ -781,7 +801,7 @@ gauntlet =
         , briefing = "Seven archers line the road and wear down anyone who walks it, one arrow at a time."
         , units = ( Footman, [ Shieldbearer, Priest ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , lanes = ( laneFrom { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 60
         , budget = 240
@@ -820,7 +840,7 @@ reinforcements =
         , briefing = "Two waves. Wave 1's budget can't take the keep alone. Before wave 2 the defender raises three more archers back from the road, and you get 120 more to spend."
         , units = ( Footman, [ Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , lanes = ( laneFrom { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 120
         , budget = 160
@@ -887,7 +907,7 @@ fromDefinition given =
                     , briefing = given.briefing
                     , units = ( oneUnit, otherUnits )
                     , size = given.size
-                    , lanes = ( oneLane, otherLanes )
+                    , lanes = ( laneFrom oneLane, List.map laneFrom otherLanes )
                     , keep = given.keep
                     , keepHp = given.keepHp
                     , budget = given.budget
@@ -941,32 +961,32 @@ describeProblem problem =
         NoLanes ->
             "The level has no lanes."
 
-        DuplicateLaneName laneName ->
-            "More than one lane is called " ++ laneName ++ "."
+        DuplicateLaneName named ->
+            "More than one lane is called " ++ named ++ "."
 
         BlankLaneName ->
             "A lane has a blank name."
 
-        LaneHasNoLegs laneName ->
-            "Lane " ++ laneName ++ " has no legs, so it would be zero meters long."
+        LaneHasNoLegs named ->
+            "Lane " ++ named ++ " has no legs, so it would be zero meters long."
 
-        LegShorterThanOneTile laneName ->
-            "Lane " ++ laneName ++ " has a leg shorter than one tile."
+        LegShorterThanOneTile named ->
+            "Lane " ++ named ++ " has a leg shorter than one tile."
 
-        LaneDoesNotStartOnSpawnEdge laneName ->
-            "Lane " ++ laneName ++ " doesn't start on the spawn edge (column 0)."
+        LaneDoesNotStartOnSpawnEdge named ->
+            "Lane " ++ named ++ " doesn't start on the spawn edge (column 0)."
 
-        LaneLeavesBoard laneName ->
-            "Lane " ++ laneName ++ " leaves the board."
+        LaneLeavesBoard named ->
+            "Lane " ++ named ++ " leaves the board."
 
-        LaneCrossesItself laneName ->
-            "Lane " ++ laneName ++ " crosses itself."
+        LaneCrossesItself named ->
+            "Lane " ++ named ++ " crosses itself."
 
-        LaneEntersKeep laneName ->
-            "Lane " ++ laneName ++ " runs into the keep."
+        LaneEntersKeep named ->
+            "Lane " ++ named ++ " runs into the keep."
 
-        LaneDoesNotReachKeep laneName ->
-            "Lane " ++ laneName ++ " doesn't end next to the keep."
+        LaneDoesNotReachKeep named ->
+            "Lane " ++ named ++ " doesn't end next to the keep."
 
         LanesShareTiles first second ->
             "Lanes " ++ first ++ " and " ++ second ++ " share a tile."
@@ -1035,7 +1055,7 @@ problems given =
 
         laneArea : List Tile
         laneArea =
-            List.concatMap laneTiles given.lanes
+            List.concatMap tilesOf given.lanes
 
         -- The first wave's towers and every later wave's: one set of
         -- sites, so no tower can ever arrive on another's tile.
@@ -1090,7 +1110,7 @@ problems given =
 
                         farEnough : Bool
                         farEnough =
-                            List.any (\lane -> List.member gate.tile (List.drop 2 (laneTiles lane))) given.lanes
+                            List.any (\lane -> List.member gate.tile (List.drop 2 (tilesOf lane))) given.lanes
                     in
                     List.concat
                         [ when (not onLane) (GateOffLane gate.tile)
@@ -1124,12 +1144,12 @@ problems given =
         ]
 
 
-laneProblems : Board.Size -> List Tile -> Lane -> List Problem
+laneProblems : Board.Size -> List Tile -> LaneDefinition -> List Problem
 laneProblems boardSize keepArea lane =
     let
         tiles : List Tile
         tiles =
-            laneTiles lane
+            tilesOf lane
 
         endsNextToKeep : Bool
         endsNextToKeep =
@@ -1162,13 +1182,13 @@ laneProblems boardSize keepArea lane =
 
 {-| One problem for each pair of lanes that share a tile.
 -}
-sharedTiles : List Lane -> List Problem
+sharedTiles : List LaneDefinition -> List Problem
 sharedTiles given =
     case given of
         first :: rest ->
             List.filterMap
                 (\other ->
-                    if List.any (\tile -> List.member tile (laneTiles other)) (laneTiles first) then
+                    if List.any (\tile -> List.member tile (tilesOf other)) (tilesOf first) then
                         Just (LanesShareTiles first.name other.name)
 
                     else
@@ -1225,7 +1245,7 @@ definition (Level given) =
     , briefing = given.briefing
     , units = toList given.units
     , size = given.size
-    , lanes = toList given.lanes
+    , lanes = List.map laneDefinition (toList given.lanes)
     , keep = given.keep
     , keepHp = given.keepHp
     , budget = given.budget
@@ -1432,10 +1452,50 @@ keepTowers keepIt (Level given) =
 -- LANES
 
 
+{-| Build a lane from its definition: its tiles, path and length, once.
+`fromDefinition` builds every lane of a level this way.
+
+@test-helper: tests build lanes outside any level to check the geometry.
+
+-}
+laneFrom : LaneDefinition -> Lane
+laneFrom given =
+    let
+        path : Polyline2d Meters WorldCoordinates
+        path =
+            pathOf given
+    in
+    Lane
+        { definition = given
+        , tiles = tilesOf given
+        , path = path
+        , length = Polyline2d.length path
+        }
+
+
+{-| The lane as the level wrote it.
+-}
+laneDefinition : Lane -> LaneDefinition
+laneDefinition (Lane lane) =
+    lane.definition
+
+
+{-| The lane's name, unique within its level.
+-}
+laneName : Lane -> String
+laneName (Lane lane) =
+    lane.definition.name
+
+
 {-| Every tile a lane covers, in walking order from spawn to keep.
 -}
 laneTiles : Lane -> List Tile
-laneTiles lane =
+laneTiles (Lane lane) =
+    lane.tiles
+
+
+tilesOf : LaneDefinition -> List Tile
+tilesOf lane =
     List.foldl
         (\( heading, count ) ( current, tiles ) ->
             let
@@ -1472,17 +1532,13 @@ its center up to just short of half a meter after. Distances before the
 start or past the end give the first or last tile.
 -}
 tileAt : Lane -> Length -> Maybe Tile
-tileAt lane distance =
+tileAt (Lane lane) distance =
     let
-        tiles : List Tile
-        tiles =
-            laneTiles lane
-
         index : Int
         index =
-            clamp 0 (List.length tiles - 1) (floor (Length.inMeters distance + 0.5))
+            clamp 0 (List.length lane.tiles - 1) (floor (Length.inMeters distance + 0.5))
     in
-    List.head (List.drop index tiles)
+    List.head (List.drop index lane.tiles)
 
 
 {-| The lane of the given level covering a tile, if any.
@@ -1497,8 +1553,8 @@ laneAt (Level given) tile =
 {-| The path units walk along a lane: from tile center to tile center, through
 the start tile and the tile at the end of every leg.
 -}
-lanePath : Lane -> Polyline2d Meters WorldCoordinates
-lanePath lane =
+pathOf : LaneDefinition -> Polyline2d Meters WorldCoordinates
+pathOf lane =
     lane.legs
         |> List.foldl (\( heading, count ) corners -> move heading count (List.head corners |> Maybe.withDefault lane.start) :: corners) [ lane.start ]
         |> List.reverse
@@ -1549,25 +1605,21 @@ sapStop lane tower =
 
 
 laneLength : Lane -> Length
-laneLength lane =
-    Polyline2d.length (lanePath lane)
+laneLength (Lane lane) =
+    lane.length
 
 
 {-| The point a given distance along a lane's path. Distances before the
 start or past the end are clamped to the path's ends.
 -}
 pointOnLane : Lane -> Length -> Point2d Meters WorldCoordinates
-pointOnLane lane distance =
+pointOnLane (Lane lane) distance =
     let
-        path : Polyline2d Meters WorldCoordinates
-        path =
-            lanePath lane
-
         walk : Length -> List (LineSegment2d Meters WorldCoordinates) -> Point2d Meters WorldCoordinates
         walk remaining segments =
             case segments of
                 [] ->
-                    List.reverse (Polyline2d.vertices path)
+                    List.reverse (Polyline2d.vertices lane.path)
                         |> List.head
                         |> Maybe.withDefault Point2d.origin
 
@@ -1581,7 +1633,7 @@ pointOnLane lane distance =
                     else
                         walk (remaining |> Quantity.minus (LineSegment2d.length segment)) rest
     in
-    walk (Quantity.max Quantity.zero distance) (Polyline2d.segments path)
+    walk (Quantity.max Quantity.zero distance) (Polyline2d.segments lane.path)
 
 
 fractionOf : LineSegment2d Meters WorldCoordinates -> Length -> Float

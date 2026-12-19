@@ -469,7 +469,7 @@ healsDuring level army seed =
             army
                 |> List.foldl
                     (\( kind, laneName ) game ->
-                        case List.filter (\lane -> lane.name == laneName) (Level.lanes level) of
+                        case List.filter (\lane -> Level.laneName lane == laneName) (Level.lanes level) of
                             lane :: _ ->
                                 Game.deploy kind lane game
 
@@ -796,7 +796,7 @@ footmenAtKeep level army seed =
         start =
             List.foldl
                 (\( kind, laneName ) game ->
-                    case List.filter (\lane -> lane.name == laneName) (Level.lanes level) of
+                    case List.filter (\lane -> Level.laneName lane == laneName) (Level.lanes level) of
                         lane :: _ ->
                             Game.deploy kind lane game
 
@@ -911,7 +911,7 @@ wholeBudget level =
     let
         laneNames : List String
         laneNames =
-            List.map .name (Level.lanes level)
+            List.map Level.laneName (Level.lanes level)
 
         upTo : UnitKind -> Int
         upTo kind =

@@ -4,7 +4,7 @@ import Expect
 import Fuzz exposing (Fuzzer)
 import Game.Board as Board exposing (Tile)
 import Game.Command exposing (Command(..))
-import Game.Level as Level exposing (Definition, Heading(..), Lane, Problem(..), noLimits)
+import Game.Level as Level exposing (Definition, Heading(..), Lane, LaneDefinition, Problem(..), noLimits)
 import Game.Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
 import Test exposing (Test)
@@ -85,7 +85,7 @@ theFixedLevel =
         , Test.test "every lane leg is at least one tile long" <|
             \_ ->
                 Level.lanes Level.level
-                    |> List.concatMap .legs
+                    |> List.concatMap (Level.laneDefinition >> .legs)
                     |> List.filter (\( _, count ) -> count < 1)
                     |> Expect.equal []
         , Test.test "the keep is a non-empty rectangle on the board" <|
@@ -98,7 +98,7 @@ theFixedLevel =
                     |> Expect.equal [ { column = 14, row = 3 }, { column = 14, row = 4 }, { column = 14, row = 5 } ]
         , Test.test "laneTiles walks the legs in order" <|
             \_ ->
-                Level.laneTiles { name = "L", start = { column = 2, row = 2 }, legs = [ ( Level.East, 2 ), ( Level.North, 1 ), ( Level.West, 1 ) ] }
+                Level.laneTiles (Level.laneFrom { name = "L", start = { column = 2, row = 2 }, legs = [ ( Level.East, 2 ), ( Level.North, 1 ), ( Level.West, 1 ) ] })
                     |> Expect.equal [ { column = 2, row = 2 }, { column = 3, row = 2 }, { column = 4, row = 2 }, { column = 4, row = 3 }, { column = 3, row = 3 } ]
         , Test.test "laneAt finds the lane a tile belongs to" <|
             \_ ->
@@ -358,7 +358,7 @@ rejects description problem definition =
 forEachLane : String -> (Lane -> Expect.Expectation) -> Test
 forEachLane description check =
     Test.describe ("every lane " ++ description)
-        (List.map (\lane -> Test.test lane.name (\_ -> check lane)) (Level.lanes Level.level))
+        (List.map (\lane -> Test.test (Level.laneName lane) (\_ -> check lane)) (Level.lanes Level.level))
 
 
 isNeighbor : Tile -> Tile -> Bool
@@ -401,17 +401,17 @@ base =
     Level.definition Level.level
 
 
-north : Lane
+north : LaneDefinition
 north =
     laneNamed "North"
 
 
-south : Lane
+south : LaneDefinition
 south =
     laneNamed "South"
 
 
-laneNamed : String -> Lane
+laneNamed : String -> LaneDefinition
 laneNamed name =
     base.lanes
         |> List.filter (\lane -> lane.name == name)
@@ -456,7 +456,7 @@ followsTheRules definition =
         towerTiles =
             List.map .tile (definition.towers ++ List.concatMap .towers definition.waves)
 
-        laneIsGood : Lane -> Bool
+        laneIsGood : LaneDefinition -> Bool
         laneIsGood lane =
             let
                 tiles : List Tile
@@ -520,7 +520,7 @@ followsTheRules definition =
 {-| The tiles a lane covers, worked out one step at a time (on purpose not
 with `Level.laneTiles`, so the two can disagree).
 -}
-walk : Lane -> List Tile
+walk : LaneDefinition -> List Tile
 walk lane =
     lane.legs
         |> List.concatMap (\( heading, count ) -> List.repeat (max 0 count) heading)
@@ -616,7 +616,7 @@ changeFuzzer =
         legFuzzer =
             Fuzz.pair (Fuzz.oneOfValues [ North, East, South, West ]) (Fuzz.intRange 0 9)
 
-        mapLane : Int -> (Lane -> Lane) -> Definition -> Definition
+        mapLane : Int -> (LaneDefinition -> LaneDefinition) -> Definition -> Definition
         mapLane index f definition =
             { definition
                 | lanes =

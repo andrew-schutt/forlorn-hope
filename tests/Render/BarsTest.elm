@@ -117,7 +117,7 @@ withFootmen hps =
 
         south : Level.Lane
         south =
-            Level.lanes level |> List.drop 1 |> List.head |> Maybe.withDefault { name = "missing", start = { column = 0, row = 0 }, legs = [] }
+            Level.lanes level |> List.drop 1 |> List.head |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
     in
     Game.assaultUnderWay
         { level = level
@@ -140,7 +140,7 @@ withRamAtGate test =
             let
                 north : Level.Lane
                 north =
-                    Level.lanes gatedLevel |> List.head |> Maybe.withDefault { name = "missing", start = { column = 0, row = 0 }, legs = [] }
+                    Level.lanes gatedLevel |> List.head |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
             in
             Game.assaultUnderWay
                 { level = gatedLevel

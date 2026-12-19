@@ -509,7 +509,7 @@ viewHas present absent model =
 
 firstLane : Level.Level -> Level.Lane
 firstLane level =
-    Level.lanes level |> List.head |> Maybe.withDefault { name = "", start = { column = 0, row = 0 }, legs = [] }
+    Level.lanes level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 {-| Two Roads with a 2 HP gate at (4, 7) on the North lane.
@@ -552,7 +552,7 @@ ramsOnlyDefinition =
 
 north : Level.Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "missing", start = { column = 0, row = 0 }, legs = [] }
+    Level.lanes Level.level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
 
 
 initial : Main.Model

@@ -498,7 +498,7 @@ ramLimitedDefinition =
 
 gatedLane : Level.Lane
 gatedLane =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "missing", start = { column = 0, row = 0 }, legs = [] }
+    Level.lanes Level.level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
 
 
 {-| The button for a level on the list, and whether it is disabled.

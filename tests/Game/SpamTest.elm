@@ -54,7 +54,7 @@ ramArmies level =
 
         names : List String
         names =
-            List.map .name (Level.lanes level)
+            List.map Level.laneName (Level.lanes level)
 
         split : List ( String, Army )
         split =

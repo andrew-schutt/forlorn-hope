@@ -190,9 +190,9 @@ oldShot =
 north : Lane
 north =
     Level.lanes Level.level
-        |> List.filter (\lane -> lane.name == "North")
+        |> List.filter (\lane -> Level.laneName lane == "North")
         |> List.head
-        |> Maybe.withDefault { name = "missing", start = { column = 0, row = 0 }, legs = [] }
+        |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
 
 
 units : Game -> List Unit

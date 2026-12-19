@@ -314,7 +314,7 @@ viewRun messages namingLanes run =
                 ++ " × "
                 ++ name
                 ++ (if namingLanes then
-                        " → " ++ run.order.lane.name
+                        " → " ++ Level.laneName run.order.lane
 
                     else
                         ""
@@ -326,7 +326,7 @@ viewRun messages namingLanes run =
                 ("Take back one "
                     ++ name
                     ++ (if namingLanes then
-                            " from " ++ run.order.lane.name
+                            " from " ++ Level.laneName run.order.lane
 
                         else
                             ""
@@ -665,7 +665,7 @@ deployButton messages selected game lane =
         [ Html.Events.onClick (messages.deployToLane lane)
         , Html.Attributes.disabled (not (Game.canDeploy selected game))
         ]
-        [ Html.text ("Deploy to " ++ lane.name ++ " lane") ]
+        [ Html.text ("Deploy to " ++ Level.laneName lane ++ " lane") ]
 
 
 {-| Whether the assault is running: the only time anything moves, so the

@@ -120,7 +120,7 @@ planned orders =
 
 describe : Order -> String
 describe order =
-    (Unit.stats order.kind).name ++ " " ++ order.lane.name
+    (Unit.stats order.kind).name ++ " " ++ Level.laneName order.lane
 
 
 {-| Two Roads with a second wave that brings only money.
@@ -146,6 +146,6 @@ south =
 laneNamed : String -> Lane
 laneNamed name =
     Level.lanes Level.level
-        |> List.filter (\lane -> lane.name == name)
+        |> List.filter (\lane -> Level.laneName lane == name)
         |> List.head
-        |> Maybe.withDefault { name = "", start = { column = 0, row = 0 }, legs = [] }
+        |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })

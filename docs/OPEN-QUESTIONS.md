@@ -364,12 +364,17 @@ entry says what was chosen for now and why.
   19 ms worst. After the catapult, 96 catapults each choosing a target
   every tick: the same. Still not needed. After Phase 5 (tar lookups
   every tick on tar levels, cauldron pours, the lookout scan): 16.7 ms
-  average, 19 ms worst. Still not needed.*
+  average, 19 ms worst. Still not needed.* **Done in Phase 11's
+  groundwork:** a level builds each lane once (`Level.laneFrom`), holding
+  its tiles, path and length, and units and orders carry that.
 - **Lanes are identified by their whole record** (`{ name, start, legs }`).
   `DeployToLane`, orders and units each carry a copy, and `Game.deploy`
   checks it with `List.member`. Lane names are now unique (the level
   rules), so a name would be a safe key. Revisit together with
-  precomputing lane paths, which needs the same change.
+  precomputing lane paths, which needs the same change. *Phase 11: lanes
+  are now built once by the level and carried whole (tiles and path
+  included); `Game.deploy` still checks them with `List.member`, which
+  compares the whole value. Still fine at two or three lanes a level.*
 - **Some list building is quadratic** (appending one item at a time in
   `deploy`, `spawnWaiting`, `fireTowers`, and the duplicate check in level
   validation). Harmless at today's sizes; the field is capped at 200 units.

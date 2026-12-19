@@ -48,7 +48,7 @@ meshes level =
 
         spawnTiles : List Tile
         spawnTiles =
-            List.map .start (Level.lanes level)
+            List.map (Level.laneDefinition >> .start) (Level.lanes level)
 
         -- A tar pit on a spawn tile is still drawn as the spawn, so the
         -- player can see where units enter.

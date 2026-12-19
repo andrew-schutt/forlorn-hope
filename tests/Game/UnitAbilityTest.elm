@@ -88,7 +88,7 @@ level doesn't have, where nothing can be sent) would show up as no units.
 firstLane : Level -> Level.Lane
 firstLane level =
     List.head (Level.lanes level)
-        |> Maybe.withDefault { name = "Nowhere", start = { column = 0, row = 0 }, legs = [] }
+        |> Maybe.withDefault (Level.laneFrom { name = "Nowhere", start = { column = 0, row = 0 }, legs = [] })
 
 
 {-| Step until every order has entered the field (at most 2 000 ticks).
