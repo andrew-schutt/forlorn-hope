@@ -52,9 +52,9 @@ suite =
                     |> Expect.equal [ ( "Open", True ), ( "Gated", True ) ]
         , Test.test "Reinforcements' briefing says what wave 2 brings: its budget, and how many towers" <|
             \_ ->
-                Level.laterWave 2 Level.reinforcements
+                Level.waveAfter Level.firstWave Level.reinforcements
                     |> Maybe.map
-                        (\wave ->
+                        (\( _, wave ) ->
                             ( String.contains (String.fromInt wave.budget) (Level.briefing Level.reinforcements)
                             , String.contains (numberWord (List.length wave.towers)) (Level.briefing Level.reinforcements)
                             )

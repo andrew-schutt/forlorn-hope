@@ -28,13 +28,24 @@ suite : Test
 suite =
     Test.describe "waves"
         [ Test.describe "wave facts from the level (one source for the game and the HUD)"
-            [ Test.test "laterWave: wave 1 is the first assault, not a later wave; wave 2 is the first later wave; past the last there is none" <|
+            [ Test.test "wave numbers: the first assault is wave 1 and brings no later wave; the wave after it is wave 2, the first later wave; after the last there is none" <|
                 \_ ->
                     Levels.build waveLevelDefinition <|
                         \waveLevel ->
-                            [ 1, 2, 3 ]
-                                |> List.map (\number -> Level.laterWave number waveLevel |> Maybe.map .budget)
-                                |> Expect.equal [ Nothing, Just 60, Nothing ]
+                            let
+                                second : Maybe ( Level.WaveNumber, Level.Wave )
+                                second =
+                                    Level.waveAfter Level.firstWave waveLevel
+                            in
+                            ( ( Level.waveNumber Level.firstWave, Level.laterWave Level.firstWave waveLevel, Level.isLastWave Level.firstWave waveLevel )
+                            , second |> Maybe.map (\( number, coming ) -> ( Level.waveNumber number, coming.budget, Level.laterWave number waveLevel |> Maybe.map .budget ))
+                            , second |> Maybe.map (\( number, _ ) -> ( Level.waveAfter number waveLevel, Level.isLastWave number waveLevel ))
+                            )
+                                |> Expect.equal
+                                    ( ( 1, Nothing, False )
+                                    , Just ( 2, 60, Just 60 )
+                                    , Just ( Nothing, True )
+                                    )
             , Test.test "firstWaveOf: archers stand from wave 1, the ballista only from wave 2, a kind the level lacks never" <|
                 \_ ->
                     Levels.build waveLevelDefinition <|
@@ -44,8 +55,8 @@ suite =
                                 |> Expect.equal [ Just 1, Just 2, Nothing ]
             , Test.test "a single-assault level has no later wave" <|
                 \_ ->
-                    Level.laterWave 2 Level.level
-                        |> Expect.equal Nothing
+                    ( Level.waveAfter Level.firstWave Level.level, Level.isLastWave Level.firstWave Level.level )
+                        |> Expect.equal ( Nothing, True )
             ]
         , Test.test "the test level has two waves, the second adding a ballista at (1, 4) and 60 budget" <|
             \_ ->

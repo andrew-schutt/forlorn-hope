@@ -19,6 +19,7 @@ module Game exposing
     , canAfford
     , canCommand
     , canDeploy
+    , comingWave
     , command
     , commandCooldown
     , deploy
@@ -56,7 +57,7 @@ import Duration exposing (Duration)
 import Game.Board as Board exposing (Tile)
 import Game.Clock as Clock
 import Game.Command as Command exposing (Command)
-import Game.Level as Level exposing (Lane, Level)
+import Game.Level as Level exposing (Lane, Level, WaveNumber)
 import Game.Ticks as Ticks exposing (Ticks)
 import Game.Tower as Tower exposing (TowerKind)
 import Game.Unit as Unit exposing (UnitKind)
@@ -109,9 +110,9 @@ wave 2" can't be written: planning is always wave 1.
 -}
 type Phase
     = PlanningPhase (List Order)
-    | AssaultPhase Int Battle
-    | RegroupPhase Int (List Order) Defences
-    | OverPhase Outcome Int Battle
+    | AssaultPhase WaveNumber Battle
+    | RegroupPhase WaveNumber (List Order) Defences
+    | OverPhase Outcome WaveNumber Battle
 
 
 {-| What carries over from one wave to the next. There is no field here:
@@ -353,11 +354,11 @@ status (Game game) =
             Over outcome
 
 
-progress : Int -> Battle -> Level -> Progress
+progress : WaveNumber -> Battle -> Level -> Progress
 progress current battle givenLevel =
     -- Before the last wave, an empty field isn't stuck: the next tick
     -- begins the break.
-    if List.isEmpty battle.units && List.isEmpty battle.waiting && List.isEmpty battle.shots && current > List.length (Level.waves givenLevel) then
+    if List.isEmpty battle.units && List.isEmpty battle.waiting && List.isEmpty battle.shots && Level.isLastWave current givenLevel then
         Stalled
 
     else
@@ -373,9 +374,14 @@ level (Game game) =
 -}
 wave : Game -> Int
 wave (Game game) =
-    case game.phase of
+    Level.waveNumber (currentWave game.phase)
+
+
+currentWave : Phase -> WaveNumber
+currentWave phase =
+    case phase of
         PlanningPhase _ ->
-            1
+            Level.firstWave
 
         AssaultPhase current _ ->
             current
@@ -385,6 +391,25 @@ wave (Game game) =
 
         OverPhase _ current _ ->
             current
+
+
+{-| Between waves, the wave about to start: its budget is already added
+and its towers already stand. Nothing at any other time.
+-}
+comingWave : Game -> Maybe Level.Wave
+comingWave (Game game) =
+    case game.phase of
+        RegroupPhase next _ _ ->
+            Level.laterWave next game.level
+
+        PlanningPhase _ ->
+            Nothing
+
+        AssaultPhase _ _ ->
+            Nothing
+
+        OverPhase _ _ _ ->
+            Nothing
 
 
 {-| How many waves the level has: 1 for a single assault.
@@ -767,7 +792,7 @@ startAssault (Game game) =
             Game
                 { game
                     | phase =
-                        AssaultPhase 1
+                        AssaultPhase Level.firstWave
                             { units = []
                             , waiting = orders
                             , nextUnitId = 0
@@ -870,14 +895,14 @@ step (Game game) =
                         Game { game | seed = nextSeed, phase = OverPhase Victory current next }
 
                     else
-                        case Level.laterWave (current + 1) game.level of
-                            Just nextWave ->
+                        case Level.waveAfter current game.level of
+                            Just ( number, nextWave ) ->
                                 if fieldIsClear then
                                     Game
                                         { game
                                             | seed = nextSeed
                                             , budget = game.budget + nextWave.budget
-                                            , phase = RegroupPhase (current + 1) [] (regroup nextWave next)
+                                            , phase = RegroupPhase number [] (regroup nextWave next)
                                         }
 
                                 else
@@ -1058,7 +1083,7 @@ assaultUnderWay given =
         , budget = clamp 0 (Level.budget given.level) given.budget
         , seed = given.seed
         , phase =
-            AssaultPhase 1
+            AssaultPhase Level.firstWave
                 { units = fieldUnits
                 , waiting = keptWaiting
                 , nextUnitId = List.length fieldUnits + 1
@@ -1720,7 +1745,7 @@ fight with: no units on the field, none waiting, and no unit the player may
 still buy (`canBuyMore`: every unit the level offers is too dear or at its
 limit).
 -}
-decidePhase : Bool -> Int -> Battle -> Phase
+decidePhase : Bool -> WaveNumber -> Battle -> Phase
 decidePhase canBuyMore current battle =
     if battle.keepHp <= 0 then
         OverPhase Victory current battle

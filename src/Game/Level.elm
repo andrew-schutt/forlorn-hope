@@ -10,6 +10,7 @@ module Game.Level exposing
     , TowerSite
     , UnitLimits
     , Wave
+    , WaveNumber
     , all
     , approach
     , boilingOil
@@ -22,6 +23,7 @@ module Game.Level exposing
     , describeProblem
     , drawingFire
     , firstUnit
+    , firstWave
     , firstWaveOf
     , fromDefinition
     , gateDescription
@@ -30,6 +32,7 @@ module Game.Level exposing
     , gates
     , gauntlet
     , heavyBolts
+    , isLastWave
     , keep
     , keepHp
     , keepTiles
@@ -62,6 +65,8 @@ module Game.Level exposing
     , towers
     , unitLimit
     , units
+    , waveAfter
+    , waveNumber
     , waves
     , withBudget
     )
@@ -1340,16 +1345,60 @@ waves (Level given) =
     given.waves
 
 
-{-| A later wave by its number, counting the first assault as wave 1:
-wave 2 is the first of `waves`. Nothing for wave 1, or past the last.
+{-| Which wave of a level: the first assault is wave 1. A wave number
+only comes from `firstWave` and `waveAfter`, so it always names a wave the
+level has.
 -}
-laterWave : Int -> Level -> Maybe Wave
-laterWave number given =
+type WaveNumber
+    = WaveNumber Int
+
+
+{-| The first assault, which every level has.
+-}
+firstWave : WaveNumber
+firstWave =
+    WaveNumber 1
+
+
+{-| The wave after this one, and what it brings (`waves`: wave 2 is the
+first of them). Nothing after the last.
+-}
+waveAfter : WaveNumber -> Level -> Maybe ( WaveNumber, Wave )
+waveAfter (WaveNumber number) given =
+    -- Wave n + 1 is the n-th of `waves`, at index n - 1.
+    List.drop (number - 1) (waves given)
+        |> List.head
+        |> Maybe.map (\next -> ( WaveNumber (number + 1), next ))
+
+
+{-| What a wave after the first brings; Nothing for the first assault.
+-}
+laterWave : WaveNumber -> Level -> Maybe Wave
+laterWave (WaveNumber number) given =
     if number < 2 then
         Nothing
 
     else
         List.head (List.drop (number - 2) (waves given))
+
+
+{-| Whether no wave comes after this one.
+-}
+isLastWave : WaveNumber -> Level -> Bool
+isLastWave current given =
+    case waveAfter current given of
+        Just _ ->
+            False
+
+        Nothing ->
+            True
+
+
+{-| The wave's number, from 1, for showing the player.
+-}
+waveNumber : WaveNumber -> Int
+waveNumber (WaveNumber number) =
+    number
 
 
 {-| The first wave a kind of tower stands in (1 for the first assault),

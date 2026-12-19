@@ -375,9 +375,9 @@ type Game
 
 type Phase                     -- internal, not exported
     = PlanningPhase (List Order)                 -- wave 1, before the first assault
-    | AssaultPhase Int Battle                    -- the wave number, from 1
-    | RegroupPhase Int (List Order) Defences     -- the break before wave N (2 or later)
-    | OverPhase Outcome Int Battle               -- the wave it ended in
+    | AssaultPhase WaveNumber Battle             -- the wave number, from 1
+    | RegroupPhase WaveNumber (List Order) Defences -- the break before wave N (2 or later)
+    | OverPhase Outcome WaveNumber Battle        -- the wave it ended in
 
 type alias Defences =          -- what carries over between waves
     { towers : List Tower, gates : List Gate, keepHp : Int, nextUnitId : Int }
@@ -397,7 +397,11 @@ type alias Defences =          -- what carries over between waves
 - The wave number lives inside the phases that have one, so "planning,
   but wave 2" can't be written: planning is always wave 1. `Game.wave`
   reads it (1 while planning) and `Game.waveCount` says how many the
-  level has (1 + the level's `waves`).
+  level has (1 + the level's `waves`). A `Level.WaveNumber` (Phase 11)
+  can only come from `Level.firstWave` or `Level.waveAfter` (the next
+  wave's number and what it brings, or nothing after the last), so it
+  always names a wave the level has. `Level.waveNumber` turns it into a
+  number to show; `Game.comingWave` is the wave a break comes before.
 - `Phase` is a four-case union (a TS discriminated union with four
   variants):
   - `PlanningPhase orders`: before the attack. `orders` are units paid for

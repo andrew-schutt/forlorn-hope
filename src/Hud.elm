@@ -447,7 +447,7 @@ runningStatusText clock game =
                 -- only budget).
                 newTowers : Bool
                 newTowers =
-                    Level.laterWave next (Game.level game)
+                    Game.comingWave game
                         |> Maybe.map (\coming -> not (List.isEmpty coming.towers))
                         |> Maybe.withDefault False
             in
