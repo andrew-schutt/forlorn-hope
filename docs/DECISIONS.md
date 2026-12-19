@@ -1056,6 +1056,16 @@ input (both marked).
   - **No branching roads:** for Phase 12 the owner chose several entry
     points over branching roads, so the new layouts use ways in from
     other edges, bends and crossings instead.
+- **Groundwork: both remaining items, as planned (owner, 2026-12-19).**
+  Before the last two groundwork items, the owner was told that tower and
+  gate ids add little over tiles (the level already makes every tower's
+  and gate's tile unique) and can't promise a gate still exists (a broken
+  gate leaves the battle, so for the rest of that tick its attackers hold
+  the id of a gate that is gone; they walk on the next tick). The owner
+  chose to do both the ids and the HP type anyway. The ids are in: towers
+  and gates live in maps by id, units and catapult shots hold ids, and
+  new fuzz checks say no two towers or gates share an id, a tower keeps
+  its id, and no unit saps a tower the game doesn't have.
 
 ## Phase 12: the attacker's campaign
 

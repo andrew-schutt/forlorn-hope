@@ -91,10 +91,14 @@ sapping =
             \_ ->
                 Levels.build oneTowerDefinition <|
                     \oneTower ->
-                        duel oneTower [ sapperAt 2.9 ]
-                            |> Game.steps 10
+                        let
+                            after : Game
+                            after =
+                                duel oneTower [ sapperAt 2.9 ] |> Game.steps 10
+                        in
+                        after
                             |> Game.units
-                            |> List.map (\unit -> ( Length.inMeters unit.progress, unit.action |> sappingTile ))
+                            |> List.map (\unit -> ( Length.inMeters unit.progress, unit.action |> sappingTile after ))
                             |> Expect.equal [ ( 3, Just towerTile ) ]
         , Test.test "it hits on arriving, then again each time its cooldown runs out, for its tower damage" <|
             \_ ->
@@ -256,11 +260,13 @@ archer =
     Tower.stats Archer
 
 
-sappingTile : UnitAction -> Maybe Tile
-sappingTile action =
+{-| The tile of the tower a unit is sapping, if it is sapping one.
+-}
+sappingTile : Game -> UnitAction -> Maybe Tile
+sappingTile game action =
     case action of
         Sapping sap ->
-            Just sap.tower
+            Game.towers game |> List.filter (\tower -> tower.id == sap.tower) |> List.head |> Maybe.map .tile
 
         _ ->
             Nothing

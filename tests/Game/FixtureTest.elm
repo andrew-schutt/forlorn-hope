@@ -52,6 +52,7 @@ suite =
             \_ ->
                 Game.assaultUnderWay setup
                     |> Game.towers
+                    |> List.map (\tower -> { tile = tower.tile, kind = tower.kind, condition = tower.condition })
                     |> Expect.equal (List.map (\site -> { tile = site.tile, kind = site.kind, condition = Game.Standing { hp = (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } }) (Level.towers Level.level))
         , Test.test "unit HP is kept between 1 and the unit's maximum" <|
             \_ ->

@@ -380,7 +380,7 @@ type Phase                     -- internal, not exported
     | OverPhase Outcome WaveNumber Battle        -- the wave it ended in
 
 type alias Defences =          -- what carries over between waves
-    { towers : List Tower, gates : List Gate, keepHp : Int, nextUnitId : Int }
+    { towers : Dict Int Tower, gates : Dict Int Gate, keepHp : Int, nextUnitId : Int }
 ```
 
 - `level` is fixed for the whole game. Tests can run the same rules on a
@@ -431,8 +431,10 @@ type alias Defences =          -- what carries over between waves
     this wave that aren't ready yet, with the ticks left. A command whose
     cooldown runs out leaves the list, so a listed one always has at least
     a tick left. Each wave starts with none.
-  - `gates : List Gate`: `Gate` is `{ tile, hp, maxHp }`, a gate still
-    standing. They come from the level's gates when the assault starts, at
+  - `gates : Dict Int Gate`: `Gate` is `{ id : GateId, tile, hp, maxHp }`,
+    a gate still standing, in a map by id (Phase 11; like a
+    `Map<number, Gate>`). Gates are numbered from 1 in the level's order;
+    only the game makes a `GateId`. They come from the level's gates when the assault starts, at
     full HP (`maxHp` is the level's number). A gate whose HP reaches 0 is
     removed, so every gate in the list has 1 to `maxHp` HP.
   - `waiting` holds orders not yet on the field. Each tick, a waiting order
@@ -446,7 +448,11 @@ type alias Defences =          -- what carries over between waves
     real game the first unit is 0 (`startAssault` starts the count at 0);
     the test fixture below numbers from 1. Ids only break ties (lowest
     wins), so nothing depends on where they start.
-  - `towers : List Tower`: `Tower` is `{ tile, kind : TowerKind, condition : TowerCondition }`.
+  - `towers : Dict Int Tower`: `Tower` is `{ id : TowerId, tile, kind : TowerKind, condition : TowerCondition }`,
+    in a map by id (Phase 11). Towers are numbered from 1 in the level's
+    order, and a later wave's new towers after every tower so far, so the
+    map's order is the level's order; a destroyed tower keeps its id.
+    `Game.towers` and `Game.gates` still give lists, in id order.
     In wave 1 they are created from the level's towers when the assault
     starts, all standing at full HP and ready; from wave 2 they come from
     the break's `Defences`.
@@ -517,12 +523,12 @@ type alias Defences =          -- what carries over between waves
   ```elm
   type UnitAction
       = Walking
-      | Attacking { gate : Tile, cooldown : Ticks }
-      | Sapping { tower : Tile, cooldown : Ticks }
+      | Attacking { gate : GateId, cooldown : Ticks }
+      | Sapping { tower : TowerId, cooldown : Ticks }
   ```
 
-  Like `{ kind: "walking" } | { kind: "attacking", gate: Tile, cooldown: number }
-  | { kind: "sapping", tower: Tile, cooldown: number }`.
+  Like `{ kind: "walking" } | { kind: "attacking", gate: GateId, cooldown: number }
+  | { kind: "sapping", tower: TowerId, cooldown: number }`.
   A walking unit that reaches the next standing gate on its lane stops at
   the gate tile's near edge (`Level.gateStop`: half a tile before its
   center) and attacks it. It hits for its kind's `gateDamage` whenever its

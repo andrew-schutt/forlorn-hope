@@ -108,6 +108,7 @@ suite =
             \_ ->
                 Game.init Level.level (Random.initialSeed 0)
                     |> Game.towers
+                    |> List.map (\tower -> { tile = tower.tile, kind = tower.kind, condition = tower.condition })
                     |> Expect.equal
                         (Level.towers Level.level
                             |> List.map (\site -> { tile = site.tile, kind = site.kind, condition = Game.Standing { hp = (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } })

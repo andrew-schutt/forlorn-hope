@@ -115,6 +115,7 @@ suite =
                     \level ->
                         Game.init level (Random.initialSeed 1)
                             |> Game.gates
+                            |> List.map (\gate -> { tile = gate.tile, hp = gate.hp, maxHp = gate.maxHp })
                             |> Expect.equal [ { tile = gateTile, hp = 300, maxHp = 300 } ]
         , Test.test "the test fixture won't place a unit past a standing gate: it stands at the gate instead" <|
             \_ ->

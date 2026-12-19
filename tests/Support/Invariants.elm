@@ -348,6 +348,24 @@ stateProblem level game =
     , ( "the keep's HP left 0 to the level's", Game.keepHp game >= 0 && Game.keepHp game <= Level.keepHp level )
     , ( "more live bolts than the cap", List.length (Game.shots game) <= Game.maxShots )
     , ( "the wave left 1 to the level's count", Game.wave game >= 1 && Game.wave game <= Game.waveCount game )
+    , ( "two towers share an id, or two gates do"
+      , allDistinct (List.map .id (Game.towers game)) && allDistinct (List.map .id (Game.gates game))
+      )
+    , ( "a unit is sapping a tower the game doesn't have"
+      , units
+            |> List.all
+                (\unit ->
+                    case unit.action of
+                        Game.Sapping sap ->
+                            List.any (\tower -> tower.id == sap.tower) (Game.towers game)
+
+                        Game.Walking ->
+                            True
+
+                        Game.Attacking _ ->
+                            True
+                )
+      )
     ]
         |> List.filter (\( _, holds ) -> not holds)
         |> List.head
@@ -376,6 +394,10 @@ pairProblem before after =
                 )
       )
     , ( "a destroyed tower stood again, or a standing tower gained HP", List.all (towerHeld (Game.towers before)) (Game.towers after) )
+    , ( "a tower's id changed"
+      , Game.towers after
+            |> List.all (\later -> List.all (\earlier -> earlier.tile /= later.tile || earlier.id == later.id) (Game.towers before))
+      )
     , ( "a gate gained HP, or a broken gate stood again"
       , Game.gates after
             |> List.all
@@ -390,6 +412,19 @@ pairProblem before after =
         |> List.filter (\( _, holds ) -> not holds)
         |> List.head
         |> Maybe.map Tuple.first
+
+
+{-| No two items are equal. (Ids can't be sorted or put in a set, so
+this compares each pair.)
+-}
+allDistinct : List a -> Bool
+allDistinct items =
+    case items of
+        first :: rest ->
+            not (List.member first rest) && allDistinct rest
+
+        [] ->
+            True
 
 
 towerHeld : List Game.Tower -> Game.Tower -> Bool
