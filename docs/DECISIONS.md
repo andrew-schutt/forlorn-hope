@@ -1031,6 +1031,31 @@ input (both marked).
   - Already chosen in Phase 8: one line of guidance saying units can be
     sent once the assault is under way.
 
+## Phase 11: campaign depth
+
+- **The owner's answers to the Phase 11 design questions (2026-12-18).**
+  - **The ram becomes a gate breaker.** It keeps its toughness and gate
+    damage, and its keep damage drops from 40 to about 10, so it is
+    necessary at a gate and poor at the keep, and an army needs a mix.
+    Ram limits are dropped where they are no longer needed (`SpamTest`
+    decides). Chosen over a costlier, slower ram and leaving it as it is.
+    The owner's playtest (2026-12-16) called the ram "overpowered but
+    necessary".
+  - **Four new levels at the end** (16–19), after Reinforcements: harder
+    levels that mix most units and defenders, on new layouts, each with
+    several winning armies. Chosen over six, and over moving existing
+    straight-road levels onto new layouts.
+  - **Each level's best result is recorded** (money left, units alive),
+    saved with progress and shown on the level select screen. No stars:
+    Phase 12's renown pays out from these records.
+  - **The responding defender is built, and used on one or two of the
+    new levels** that have waves and several lanes: the next wave's new
+    towers go beside the lane the player used most. Reinforcements stays
+    as it is.
+  - **No branching roads:** for Phase 12 the owner chose several entry
+    points over branching roads, so the new layouts use ways in from
+    other edges, bends and crossings instead.
+
 ## Phase 12: the attacker's campaign
 
 Planned on 2026-12-16 after the owner's playthrough of the whole
