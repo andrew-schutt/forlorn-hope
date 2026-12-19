@@ -11,6 +11,7 @@ defeat needs the last wave spent.
 
 import Expect
 import Game exposing (Game, Outcome(..), Progress(..), Status(..), TowerCondition(..))
+import Game.Board exposing (Tile)
 import Game.Level as Level exposing (Lane, Level, noLimits)
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
@@ -104,25 +105,25 @@ suite =
                             |> Expect.equal (Level.budget waveLevel - 20 + 60)
         , Test.test "the tiles the next test damages, (3, 6) and (7, 4), hold first-wave towers" <|
             \_ ->
-                List.filter (\tile -> List.member tile firstWaveTiles) [ ( 3, 6 ), ( 7, 4 ) ]
-                    |> Expect.equal [ ( 3, 6 ), ( 7, 4 ) ]
+                List.filter (\tile -> List.member tile firstWaveTiles) [ { column = 3, row = 6 }, { column = 7, row = 4 } ]
+                    |> Expect.equal [ { column = 3, row = 6 }, { column = 7, row = 4 } ]
         , Test.test "at the break, the new tower stands at full HP and ready, and the first wave's towers keep their damage and rubble" <|
             \_ ->
                 Levels.build waveLevelDefinition <|
                     \waveLevel ->
                         started waveLevel []
-                            |> Game.setTowerHp ( 3, 6 ) 40
-                            |> Game.setTowerHp ( 7, 4 ) 0
+                            |> Game.setTowerHp { column = 3, row = 6 } 40
+                            |> Game.setTowerHp { column = 7, row = 4 } 0
                             |> Game.steps 1
                             |> Game.towers
                             |> List.map (\tower -> ( tower.tile, tower.condition ))
                             |> Expect.equal
                                 (List.map
                                     (\tile ->
-                                        if tile == ( 3, 6 ) then
+                                        if tile == { column = 3, row = 6 } then
                                             ( tile, Standing { hp = 40, cooldown = Ticks.zero } )
 
-                                        else if tile == ( 7, 4 ) then
+                                        else if tile == { column = 7, row = 4 } then
                                             ( tile, Destroyed )
 
                                         else
@@ -202,7 +203,7 @@ suite =
                         let
                             atBreak : Game
                             atBreak =
-                                started waveLevel [] |> Game.setTowerHp ( 3, 6 ) 40 |> Game.steps 1
+                                started waveLevel [] |> Game.setTowerHp { column = 3, row = 6 } 40 |> Game.steps 1
                         in
                         atBreak
                             |> deployNamed Footman "South"
@@ -314,12 +315,12 @@ seed =
     Random.initialSeed 5
 
 
-newTowerTile : ( Int, Int )
+newTowerTile : Tile
 newTowerTile =
-    ( 1, 4 )
+    { column = 1, row = 4 }
 
 
-firstWaveTiles : List ( Int, Int )
+firstWaveTiles : List Tile
 firstWaveTiles =
     List.map .tile (Level.towers Level.level)
 
@@ -342,7 +343,7 @@ breaks it.
 -}
 gatedWaveLevelDefinition : Level.Definition
 gatedWaveLevelDefinition =
-    withWaves (\definition -> { definition | gates = [ { tile = ( 4, 7 ), hp = 2 } ] })
+    withWaves (\definition -> { definition | gates = [ { tile = { column = 4, row = 7 }, hp = 2 } ] })
 
 
 withWaves : (Level.Definition -> Level.Definition) -> Level.Definition
@@ -380,7 +381,7 @@ laneNamed name =
     Level.lanes Level.level
         |> List.filter (\lane -> lane.name == name)
         |> List.head
-        |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
+        |> Maybe.withDefault { name = "", start = { column = 0, row = 0 }, legs = [] }
 
 
 deployNamed : UnitKind -> String -> Game -> Game

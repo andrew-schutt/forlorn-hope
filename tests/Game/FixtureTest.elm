@@ -233,7 +233,7 @@ south =
 
 nowhere : Lane
 nowhere =
-    { name = "Nowhere", start = ( 0, 0 ), legs = [ ( Level.East, 3 ) ] }
+    { name = "Nowhere", start = { column = 0, row = 0 }, legs = [ ( Level.East, 3 ) ] }
 
 
 laneNamed : String -> Lane

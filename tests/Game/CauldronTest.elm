@@ -32,7 +32,7 @@ suite =
                 Levels.build oneCauldronDefinition <|
                     \oneCauldron ->
                         ( Level.units oneCauldron, List.map (\site -> ( site.tile, site.kind )) (Level.towers oneCauldron) )
-                            |> Expect.equal ( Unit.all, [ ( ( 3, 6 ), Cauldron ) ] )
+                            |> Expect.equal ( Unit.all, [ ( { column = 3, row = 6 }, Cauldron ) ] )
         , Test.describe "its numbers fit its role"
             [ Test.test "it reaches less far than the archer tower" <|
                 \_ ->
@@ -207,7 +207,7 @@ first leg, made a cauldron; every unit on offer.
 -}
 oneCauldronDefinition : Level.Definition
 oneCauldronDefinition =
-    Level.keepTowers (\site -> site.tile == ( 3, 6 )) Level.level
+    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.level
         |> Level.definition
         |> (\definition ->
                 { definition
@@ -232,7 +232,7 @@ duel oneCauldron fieldUnits =
 
 north : Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
+    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "", start = { column = 0, row = 0 }, legs = [] }
 
 
 at : UnitKind -> Float -> UnitSetup

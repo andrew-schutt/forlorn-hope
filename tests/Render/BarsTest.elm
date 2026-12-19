@@ -54,15 +54,15 @@ suite =
             \_ ->
                 Game.init Level.level (Random.initialSeed 1)
                     |> Game.startAssault
-                    |> Game.setTowerHp ( 7, 4 ) 37
+                    |> Game.setTowerHp { column = 7, row = 4 } 37
                     |> Render.Bars.bars
                     |> List.map (\bar -> ( groundOf bar, bar.fraction, (Point3d.toMeters bar.center).z > 1.55 ))
-                    |> Expect.equal [ ( tileCenter ( 7, 4 ), 0.37, True ) ]
+                    |> Expect.equal [ ( tileCenter { column = 7, row = 4 }, 0.37, True ) ]
         , Test.test "rubble has no bar" <|
             \_ ->
                 Game.init Level.level (Random.initialSeed 1)
                     |> Game.startAssault
-                    |> Game.setTowerHp ( 7, 4 ) 0
+                    |> Game.setTowerHp { column = 7, row = 4 } 0
                     |> Render.Bars.bars
                     |> Expect.equal []
         , Test.test "a gate that has been hit has a bar over it, as full as its share of HP left" <|
@@ -80,7 +80,7 @@ suite =
                         in
                         ( List.all (\share -> share < 1) gateHp
                         , Render.Bars.bars game
-                            |> List.filter (\bar -> groundOf bar == tileCenter ( 4, 7 ))
+                            |> List.filter (\bar -> groundOf bar == tileCenter { column = 4, row = 7 })
                             |> List.map .fraction
                         )
                             |> Expect.equal ( True, gateHp )
@@ -90,7 +90,7 @@ suite =
                     \ramAtGate ->
                         ramAtGate
                             |> Render.Bars.bars
-                            |> List.filter (\bar -> groundOf bar == tileCenter ( 4, 7 ))
+                            |> List.filter (\bar -> groundOf bar == tileCenter { column = 4, row = 7 })
                             |> Expect.equal []
         ]
 
@@ -117,7 +117,7 @@ withFootmen hps =
 
         south : Level.Lane
         south =
-            Level.lanes level |> List.drop 1 |> List.head |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
+            Level.lanes level |> List.drop 1 |> List.head |> Maybe.withDefault { name = "missing", start = { column = 0, row = 0 }, legs = [] }
     in
     Game.assaultUnderWay
         { level = level
@@ -140,7 +140,7 @@ withRamAtGate test =
             let
                 north : Level.Lane
                 north =
-                    Level.lanes gatedLevel |> List.head |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
+                    Level.lanes gatedLevel |> List.head |> Maybe.withDefault { name = "missing", start = { column = 0, row = 0 }, legs = [] }
             in
             Game.assaultUnderWay
                 { level = gatedLevel
@@ -161,7 +161,7 @@ gatedDefinition =
         base =
             Level.definition (Level.keepTowers (always False) Level.level)
     in
-    { base | name = "Gated", gates = [ { tile = ( 4, 7 ), hp = 300 } ] }
+    { base | name = "Gated", gates = [ { tile = { column = 4, row = 7 }, hp = 300 } ] }
 
 
 {-| Every fixture level here is accepted by `Level.fromDefinition`. Each

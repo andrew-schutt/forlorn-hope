@@ -117,7 +117,7 @@ suite =
 -}
 oneTower : Level
 oneTower =
-    Level.keepTowers (\site -> site.tile == ( 3, 6 )) Level.level
+    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.level
 
 
 {-| The archer tower's damage roll. (If its damage weren't a roll, the
@@ -192,7 +192,7 @@ north =
     Level.lanes Level.level
         |> List.filter (\lane -> lane.name == "North")
         |> List.head
-        |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
+        |> Maybe.withDefault { name = "missing", start = { column = 0, row = 0 }, legs = [] }
 
 
 units : Game -> List Unit

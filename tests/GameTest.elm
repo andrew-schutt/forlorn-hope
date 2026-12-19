@@ -69,7 +69,7 @@ deploying =
         , Test.test "deploying to a lane that isn't in the level does nothing" <|
             \_ ->
                 newGame
-                    |> Game.deploy Footman { name = "Nowhere", start = ( 0, 0 ), legs = [ ( Level.East, 3 ) ] }
+                    |> Game.deploy Footman { name = "Nowhere", start = { column = 0, row = 0 }, legs = [ ( Level.East, 3 ) ] }
                     |> Expect.equal newGame
         , Test.test "canAfford compares the unit's cost with the budget" <|
             \_ ->
@@ -259,4 +259,4 @@ laneNamed name =
     Level.lanes Level.level
         |> List.filter (\lane -> lane.name == name)
         |> List.head
-        |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
+        |> Maybe.withDefault { name = "missing", start = { column = 0, row = 0 }, legs = [] }

@@ -34,13 +34,13 @@ suite =
                                     |> Expect.equal [ ( Unit.all, 1, [] ), ( Unit.all, List.length (Level.laneTiles north), [] ) ]
         , Test.describe "which tile a unit stands on (tile k's center is k meters along the lane)"
             [ Test.test "the spawn tile at the start" <|
-                \_ -> Level.tileAt north (Length.meters 0) |> Expect.equal (Just ( 0, 7 ))
+                \_ -> Level.tileAt north (Length.meters 0) |> Expect.equal (Just { column = 0, row = 7 })
             , Test.test "the tile whose center is nearest, up to half a meter before it" <|
-                \_ -> Level.tileAt north (Length.meters 3.5) |> Expect.equal (Just ( 4, 7 ))
+                \_ -> Level.tileAt north (Length.meters 3.5) |> Expect.equal (Just { column = 4, row = 7 })
             , Test.test "the tile before, just short of half a meter" <|
-                \_ -> Level.tileAt north (Length.meters 3.49) |> Expect.equal (Just ( 3, 7 ))
+                \_ -> Level.tileAt north (Length.meters 3.49) |> Expect.equal (Just { column = 3, row = 7 })
             , Test.test "round the first corner, 9 m along: (8, 6)" <|
-                \_ -> Level.tileAt north (Length.meters 9) |> Expect.equal (Just ( 8, 6 ))
+                \_ -> Level.tileAt north (Length.meters 9) |> Expect.equal (Just { column = 8, row = 6 })
             , Test.test "the last tile at the lane's end" <|
                 \_ -> Level.tileAt north (Level.laneLength north) |> Expect.equal (List.head (List.reverse (Level.laneTiles north)))
             ]
@@ -145,7 +145,7 @@ North lane's fifth tile, (4, 7): from 3.5 m to 4.5 m along it.
 -}
 onePitDefinition : Level.Definition
 onePitDefinition =
-    withTarPits [ ( 4, 7 ) ]
+    withTarPits [ { column = 4, row = 7 } ]
 
 
 {-| Two Roads without towers, every unit on offer, and a tar pit on every
@@ -178,7 +178,7 @@ duel level fieldUnits =
 
 north : Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
+    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "", start = { column = 0, row = 0 }, legs = [] }
 
 
 at : UnitKind -> Float -> UnitSetup

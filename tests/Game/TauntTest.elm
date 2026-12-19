@@ -26,7 +26,7 @@ suite =
                 Levels.build oneTowerDefinition <|
                     \oneTower ->
                         ( Level.units oneTower, List.map .tile (Level.towers oneTower) )
-                            |> Expect.equal ( [ Footman, Ram, Shieldbearer ], [ ( 3, 6 ) ] )
+                            |> Expect.equal ( [ Footman, Ram, Shieldbearer ], [ { column = 3, row = 6 } ] )
         , Test.test "a tower shoots a shieldbearer in range even when a footman is nearer" <|
             \_ ->
                 Levels.build oneTowerDefinition <|
@@ -96,7 +96,7 @@ leg, offering footmen, rams and shieldbearers.
 -}
 oneTowerDefinition : Level.Definition
 oneTowerDefinition =
-    Level.keepTowers (\site -> site.tile == ( 3, 6 )) Level.level
+    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.level
         |> Level.definition
         |> (\definition -> { definition | units = [ Footman, Ram, Shieldbearer ] })
 
@@ -116,7 +116,7 @@ duel oneTower fieldUnits =
 
 north : Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
+    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "", start = { column = 0, row = 0 }, legs = [] }
 
 
 at : UnitKind -> Float -> UnitSetup

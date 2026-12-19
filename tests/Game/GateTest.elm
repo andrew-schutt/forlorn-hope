@@ -6,6 +6,7 @@ module Game.GateTest exposing (suite)
 import Expect exposing (Expectation)
 import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Unit, UnitAction(..), UnitSetup)
+import Game.Board exposing (Tile)
 import Game.Level as Level exposing (Lane)
 import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (UnitKind(..))
@@ -26,7 +27,7 @@ suite =
                     |> Expect.equal (Ok [ { tile = gateTile, hp = 300 } ])
         , Test.test "a unit stops at the near edge of a gate's tile: half a tile before its center" <|
             \_ ->
-                ( Level.gateStop north gateTile, Level.gateStop north ( 5, 5 ) )
+                ( Level.gateStop north gateTile, Level.gateStop north { column = 5, row = 5 } )
                     |> Expect.equal ( Just (Length.meters 3.5), Nothing )
         , Test.test "a walking unit stops at the gate and goes no further while it stands" <|
             \_ ->
@@ -80,7 +81,7 @@ suite =
                             |> Expect.equal []
         , Test.test "with two gates on one lane, units stop at the nearer one first, then at the next" <|
             \_ ->
-                Levels.build { towerless | gates = [ { tile = ( 7, 7 ), hp = 1000 }, { tile = gateTile, hp = 60 } ] } <|
+                Levels.build { towerless | gates = [ { tile = { column = 7, row = 7 }, hp = 1000 }, { tile = gateTile, hp = 60 } ] } <|
                     \twoGates ->
                         let
                             start : Game
@@ -205,9 +206,9 @@ suite =
 -- HELPERS
 
 
-gateTile : ( Int, Int )
+gateTile : Tile
 gateTile =
-    ( 4, 7 )
+    { column = 4, row = 7 }
 
 
 {-| Today's level without towers, with one gate on the North lane at (4, 7),
@@ -263,7 +264,7 @@ isAttacking unit =
 {-| The unit is on the gate's lane and has walked beyond where it should
 have stopped.
 -}
-isPast : ( Int, Int ) -> Unit -> Bool
+isPast : Tile -> Unit -> Bool
 isPast tile unit =
     case Level.gateStop unit.lane tile of
         Just stop ->
@@ -316,4 +317,4 @@ laneNamed name =
     Level.lanes Level.level
         |> List.filter (\lane -> lane.name == name)
         |> List.head
-        |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
+        |> Maybe.withDefault { name = "missing", start = { column = 0, row = 0 }, legs = [] }

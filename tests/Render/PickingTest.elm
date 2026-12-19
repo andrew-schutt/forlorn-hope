@@ -37,16 +37,16 @@ suite =
         , Test.test "today's board: screen y grows downwards (the middle of the top half is north of the middle of the bottom half)" <|
             \_ ->
                 case ( pickStandard (Point2d.pixels 460 220), pickStandard (Point2d.pixels 460 500) ) of
-                    ( Just ( _, upperRow ), Just ( _, lowerRow ) ) ->
-                        lowerRow |> Expect.lessThan upperRow
+                    ( Just upper, Just lower ) ->
+                        lower.row |> Expect.lessThan upper.row
 
                     _ ->
                         Expect.fail "expected both screen points to be on the board"
         , Test.test "today's board: screen x grows to the right (300,360 is west of 620,360)" <|
             \_ ->
                 case ( pickStandard (Point2d.pixels 300 360), pickStandard (Point2d.pixels 620 360) ) of
-                    ( Just ( leftColumn, _ ), Just ( rightColumn, _ ) ) ->
-                        leftColumn |> Expect.lessThan rightColumn
+                    ( Just leftTile, Just rightTile ) ->
+                        leftTile.column |> Expect.lessThan rightTile.column
 
                     _ ->
                         Expect.fail "expected both screen points to be on the board"
@@ -60,7 +60,7 @@ suite =
             \_ ->
                 -- 20 degrees down from 0.5 m up lands at about x = 8.9.
                 Picking.tileAt standard groundLevelCamera oldViewport (Point2d.pixels 480 598)
-                    |> Expect.equal (Just ( 8, 4 ))
+                    |> Expect.equal (Just { column = 8, row = 4 })
         , Test.test "the board's share of the smallest window: the window less the side panel" <|
             \_ ->
                 smallest
@@ -149,10 +149,10 @@ picture level =
             Level.keep level
 
         ( x0, y0 ) =
-            Tuple.mapBoth toFloat toFloat southWest
+            ( toFloat southWest.column, toFloat southWest.row )
 
         ( x1, y1 ) =
-            Tuple.mapBoth (\x -> toFloat x + 1) (\y -> toFloat y + 1) northEast
+            ( toFloat northEast.column + 1, toFloat northEast.row + 1 )
     in
     groundCorners (Level.size level)
         ++ [ ( x0, y0, 2.4 ), ( x1, y0, 2.4 ), ( x0, y1, 2.4 ), ( x1, y1, 2.4 ) ]
@@ -273,7 +273,7 @@ pickingOn size tops viewport =
     , Test.test "the center of the screen picks a tile near the middle of the board (within a fifth of its length, or one tile)" <|
         \_ ->
             case pick middle of
-                Just ( column, row ) ->
+                Just { column, row } ->
                     -- Not exactly the middle: the camera centres the
                     -- picture, and in perspective the near rows look
                     -- bigger, so on a long board the aim moves south.
@@ -293,9 +293,9 @@ pickingOn size tops viewport =
         \_ ->
             Board.allTiles size
                 |> List.filter
-                    (\(( column, row ) as tile) ->
+                    (\tile ->
                         [ ( 0.05, 0.05 ), ( 0.95, 0.05 ), ( 0.05, 0.95 ), ( 0.95, 0.95 ) ]
-                            |> List.any (\( dx, dy ) -> pick (screenPointOf ( toFloat column + dx, toFloat row + dy )) /= Just tile)
+                            |> List.any (\( dx, dy ) -> pick (screenPointOf ( toFloat tile.column + dx, toFloat tile.row + dy )) /= Just tile)
                     )
                 |> Expect.equal []
     , Test.test "all four corner tiles round-trip (the 'highlight under the cursor at the corners' check)" <|
@@ -303,7 +303,7 @@ pickingOn size tops viewport =
             let
                 corners : List Tile
                 corners =
-                    [ ( 0, 0 ), ( size.columns - 1, 0 ), ( 0, size.rows - 1 ), ( size.columns - 1, size.rows - 1 ) ]
+                    [ { column = 0, row = 0 }, { column = size.columns - 1, row = 0 }, { column = 0, row = size.rows - 1 }, { column = size.columns - 1, row = size.rows - 1 } ]
             in
             corners
                 |> List.map (\tile -> pick (screenPointOf (centerOf tile)))
@@ -317,11 +317,11 @@ pickingOn size tops viewport =
             let
                 towardsSouth : Point2d Pixels ScreenCoordinates
                 towardsSouth =
-                    towards (screenPointOf (centerOf ( size.columns // 2, 0 )))
+                    towards (screenPointOf (centerOf { column = size.columns // 2, row = 0 }))
 
                 towardsNorth : Point2d Pixels ScreenCoordinates
                 towardsNorth =
-                    towards (screenPointOf (centerOf ( size.columns // 2, size.rows - 1 )))
+                    towards (screenPointOf (centerOf { column = size.columns // 2, row = size.rows - 1 }))
 
                 ( lower, upper ) =
                     if Point2d.yCoordinate towardsSouth |> Quantity.greaterThan (Point2d.yCoordinate towardsNorth) then
@@ -331,8 +331,8 @@ pickingOn size tops viewport =
                         ( towardsNorth, towardsSouth )
             in
             case ( pick lower, pick upper ) of
-                ( Just ( _, lowerRow ), Just ( _, upperRow ) ) ->
-                    lowerRow |> Expect.lessThan upperRow
+                ( Just lowerTile, Just upperTile ) ->
+                    lowerTile.row |> Expect.lessThan upperTile.row
 
                 _ ->
                     Expect.fail "expected both screen points to be on the board"
@@ -341,11 +341,11 @@ pickingOn size tops viewport =
             let
                 towardsWest : Point2d Pixels ScreenCoordinates
                 towardsWest =
-                    towards (screenPointOf (centerOf ( 0, size.rows // 2 )))
+                    towards (screenPointOf (centerOf { column = 0, row = size.rows // 2 }))
 
                 towardsEast : Point2d Pixels ScreenCoordinates
                 towardsEast =
-                    towards (screenPointOf (centerOf ( size.columns - 1, size.rows // 2 )))
+                    towards (screenPointOf (centerOf { column = size.columns - 1, row = size.rows // 2 }))
 
                 ( right, left ) =
                     if Point2d.xCoordinate towardsWest |> Quantity.greaterThan (Point2d.xCoordinate towardsEast) then
@@ -355,8 +355,8 @@ pickingOn size tops viewport =
                         ( towardsEast, towardsWest )
             in
             case ( pick left, pick right ) of
-                ( Just ( leftColumn, _ ), Just ( rightColumn, _ ) ) ->
-                    leftColumn |> Expect.lessThan rightColumn
+                ( Just leftTile, Just rightTile ) ->
+                    leftTile.column |> Expect.lessThan rightTile.column
 
                 _ ->
                     Expect.fail "expected both screen points to be on the board"

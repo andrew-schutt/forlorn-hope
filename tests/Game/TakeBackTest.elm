@@ -148,4 +148,4 @@ laneNamed name =
     Level.lanes Level.level
         |> List.filter (\lane -> lane.name == name)
         |> List.head
-        |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
+        |> Maybe.withDefault { name = "", start = { column = 0, row = 0 }, legs = [] }

@@ -328,8 +328,8 @@ mouseOverBoard =
         [ Test.test "moving the mouse onto a tile's center hovers that tile" <|
             \_ ->
                 start
-                    |> mouseOnBoard "mousemove" (onScreen Render.Layout.smallestWindow ( 7, 4 )).x (onScreen Render.Layout.smallestWindow ( 7, 4 )).y
-                    |> ProgramTest.expectModel (hoveredTile >> Expect.equal (Just (Just ( 7, 4 ))))
+                    |> mouseOnBoard "mousemove" (onScreen Render.Layout.smallestWindow { column = 7, row = 4 }).x (onScreen Render.Layout.smallestWindow { column = 7, row = 4 }).y
+                    |> ProgramTest.expectModel (hoveredTile >> Expect.equal (Just (Just { column = 7, row = 4 })))
         , Test.test "moving the mouse over empty space hovers nothing" <|
             \_ ->
                 start
@@ -345,7 +345,7 @@ mouseOverBoard =
         , Test.test "clicking a South lane tile deploys the selected unit to the South lane" <|
             \_ ->
                 start
-                    |> clickTile Render.Layout.smallestWindow ( 7, 3 )
+                    |> clickTile Render.Layout.smallestWindow { column = 7, row = 3 }
                     |> ProgramTest.expectViewHas [ Selector.text "Budget: 190", Selector.text "1 ordered" ]
         , Test.test "after the window grows, the mouse picks tiles on the bigger canvas: the corner tiles are where the new camera draws them" <|
             \_ ->
@@ -359,17 +359,17 @@ mouseOverBoard =
                     -- the new size would pick other tiles.
                     moved : Bool
                     moved =
-                        onScreen big ( 0, 0 ) /= onScreen Render.Layout.smallestWindow ( 0, 0 )
+                        onScreen big { column = 0, row = 0 } /= onScreen Render.Layout.smallestWindow { column = 0, row = 0 }
                 in
                 start
                     |> ProgramTest.update (WindowResized big.width big.height)
-                    |> mouseOnBoard "mousemove" (onScreen big ( 0, 0 )).x (onScreen big ( 0, 0 )).y
-                    |> ProgramTest.expectModel (hoveredTile >> (\tile -> ( moved, tile )) >> Expect.equal ( True, Just (Just ( 0, 0 )) ))
+                    |> mouseOnBoard "mousemove" (onScreen big { column = 0, row = 0 }).x (onScreen big { column = 0, row = 0 }).y
+                    |> ProgramTest.expectModel (hoveredTile >> (\tile -> ( moved, tile )) >> Expect.equal ( True, Just (Just { column = 0, row = 0 }) ))
         , Test.test "after the window grows, clicking a South lane tile still deploys there" <|
             \_ ->
                 start
                     |> ProgramTest.update (WindowResized 1920 1080)
-                    |> clickTile { width = 1920, height = 1080 } ( 10, 3 )
+                    |> clickTile { width = 1920, height = 1080 } { column = 10, row = 3 }
                     |> ProgramTest.expectViewHas [ Selector.text "Budget: 190", Selector.text "1 ordered" ]
         ]
 
@@ -480,7 +480,7 @@ gatedLevelDefinition =
         base =
             Level.definition Level.level
     in
-    { base | name = "Gated", gates = [ { tile = ( 4, 7 ), hp = 300 } ] }
+    { base | name = "Gated", gates = [ { tile = { column = 4, row = 7 }, hp = 300 } ] }
 
 
 {-| Today's level with at most 2 rams. Falls back to the plain level if
@@ -498,7 +498,7 @@ ramLimitedDefinition =
 
 gatedLane : Level.Lane
 gatedLane =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
+    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "missing", start = { column = 0, row = 0 }, legs = [] }
 
 
 {-| The button for a level on the list, and whether it is disabled.

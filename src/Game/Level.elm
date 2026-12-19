@@ -319,13 +319,13 @@ approach =
         , briefing = "One road, two archer towers, and the keep at the end of it."
         , units = ( Footman, [] )
         , size = { columns = 11, rows = 7 }
-        , lanes = ( { name = "Road", start = ( 0, 3 ), legs = [ ( East, 9 ) ] }, [] )
-        , keep = { southWest = ( 10, 2 ), northEast = ( 10, 4 ) }
+        , lanes = ( { name = "Road", start = { column = 0, row = 3 }, legs = [ ( East, 9 ) ] }, [] )
+        , keep = { southWest = { column = 10, row = 2 }, northEast = { column = 10, row = 4 } }
         , keepHp = 50
         , budget = 100
         , towers =
-            [ { tile = ( 3, 5 ), kind = Archer }
-            , { tile = ( 7, 1 ), kind = Archer }
+            [ { tile = { column = 3, row = 5 }, kind = Archer }
+            , { tile = { column = 7, row = 1 }, kind = Archer }
             ]
         , gates = []
         , tarPits = []
@@ -348,19 +348,19 @@ level =
         , units = ( Footman, [ Ram ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
-            ( { name = "North", start = ( 0, 7 ), legs = [ ( East, 8 ), ( South, 2 ), ( East, 5 ) ] }
-            , [ { name = "South", start = ( 0, 1 ), legs = [ ( East, 5 ), ( North, 2 ), ( East, 8 ) ] } ]
+            ( { name = "North", start = { column = 0, row = 7 }, legs = [ ( East, 8 ), ( South, 2 ), ( East, 5 ) ] }
+            , [ { name = "South", start = { column = 0, row = 1 }, legs = [ ( East, 5 ), ( North, 2 ), ( East, 8 ) ] } ]
             )
-        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 120
         , budget = 200
         , towers =
-            [ { tile = ( 3, 6 ), kind = Archer }
-            , { tile = ( 3, 2 ), kind = Archer }
-            , { tile = ( 7, 4 ), kind = Archer }
-            , { tile = ( 10, 4 ), kind = Archer }
-            , { tile = ( 11, 6 ), kind = Archer }
-            , { tile = ( 11, 2 ), kind = Archer }
+            [ { tile = { column = 3, row = 6 }, kind = Archer }
+            , { tile = { column = 3, row = 2 }, kind = Archer }
+            , { tile = { column = 7, row = 4 }, kind = Archer }
+            , { tile = { column = 10, row = 4 }, kind = Archer }
+            , { tile = { column = 11, row = 6 }, kind = Archer }
+            , { tile = { column = 11, row = 2 }, kind = Archer }
             ]
         , gates = []
         , tarPits = []
@@ -383,24 +383,24 @@ longWay =
         , units = ( Footman, [ Ram ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
-            ( { name = "Short", start = ( 0, 5 ), legs = [ ( East, 13 ) ] }
+            ( { name = "Short", start = { column = 0, row = 5 }, legs = [ ( East, 13 ) ] }
             , [ { name = "Long"
-                , start = ( 0, 2 )
+                , start = { column = 0, row = 2 }
                 , legs = [ ( East, 3 ), ( South, 2 ), ( East, 4 ), ( North, 2 ), ( East, 3 ), ( South, 2 ), ( East, 3 ), ( North, 4 ) ]
                 }
               ]
             )
-        , keep = { southWest = ( 14, 4 ), northEast = ( 14, 6 ) }
+        , keep = { southWest = { column = 14, row = 4 }, northEast = { column = 14, row = 6 } }
         , keepHp = 120
         , budget = 200
         , towers =
-            [ { tile = ( 2, 6 ), kind = Archer }
-            , { tile = ( 5, 4 ), kind = Archer }
-            , { tile = ( 7, 6 ), kind = Archer }
-            , { tile = ( 9, 6 ), kind = Archer }
-            , { tile = ( 11, 6 ), kind = Archer }
-            , { tile = ( 5, 1 ), kind = Archer }
-            , { tile = ( 12, 2 ), kind = Archer }
+            [ { tile = { column = 2, row = 6 }, kind = Archer }
+            , { tile = { column = 5, row = 4 }, kind = Archer }
+            , { tile = { column = 7, row = 6 }, kind = Archer }
+            , { tile = { column = 9, row = 6 }, kind = Archer }
+            , { tile = { column = 11, row = 6 }, kind = Archer }
+            , { tile = { column = 5, row = 1 }, kind = Archer }
+            , { tile = { column = 12, row = 2 }, kind = Archer }
             ]
         , gates = []
         , tarPits = []
@@ -427,19 +427,19 @@ killZone =
         , units = ( Footman, [ Ram ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
-            ( { name = "North", start = ( 0, 7 ), legs = [ ( East, 5 ), ( South, 2 ), ( East, 8 ) ] }
-            , [ { name = "South", start = ( 0, 1 ), legs = [ ( East, 5 ), ( North, 3 ), ( East, 8 ) ] } ]
+            ( { name = "North", start = { column = 0, row = 7 }, legs = [ ( East, 5 ), ( South, 2 ), ( East, 8 ) ] }
+            , [ { name = "South", start = { column = 0, row = 1 }, legs = [ ( East, 5 ), ( North, 3 ), ( East, 8 ) ] } ]
             )
-        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 120
         , budget = 240
         , towers =
-            [ { tile = ( 8, 6 ), kind = Archer }
-            , { tile = ( 10, 6 ), kind = Archer }
-            , { tile = ( 12, 6 ), kind = Archer }
-            , { tile = ( 8, 3 ), kind = Archer }
-            , { tile = ( 10, 3 ), kind = Archer }
-            , { tile = ( 12, 3 ), kind = Archer }
+            [ { tile = { column = 8, row = 6 }, kind = Archer }
+            , { tile = { column = 10, row = 6 }, kind = Archer }
+            , { tile = { column = 12, row = 6 }, kind = Archer }
+            , { tile = { column = 8, row = 3 }, kind = Archer }
+            , { tile = { column = 10, row = 3 }, kind = Archer }
+            , { tile = { column = 12, row = 3 }, kind = Archer }
             ]
         , gates = []
         , tarPits = []
@@ -464,22 +464,22 @@ gatehouse =
         , units = ( Footman, [ Ram ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
-            ( { name = "Open", start = ( 0, 7 ), legs = [ ( East, 8 ), ( South, 2 ), ( East, 5 ) ] }
-            , [ { name = "Gated", start = ( 0, 1 ), legs = [ ( East, 5 ), ( North, 2 ), ( East, 8 ) ] } ]
+            ( { name = "Open", start = { column = 0, row = 7 }, legs = [ ( East, 8 ), ( South, 2 ), ( East, 5 ) ] }
+            , [ { name = "Gated", start = { column = 0, row = 1 }, legs = [ ( East, 5 ), ( North, 2 ), ( East, 8 ) ] } ]
             )
-        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 120
         , budget = 200
         , towers =
-            [ { tile = ( 3, 6 ), kind = Archer }
-            , { tile = ( 6, 6 ), kind = Archer }
-            , { tile = ( 9, 6 ), kind = Archer }
-            , { tile = ( 10, 4 ), kind = Archer }
-            , { tile = ( 12, 6 ), kind = Archer }
-            , { tile = ( 8, 2 ), kind = Archer }
-            , { tile = ( 6, 4 ), kind = Archer }
+            [ { tile = { column = 3, row = 6 }, kind = Archer }
+            , { tile = { column = 6, row = 6 }, kind = Archer }
+            , { tile = { column = 9, row = 6 }, kind = Archer }
+            , { tile = { column = 10, row = 4 }, kind = Archer }
+            , { tile = { column = 12, row = 6 }, kind = Archer }
+            , { tile = { column = 8, row = 2 }, kind = Archer }
+            , { tile = { column = 6, row = 4 }, kind = Archer }
             ]
-        , gates = [ { tile = ( 7, 3 ), hp = 500 } ]
+        , gates = [ { tile = { column = 7, row = 3 }, hp = 500 } ]
         , tarPits = []
         , unitLimits = { noLimits | ram = Just 4 }
         , waves = []
@@ -501,15 +501,15 @@ drawingFire =
         , briefing = "Four archer towers wait together near the keep. Each shoots the nearest unit, and whatever reaches them first takes every arrow."
         , units = ( Footman, [ Scout ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
-        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , lanes = ( { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 40
         , budget = 150
         , towers =
-            [ { tile = ( 10, 3 ), kind = Archer }
-            , { tile = ( 11, 5 ), kind = Archer }
-            , { tile = ( 12, 3 ), kind = Archer }
-            , { tile = ( 12, 5 ), kind = Archer }
+            [ { tile = { column = 10, row = 3 }, kind = Archer }
+            , { tile = { column = 11, row = 5 }, kind = Archer }
+            , { tile = { column = 12, row = 3 }, kind = Archer }
+            , { tile = { column = 12, row = 5 }, kind = Archer }
             ]
         , gates = []
         , tarPits = []
@@ -535,17 +535,17 @@ shieldWall =
         , briefing = "A 500 HP gate bars the road, and all four towers cover the spot where the attackers stop to break it."
         , units = ( Footman, [ Ram, Shieldbearer ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Gated", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
-        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , lanes = ( { name = "Gated", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 60
         , budget = 240
         , towers =
-            [ { tile = ( 6, 3 ), kind = Archer }
-            , { tile = ( 6, 5 ), kind = Archer }
-            , { tile = ( 8, 3 ), kind = Archer }
-            , { tile = ( 8, 5 ), kind = Archer }
+            [ { tile = { column = 6, row = 3 }, kind = Archer }
+            , { tile = { column = 6, row = 5 }, kind = Archer }
+            , { tile = { column = 8, row = 3 }, kind = Archer }
+            , { tile = { column = 8, row = 5 }, kind = Archer }
             ]
-        , gates = [ { tile = ( 7, 4 ), hp = 500 } ]
+        , gates = [ { tile = { column = 7, row = 4 }, hp = 500 } ]
         , tarPits = []
         , unitLimits = { noLimits | ram = Just 4 }
         , waves = []
@@ -568,17 +568,17 @@ sappersRoad =
         , briefing = "Six towers stand right beside the road, close enough to touch, and shoot whatever walks past."
         , units = ( Footman, [ Scout, Shieldbearer, Sapper ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
-        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , lanes = ( { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 60
         , budget = 200
         , towers =
-            [ { tile = ( 3, 5 ), kind = Archer }
-            , { tile = ( 5, 3 ), kind = Archer }
-            , { tile = ( 7, 5 ), kind = Archer }
-            , { tile = ( 9, 3 ), kind = Archer }
-            , { tile = ( 11, 5 ), kind = Archer }
-            , { tile = ( 12, 3 ), kind = Archer }
+            [ { tile = { column = 3, row = 5 }, kind = Archer }
+            , { tile = { column = 5, row = 3 }, kind = Archer }
+            , { tile = { column = 7, row = 5 }, kind = Archer }
+            , { tile = { column = 9, row = 3 }, kind = Archer }
+            , { tile = { column = 11, row = 5 }, kind = Archer }
+            , { tile = { column = 12, row = 3 }, kind = Archer }
             ]
         , gates = []
         , tarPits = []
@@ -602,17 +602,17 @@ outOfReach =
         , briefing = "Six towers stand two tiles back from the road: out of reach of anything that stops beside it, yet their arrows cover all of it."
         , units = ( Footman, [ Scout, Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
-        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , lanes = ( { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 60
         , budget = 250
         , towers =
-            [ { tile = ( 4, 6 ), kind = Archer }
-            , { tile = ( 4, 2 ), kind = Archer }
-            , { tile = ( 8, 6 ), kind = Archer }
-            , { tile = ( 8, 2 ), kind = Archer }
-            , { tile = ( 11, 6 ), kind = Archer }
-            , { tile = ( 11, 2 ), kind = Archer }
+            [ { tile = { column = 4, row = 6 }, kind = Archer }
+            , { tile = { column = 4, row = 2 }, kind = Archer }
+            , { tile = { column = 8, row = 6 }, kind = Archer }
+            , { tile = { column = 8, row = 2 }, kind = Archer }
+            , { tile = { column = 11, row = 6 }, kind = Archer }
+            , { tile = { column = 11, row = 2 }, kind = Archer }
             ]
         , gates = []
         , tarPits = []
@@ -637,15 +637,15 @@ heavyBolts =
         , briefing = "Ballistas take half of a unit's full strength with every bolt, however tough it is."
         , units = ( Footman, [ Ram, Scout, Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
-        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , lanes = ( { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 80
         , budget = 200
         , towers =
-            [ { tile = ( 5, 2 ), kind = Ballista }
-            , { tile = ( 5, 6 ), kind = Ballista }
-            , { tile = ( 10, 2 ), kind = Ballista }
-            , { tile = ( 10, 6 ), kind = Ballista }
+            [ { tile = { column = 5, row = 2 }, kind = Ballista }
+            , { tile = { column = 5, row = 6 }, kind = Ballista }
+            , { tile = { column = 10, row = 2 }, kind = Ballista }
+            , { tile = { column = 10, row = 6 }, kind = Ballista }
             ]
         , gates = []
         , tarPits = []
@@ -673,17 +673,17 @@ boilingOil =
         , briefing = "A gate bars the road under four cauldrons, which pour on everyone near them at once. Whoever crowds at the gate is boiled together."
         , units = ( Footman, [ Ram, Scout, Shieldbearer ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Gated", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
-        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , lanes = ( { name = "Gated", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 60
         , budget = 240
         , towers =
-            [ { tile = ( 6, 3 ), kind = Cauldron }
-            , { tile = ( 6, 5 ), kind = Cauldron }
-            , { tile = ( 7, 3 ), kind = Cauldron }
-            , { tile = ( 7, 5 ), kind = Cauldron }
+            [ { tile = { column = 6, row = 3 }, kind = Cauldron }
+            , { tile = { column = 6, row = 5 }, kind = Cauldron }
+            , { tile = { column = 7, row = 3 }, kind = Cauldron }
+            , { tile = { column = 7, row = 5 }, kind = Cauldron }
             ]
-        , gates = [ { tile = ( 7, 4 ), hp = 300 } ]
+        , gates = [ { tile = { column = 7, row = 4 }, hp = 300 } ]
         , tarPits = []
         , unitLimits = { noLimits | ram = Just 4 }
         , waves = []
@@ -709,18 +709,18 @@ tarRoad =
         , briefing = "Tar slows everyone to half speed, right under the archers: walking through takes twice the arrows."
         , units = ( Footman, [ Scout, Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
-        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , lanes = ( { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 45
         , budget = 200
         , towers =
-            [ { tile = ( 5, 3 ), kind = Archer }
-            , { tile = ( 6, 5 ), kind = Archer }
-            , { tile = ( 8, 3 ), kind = Archer }
-            , { tile = ( 9, 5 ), kind = Archer }
+            [ { tile = { column = 5, row = 3 }, kind = Archer }
+            , { tile = { column = 6, row = 5 }, kind = Archer }
+            , { tile = { column = 8, row = 3 }, kind = Archer }
+            , { tile = { column = 9, row = 5 }, kind = Archer }
             ]
         , gates = []
-        , tarPits = [ ( 5, 4 ), ( 6, 4 ), ( 7, 4 ), ( 8, 4 ), ( 9, 4 ) ]
+        , tarPits = [ { column = 5, row = 4 }, { column = 6, row = 4 }, { column = 7, row = 4 }, { column = 8, row = 4 }, { column = 9, row = 4 } ]
         , unitLimits = noLimits
         , waves = []
         , commands = [ Rally ]
@@ -743,16 +743,16 @@ lookout =
         , briefing = "A lookout spots for the archers around it: they shoot 25% faster while it stands."
         , units = ( Footman, [ Scout, Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
-        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , lanes = ( { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 60
         , budget = 200
         , towers =
-            [ { tile = ( 5, 5 ), kind = Lookout }
-            , { tile = ( 4, 6 ), kind = Archer }
-            , { tile = ( 6, 6 ), kind = Archer }
-            , { tile = ( 7, 5 ), kind = Archer }
-            , { tile = ( 11, 3 ), kind = Archer }
+            [ { tile = { column = 5, row = 5 }, kind = Lookout }
+            , { tile = { column = 4, row = 6 }, kind = Archer }
+            , { tile = { column = 6, row = 6 }, kind = Archer }
+            , { tile = { column = 7, row = 5 }, kind = Archer }
+            , { tile = { column = 11, row = 3 }, kind = Archer }
             ]
         , gates = []
         , tarPits = []
@@ -781,18 +781,18 @@ gauntlet =
         , briefing = "Seven archers line the road and wear down anyone who walks it, one arrow at a time."
         , units = ( Footman, [ Shieldbearer, Priest ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
-        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , lanes = ( { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 60
         , budget = 240
         , towers =
-            [ { tile = ( 2, 6 ), kind = Archer }
-            , { tile = ( 4, 2 ), kind = Archer }
-            , { tile = ( 6, 6 ), kind = Archer }
-            , { tile = ( 8, 2 ), kind = Archer }
-            , { tile = ( 10, 6 ), kind = Archer }
-            , { tile = ( 12, 2 ), kind = Archer }
-            , { tile = ( 13, 6 ), kind = Archer }
+            [ { tile = { column = 2, row = 6 }, kind = Archer }
+            , { tile = { column = 4, row = 2 }, kind = Archer }
+            , { tile = { column = 6, row = 6 }, kind = Archer }
+            , { tile = { column = 8, row = 2 }, kind = Archer }
+            , { tile = { column = 10, row = 6 }, kind = Archer }
+            , { tile = { column = 12, row = 2 }, kind = Archer }
+            , { tile = { column = 13, row = 6 }, kind = Archer }
             ]
         , gates = []
         , tarPits = []
@@ -820,15 +820,15 @@ reinforcements =
         , briefing = "Two waves. Wave 1's budget can't take the keep alone. Before wave 2 the defender raises three more archers back from the road, and you get 120 more to spend."
         , units = ( Footman, [ Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
-        , lanes = ( { name = "Road", start = ( 0, 4 ), legs = [ ( East, 13 ) ] }, [] )
-        , keep = { southWest = ( 14, 3 ), northEast = ( 14, 5 ) }
+        , lanes = ( { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
         , keepHp = 120
         , budget = 160
         , towers =
-            [ { tile = ( 3, 5 ), kind = Archer }
-            , { tile = ( 5, 3 ), kind = Archer }
-            , { tile = ( 7, 5 ), kind = Archer }
-            , { tile = ( 9, 3 ), kind = Archer }
+            [ { tile = { column = 3, row = 5 }, kind = Archer }
+            , { tile = { column = 5, row = 3 }, kind = Archer }
+            , { tile = { column = 7, row = 5 }, kind = Archer }
+            , { tile = { column = 9, row = 3 }, kind = Archer }
             ]
         , gates = []
         , tarPits = []
@@ -836,9 +836,9 @@ reinforcements =
         , waves =
             [ { budget = 120
               , towers =
-                    [ { tile = ( 11, 6 ), kind = Archer }
-                    , { tile = ( 11, 2 ), kind = Archer }
-                    , { tile = ( 7, 2 ), kind = Archer }
+                    [ { tile = { column = 11, row = 6 }, kind = Archer }
+                    , { tile = { column = 11, row = 2 }, kind = Archer }
+                    , { tile = { column = 7, row = 2 }, kind = Archer }
                     ]
               }
             ]
@@ -922,7 +922,7 @@ describeProblem : Problem -> String
 describeProblem problem =
     let
         tileText : Tile -> String
-        tileText ( column, row ) =
+        tileText { column, row } =
             "(" ++ String.fromInt column ++ ", " ++ String.fromInt row ++ ")"
     in
     case problem of
@@ -1152,7 +1152,7 @@ laneProblems boardSize keepArea lane =
         [ when (String.isEmpty (String.trim lane.name)) BlankLaneName
         , when (List.isEmpty lane.legs) (LaneHasNoLegs lane.name)
         , when (List.any (\( _, count ) -> count < 1) lane.legs) (LegShorterThanOneTile lane.name)
-        , when (Tuple.first lane.start /= 0) (LaneDoesNotStartOnSpawnEdge lane.name)
+        , when (lane.start.column /= 0) (LaneDoesNotStartOnSpawnEdge lane.name)
         , when (not (List.all (Board.contains boardSize) tiles)) (LaneLeavesBoard lane.name)
         , when (not (List.isEmpty (duplicates tiles))) (LaneCrossesItself lane.name)
         , when (List.any (\tile -> List.member tile keepArea) tiles) (LaneEntersKeep lane.name)
@@ -1199,21 +1199,18 @@ duplicates items =
 
 
 isNeighbor : Tile -> Tile -> Bool
-isNeighbor ( c1, r1 ) ( c2, r2 ) =
-    abs (c1 - c2) + abs (r1 - r2) == 1
+isNeighbor one other =
+    abs (one.column - other.column) + abs (one.row - other.row) == 1
 
 
 rectangle : Keep -> List Tile
 rectangle corners =
-    let
-        ( c1, r1 ) =
-            corners.southWest
-
-        ( c2, r2 ) =
-            corners.northEast
-    in
-    List.range r1 r2
-        |> List.concatMap (\row -> List.range c1 c2 |> List.map (\column -> ( column, row )))
+    List.range corners.southWest.row corners.northEast.row
+        |> List.concatMap
+            (\row ->
+                List.range corners.southWest.column corners.northEast.column
+                    |> List.map (\column -> { column = column, row = row })
+            )
 
 
 
@@ -1454,19 +1451,19 @@ laneTiles lane =
 
 
 move : Heading -> Int -> Tile -> Tile
-move heading distance ( column, row ) =
+move heading distance tile =
     case heading of
         North ->
-            ( column, row + distance )
+            { tile | row = tile.row + distance }
 
         East ->
-            ( column + distance, row )
+            { tile | column = tile.column + distance }
 
         South ->
-            ( column, row - distance )
+            { tile | row = tile.row - distance }
 
         West ->
-            ( column - distance, row )
+            { tile | column = tile.column - distance }
 
 
 {-| The lane tile a unit stands on at this distance along its lane: tile
@@ -1532,11 +1529,11 @@ lane, since the next unit can't enter until the last has walked
 keep). `Nothing` if no other lane tile touches the tower.
 -}
 sapStop : Lane -> Tile -> Maybe Length
-sapStop lane ( column, row ) =
+sapStop lane tower =
     let
         touches : Tile -> Bool
-        touches ( laneColumn, laneRow ) =
-            abs (laneColumn - column) + abs (laneRow - row) == 1
+        touches tile =
+            isNeighbor tile tower
 
         tiles : List Tile
         tiles =

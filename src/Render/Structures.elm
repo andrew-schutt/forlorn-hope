@@ -73,10 +73,10 @@ tops level =
 
         keepTop : List (Point3d Meters WorldCoordinates)
         keepTop =
-            [ Point3d.meters (toFloat (Tuple.first southWest)) (toFloat (Tuple.second southWest)) keepHeight
-            , Point3d.meters (toFloat (Tuple.first northEast + 1)) (toFloat (Tuple.second southWest)) keepHeight
-            , Point3d.meters (toFloat (Tuple.first southWest)) (toFloat (Tuple.second northEast + 1)) keepHeight
-            , Point3d.meters (toFloat (Tuple.first northEast + 1)) (toFloat (Tuple.second northEast + 1)) keepHeight
+            [ Point3d.meters (toFloat southWest.column) (toFloat southWest.row) keepHeight
+            , Point3d.meters (toFloat (northEast.column + 1)) (toFloat southWest.row) keepHeight
+            , Point3d.meters (toFloat southWest.column) (toFloat (northEast.row + 1)) keepHeight
+            , Point3d.meters (toFloat (northEast.column + 1)) (toFloat (northEast.row + 1)) keepHeight
             ]
 
         siteTop : Level.TowerSite -> List (Point3d Meters WorldCoordinates)
@@ -208,11 +208,21 @@ towerHealth { kind, condition } =
 keep : Keep -> Entity WorldCoordinates
 keep corners =
     let
-        ( west, south ) =
-            corners.southWest
+        west : Int
+        west =
+            corners.southWest.column
 
-        ( east, north ) =
-            corners.northEast
+        south : Int
+        south =
+            corners.southWest.row
+
+        east : Int
+        east =
+            corners.northEast.column
+
+        north : Int
+        north =
+            corners.northEast.row
 
         -- Outer edges of the keep's tile rectangle, in meters.
         x0 : Float

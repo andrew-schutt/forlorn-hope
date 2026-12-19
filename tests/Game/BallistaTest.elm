@@ -34,7 +34,7 @@ suite =
                 Levels.build oneBallistaDefinition <|
                     \oneBallista ->
                         ( Level.units oneBallista, List.map (\site -> ( site.tile, site.kind )) (Level.towers oneBallista) )
-                            |> Expect.equal ( Unit.all, [ ( ( 3, 6 ), Ballista ) ] )
+                            |> Expect.equal ( Unit.all, [ ( { column = 3, row = 6 }, Ballista ) ] )
         , Test.describe "its numbers fit its role"
             [ Test.test "it reaches further than the archer tower" <|
                 \_ ->
@@ -176,7 +176,7 @@ first leg, made a ballista; every unit on offer.
 -}
 oneBallistaDefinition : Level.Definition
 oneBallistaDefinition =
-    Level.keepTowers (\site -> site.tile == ( 3, 6 )) Level.level
+    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.level
         |> Level.definition
         |> (\definition ->
                 { definition
@@ -201,7 +201,7 @@ duel oneBallista fieldUnits =
 
 north : Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
+    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "", start = { column = 0, row = 0 }, legs = [] }
 
 
 at : UnitKind -> Float -> Int -> UnitSetup

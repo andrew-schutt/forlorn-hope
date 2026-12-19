@@ -29,11 +29,11 @@ boardOfSize size =
         , Test.test "a point just inside the south-west corner is tile (0, 0)" <|
             \_ ->
                 Board.tileAt size (Point2d.meters 0.01 0.01)
-                    |> Expect.equal (Just ( 0, 0 ))
+                    |> Expect.equal (Just { column = 0, row = 0 })
         , Test.test "a point just inside the north-east corner is the last tile" <|
             \_ ->
                 Board.tileAt size (Point2d.meters (toFloat size.columns - 0.01) (toFloat size.rows - 0.01))
-                    |> Expect.equal (Just ( size.columns - 1, size.rows - 1 ))
+                    |> Expect.equal (Just { column = size.columns - 1, row = size.rows - 1 })
         , Test.fuzz (offBoardPoint size) "points outside the board map to no tile" <|
             \( x, y ) ->
                 Board.tileAt size (Point2d.meters x y)
@@ -50,12 +50,12 @@ boardOfSize size =
                 Board.allTiles size
                     |> Expect.equalLists
                         (List.range 0 (size.columns - 1)
-                            |> List.concatMap (\column -> List.range 0 (size.rows - 1) |> List.map (\row -> ( column, row )))
-                            |> List.sortBy (\( column, row ) -> ( row, column ))
+                            |> List.concatMap (\column -> List.range 0 (size.rows - 1) |> List.map (\row -> { column = column, row = row }))
+                            |> List.sortBy (\{ column, row } -> ( row, column ))
                         )
         , Test.test "contains says whether a tile is on the board" <|
             \_ ->
-                [ ( 0, 0 ), ( size.columns - 1, size.rows - 1 ), ( size.columns, 0 ), ( 0, size.rows ), ( -1, 0 ), ( 0, -1 ) ]
+                [ { column = 0, row = 0 }, { column = size.columns - 1, row = size.rows - 1 }, { column = size.columns, row = 0 }, { column = 0, row = size.rows }, { column = -1, row = 0 }, { column = 0, row = -1 } ]
                     |> List.map (Board.contains size)
                     |> Expect.equal [ True, True, False, False, False, False ]
         ]

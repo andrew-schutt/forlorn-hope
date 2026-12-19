@@ -7,7 +7,7 @@ change on purpose, these expectations may change too; say so in the commit.
 
 import Expect
 import Game exposing (Outcome(..), Progress(..), Status(..))
-import Game.Board as Board
+import Game.Board as Board exposing (Tile)
 import Game.Clock
 import Game.Command as Command
 import Game.Level as Level exposing (Level)
@@ -235,7 +235,7 @@ suite =
                     , Level.towers Level.tarRoad
                         |> List.filter (\site -> List.head (Level.lanes Level.tarRoad) |> Maybe.andThen (\lane -> Level.sapStop lane site.tile) |> (==) Nothing)
                     )
-                        |> Expect.equal ( [ ( 5, 4 ), ( 6, 4 ), ( 7, 4 ), ( 8, 4 ), ( 9, 4 ) ], [] )
+                        |> Expect.equal ( [ { column = 5, row = 4 }, { column = 6, row = 4 }, { column = 7, row = 4 }, { column = 8, row = 4 }, { column = 9, row = 4 } ], [] )
             , Test.test "10 shieldbearers win on none of 20 seeds, and on at least 18 without the tar" <|
                 \_ ->
                     Levels.build tarRoadWithoutTarDefinition <|
@@ -264,10 +264,10 @@ suite =
                 \_ ->
                     ( Level.towers Level.lookout |> List.head |> Maybe.map (\site -> ( site.tile, site.kind ))
                     , Level.towers Level.lookout
-                        |> List.filter (\site -> site.kind == Archer && distance site.tile ( 5, 5 ) <= 2)
+                        |> List.filter (\site -> site.kind == Archer && distance site.tile { column = 5, row = 5 } <= 2)
                         |> List.length
                     )
-                        |> Expect.equal ( Just ( ( 5, 5 ), Lookout ), 3 )
+                        |> Expect.equal ( Just ( { column = 5, row = 5 }, Lookout ), 3 )
             , Test.test "the par army's sappers destroy the lookout on every one of 20 seeds" <|
                 \_ ->
                     seeds
@@ -275,7 +275,7 @@ suite =
                             (\seed ->
                                 Siege.playOut Level.lookout (sappers 3 ++ footmen 12) (Random.initialSeed seed)
                                     |> Game.towers
-                                    |> List.any (\tower -> tower.tile == ( 5, 5 ) && tower.condition /= Game.Destroyed)
+                                    |> List.any (\tower -> tower.tile == { column = 5, row = 5 } && tower.condition /= Game.Destroyed)
                             )
                         |> Expect.equal []
             , Test.test "2 shieldbearers then 16 footmen win on at most 1 of 20 seeds, and on at least 18 without the lookout" <|
@@ -389,11 +389,11 @@ suite =
                                                 Levels.build lookoutRemovedDefinition <|
                                                     \lookoutRemoved ->
                                                         let
-                                                            kinds : Level -> List ( ( Int, Int ), TowerKind )
+                                                            kinds : Level -> List ( Tile, TowerKind )
                                                             kinds level =
                                                                 Level.towers level |> List.map (\site -> ( site.tile, site.kind ))
 
-                                                            asArchers : Level -> List ( ( Int, Int ), TowerKind )
+                                                            asArchers : Level -> List ( Tile, TowerKind )
                                                             asArchers level =
                                                                 Level.towers level |> List.map (\site -> ( site.tile, Archer ))
                                                         in
@@ -731,15 +731,15 @@ lookoutRemovedDefinition =
 
 {-| Distance between two tile centers, in meters.
 -}
-distance : ( Int, Int ) -> ( Int, Int ) -> Float
-distance ( c1, r1 ) ( c2, r2 ) =
-    sqrt (toFloat ((c1 - c2) ^ 2 + (r1 - r2) ^ 2))
+distance : Tile -> Tile -> Float
+distance one other =
+    sqrt (toFloat ((one.column - other.column) ^ 2 + (one.row - other.row) ^ 2))
 
 
 {-| Whether a cauldron at this tile reaches the spot on Boiling Oil's
 lane where units stop for its gate.
 -}
-coversGateStop : ( Int, Int ) -> Bool
+coversGateStop : Tile -> Bool
 coversGateStop tile =
     case ( List.head (Level.lanes Level.boilingOil), List.head (Level.gates Level.boilingOil) ) of
         ( Just lane, Just gate ) ->

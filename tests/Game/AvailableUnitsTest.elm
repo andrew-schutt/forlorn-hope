@@ -118,7 +118,7 @@ north ramsOnly =
     Level.lanes ramsOnly
         |> List.filter (\lane -> lane.name == "North")
         |> List.head
-        |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
+        |> Maybe.withDefault { name = "missing", start = { column = 0, row = 0 }, legs = [] }
 
 
 {-| Every fixture level here is accepted by `Level.fromDefinition`. Each

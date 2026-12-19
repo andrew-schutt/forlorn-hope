@@ -29,7 +29,7 @@ theFixedLevel =
         , forEachLane "starts on the spawn edge (column 0)" <|
             \lane ->
                 List.head (Level.laneTiles lane)
-                    |> Maybe.map Tuple.first
+                    |> Maybe.map .column
                     |> Expect.equal (Just 0)
         , forEachLane "ends next to a keep tile" <|
             \lane ->
@@ -95,11 +95,11 @@ theFixedLevel =
         , Test.test "keepTiles covers the rectangle between its corners" <|
             \_ ->
                 Level.keepTiles Level.level
-                    |> Expect.equal [ ( 14, 3 ), ( 14, 4 ), ( 14, 5 ) ]
+                    |> Expect.equal [ { column = 14, row = 3 }, { column = 14, row = 4 }, { column = 14, row = 5 } ]
         , Test.test "laneTiles walks the legs in order" <|
             \_ ->
-                Level.laneTiles { name = "L", start = ( 2, 2 ), legs = [ ( Level.East, 2 ), ( Level.North, 1 ), ( Level.West, 1 ) ] }
-                    |> Expect.equal [ ( 2, 2 ), ( 3, 2 ), ( 4, 2 ), ( 4, 3 ), ( 3, 3 ) ]
+                Level.laneTiles { name = "L", start = { column = 2, row = 2 }, legs = [ ( Level.East, 2 ), ( Level.North, 1 ), ( Level.West, 1 ) ] }
+                    |> Expect.equal [ { column = 2, row = 2 }, { column = 3, row = 2 }, { column = 4, row = 2 }, { column = 4, row = 3 }, { column = 3, row = 3 } ]
         , Test.test "laneAt finds the lane a tile belongs to" <|
             \_ ->
                 Level.lanes Level.level
@@ -164,9 +164,9 @@ checkingDefinitions =
                 let
                     withTower : Definition
                     withTower =
-                        { base | towers = base.towers ++ [ { tile = ( 5, 9 ), kind = Archer } ] }
+                        { base | towers = base.towers ++ [ { tile = { column = 5, row = 9 }, kind = Archer } ] }
                 in
-                ( Level.fromDefinition withTower |> Result.mapError (List.member (TowerOffBoard ( 5, 9 ))) |> Result.map (always ())
+                ( Level.fromDefinition withTower |> Result.mapError (List.member (TowerOffBoard { column = 5, row = 9 })) |> Result.map (always ())
                 , Level.fromDefinition { withTower | size = { columns = 15, rows = 10 } } |> Result.map Level.size
                 )
                     |> Expect.equal ( Err True, Ok { columns = 15, rows = 10 } )
@@ -185,30 +185,30 @@ checkingDefinitions =
                     |> Expect.equal (Ok [ Ram ])
         , Test.test "accepts gates on lane tiles, two or more tiles from the spawn" <|
             \_ ->
-                Level.fromDefinition { base | gates = [ { tile = ( 2, 7 ), hp = 100 }, { tile = ( 8, 6 ), hp = 1 } ] }
+                Level.fromDefinition { base | gates = [ { tile = { column = 2, row = 7 }, hp = 100 }, { tile = { column = 8, row = 6 }, hp = 1 } ] }
                     |> Result.map Level.gates
-                    |> Expect.equal (Ok [ { tile = ( 2, 7 ), hp = 100 }, { tile = ( 8, 6 ), hp = 1 } ])
-        , rejects "a gate off every lane" (GateOffLane ( 5, 5 )) <|
-            { base | gates = [ { tile = ( 5, 5 ), hp = 100 } ] }
-        , rejects "a gate on a lane's spawn tile" (GateTooCloseToSpawn ( 0, 7 )) <|
-            { base | gates = [ { tile = ( 0, 7 ), hp = 100 } ] }
-        , rejects "a gate on the tile after the spawn (a unit stopped there would block the spawn)" (GateTooCloseToSpawn ( 1, 7 )) <|
-            { base | gates = [ { tile = ( 1, 7 ), hp = 100 } ] }
-        , rejects "two gates on one tile" (GatesShareTile ( 4, 7 )) <|
-            { base | gates = [ { tile = ( 4, 7 ), hp = 100 }, { tile = ( 4, 7 ), hp = 50 } ] }
-        , rejects "a gate with no HP" (GateHpBelowOne ( 4, 7 )) <|
-            { base | gates = [ { tile = ( 4, 7 ), hp = 0 } ] }
+                    |> Expect.equal (Ok [ { tile = { column = 2, row = 7 }, hp = 100 }, { tile = { column = 8, row = 6 }, hp = 1 } ])
+        , rejects "a gate off every lane" (GateOffLane { column = 5, row = 5 }) <|
+            { base | gates = [ { tile = { column = 5, row = 5 }, hp = 100 } ] }
+        , rejects "a gate on a lane's spawn tile" (GateTooCloseToSpawn { column = 0, row = 7 }) <|
+            { base | gates = [ { tile = { column = 0, row = 7 }, hp = 100 } ] }
+        , rejects "a gate on the tile after the spawn (a unit stopped there would block the spawn)" (GateTooCloseToSpawn { column = 1, row = 7 }) <|
+            { base | gates = [ { tile = { column = 1, row = 7 }, hp = 100 } ] }
+        , rejects "two gates on one tile" (GatesShareTile { column = 4, row = 7 }) <|
+            { base | gates = [ { tile = { column = 4, row = 7 }, hp = 100 }, { tile = { column = 4, row = 7 }, hp = 50 } ] }
+        , rejects "a gate with no HP" (GateHpBelowOne { column = 4, row = 7 }) <|
+            { base | gates = [ { tile = { column = 4, row = 7 }, hp = 0 } ] }
         , Test.test "accepts tar pits on lane tiles, including a spawn tile" <|
             \_ ->
-                Level.fromDefinition { base | tarPits = [ ( 0, 7 ), ( 4, 7 ), ( 8, 6 ) ] }
+                Level.fromDefinition { base | tarPits = [ { column = 0, row = 7 }, { column = 4, row = 7 }, { column = 8, row = 6 } ] }
                     |> Result.map Level.tarPits
-                    |> Expect.equal (Ok [ ( 0, 7 ), ( 4, 7 ), ( 8, 6 ) ])
-        , rejects "a tar pit off every lane" (TarPitOffLane ( 5, 5 )) <|
-            { base | tarPits = [ ( 5, 5 ) ] }
-        , rejects "two tar pits on one tile" (TarPitsShareTile ( 4, 7 )) <|
-            { base | tarPits = [ ( 4, 7 ), ( 4, 7 ) ] }
-        , rejects "a tar pit on a gate's tile" (TarPitOnGate ( 4, 7 )) <|
-            { base | gates = [ { tile = ( 4, 7 ), hp = 100 } ], tarPits = [ ( 4, 7 ) ] }
+                    |> Expect.equal (Ok [ { column = 0, row = 7 }, { column = 4, row = 7 }, { column = 8, row = 6 } ])
+        , rejects "a tar pit off every lane" (TarPitOffLane { column = 5, row = 5 }) <|
+            { base | tarPits = [ { column = 5, row = 5 } ] }
+        , rejects "two tar pits on one tile" (TarPitsShareTile { column = 4, row = 7 }) <|
+            { base | tarPits = [ { column = 4, row = 7 }, { column = 4, row = 7 } ] }
+        , rejects "a tar pit on a gate's tile" (TarPitOnGate { column = 4, row = 7 }) <|
+            { base | gates = [ { tile = { column = 4, row = 7 }, hp = 100 } ], tarPits = [ { column = 4, row = 7 } ] }
         , Test.test "accepts unit limits for units the level offers; a unit with no limit has none" <|
             \_ ->
                 Level.fromDefinition { base | unitLimits = { noLimits | ram = Just 3 } }
@@ -223,7 +223,7 @@ checkingDefinitions =
         , rejects "two lanes with the same name" (DuplicateLaneName "North") <|
             { base | lanes = [ north, { south | name = "North" } ] }
         , rejects "a lane with no legs (it would be zero meters long)" (LaneHasNoLegs "Stub") <|
-            { base | lanes = [ { name = "Stub", start = ( 0, 4 ), legs = [] } ], keep = { southWest = ( 1, 4 ), northEast = ( 1, 4 ) }, towers = [] }
+            { base | lanes = [ { name = "Stub", start = { column = 0, row = 4 }, legs = [] } ], keep = { southWest = { column = 1, row = 4 }, northEast = { column = 1, row = 4 } }, towers = [] }
         , rejects "a blank lane name" BlankLaneName <|
             { base | lanes = [ north, { south | name = "  " } ] }
         , rejects "an empty lane name" BlankLaneName <|
@@ -231,7 +231,7 @@ checkingDefinitions =
         , rejects "a leg shorter than one tile" (LegShorterThanOneTile "North") <|
             { base | lanes = [ { north | legs = north.legs ++ [ ( East, 0 ) ] }, south ] }
         , rejects "a lane that starts off the spawn edge" (LaneDoesNotStartOnSpawnEdge "North") <|
-            { base | lanes = [ { north | start = ( 1, 7 ), legs = [ ( East, 7 ), ( South, 2 ), ( East, 5 ) ] }, south ] }
+            { base | lanes = [ { north | start = { column = 1, row = 7 }, legs = [ ( East, 7 ), ( South, 2 ), ( East, 5 ) ] }, south ] }
         , rejects "a lane that leaves the board" (LaneLeavesBoard "North") <|
             { base | lanes = [ { north | legs = [ ( North, 2 ), ( East, 8 ), ( South, 4 ), ( East, 5 ) ] }, south ] }
         , rejects "a lane that crosses itself" (LaneCrossesItself "North") <|
@@ -243,43 +243,43 @@ checkingDefinitions =
         , rejects "two lanes that share a tile" (LanesShareTiles "North" "Copy") <|
             { base | lanes = [ north, { north | name = "Copy" }, south ] }
         , rejects "a keep whose corners are the wrong way round" KeepIsEmpty <|
-            { base | keep = { southWest = ( 14, 5 ), northEast = ( 14, 3 ) } }
+            { base | keep = { southWest = { column = 14, row = 5 }, northEast = { column = 14, row = 3 } } }
         , rejects "a keep that leaves the board" KeepLeavesBoard <|
-            { base | keep = { southWest = ( 14, 3 ), northEast = ( 15, 5 ) } }
+            { base | keep = { southWest = { column = 14, row = 3 }, northEast = { column = 15, row = 5 } } }
         , rejects "keep HP of 0" KeepHpBelowOne <|
             { base | keepHp = 0 }
         , rejects "a negative budget" NegativeBudget <|
             { base | budget = -1 }
-        , rejects "a tower off the board" (TowerOffBoard ( -1, 0 )) <|
-            { base | towers = base.towers ++ [ { tile = ( -1, 0 ), kind = Archer } ] }
-        , rejects "a tower on a lane" (TowerOnLane ( 4, 7 )) <|
-            { base | towers = base.towers ++ [ { tile = ( 4, 7 ), kind = Archer } ] }
-        , rejects "a tower on the keep" (TowerOnKeep ( 14, 4 )) <|
-            { base | towers = base.towers ++ [ { tile = ( 14, 4 ), kind = Archer } ] }
-        , rejects "two towers on one tile" (TowersShareTile ( 3, 6 )) <|
-            { base | towers = base.towers ++ [ { tile = ( 3, 6 ), kind = Archer } ] }
-        , rejects "a later wave's tower on a lane" (TowerOnLane ( 4, 7 )) <|
-            { base | waves = [ { budget = 50, towers = [ { tile = ( 4, 7 ), kind = Archer } ] } ] }
-        , rejects "a later wave's tower off the board" (TowerOffBoard ( 20, 0 )) <|
-            { base | waves = [ { budget = 50, towers = [ { tile = ( 20, 0 ), kind = Archer } ] } ] }
-        , rejects "a later wave's tower on the keep" (TowerOnKeep ( 14, 4 )) <|
-            { base | waves = [ { budget = 50, towers = [ { tile = ( 14, 4 ), kind = Archer } ] } ] }
-        , rejects "a later wave's tower on a first-wave tower's tile" (TowersShareTile ( 3, 6 )) <|
-            { base | waves = [ { budget = 50, towers = [ { tile = ( 3, 6 ), kind = Ballista } ] } ] }
-        , rejects "two later waves' towers on one tile" (TowersShareTile ( 1, 4 )) <|
+        , rejects "a tower off the board" (TowerOffBoard { column = -1, row = 0 }) <|
+            { base | towers = base.towers ++ [ { tile = { column = -1, row = 0 }, kind = Archer } ] }
+        , rejects "a tower on a lane" (TowerOnLane { column = 4, row = 7 }) <|
+            { base | towers = base.towers ++ [ { tile = { column = 4, row = 7 }, kind = Archer } ] }
+        , rejects "a tower on the keep" (TowerOnKeep { column = 14, row = 4 }) <|
+            { base | towers = base.towers ++ [ { tile = { column = 14, row = 4 }, kind = Archer } ] }
+        , rejects "two towers on one tile" (TowersShareTile { column = 3, row = 6 }) <|
+            { base | towers = base.towers ++ [ { tile = { column = 3, row = 6 }, kind = Archer } ] }
+        , rejects "a later wave's tower on a lane" (TowerOnLane { column = 4, row = 7 }) <|
+            { base | waves = [ { budget = 50, towers = [ { tile = { column = 4, row = 7 }, kind = Archer } ] } ] }
+        , rejects "a later wave's tower off the board" (TowerOffBoard { column = 20, row = 0 }) <|
+            { base | waves = [ { budget = 50, towers = [ { tile = { column = 20, row = 0 }, kind = Archer } ] } ] }
+        , rejects "a later wave's tower on the keep" (TowerOnKeep { column = 14, row = 4 }) <|
+            { base | waves = [ { budget = 50, towers = [ { tile = { column = 14, row = 4 }, kind = Archer } ] } ] }
+        , rejects "a later wave's tower on a first-wave tower's tile" (TowersShareTile { column = 3, row = 6 }) <|
+            { base | waves = [ { budget = 50, towers = [ { tile = { column = 3, row = 6 }, kind = Ballista } ] } ] }
+        , rejects "two later waves' towers on one tile" (TowersShareTile { column = 1, row = 4 }) <|
             { base
                 | waves =
-                    [ { budget = 50, towers = [ { tile = ( 1, 4 ), kind = Archer } ] }
-                    , { budget = 50, towers = [ { tile = ( 1, 4 ), kind = Archer } ] }
+                    [ { budget = 50, towers = [ { tile = { column = 1, row = 4 }, kind = Archer } ] }
+                    , { budget = 50, towers = [ { tile = { column = 1, row = 4 }, kind = Archer } ] }
                     ]
             }
         , rejects "a negative budget for a later wave, naming the wave" (NegativeWaveBudget 3) <|
             { base | waves = [ { budget = 0, towers = [] }, { budget = -1, towers = [] } ] }
         , Test.test "accepts a level with a later wave, and gives its waves back" <|
             \_ ->
-                Level.fromDefinition { base | waves = [ { budget = 60, towers = [ { tile = ( 1, 4 ), kind = Archer } ] } ] }
+                Level.fromDefinition { base | waves = [ { budget = 60, towers = [ { tile = { column = 1, row = 4 }, kind = Archer } ] } ] }
                     |> Result.map Level.waves
-                    |> Expect.equal (Ok [ { budget = 60, towers = [ { tile = ( 1, 4 ), kind = Archer } ] } ])
+                    |> Expect.equal (Ok [ { budget = 60, towers = [ { tile = { column = 1, row = 4 }, kind = Archer } ] } ])
         , Test.test "every built-in level but Reinforcements has a single assault" <|
             \_ ->
                 Level.all
@@ -288,7 +288,7 @@ checkingDefinitions =
                     |> Expect.equal [ "Reinforcements" ]
         , Test.test "describes problems in plain English, naming the lane or tile" <|
             \_ ->
-                [ TowerOnLane ( 4, 7 ), LanesShareTiles "North" "Copy", KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName, BlankLevelName, NoUnits, UnitListedTwice Ram, CommandListedTwice Rally, GateOffLane ( 5, 5 ), GateTooCloseToSpawn ( 1, 7 ), GatesShareTile ( 4, 7 ), GateHpBelowOne ( 4, 7 ), TarPitOffLane ( 5, 5 ), TarPitsShareTile ( 4, 7 ), TarPitOnGate ( 4, 7 ), LimitForUnitNotOffered Scout, UnitLimitBelowOne Ram, NegativeWaveBudget 2 ]
+                [ TowerOnLane { column = 4, row = 7 }, LanesShareTiles "North" "Copy", KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName, BlankLevelName, NoUnits, UnitListedTwice Ram, CommandListedTwice Rally, GateOffLane { column = 5, row = 5 }, GateTooCloseToSpawn { column = 1, row = 7 }, GatesShareTile { column = 4, row = 7 }, GateHpBelowOne { column = 4, row = 7 }, TarPitOffLane { column = 5, row = 5 }, TarPitsShareTile { column = 4, row = 7 }, TarPitOnGate { column = 4, row = 7 }, LimitForUnitNotOffered Scout, UnitLimitBelowOne Ram, NegativeWaveBudget 2 ]
                     |> List.map Level.describeProblem
                     |> Expect.equal
                         [ "A tower at (4, 7) stands on a lane."
@@ -362,8 +362,8 @@ forEachLane description check =
 
 
 isNeighbor : Tile -> Tile -> Bool
-isNeighbor ( c1, r1 ) ( c2, r2 ) =
-    abs (c1 - c2) + abs (r1 - r2) == 1
+isNeighbor one other =
+    abs (one.column - other.column) + abs (one.row - other.row) == 1
 
 
 {-| On the fixed level's board (15 x 9).
@@ -374,7 +374,7 @@ isOnBoard =
 
 
 isOnBoardOf : Board.Size -> Tile -> Bool
-isOnBoardOf size ( column, row ) =
+isOnBoardOf size { column, row } =
     column >= 0 && column < size.columns && row >= 0 && row < size.rows
 
 
@@ -416,7 +416,7 @@ laneNamed name =
     base.lanes
         |> List.filter (\lane -> lane.name == name)
         |> List.head
-        |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
+        |> Maybe.withDefault { name = "missing", start = { column = 0, row = 0 }, legs = [] }
 
 
 isOk : Result error value -> Bool
@@ -443,10 +443,10 @@ followsTheRules definition =
         keepArea =
             List.concatMap
                 (\row ->
-                    List.range (Tuple.first definition.keep.southWest) (Tuple.first definition.keep.northEast)
-                        |> List.map (\column -> ( column, row ))
+                    List.range definition.keep.southWest.column definition.keep.northEast.column
+                        |> List.map (\column -> { column = column, row = row })
                 )
-                (List.range (Tuple.second definition.keep.southWest) (Tuple.second definition.keep.northEast))
+                (List.range definition.keep.southWest.row definition.keep.northEast.row)
 
         laneArea : List Tile
         laneArea =
@@ -466,7 +466,7 @@ followsTheRules definition =
             not (List.isEmpty lane.legs)
                 && not (String.isEmpty (String.trim lane.name))
                 && List.all (\( _, count ) -> count >= 1) lane.legs
-                && (Tuple.first lane.start == 0)
+                && (lane.start.column == 0)
                 && List.all onThisBoard tiles
                 && (List.length (unique tiles) == List.length tiles)
                 && List.all identity (List.map2 isNeighbor tiles (List.drop 1 tiles))
@@ -525,22 +525,22 @@ walk lane =
     lane.legs
         |> List.concatMap (\( heading, count ) -> List.repeat (max 0 count) heading)
         |> List.foldl
-            (\heading ( ( column, row ), visited ) ->
+            (\heading ( { column, row }, visited ) ->
                 let
                     next : Tile
                     next =
                         case heading of
                             North ->
-                                ( column, row + 1 )
+                                { column = column, row = row + 1 }
 
                             South ->
-                                ( column, row - 1 )
+                                { column = column, row = row - 1 }
 
                             East ->
-                                ( column + 1, row )
+                                { column = column + 1, row = row }
 
                             West ->
-                                ( column - 1, row )
+                                { column = column - 1, row = row }
                 in
                 ( next, next :: visited )
             )
@@ -602,13 +602,13 @@ changeFuzzer =
     let
         nearBoard : Fuzzer Tile
         nearBoard =
-            Fuzz.pair (Fuzz.intRange -1 (base.size.columns + 1)) (Fuzz.intRange -1 (base.size.rows + 1))
+            Fuzz.map2 Tile (Fuzz.intRange -1 (base.size.columns + 1)) (Fuzz.intRange -1 (base.size.rows + 1))
 
         -- Mostly on the board, sometimes just off it.
         towerTile : Fuzzer Tile
         towerTile =
             Fuzz.frequency
-                [ ( 3, Fuzz.pair (Fuzz.intRange 0 (base.size.columns - 1)) (Fuzz.intRange 0 (base.size.rows - 1)) )
+                [ ( 3, Fuzz.map2 Tile (Fuzz.intRange 0 (base.size.columns - 1)) (Fuzz.intRange 0 (base.size.rows - 1)) )
                 , ( 1, nearBoard )
                 ]
 
@@ -653,7 +653,7 @@ changeFuzzer =
           )
         , ( 3, Fuzz.map (\tile d -> { d | towers = d.towers ++ [ { tile = tile, kind = Archer } ] }) towerTile )
         , ( 2, Fuzz.map2 (\sw ne d -> { d | keep = { southWest = sw, northEast = ne } }) nearBoard nearBoard )
-        , ( 1, Fuzz.map (\tile d -> { d | keep = { southWest = tile, northEast = Tuple.mapSecond ((+) 2) tile } }) nearBoard )
+        , ( 1, Fuzz.map (\tile d -> { d | keep = { southWest = tile, northEast = { tile | row = tile.row + 2 } } }) nearBoard )
         , ( 2
           , Fuzz.map3 (\index start legs -> mapLane index (\lane -> { lane | start = start, legs = legs }))
                 (Fuzz.intRange 0 1)

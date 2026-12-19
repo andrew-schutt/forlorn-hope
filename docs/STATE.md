@@ -198,7 +198,9 @@ it.
   unit in range whose kind taunts (the shieldbearer) overrides the rule:
   the tower picks among taunting units only. `Everyone` ignores the
   taunt.
-- `Tile` is `( column, row )`, like `[number, number]`.
+- `Tile` is `{ column : Int, row : Int }`, like `{ column: number; row: number }`
+  (Phase 11; it was a bare pair, which could be swapped or mistaken for
+  any other pair of numbers).
 - `FrameReadout` (in `src/FrameReadout.elm`) is
   `ReadoutHidden | ReadoutShown (List Float)`. While shown, it keeps the last
   60 frame deltas (ms), newest first. Values that aren't a real frame time
@@ -736,7 +738,7 @@ A valid level has:
   kind by the record's type). `Level.unitLimit kind level` reads one.
 
 Each broken rule is reported as a `Problem`, naming the lane or tile, for
-example `TowerOnLane ( 4, 7 )` or `LaneDoesNotReachKeep "North"`. `Level.describeProblem` turns one into a sentence, such as "A tower
+example `TowerOnLane { column = 4, row = 7 }` or `LaneDoesNotReachKeep "North"`. `Level.describeProblem` turns one into a sentence, such as "A tower
 at (4, 7) stands on a lane."
 
 `Level.all` lists the built-in levels in campaign order: `Level.approach`

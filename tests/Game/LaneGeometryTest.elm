@@ -21,7 +21,7 @@ suite =
         , Test.test "distance 0 is the center of the spawn tile" <|
             \_ ->
                 Level.pointOnLane north Quantity.zero
-                    |> Expect.equal (Board.tileCenter ( 0, 7 ))
+                    |> Expect.equal (Board.tileCenter { column = 0, row = 7 })
         , Test.test "9 m along the North lane is one tile down the first turn" <|
             \_ ->
                 Level.pointOnLane north (Length.meters 9)
@@ -56,4 +56,4 @@ north =
     Level.lanes Level.level
         |> List.filter (\lane -> lane.name == "North")
         |> List.head
-        |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
+        |> Maybe.withDefault { name = "missing", start = { column = 0, row = 0 }, legs = [] }

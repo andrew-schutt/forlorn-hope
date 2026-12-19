@@ -1494,7 +1494,7 @@ siegeTarget range battle unit =
         from =
             unitPosition unit
 
-        candidate : Int -> SiegeTarget -> Tile -> Maybe ( ( Float, Int, Tile ), ( SiegeTarget, Point2d Meters WorldCoordinates ) )
+        candidate : Int -> SiegeTarget -> Tile -> Maybe ( ( Float, Int, ( Int, Int ) ), ( SiegeTarget, Point2d Meters WorldCoordinates ) )
         candidate order target tile =
             let
                 point : Point2d Meters WorldCoordinates
@@ -1506,7 +1506,8 @@ siegeTarget range battle unit =
                     Point2d.distanceFrom from point
             in
             if distance |> Quantity.lessThanOrEqualTo range then
-                Just ( ( Length.inMeters distance, order, tile ), ( target, point ) )
+                -- Ties go to the lower column, then the lower row.
+                Just ( ( Length.inMeters distance, order, ( tile.column, tile.row ) ), ( target, point ) )
 
             else
                 Nothing

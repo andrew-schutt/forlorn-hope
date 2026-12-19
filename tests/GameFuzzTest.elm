@@ -37,7 +37,7 @@ invariants fuzzLevel =
         [ Test.test "the fuzzed level offers every unit and every command, and has its two tar pits" <|
             \_ ->
                 ( Level.units fuzzLevel, Level.commands fuzzLevel, Level.tarPits fuzzLevel )
-                    |> Expect.equal ( Unit.all, Command.all, [ ( 4, 7 ), ( 5, 2 ) ] )
+                    |> Expect.equal ( Unit.all, Command.all, [ { column = 4, row = 7 }, { column = 5, row = 2 } ] )
         , Test.fuzz actionsFuzzer "the budget never goes negative" <|
             \actions ->
                 history fuzzLevel actions
@@ -131,7 +131,7 @@ waveInvariants waveFuzzLevel =
         [ Test.test "the fuzzed wave level has three waves, offers every unit and keeps its tar" <|
             \_ ->
                 ( List.length (Level.waves waveFuzzLevel), Level.units waveFuzzLevel, Level.tarPits waveFuzzLevel )
-                    |> Expect.equal ( 2, Unit.all, [ ( 4, 7 ), ( 5, 2 ) ] )
+                    |> Expect.equal ( 2, Unit.all, [ { column = 4, row = 7 }, { column = 5, row = 2 } ] )
         , check "the budget, keep HP and unit HP never go negative, and unit HP never goes above its kind's maximum" <|
             List.all
                 (\game ->
@@ -201,8 +201,8 @@ waveFuzzLevelDefinition =
         |> (\definition ->
                 { definition
                     | waves =
-                        [ { budget = 80, towers = [ { tile = ( 1, 4 ), kind = Game.Tower.Ballista }, { tile = ( 12, 4 ), kind = Game.Tower.Archer } ] }
-                        , { budget = 40, towers = [ { tile = ( 13, 7 ), kind = Game.Tower.Archer } ] }
+                        [ { budget = 80, towers = [ { tile = { column = 1, row = 4 }, kind = Game.Tower.Ballista }, { tile = { column = 12, row = 4 }, kind = Game.Tower.Archer } ] }
+                        , { budget = 40, towers = [ { tile = { column = 13, row = 7 }, kind = Game.Tower.Archer } ] }
                         ]
                 }
            )
@@ -384,7 +384,7 @@ actionFuzzer =
         [ Fuzz.map2 Deploy (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.level))
         , Fuzz.constant Start
         , Fuzz.map Tick (Fuzz.intRange 0 300)
-        , Fuzz.map2 Use (Fuzz.oneOfValues Command.all) (Fuzz.pair (Fuzz.intRange -1 15) (Fuzz.intRange -1 9))
+        , Fuzz.map2 Use (Fuzz.oneOfValues Command.all) (Fuzz.map2 Tile (Fuzz.intRange -1 15) (Fuzz.intRange -1 9))
         , Fuzz.map TakeBack (Fuzz.intRange -1 20)
         , Fuzz.map3 TakeBackNamed (Fuzz.intRange -1 20) (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.level))
         ]
@@ -505,7 +505,7 @@ cover slowed units too.
 fuzzLevelDefinition : Level.Definition
 fuzzLevelDefinition =
     Level.definition Level.level
-        |> (\definition -> { definition | units = Unit.all, tarPits = [ ( 4, 7 ), ( 5, 2 ) ], commands = Command.all })
+        |> (\definition -> { definition | units = Unit.all, tarPits = [ { column = 4, row = 7 }, { column = 5, row = 2 } ], commands = Command.all })
 
 
 units : Game -> List Unit

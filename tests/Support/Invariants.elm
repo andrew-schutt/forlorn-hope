@@ -87,7 +87,7 @@ campaignFuzzer ticksPerWave level =
         -- Any tile on the board or one beyond its edge.
         tile : Fuzzer Tile
         tile =
-            Fuzz.pair (Fuzz.intRange -1 (Level.size level).columns) (Fuzz.intRange -1 (Level.size level).rows)
+            Fuzz.map2 Tile (Fuzz.intRange -1 (Level.size level).columns) (Fuzz.intRange -1 (Level.size level).rows)
 
         -- Every command, offered here or not, so refusals are tried too.
         use : Fuzzer ( Int, Command, Tile )
@@ -170,7 +170,7 @@ describe action =
         TakeBackNamed place kind lane ->
             "take back " ++ (Unit.stats kind).name ++ " on " ++ lane.name ++ " at " ++ String.fromInt place
 
-        Use given ( column, row ) ->
+        Use given { column, row } ->
             (Command.stats given).name ++ " at (" ++ String.fromInt column ++ ", " ++ String.fromInt row ++ ")"
 
 

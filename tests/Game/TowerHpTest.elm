@@ -8,6 +8,7 @@ fixture `Game.setTowerHp`; sappers damaging towers in play is tested in
 import Expect
 import Fuzz
 import Game exposing (Game, TowerCondition(..), UnitSetup)
+import Game.Board exposing (Tile)
 import Game.Level as Level exposing (Lane, Level)
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
@@ -103,9 +104,9 @@ suite =
 -- HELPERS
 
 
-towerTile : ( Int, Int )
+towerTile : Tile
 towerTile =
-    ( 3, 6 )
+    { column = 3, row = 6 }
 
 
 {-| A level with a single tower at (3, 6), next to the North lane's first leg.
@@ -133,7 +134,7 @@ duel fieldUnits =
         }
 
 
-conditionAt : ( Int, Int ) -> Game -> Maybe TowerCondition
+conditionAt : Tile -> Game -> Maybe TowerCondition
 conditionAt tile game =
     Game.towers game
         |> List.filter (\tower -> tower.tile == tile)
@@ -156,4 +157,4 @@ north =
     Level.lanes Level.level
         |> List.filter (\lane -> lane.name == "North")
         |> List.head
-        |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
+        |> Maybe.withDefault { name = "missing", start = { column = 0, row = 0 }, legs = [] }

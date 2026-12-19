@@ -2,6 +2,7 @@ module Render.StructuresTest exposing (suite)
 
 import Expect
 import Game
+import Game.Board exposing (Tile)
 import Game.Level as Level
 import Random
 import Render.Structures
@@ -15,11 +16,11 @@ suite =
             \_ ->
                 Game.init Level.level (Random.initialSeed 1)
                     |> Game.startAssault
-                    |> Game.setTowerHp ( 3, 6 ) 0
+                    |> Game.setTowerHp { column = 3, row = 6 } 0
                     |> Game.towers
                     |> List.filter Render.Structures.isRubble
                     |> List.map .tile
-                    |> Expect.equal [ ( 3, 6 ) ]
+                    |> Expect.equal [ { column = 3, row = 6 } ]
         , Test.test "while planning nothing is rubble" <|
             \_ ->
                 Game.init Level.level (Random.initialSeed 1)
@@ -33,7 +34,7 @@ suite =
                     planning =
                         Game.init Level.level (Random.initialSeed 1)
 
-                    healthAt : List Game.Tower -> ( Int, Int ) -> List Float
+                    healthAt : List Game.Tower -> Tile -> List Float
                     healthAt towers tile =
                         towers |> List.filter (\tower -> tower.tile == tile) |> List.map Render.Structures.towerHealth
 
@@ -41,12 +42,12 @@ suite =
                     damaged =
                         planning
                             |> Game.startAssault
-                            |> Game.setTowerHp ( 3, 6 ) 25
+                            |> Game.setTowerHp { column = 3, row = 6 } 25
                             |> Game.towers
                 in
-                ( healthAt damaged ( 3, 6 )
-                , healthAt damaged ( 3, 2 )
-                , healthAt (Game.towers planning) ( 3, 6 )
+                ( healthAt damaged { column = 3, row = 6 }
+                , healthAt damaged { column = 3, row = 2 }
+                , healthAt (Game.towers planning) { column = 3, row = 6 }
                 )
                     |> Expect.equal ( [ 0.25 ], [ 1 ], [ 1 ] )
         ]
