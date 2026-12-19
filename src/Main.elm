@@ -1,4 +1,4 @@
-port module Main exposing (Effect(..), LevelList, Model, Msg(..), Ring, Screen(..), Session, aimRing, boardClick, init, keyDecoder, main, rangeRings, startCampaign, update, updateWithEffect, view, wantsAnimationFrames)
+port module Main exposing (Effect(..), LevelList, Model, Msg(..), Ring, Screen(..), Session, aimRing, boardClick, init, keyDecoder, main, rangeRings, startCampaign, telemetry, update, updateWithEffect, view, wantsAnimationFrames)
 
 import Angle
 import Browser
@@ -13,7 +13,7 @@ import Game.Clock as Clock exposing (Clock)
 import Game.Command as Command exposing (Command)
 import Game.Level as Level exposing (Lane, Level)
 import Game.Tower as Tower
-import Game.Unit exposing (UnitKind)
+import Game.Unit as Unit exposing (UnitKind)
 import Game.World exposing (WorldCoordinates)
 import Html exposing (Html)
 import Html.Attributes
@@ -39,6 +39,7 @@ import Render.Units
 import SavedProgress
 import Scene3d
 import Scene3d.Light as Light
+import Telemetry exposing (Prop(..))
 import UnitChoice exposing (UnitChoice)
 
 
@@ -263,8 +264,11 @@ startSession level seed =
 
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
-    updateWithEffect msg model
-        |> Tuple.mapSecond perform
+    let
+        ( updated, effect ) =
+            updateWithEffect msg model
+    in
+    ( updated, Cmd.batch [ perform effect, Telemetry.send (telemetry msg model updated) ] )
 
 
 {-| `update`, with what it asks of the page as a value tests can check.
@@ -585,6 +589,278 @@ gameOf session =
 changeGame : (Game -> Game) -> Session -> Session
 changeGame change session =
     { session | play = LevelInPlay.mapGame change session.play }
+
+
+
+-- TELEMETRY
+
+
+{-| What the player just did, and how a level ended, as events for Rastro
+(`Telemetry`), from the message and the model before and after it.
+
+Player actions are sent when they did something: a locked level, or a
+pause while planning, changes nothing and sends nothing. Orders, take-backs
+and commands are sent either way, with `accepted` saying whether they were
+paid for, because a refused order is the player trying something. A level
+is won or lost by the frame that ends it, so the outcome is found by
+comparing the game's status before and after, whatever the message.
+
+Frames, pointing at tiles, resizing, the tab and the frame-time readout
+send nothing: they are not decisions, and frames come sixty a second.
+
+Every event on a level carries its name as `level`, so each can be read
+on its own.
+
+-}
+telemetry : Msg -> Model -> Model -> List Telemetry.Event
+telemetry msg before after =
+    case ( before.screen, after.screen ) of
+        ( ChoosingLevel list, _ ) ->
+            onTheList msg list before after
+
+        ( Playing session, Playing afterSession ) ->
+            playerAction msg session afterSession ++ outcome session afterSession
+
+        ( Playing session, ChoosingLevel _ ) ->
+            playerAction msg session session
+
+
+onTheList : Msg -> LevelList -> Model -> Model -> List Telemetry.Event
+onTheList msg list before after =
+    case ( msg, after.screen ) of
+        ( ChooseLevel level, Playing _ ) ->
+            [ event "level.started" [ ( "level", Text (Level.name level) ), ( "from", Text "list" ) ] ]
+
+        ( AskToResetProgress, ChoosingLevel afterList ) ->
+            if afterList.confirmingReset && not list.confirmingReset then
+                [ event "progress.reset_asked" [] ]
+
+            else
+                []
+
+        ( KeepProgress, _ ) ->
+            if list.confirmingReset then
+                [ event "progress.kept" [] ]
+
+            else
+                []
+
+        ( ResetProgress, _ ) ->
+            let
+                forgotten : Int
+                forgotten =
+                    List.length (Campaign.wonNames before.campaign) - List.length (Campaign.wonNames after.campaign)
+            in
+            if forgotten > 0 then
+                [ event "progress.reset" [ ( "levels_forgotten", Whole forgotten ) ] ]
+
+            else
+                []
+
+        _ ->
+            []
+
+
+{-| A message while a level is played. `after` is the session after it,
+or the same session when the message left the level.
+-}
+playerAction : Msg -> Session -> Session -> List Telemetry.Event
+playerAction msg session after =
+    let
+        game : Game
+        game =
+            gameOf session
+
+        afterGame : Game
+        afterGame =
+            gameOf after
+
+        onLevel : String -> List ( String, Prop ) -> List Telemetry.Event
+        onLevel name props =
+            [ event name (( "level", Text (Level.name (Game.level game)) ) :: props) ]
+
+        wave : ( String, Prop )
+        wave =
+            ( "wave", Whole (Game.wave game) )
+
+        paidFor : ( String, Prop )
+        paidFor =
+            ( "accepted", Flag (Game.budget afterGame < Game.budget game) )
+
+        playerPaused : Session -> Bool
+        playerPaused s =
+            Clock.pausedBecause s.clock == Just Clock.PlayerPaused
+    in
+    case msg of
+        ChooseLevel level ->
+            if Level.name (Game.level afterGame) == Level.name level && Level.name level /= Level.name (Game.level game) then
+                [ event "level.started" [ ( "level", Text (Level.name level) ), ( "from", Text "next" ) ] ]
+
+            else
+                []
+
+        ReturnToLevelSelect ->
+            onLevel "level.left" [ ( "stage", Text (stageName game) ), wave ]
+
+        RestartGame ->
+            onLevel "level.restarted" [ ( "stage", Text (stageName game) ), wave ]
+
+        SelectUnitType kind ->
+            onLevel "unit.selected" [ ( "unit", Text (Unit.stats kind).name ) ]
+
+        DeployToLane lane ->
+            onLevel "unit.ordered" [ ( "unit", Text (Unit.stats (UnitChoice.selected session.unitChoice)).name ), ( "lane", Text lane.name ), paidFor ]
+
+        TakeBackOrder _ order ->
+            if Game.budget afterGame > Game.budget game then
+                onLevel "order.taken_back" [ ( "unit", Text (Unit.stats order.kind).name ), ( "lane", Text order.lane.name ) ]
+
+            else
+                []
+
+        StartAssault ->
+            if Hud.inAssault afterGame && not (Hud.inAssault game) then
+                onLevel "assault.started" [ wave ]
+
+            else
+                []
+
+        PauseGame ->
+            if playerPaused after && not (playerPaused session) then
+                onLevel "game.paused" [ wave ]
+
+            else
+                []
+
+        ResumeGame ->
+            if playerPaused session && not (playerPaused after) then
+                onLevel "game.resumed" [ wave ]
+
+            else
+                []
+
+        ChangeSpeed speed ->
+            if Clock.speed after.clock /= Clock.speed session.clock then
+                onLevel "game.speed_changed" [ ( "speed", Text (speedName speed) ) ]
+
+            else
+                []
+
+        AimCommand command ->
+            if after.aim == Hud.Aiming command && session.aim /= Hud.Aiming command then
+                onLevel "command.aimed" [ ( "command", Text (Command.stats command).name ) ]
+
+            else
+                []
+
+        UseCommandAt command tile ->
+            onLevel "command.used" [ ( "command", Text (Command.stats command).name ), ( "column", Whole (Tuple.first tile) ), ( "row", Whole (Tuple.second tile) ), paidFor ]
+
+        ToggleFrameTimeReadout ->
+            []
+
+        PointAtTile _ ->
+            []
+
+        FrameElapsed _ ->
+            []
+
+        TabVisibilityChanged _ ->
+            []
+
+        WindowResized _ _ ->
+            []
+
+        AskToResetProgress ->
+            []
+
+        ResetProgress ->
+            []
+
+        KeepProgress ->
+            []
+
+
+{-| `level.won` or `level.lost` when this message ended the game being
+played: it was not over before, and is after. A new game (a restart, or
+the next level) is never an ending.
+-}
+outcome : Session -> Session -> List Telemetry.Event
+outcome session after =
+    let
+        game : Game
+        game =
+            gameOf session
+
+        afterGame : Game
+        afterGame =
+            gameOf after
+
+        ended : String -> List Telemetry.Event
+        ended name =
+            [ event name [ ( "level", Text (Level.name (Game.level afterGame)) ), ( "wave", Whole (Game.wave afterGame) ) ] ]
+    in
+    case ( isOver game, Game.status afterGame ) of
+        ( False, Over Victory ) ->
+            ended "level.won"
+
+        ( False, Over Defeat ) ->
+            ended "level.lost"
+
+        _ ->
+            []
+
+
+isOver : Game -> Bool
+isOver game =
+    case Game.status game of
+        Over _ ->
+            True
+
+        Planning ->
+            False
+
+        BetweenWaves ->
+            False
+
+        Assault _ ->
+            False
+
+
+{-| How far the player had got, for leaving or restarting a level.
+-}
+stageName : Game -> String
+stageName game =
+    case Game.status game of
+        Planning ->
+            "planning"
+
+        BetweenWaves ->
+            "between_waves"
+
+        Assault _ ->
+            "assault"
+
+        Over Victory ->
+            "won"
+
+        Over Defeat ->
+            "lost"
+
+
+speedName : Clock.Speed -> String
+speedName speed =
+    case speed of
+        Clock.Normal ->
+            "normal"
+
+        Clock.Double ->
+            "double"
+
+
+event : String -> List ( String, Prop ) -> Telemetry.Event
+event name props =
+    { name = name, props = props }
 
 
 
