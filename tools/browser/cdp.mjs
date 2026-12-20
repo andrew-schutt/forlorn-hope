@@ -13,7 +13,7 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Start Chrome on the given DevTools port and connect to its page. Returns
 // { evaluate, send, screenshot, close }. Always call close(). `extraArgs`
-// are more Chrome flags (desktop-only.mjs uses them to say what pointing
+// are more Chrome flags (touch.mjs uses them to say what pointing
 // device the machine has, since CI's machines have none).
 export async function openBrowser(port, extraArgs = []) {
   const profile = mkdtempSync(join(tmpdir(), "forlorn-hope-chrome-"));
