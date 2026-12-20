@@ -35,6 +35,8 @@ input (both marked).
 | 2026-12-13 | **Adds** the layout check (`tools/browser/layout.mjs`) to CI's level runner job | So the fold problem can't come back unnoticed. Phase 8 review | "Fixes from the Phase 8 review" |
 | 2026-12-16 | `NoRenderingInGame` also forbids `Game.*` from importing `Hud` and `LevelSelect` | Phase 10 split them out of `Main`, so a game module could otherwise reach the HUD through them. Phase 10 seed review; owner approved 2026-12-16 | "Two new review rules" |
 | 2026-12-16 | **Adds** the `NoCatchAllInGame` review rule, with its own tests: no case branch in `src/Game.elm` or `src/Game/*` may match anything (`_`, a plain name, a record pattern, or a tuple of those), unless it is the case's only branch. Tests are not covered (their modules are also named `Game.*`). The rule can't see types, so it also applies to cases on lists and numbers. Three branches were rewritten to name their cases, with no change in behaviour | The groundwork removed the catch-alls by hand; this keeps them out. Owner's choice, 2026-12-16 | "Two new review rules" |
+| 2026-12-20 | **Adds** four phone and tablet sizes to the layout check's defaults (`layout.mjs`: 390×844, 360×640, 844×390 and 768×1024, at 2×), so CI checks them on every level. At these sizes only, the HUD may scroll up and down inside its own area; the page still mustn't scroll, and every board check applies. The five desktop sizes are checked exactly as before | The owner asked for the game to work on phones ("Phones and touch" below). A phone's screen can't hold the whole HUD beside or below the board | "Phones: a layout for either way up" |
+| 2026-12-20 | **Removes** the desktop-only note's check (`tools/browser/desktop-only.mjs` and its CI step) along with the note, **approved by the owner (2026-12-20)**, and **adds** `tools/browser/touch.mjs` in its place in CI: on a phone either way up and a touch tablet, nothing is fixed over the page, tapping a tower shows its description, and tapping roads orders units | The game works on phones now, so the note was wrong and covered the HUD. The new check failed with a fixed note put back on the page, and with taps no longer pointing at tiles (both checked) | "Phones: the desktop-only note goes" |
 
 ## Where the project departs from the seed
 
@@ -980,7 +982,8 @@ input (both marked).
   Chrome with the dev-only badge and button hidden; retake it when the
   game's look changes. "How to play" is five lines folded under a
   `<details>` on the list, so the list still fits the window.
-- **"Desktop only" is a note, not a wall.** On touch screens (`pointer:
+- **"Desktop only" is a note, not a wall.** (Removed on 2026-12-20, when
+  the game was made to work on phones; see "Phones and touch".) On touch screens (`pointer:
   coarse` or `hover: none`) and in windows smaller than 1280 × 720, a note
   at the bottom says the game is made for a desktop with a mouse and that
   hovering won't work; it has a Close button and the game still runs, since
@@ -1057,6 +1060,32 @@ troops enter. Their answers:
   still call it Phase 12.
 
 The roadmap's Phase 12 has the plan and its open design questions.
+
+## Phones and touch (2026-12-20)
+
+The owner paused Phase 11 to make the game work on phones. It goes on
+its own branch from `main`, so it can ship before Phase 11 ends. Their
+answers:
+
+- **A phone held upright puts the board on top** and the HUD below it,
+  scrolling on its own so the board stays in view. Any window taller
+  than it is wide does this (`Render.Layout.arrangement`). Chosen over
+  asking the player to turn the phone sideways.
+- **A phone held sideways keeps the side panel**, narrowed to 260 px
+  below 1100 px wide so the board keeps most of the width; the HUD
+  scrolls inside the panel.
+- **Tapping a tower shows its description and range ring**, as
+  hovering does with a mouse, until the next tap. Tapping a road still
+  sends the selected unit. Chosen over a list of towers in the HUD. A
+  click on a tile with nothing to do now points at it rather than
+  doing nothing, so with a mouse a click does what moving there does.
+- **On touch screens buttons are at least 40 px tall**, the page has no
+  double-tap zoom (pinch zoom still works), and the page's height
+  follows the phone's visible area (`dvh`), so the address bar doesn't
+  hide the bottom. The level list goes to three columns below 900 px
+  and two below 560 px.
+- **The desktop-only note is gone** (owner, 2026-12-20), and its check
+  with it; `touch.mjs` checks the game by touch in CI instead.
 
 ## Elm idioms, gradually (2026-12-13)
 

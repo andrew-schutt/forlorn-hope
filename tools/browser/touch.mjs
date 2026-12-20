@@ -1,0 +1,78 @@
+// Check the game works by touch (2026-12-20; it replaces the Phase 9
+// desktop-only note's check): on a phone held upright and held sideways,
+// and on a large touch screen, Chrome is told it has a touch screen and no
+// mouse, opens Two Roads, and taps across the board. Each must:
+//
+//   1. start the game with nothing covering it (no fixed note on the page);
+//   2. show a tower's description in the HUD's hover line after a tap on
+//      a tower (a tap is the only way to see it on a touch screen);
+//   3. order units when roads are tapped.
+//
+// usage: node tools/browser/touch.mjs
+//
+// Needs `npm run dev` running and Node 22+. Prints a line per check and
+// exits 1 if any failed.
+//
+// env: URL (default http://localhost:5173/), PORT (DevTools, default 9450),
+//      GL, CHROME: see cdp.mjs
+import { openBrowser, sleep } from "./cdp.mjs";
+
+const url = process.env.URL || "http://localhost:5173/";
+const port = Number(process.env.PORT || "9450");
+
+// Chrome is told what pointing device the machine has, so the result
+// doesn't depend on the machine running this. Hover types: 1 none;
+// pointer types: 2 coarse.
+const withTouch = ["--blink-settings=primaryHoverType=1,availableHoverTypes=1,primaryPointerType=2,availablePointerTypes=2"];
+
+let failed = false;
+function check(step, actual, expected) {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected);
+  console.log(`${ok ? "ok  " : "FAIL"} ${step}${ok ? "" : `: got ${JSON.stringify(actual)}`}`);
+  if (!ok) failed = true;
+}
+
+async function tryAt(browser, width, height) {
+  await browser.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
+  await browser.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await browser.send("Page.navigate", { url: `${url}?level=${encodeURIComponent("Two Roads")}` });
+  let started = false;
+  for (let i = 0; i < 75 && !started; i++) {
+    await sleep(200);
+    started = await browser.evaluate(`Boolean(document.querySelector(".board canvas"))`);
+  }
+  // Anything fixed over the page (like the old desktop-only note) that
+  // is showing, in the page or in the game. Not the dev server's Elm
+  // debugger badge, which the debugger draws in the app's own node beside
+  // main (as layout.mjs notes); a production build has none.
+  const covered = await browser.evaluate(`(() => {
+    const main = document.querySelector("main");
+    const app = main.parentElement;
+    const debuggerOwn = (e) => app !== document.body && app.contains(e) && !main.contains(e);
+    return [...document.body.querySelectorAll("*")].some((e) => getComputedStyle(e).position === "fixed" && getComputedStyle(e).display !== "none" && !debuggerOwn(e));
+  })()`);
+  const c = await browser.evaluate(`(() => { const r = document.querySelector(".board canvas").getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
+  let towerText = false;
+  for (let fy = 0.2; fy <= 0.85 && !towerText; fy += 0.05) {
+    for (let fx = 0.08; fx <= 0.92 && !towerText; fx += 0.03) {
+      await browser.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: c.x + fx * c.w, y: c.y + fy * c.h }] });
+      await browser.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await sleep(60);
+      towerText = await browser.evaluate(`/tower/i.test(document.querySelector(".hover-info")?.innerText || "")`);
+    }
+  }
+  const ordered = await browser.evaluate(`/[1-9]\\d* ordered/.test(document.querySelector(".hud")?.innerText || "")`);
+  return { started, covered, towerText, ordered };
+}
+
+let browser = null;
+try {
+  browser = await openBrowser(String(port), withTouch);
+  const works = { started: true, covered: false, towerText: true, ordered: true };
+  check("a phone held upright (390 x 844): starts uncovered, a tapped tower is described, tapped roads order units", await tryAt(browser, 390, 844), works);
+  check("a phone held sideways (844 x 390): the same", await tryAt(browser, 844, 390), works);
+  check("a large touch screen (1366 x 1024 tablet): the same", await tryAt(browser, 1366, 1024), works);
+} finally {
+  await browser?.close();
+}
+process.exit(failed ? 1 : 0);

@@ -64,10 +64,18 @@ server sets `testLevel` to the page's `?level=` name: that built-in level
 starts being played at once, locked or not, and an unknown name is
 ignored. A production build always passes `null` (`Nothing`).
 
-**The window and the layout** (Phase 8). While a level is played, the HUD
-is a side panel 360 px wide down the left (`Render.Layout.panelWidth`; the
-game sets its width, not the CSS) and the canvas takes the rest of the
-window (`Render.Layout.boardDimensions`), so nothing scrolls. `window`
+**The window and the layout** (Phase 8; phones since 2026-12-20). While a
+level is played, `Render.Layout.arrangement window` decides where the HUD
+goes. In a window at least as wide as it is tall it is a side panel down
+the left, 360 px wide, or 260 px below 1100 px wide (`PanelBeside`; the
+game sets its width, not the CSS), and the canvas takes the rest of the
+window (`Render.Layout.boardDimensions`), so nothing scrolls. In a window
+taller than it is wide (a phone held upright, `BoardAbove`), the canvas
+goes across the top at the full width and 0.6 of that tall (at most 55%
+of the window's height), and the HUD fills the space below at full width,
+scrolling on its own if it must; the page gets the class `board-above`.
+On a phone held sideways the HUD panel may scroll the same way. The HUD
+is told the arrangement (`Hud.Context.arrangement`). `window`
 follows resizes (`WindowResized`). The camera is fitted to the canvas's
 shape and the level each time it is drawn (`Render.Camera.forLevel`). The
 canvas keeps its size in CSS pixels, so mouse positions stay in CSS
@@ -264,7 +272,7 @@ won levels' names changed (a first win, or a reset), the effect is
 | `AimCommand command` | a command's button ("Rally (cost 15)", or "Cancel rally" while aiming) is clicked; shown on levels that offer the command, disabled unless `Game.canCommand` | Toggles: the command being aimed is put down; otherwise, if `Game.canCommand`, it is picked up (`aim = Aiming command`). The line under the button then says "Click the board where your units should rally.", and the board shows the command's reach around the hovered tile (`Main.aimRing`) |
 | `UseCommandAt command tile` | a board click while a command is aimed (`Main.boardClick`) | `Game.command command tile` (it does nothing unless `canCommand`), and the aim goes. Restart also clears the aim, and so does every message after which the game no longer allows the command (out of money, no units on the field, the wave over), so a lapsed aim can't come back by itself after a refund or in the next wave (`Main.dropLapsedAim`, Phase 10 seed review) |
 | `TakeBackOrder place order` | a run's "−" button in the queue ("Take back one Ram from North") | `Game.takeBack place order`: the order at that place in `Game.waiting` leaves the queue and is refunded, if it is still the order named. The queue (Phase 10) shows the orders not on the field, in order, as runs of the same unit on the same lane ("2 × Ram → North"; no lane on a one-lane level); each run's button takes back its last order. It is shown while planning, between waves and during the assault (orders still waiting to enter) |
-| `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`) | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP and description ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line is last in the panel, so when a long description wraps it pushes no button down (the Phase 8 player review saw Pause and Restart move mid-battle) |
+| `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`); or a click or tap on the board has nothing else to do (not on a lane, no command aimed): it points at the tile tapped, or at nothing off the board, which is how a touch screen shows a tower's description and range ring | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP and description ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line is last in the panel, so when a long description wraps it pushes no button down (the Phase 8 player review saw Pause and Restart move mid-battle) |
 | `FrameElapsed ms` | every browser animation frame, while subscribed (see below) | `Clock.advance` decides how many fixed ticks to run (0–5, or 0–10 at 2× speed), and `Game.steps n` runs them. The raw delta is also recorded in the readout (if shown) |
 | `WindowResized width height` | the browser window is resized (`Browser.Events.onResize`, in CSS pixels) | sets `window`, on either screen, and forgets the hovered tile (the board moved under the mouse; the next mouse move picks again). Nothing in the game changes; the canvas, the camera and mouse picking follow it at the next draw |
 | `AskToResetProgress` | "Reset progress" is clicked (shown on the list of levels once something is won) | sets `confirmingReset`: the list asks "Forget the N levels you have won?" with "Yes, forget my progress" and "Keep my progress". Ignored while playing |
