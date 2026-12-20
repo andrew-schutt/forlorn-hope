@@ -45,8 +45,9 @@ type alias Messages msg =
 
 {-| What the panel shows: the game, the clock that runs it, the unit the
 deploy buttons send, the tile under the mouse, the campaign (for the next
-level after a win), whether the dev-only frame-time button shows, and the
-frame-time readout.
+level after a win), whether the dev-only frame-time button shows, the
+frame-time readout, and where the panel sits (beside the board at a set
+width, or below it at the window's full width).
 -}
 type alias Context =
     { game : Game
@@ -57,6 +58,7 @@ type alias Context =
     , devControls : Bool
     , frameReadout : FrameReadout
     , aim : Aim
+    , arrangement : Layout.Arrangement
     }
 
 
@@ -99,9 +101,15 @@ view messages context =
             context.game
     in
     Html.section
-        [ Html.Attributes.class "hud"
-        , Html.Attributes.style "width" (String.fromInt Layout.panelWidth ++ "px")
-        ]
+        (Html.Attributes.class "hud"
+            :: (case context.arrangement of
+                    Layout.PanelBeside width ->
+                        [ Html.Attributes.style "width" (String.fromInt width ++ "px") ]
+
+                    Layout.BoardAbove _ ->
+                        []
+               )
+        )
         [ title
         , Html.h2 [] [ Html.text (Level.name (Game.level game)) ]
         , Html.p [ Html.Attributes.class "briefing" ] [ Html.text (Level.briefing (Game.level game)) ]

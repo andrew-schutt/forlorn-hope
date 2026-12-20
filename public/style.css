@@ -1,12 +1,23 @@
 html, body { margin: 0; background: #1d1f24; color: #e8e4d8; font-family: system-ui, sans-serif; }
+/* No double-tap zoom on touch screens: taps on the board and buttons act
+   at once. Pinch zoom still works. */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .layout { max-width: 1100px; margin: 0 auto; padding: 16px; }
 .layout h1 { margin: 0 0 12px; font-size: 24px; letter-spacing: 0.04em; }
 /* Playing a level: the HUD in a side panel (its width is set by the game,
    Render.Layout.panelWidth) and the board filling the rest of the window
    (the game sizes the canvas), so nothing needs a scroll. */
-.playing { display: flex; height: 100vh; overflow: hidden; }
-.playing .board { flex: 1 1 auto; overflow: hidden; }
-.hud { box-sizing: border-box; flex: none; height: 100vh; overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; font-size: 13px; border-right: 1px solid #343842; }
+/* dvh where the browser has it: a phone's address bar comes and goes, and
+   100vh would hide the bottom of the page under it. */
+.playing { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
+.playing .board { flex: 1 1 auto; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+/* A window taller than it is wide (a phone held upright, Render.Layout):
+   the board across the top at the height the game sets, and the HUD below
+   at full width, scrolling on its own so the board stays in view. */
+.playing.board-above { flex-direction: column; }
+.playing.board-above .board { order: -1; flex: none; }
+.playing.board-above .hud { flex: 1 1 auto; min-height: 0; height: auto; border-right: none; border-top: 1px solid #343842; }
+.hud { box-sizing: border-box; flex: none; height: 100vh; height: 100dvh; overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; font-size: 13px; border-right: 1px solid #343842; }
 .hud h1 { margin: 0; font-size: 16px; letter-spacing: 0.04em; color: #9a958a; }
 .hud p { margin: 0; }
 .hud .status { color: #f3d98b; font-size: 15px; }
@@ -34,6 +45,8 @@ html, body { margin: 0; background: #1d1f24; color: #e8e4d8; font-family: system
 .levels .chapters { display: flex; flex-direction: column; gap: 10px; }
 .levels h3.chapter { margin: 0 0 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #9a958a; }
 .levels .level-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 900px) { .levels .level-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .levels .level-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .layout { padding: 12px; } }
 .levels .level { box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-radius: 6px; border: 1px solid #343842; background: #24272d; }
 .levels .level.open { border-color: #c9a945; background: #2d2a20; }
 .levels .level.locked { opacity: 0.6; }
@@ -73,3 +86,10 @@ html, body { margin: 0; background: #1d1f24; color: #e8e4d8; font-family: system
 /* Keyboard focus is always visible (Phase 9): a gold outline on whatever
    has focus from the keyboard, on every screen. */
 button:focus-visible, summary:focus-visible { outline: 2px solid #f3d98b; outline-offset: 2px; }
+/* Touch screens (a finger, not a mouse): buttons at least 40 px tall, the
+   size a fingertip can hit without catching its neighbour. */
+@media (pointer: coarse) {
+  .hud button, .levels button, #desktop-only button { min-height: 40px; padding: 8px 12px; }
+  .hud .queue-run button { min-height: 32px; min-width: 32px; padding: 0 8px; }
+  .hud { font-size: 14px; }
+}

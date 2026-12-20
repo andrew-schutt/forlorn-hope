@@ -1,11 +1,14 @@
-module Render.Layout exposing (Window, boardDimensions, boardViewport, drawingScale, panelWidth, smallestWindow)
+module Render.Layout exposing (Arrangement(..), Window, arrangement, boardDimensions, boardViewport, drawingScale, smallestWindow)
 
-{-| How the page is laid out while a level is played: the HUD in a panel
-of fixed width down the left of the window, and the board filling the
-rest, so nothing needs a scroll.
+{-| How the page is laid out while a level is played. In a window at
+least as wide as it is tall, the HUD is a panel down the left and the
+board fills the rest. In a window taller than it is wide (a phone held
+upright), the board goes across the top and the HUD fills the space
+below it, scrolling if it must.
 
-All sizes are CSS pixels. The panel's width is set from here (not in the
-CSS), so the board's size and the panel can't disagree.
+All sizes are CSS pixels. The panel's width and the board's height are
+set from here (not in the CSS), so the board's size and the HUD can't
+disagree.
 
 -}
 
@@ -22,11 +25,30 @@ type alias Window =
     }
 
 
-{-| The side panel's width, in CSS pixels.
+{-| Where the HUD goes: in a panel of this width beside the board, or
+below a board of this height.
 -}
-panelWidth : Int
-panelWidth =
-    360
+type Arrangement
+    = PanelBeside Int
+    | BoardAbove Int
+
+
+{-| The arrangement for a window. Beside: a 360 px panel, or 260 px in a
+window narrower than 1100 px (a phone or small tablet held sideways), so
+the board keeps most of the width. Above: the board is the window's full
+width and 0.6 of that tall, but never more than 55% of the window's
+height, so the HUD has room.
+-}
+arrangement : Window -> Arrangement
+arrangement window =
+    if window.height > window.width then
+        BoardAbove (min (round (toFloat window.width * 0.6)) (round (toFloat window.height * 0.55)))
+
+    else if window.width < 1100 then
+        PanelBeside 260
+
+    else
+        PanelBeside 360
 
 
 {-| The smallest window the game supports (the owner's choice in Phase 8),
@@ -38,12 +60,18 @@ smallestWindow =
     { width = 1280, height = 720 }
 
 
-{-| The canvas's size: the window less the panel. At least a pixel each
-way, so the camera always has a shape to fit.
+{-| The canvas's size: the window less the panel beside it, or the full
+width above the HUD. At least a pixel each way, so the camera always has
+a shape to fit.
 -}
 boardDimensions : Window -> ( Quantity Int Pixels, Quantity Int Pixels )
 boardDimensions window =
-    ( Pixels.int (max 1 (window.width - panelWidth)), Pixels.int (max 1 window.height) )
+    case arrangement window of
+        PanelBeside panelWidth ->
+            ( Pixels.int (max 1 (window.width - panelWidth)), Pixels.int (max 1 window.height) )
+
+        BoardAbove boardHeight ->
+            ( Pixels.int (max 1 window.width), Pixels.int (max 1 boardHeight) )
 
 
 {-| The canvas's size as `Picking` and the camera want it.

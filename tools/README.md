@@ -246,9 +246,11 @@ GL=--use-angle=metal node tools/browser/layout.mjs [--levels "A,B"] [--sizes "12
 
 Opens every level (or those given) in headless Chrome at each window
 size and pixel density (default 1280×720, 1440×900 and 1920×1080 at 1×,
-and 1280×720 and 1440×900 at 2×; 1280×720 is the smallest window the
-game supports) and checks that the page doesn't scroll, the HUD fits its
-panel, the canvas lies inside the window and draws at the device's
+and 1280×720 and 1440×900 at 2×; 1280×720 is the smallest desktop
+window the game supports; and, since 2026-12-20, phones and a tablet at
+2×: 390×844 and 360×640 upright, 844×390 sideways, 768×1024) and checks
+that the page doesn't scroll, the HUD fits its panel (below 1280×720 it
+may scroll up and down inside its own area, but not sideways), the canvas lies inside the window and draws at the device's
 resolution, and the board drawn on it isn't cut off at any edge, fills at
 least 90% of its width or height, and sits within 3% of its middle. The
 last two read the pixels of a screenshot. Prints a line per level and

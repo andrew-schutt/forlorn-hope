@@ -7,7 +7,7 @@
 //   --levels "A,B"   only these levels (default: every level in the game)
 //   --sizes  "WxH@D,..."  window sizes in CSS pixels, with the device pixel
 //                    ratio after @ (default
-//                    "1280x720@1,1440x900@1,1920x1080@1,1280x720@2,1440x900@2")
+//                    "1280x720@1,1440x900@1,1920x1080@1,1280x720@2,1440x900@2,390x844@2,844x390@2,360x640@2,768x1024@2")
 //   --jobs N         pages checked at once (default 4)
 //   --shots DIR      save a screenshot per level and size into DIR
 //
@@ -17,7 +17,8 @@
 //
 //   1. the page doesn't scroll, either way;
 //   2. the side panel's content fits in it (nothing in the HUD needs a
-//      scroll either);
+//      scroll either); in a phone- or tablet-sized window (smaller than
+//      1280 x 720) the HUD may scroll up and down, but not sideways;
 //   3. the canvas lies wholly inside the window;
 //   4. the canvas draws at the device's resolution: its drawing buffer is
 //      its CSS size times the pixel ratio (to within a pixel);
@@ -50,7 +51,7 @@ for (let i = 0; i < args.length; i += 2) {
     process.exit(2);
   }
 }
-const sizes = option("sizes", "1280x720@1,1440x900@1,1920x1080@1,1280x720@2,1440x900@2")
+const sizes = option("sizes", "1280x720@1,1440x900@1,1920x1080@1,1280x720@2,1440x900@2,390x844@2,844x390@2,360x640@2,768x1024@2")
   .split(",")
   .map((text) => {
     const match = text.trim().match(/^(\d+)x(\d+)@([\d.]+)$/);
@@ -69,6 +70,12 @@ if (shotsDir) mkdirSync(shotsDir, { recursive: true });
 // The background colour of the canvas (Main.scene) and of the page.
 const background = [29, 31, 36];
 const minFill = 0.9;
+
+// Below the smallest desktop window (1280 x 720), a phone or tablet: the
+// HUD may scroll up and down inside its own area (the page itself still
+// mustn't), since a phone's screen can't hold it all beside or below the
+// board. At 1280 x 720 and up it must fit with no scroll, as before.
+const phoneSized = (window) => window.width < 1280 || window.height < 720;
 const maxOffCentre = 0.03;
 
 async function gameLevels(port) {
@@ -154,7 +161,7 @@ async function check(level, size, port) {
     }
     if (!m.panel) {
       failures.push("there is no HUD panel");
-    } else if (m.panel.scrollHeight > m.panel.clientHeight + 1 || m.panel.scrollWidth > m.panel.clientWidth + 1) {
+    } else if (m.panel.scrollWidth > m.panel.clientWidth + 1 || (m.panel.scrollHeight > m.panel.clientHeight + 1 && !phoneSized(m.window))) {
       failures.push(`the HUD doesn't fit its panel: ${m.panel.scrollWidth}x${m.panel.scrollHeight} of content in ${m.panel.clientWidth}x${m.panel.clientHeight}`);
     }
     const c = m.canvas;
