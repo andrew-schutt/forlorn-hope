@@ -214,21 +214,20 @@ the page shows the plain "couldn't start WebGL" message from
 game starts with the message hidden (Phase 9). CI runs it for pull
 requests into `main`.
 
-### Desktop only: `desktop-only.mjs`
+### Touch: `touch.mjs`
 
 ```sh
-node tools/browser/desktop-only.mjs
+node tools/browser/touch.mjs
 ```
 
-Checks the desktop-only note (Phase 9): hidden in a 1280 × 720 window
-with a mouse; shown in a smaller window, on a phone and on a large touch
-screen (a 1366 × 1024 tablet, so the touch rule is tested on its own);
-hidden by its Close button; and the game starts every time. CI runs it
-for pull requests into `main`. Chrome is told what pointing device the
-machine has (`--blink-settings`: a mouse for the window checks, touch for
-the phone and tablet), because CI's machines have none: there Chrome
-reports "can't hover" and the note shows even at 1280 × 720, which failed
-the check's first run in CI.
+Checks the game works by touch (since 2026-12-20; it replaced the Phase
+9 check of the desktop-only note, which was removed): on a phone held
+upright (390 × 844), held sideways (844 × 390) and a 1366 × 1024 touch
+tablet, Two Roads starts with nothing fixed over the page, tapping across
+the board finds a tower and shows its description, and the taps on roads
+order units. CI runs it for pull requests into `main`. Chrome is told the
+machine has a touch screen and no mouse (`--blink-settings`), so the
+result doesn't depend on the machine running it.
 
 ### Keyboard focus: `focus.mjs`
 
@@ -265,9 +264,11 @@ GL=--use-angle=metal node tools/browser/layout.mjs [--levels "A,B"] [--sizes "12
 
 Opens every level (or those given) in headless Chrome at each window
 size and pixel density (default 1280×720, 1440×900 and 1920×1080 at 1×,
-and 1280×720 and 1440×900 at 2×; 1280×720 is the smallest window the
-game supports) and checks that the page doesn't scroll, the HUD fits its
-panel, the canvas lies inside the window and draws at the device's
+and 1280×720 and 1440×900 at 2×; 1280×720 is the smallest desktop
+window the game supports; and, since 2026-12-20, phones and a tablet at
+2×: 390×844 and 360×640 upright, 844×390 sideways, 768×1024) and checks
+that the page doesn't scroll, the HUD fits its panel (below 1280×720 it
+may scroll up and down inside its own area, but not sideways), the canvas lies inside the window and draws at the device's
 resolution, and the board drawn on it isn't cut off at any edge, fills at
 least 90% of its width or height, and sits within 3% of its middle. The
 last two read the pixels of a screenshot. Prints a line per level and

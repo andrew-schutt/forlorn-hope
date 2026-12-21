@@ -371,6 +371,42 @@ mouseOverBoard =
                     |> ProgramTest.update (WindowResized 1920 1080)
                     |> clickTile { width = 1920, height = 1080 } { column = 10, row = 3 }
                     |> ProgramTest.expectViewHas [ Selector.text "Budget: 230", Selector.text "1 ordered" ]
+        , Test.test "tapping a tower (a click with no mouse move first, as on a touch screen) points at it, so its description and range ring show" <|
+            \_ ->
+                start
+                    |> clickTile Render.Layout.smallestWindow { column = 7, row = 4 }
+                    |> ProgramTest.expectModel (hoveredTile >> Expect.equal (Just (Just { column = 7, row = 4 })))
+        , Test.test "tapping a tower shows the same text as hovering it" <|
+            \_ ->
+                let
+                    hoverLine : Program -> Expect.Expectation
+                    hoverLine =
+                        ProgramTest.expectView (Query.find [ Selector.class "hover-line" ] >> Query.has [ Selector.class "hover-info" ])
+                in
+                start
+                    |> clickTile Render.Layout.smallestWindow { column = 7, row = 4 }
+                    |> hoverLine
+        , Test.test "tapping a grass tile after a tower stops pointing at the tower, and orders nothing" <|
+            \_ ->
+                start
+                    |> clickTile Render.Layout.smallestWindow { column = 7, row = 4 }
+                    |> clickTile Render.Layout.smallestWindow { column = 0, row = 0 }
+                    |> Expect.all
+                        [ ProgramTest.expectModel (hoveredTile >> Expect.equal (Just (Just { column = 0, row = 0 })))
+                        , ProgramTest.expectViewHas [ Selector.text "Budget: 240" ]
+                        ]
+        , Test.test "on a phone held upright (390 x 844, board on top), tapping a South lane tile deploys there" <|
+            \_ ->
+                start
+                    |> ProgramTest.update (WindowResized 390 844)
+                    |> clickTile { width = 390, height = 844 } { column = 7, row = 3 }
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 230", Selector.text "1 ordered" ]
+        , Test.test "on a phone held upright, tapping a tower points at it" <|
+            \_ ->
+                start
+                    |> ProgramTest.update (WindowResized 390 844)
+                    |> clickTile { width = 390, height = 844 } { column = 7, row = 4 }
+                    |> ProgramTest.expectModel (hoveredTile >> Expect.equal (Just (Just { column = 7, row = 4 })))
         ]
 
 

@@ -840,6 +840,32 @@ theWindow =
                     |> Query.fromHtml
                     |> Query.find [ Selector.class "hud" ]
                     |> Query.has [ Selector.style "width" "360px" ]
+        , Test.test "a phone held sideways (844 x 390) gets the narrow 260 px panel, and a canvas of 584 x 390" <|
+            \_ ->
+                playing Level.level
+                    |> Main.update (WindowResized 844 390)
+                    |> Tuple.first
+                    |> Main.view
+                    |> Query.fromHtml
+                    |> Expect.all
+                        [ Query.find [ Selector.class "hud" ] >> Query.has [ Selector.style "width" "260px" ]
+                        , Query.find [ Selector.class "board" ] >> Query.findAll [ Selector.style "width" "584px", Selector.style "height" "390px" ] >> Query.count (Expect.equal 1)
+                        , Query.has [ Selector.class "playing" ]
+                        , Query.hasNot [ Selector.class "board-above" ]
+                        ]
+        , Test.test "a phone held upright (390 x 844) puts the board across the top (390 x 234) and the HUD below at full width" <|
+            \_ ->
+                playing Level.level
+                    |> Main.update (WindowResized 390 844)
+                    |> Tuple.first
+                    |> Main.view
+                    |> Query.fromHtml
+                    |> Expect.all
+                        [ Query.has [ Selector.class "playing", Selector.class "board-above" ]
+                        , Query.find [ Selector.class "hud" ] >> Query.hasNot [ Selector.style "width" "360px" ]
+                        , Query.find [ Selector.class "hud" ] >> Query.hasNot [ Selector.style "width" "260px" ]
+                        , Query.find [ Selector.class "board" ] >> Query.findAll [ Selector.style "width" "390px", Selector.style "height" "234px" ] >> Query.count (Expect.equal 1)
+                        ]
         ]
 
 

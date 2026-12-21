@@ -669,8 +669,21 @@ view model =
 
         Playing session ->
             -- The HUD in a side panel and the board filling the rest of
-            -- the window (Render.Layout), so nothing needs a scroll.
-            Html.main_ [ Html.Attributes.class "playing" ]
+            -- the window, or, in a window taller than it is wide, the
+            -- board across the top and the HUD below (Render.Layout).
+            Html.main_
+                [ Html.Attributes.class "playing"
+                , Html.Attributes.classList
+                    [ ( "board-above"
+                      , case Layout.arrangement model.window of
+                            Layout.BoardAbove _ ->
+                                True
+
+                            Layout.PanelBeside _ ->
+                                False
+                      )
+                    ]
+                ]
                 (viewPlaying model session)
 
 
@@ -716,6 +729,7 @@ viewPlaying model session =
         , devControls = model.devControls
         , frameReadout = model.frameReadout
         , aim = session.aim
+        , arrangement = Layout.arrangement model.window
         }
     , Html.div
         [ Html.Attributes.class "board"
@@ -745,20 +759,18 @@ tileUnderMouse level window =
         (Decode.field "offsetY" Decode.float)
 
 
-{-| A click on the board, as `boardClick` decides. A click that does
-nothing produces no message at all.
+{-| A click on the board, as `boardClick` decides. A click with nothing
+to do points at the tile clicked (or at nothing, off the board), as the
+mouse does when it moves: a touch screen has no hover, so tapping a tower
+is how its description and range ring are shown.
 -}
 clickDecoder : Session -> Level -> Window -> Decoder Msg
 clickDecoder session level window =
     tileUnderMouse level window
-        |> Decode.andThen
+        |> Decode.map
             (\tile ->
-                case Maybe.andThen (boardClick session) tile of
-                    Just msg ->
-                        Decode.succeed msg
-
-                    Nothing ->
-                        Decode.fail "nothing to do on this tile"
+                Maybe.andThen (boardClick session) tile
+                    |> Maybe.withDefault (PointAtTile tile)
             )
 
 

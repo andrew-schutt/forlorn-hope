@@ -64,7 +64,7 @@ suite =
         , Test.test "the board's share of the smallest window: the window less the side panel" <|
             \_ ->
                 smallest
-                    |> Expect.equal { width = Pixels.float (1280 - toFloat Render.Layout.panelWidth), height = Pixels.float 720 }
+                    |> Expect.equal { width = Pixels.float (1280 - 360), height = Pixels.float 720 }
         , Test.test "a window narrower than the panel still leaves the board a pixel, so the camera has a shape to fit" <|
             \_ ->
                 Render.Layout.boardViewport { width = 200, height = 0 }
