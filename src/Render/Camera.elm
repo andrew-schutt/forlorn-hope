@@ -1,8 +1,8 @@
 module Render.Camera exposing (camera, elevationInRadians, forLevel)
 
 {-| The camera: it looks north over the board from the south, tilted 55°
-down, so the spawn edge is on the left of the screen and the keep on the
-right, and it is aimed and pulled back so the level fills the canvas,
+down, so west is on the left of the screen (most levels run from there to
+a keep on the right), and it is aimed and pulled back so the level fills the canvas,
 whatever the canvas's shape.
 
 Sizes are in CSS pixels: `elm-3d-scene` sizes the canvas element in CSS

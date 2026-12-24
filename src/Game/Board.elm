@@ -4,9 +4,9 @@ module Game.Board exposing (Size, Tile, allTiles, contains, tileAt, tileCenter)
 says how big its board is.
 
 Tile `{ column, row }` covers the world square from `( column, row )` to
-`( column + 1, row + 1 )` meters. Column 0 is the attackers' spawn edge (west).
-Each level puts its keep where it likes; today's level has it on the east
-edge.
+`( column + 1, row + 1 )` meters. Column 0 is the
+west edge. Each level puts its keep where it likes, and its lanes may start on
+any edge; most levels run from the west edge to a keep on the east.
 
 -}
 

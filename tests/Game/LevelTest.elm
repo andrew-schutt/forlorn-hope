@@ -7,6 +7,7 @@ import Game.Command exposing (Command(..))
 import Game.Level as Level exposing (Definition, Heading(..), Lane, LaneDefinition, Problem(..), noLimits)
 import Game.Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
+import Support.Levels as Levels
 import Test exposing (Test)
 import Test.Distribution
 
@@ -230,7 +231,49 @@ checkingDefinitions =
             { base | lanes = [ north, { south | name = "" } ] }
         , rejects "a leg shorter than one tile" (LegShorterThanOneTile "North") <|
             { base | lanes = [ { north | legs = north.legs ++ [ ( East, 0 ) ] }, south ] }
-        , rejects "a lane that starts off the spawn edge" (LaneDoesNotStartOnSpawnEdge "North") <|
+        , Test.test "accepts a lane that starts on any edge of the board" <|
+            \_ ->
+                [ ( "west", { name = "New", start = { column = 0, row = 4 }, legs = [ ( East, 6 ) ] } )
+                , ( "north", { name = "New", start = { column = 7, row = 8 }, legs = [ ( South, 2 ) ] } )
+                , ( "south", { name = "New", start = { column = 7, row = 0 }, legs = [ ( North, 2 ) ] } )
+                , ( "east", { name = "New", start = { column = 14, row = 4 }, legs = [ ( West, 6 ) ] } )
+                ]
+                    |> List.filter (\( _, lane ) -> not (isOk (Level.fromDefinition (keepInTheMiddle [ lane ]))))
+                    |> List.map Tuple.first
+                    |> Expect.equal []
+        , Test.test "accepts two lanes that cross at right angles, each walking straight through" <|
+            \_ ->
+                Level.fromDefinition (keepInTheMiddle crossingLanes)
+                    |> Result.map (Level.lanes >> List.map Level.laneName)
+                    |> Expect.equal (Ok [ "Along", "Down" ])
+        , rejects "two lanes that share a tile where one of them turns" (LanesShareTiles "Along" "Turning") <|
+            keepInTheMiddle [ along, { name = "Turning", start = { column = 3, row = 8 }, legs = [ ( South, 2 ), ( West, 1 ), ( South, 4 ), ( East, 5 ) ] } ]
+        , rejects "two lanes that share a tile where one of them starts" (LanesShareTiles "Along" "Starting") <|
+            keepInTheMiddle [ { along | start = { column = 0, row = 0 }, legs = [ ( North, 6 ), ( East, 7 ) ] }, { name = "Starting", start = { column = 0, row = 4 }, legs = [ ( East, 6 ) ] } ]
+        , rejects "two lanes that share a tile where one of them ends" (LanesShareTiles "Along" "Ending") <|
+            keepInTheMiddle [ { along | legs = [ ( East, 8 ), ( South, 4 ), ( West, 1 ) ] }, { name = "Ending", start = { column = 14, row = 4 }, legs = [ ( West, 6 ) ] } ]
+        , rejects "two lanes that cross once cleanly and share another tile badly" (LanesShareTiles "Along" "Down") <|
+            keepInTheMiddle [ along, { down | legs = [ ( South, 6 ), ( East, 5 ), ( North, 4 ), ( West, 1 ) ] } ]
+        , rejects "a gate where two lanes cross (it would bar both)" (GateOnCrossing { column = 3, row = 6 }) <|
+            withGateAt { column = 3, row = 6 } (keepInTheMiddle crossingLanes)
+        , Test.test "accepts tar where two lanes cross, and a gate on the tile before it" <|
+            \_ ->
+                let
+                    gated : Definition
+                    gated =
+                        withGateAt { column = 2, row = 6 } (keepInTheMiddle crossingLanes)
+                in
+                Level.fromDefinition { gated | tarPits = [ { column = 3, row = 6 } ] }
+                    |> isOk
+                    |> Expect.equal True
+        , Test.test "laneAt finds each crossing lane's own tiles, and no lane on the tile they share (a click there could mean either)" <|
+            \_ ->
+                Levels.build (keepInTheMiddle crossingLanes) <|
+                    \level ->
+                        [ { column = 2, row = 6 }, { column = 4, row = 6 }, { column = 3, row = 7 }, { column = 3, row = 5 }, { column = 3, row = 6 } ]
+                            |> List.map (Level.laneAt level >> Maybe.map Level.laneName)
+                            |> Expect.equal [ Just "Along", Just "Along", Just "Down", Just "Down", Nothing ]
+        , rejects "a lane that starts inside the board, off every edge" (LaneDoesNotStartOnEdge "North") <|
             { base | lanes = [ { north | start = { column = 1, row = 7 }, legs = [ ( East, 7 ), ( South, 2 ), ( East, 5 ) ] }, south ] }
         , rejects "a lane that leaves the board" (LaneLeavesBoard "North") <|
             { base | lanes = [ { north | legs = [ ( North, 2 ), ( East, 8 ), ( South, 4 ), ( East, 5 ) ] }, south ] }
@@ -288,11 +331,13 @@ checkingDefinitions =
                     |> Expect.equal [ "Reinforcements" ]
         , Test.test "describes problems in plain English, naming the lane or tile" <|
             \_ ->
-                [ TowerOnLane { column = 4, row = 7 }, LanesShareTiles "North" "Copy", KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName, BlankLevelName, NoUnits, UnitListedTwice Ram, CommandListedTwice Rally, GateOffLane { column = 5, row = 5 }, GateTooCloseToSpawn { column = 1, row = 7 }, GatesShareTile { column = 4, row = 7 }, GateHpBelowOne { column = 4, row = 7 }, TarPitOffLane { column = 5, row = 5 }, TarPitsShareTile { column = 4, row = 7 }, TarPitOnGate { column = 4, row = 7 }, LimitForUnitNotOffered Scout, UnitLimitBelowOne Ram, NegativeWaveBudget 2 ]
+                [ TowerOnLane { column = 4, row = 7 }, LanesShareTiles "North" "Copy", LaneDoesNotStartOnEdge "North", GateOnCrossing { column = 3, row = 6 }, KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName, BlankLevelName, NoUnits, UnitListedTwice Ram, CommandListedTwice Rally, GateOffLane { column = 5, row = 5 }, GateTooCloseToSpawn { column = 1, row = 7 }, GatesShareTile { column = 4, row = 7 }, GateHpBelowOne { column = 4, row = 7 }, TarPitOffLane { column = 5, row = 5 }, TarPitsShareTile { column = 4, row = 7 }, TarPitOnGate { column = 4, row = 7 }, LimitForUnitNotOffered Scout, UnitLimitBelowOne Ram, NegativeWaveBudget 2 ]
                     |> List.map Level.describeProblem
                     |> Expect.equal
                         [ "A tower at (4, 7) stands on a lane."
-                        , "Lanes North and Copy share a tile."
+                        , "Lanes North and Copy share a tile other than by crossing straight over each other."
+                        , "Lane North doesn't start on an edge of the board."
+                        , "A gate at (3, 6) stands where two lanes cross."
                         , "The keep needs at least 1 HP."
                         , "Lane Stub has no legs, so it would be zero meters long."
                         , "A lane has a blank name."
@@ -419,6 +464,41 @@ laneNamed name =
         |> Maybe.withDefault { name = "missing", start = { column = 0, row = 0 }, legs = [] }
 
 
+{-| A level on today's board with its keep in the middle, (7, 3) to
+(7, 5), no towers, and these lanes, to try ways in from every edge.
+-}
+keepInTheMiddle : List LaneDefinition -> Definition
+keepInTheMiddle lanes =
+    { base
+        | keep = { southWest = { column = 7, row = 3 }, northEast = { column = 7, row = 5 } }
+        , towers = []
+        , lanes = lanes
+    }
+
+
+withGateAt : Tile -> Definition -> Definition
+withGateAt tile definition =
+    { definition | gates = [ { tile = tile, hp = 100 } ] }
+
+
+{-| `along` comes in from the west and `down` from the north; they cross
+at (3, 6).
+-}
+crossingLanes : List LaneDefinition
+crossingLanes =
+    [ along, down ]
+
+
+along : LaneDefinition
+along =
+    { name = "Along", start = { column = 0, row = 6 }, legs = [ ( East, 7 ) ] }
+
+
+down : LaneDefinition
+down =
+    { name = "Down", start = { column = 3, row = 8 }, legs = [ ( South, 6 ), ( East, 4 ) ] }
+
+
 isOk : Result error value -> Bool
 isOk result =
     case result of
@@ -456,6 +536,52 @@ followsTheRules definition =
         towerTiles =
             List.map .tile (definition.towers ++ List.concatMap .towers definition.waves)
 
+        -- Every step through a tile, as the tiles before and after it on
+        -- that lane (none before a lane's first tile or after its last).
+        visits : Tile -> List ( Maybe Tile, Maybe Tile )
+        visits tile =
+            definition.lanes
+                |> List.concatMap
+                    (\lane ->
+                        let
+                            tiles : List Tile
+                            tiles =
+                                walk lane
+                        in
+                        List.map3 (\before here after -> ( here, ( before, after ) ))
+                            (Nothing :: List.map Just tiles)
+                            tiles
+                            (List.map Just (List.drop 1 tiles) ++ [ Nothing ])
+                    )
+                |> List.filter (\( here, _ ) -> here == tile)
+                |> List.map Tuple.second
+
+        -- One lane passes west-east (or back) and the other north-south.
+        crossesAt : Tile -> Bool
+        crossesAt tile =
+            case List.map straightAxis (visits tile) of
+                [ Just one, Just other ] ->
+                    one /= other
+
+                _ ->
+                    False
+
+        straightAxis : ( Maybe Tile, Maybe Tile ) -> Maybe String
+        straightAxis visit =
+            case visit of
+                ( Just before, Just after ) ->
+                    if before.row == after.row then
+                        Just "west-east"
+
+                    else if before.column == after.column then
+                        Just "north-south"
+
+                    else
+                        Nothing
+
+                _ ->
+                    Nothing
+
         laneIsGood : LaneDefinition -> Bool
         laneIsGood lane =
             let
@@ -466,7 +592,7 @@ followsTheRules definition =
             not (List.isEmpty lane.legs)
                 && not (String.isEmpty (String.trim lane.name))
                 && List.all (\( _, count ) -> count >= 1) lane.legs
-                && (lane.start.column == 0)
+                && (List.member lane.start.column [ 0, definition.size.columns - 1 ] || List.member lane.start.row [ 0, definition.size.rows - 1 ])
                 && List.all onThisBoard tiles
                 && (List.length (unique tiles) == List.length tiles)
                 && List.all identity (List.map2 isNeighbor tiles (List.drop 1 tiles))
@@ -485,7 +611,7 @@ followsTheRules definition =
         && not (List.isEmpty definition.lanes)
         && (List.length (uniqueStrings (List.map .name definition.lanes)) == List.length definition.lanes)
         && List.all laneIsGood definition.lanes
-        && (List.length (unique laneArea) == List.length laneArea)
+        && List.all (\tile -> List.length (visits tile) == 1 || crossesAt tile) laneArea
         && not (List.isEmpty keepArea)
         && List.all onThisBoard keepArea
         && (definition.keepHp >= 1)
@@ -493,7 +619,7 @@ followsTheRules definition =
         && List.all (\wave -> wave.budget >= 0) definition.waves
         && List.all (\tile -> onThisBoard tile && not (List.member tile laneArea) && not (List.member tile keepArea)) towerTiles
         && (List.length (unique towerTiles) == List.length towerTiles)
-        && List.all (\gate -> gate.hp >= 1 && List.any (\lane -> List.member gate.tile (List.drop 2 (walk lane))) definition.lanes) definition.gates
+        && List.all (\gate -> gate.hp >= 1 && List.any (\lane -> List.member gate.tile (List.drop 2 (walk lane))) definition.lanes && List.length (visits gate.tile) == 1) definition.gates
         && (List.length (unique (List.map .tile definition.gates)) == List.length definition.gates)
         && List.all (\tile -> List.member tile laneArea && not (List.member tile (List.map .tile definition.gates))) definition.tarPits
         && (List.length (unique definition.tarPits) == List.length definition.tarPits)
@@ -616,6 +742,23 @@ changeFuzzer =
         legFuzzer =
             Fuzz.pair (Fuzz.oneOfValues [ North, East, South, West ]) (Fuzz.intRange 0 9)
 
+        -- Ways in from the north, south and east edges: some valid, some
+        -- crossing the other lane cleanly, some overlapping it.
+        otherEdges : Fuzzer { start : Tile, legs : List ( Heading, Int ) }
+        otherEdges =
+            Fuzz.oneOf
+                [ Fuzz.oneOfValues
+                    [ { start = { column = 14, row = 8 }, legs = [ ( South, 2 ) ] }
+                    , { start = { column = 14, row = 0 }, legs = [ ( North, 2 ) ] }
+                    , { start = { column = 12, row = 8 }, legs = [ ( South, 4 ), ( East, 1 ) ] }
+                    , { start = { column = 13, row = 8 }, legs = [ ( South, 4 ) ] }
+                    ]
+                , Fuzz.map3 (\column southward eastward -> { start = { column = column, row = 8 }, legs = [ ( South, southward ), ( East, eastward ) ] })
+                    (Fuzz.intRange 6 13)
+                    (Fuzz.intRange 1 6)
+                    (Fuzz.intRange 1 6)
+                ]
+
         mapLane : Int -> (LaneDefinition -> LaneDefinition) -> Definition -> Definition
         mapLane index f definition =
             { definition
@@ -659,6 +802,11 @@ changeFuzzer =
                 (Fuzz.intRange 0 1)
                 nearBoard
                 (Fuzz.listOfLengthBetween 0 4 legFuzzer)
+          )
+        , ( 3
+          , Fuzz.map2 (\index entry -> mapLane index (\lane -> { lane | start = entry.start, legs = entry.legs }))
+                (Fuzz.intRange 0 1)
+                otherEdges
           )
         , ( 1, Fuzz.map2 (\index name -> mapLane index (\lane -> { lane | name = name })) (Fuzz.intRange 0 1) (Fuzz.oneOfValues [ "North", "South", "East", "", " " ]) )
         , ( 2, Fuzz.map (\hp d -> { d | keepHp = hp }) (Fuzz.intRange -2 300) )

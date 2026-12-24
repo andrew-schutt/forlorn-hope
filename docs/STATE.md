@@ -310,7 +310,8 @@ summary show a gold outline when focused from the keyboard
 **Board clicks.** `Main.boardClick session tile` decides (Phase 10): while
 a command is aimed (and still usable, `Hud.aimed`), a click on any tile
 becomes `UseCommandAt command tile`; otherwise a click on a lane tile
-becomes `DeployToLane lane` (`Level.laneAt` of the level being played). A
+becomes `DeployToLane lane` (`Level.laneAt` of the level being played; none on a tile where two lanes
+cross, since the click could mean either). A
 click that does neither produces **no message at all**, because the event
 decoder fails on purpose.
 
@@ -749,9 +750,13 @@ A valid level has:
   twice;
 - at least one lane, and no two lanes with the same name or a blank name;
 - everything on its own board (`size`);
-- lanes that start on the spawn edge (column 0), stay on the board, never
-  cross themselves or each other, never enter the keep, and end next to
-  it, with at least one leg and every leg at least one tile long;
+- lanes that start on any edge of the board (Phase 11; column 0 only,
+  before), stay on it, never cross themselves, never enter the keep, and
+  end next to it, with at least one leg and every leg at least one tile
+  long;
+- lanes that share a tile only where they cross at right angles, each
+  walking straight through (Phase 11; not where either starts, ends or
+  turns). Units on crossing lanes don't block each other;
 - a keep that covers at least one tile, all on the board;
 - keep HP of at least 1 and a budget of at least 0;
 - towers on the board, off every lane, off the keep, one per tile, counting
@@ -761,7 +766,8 @@ A valid level has:
   wave numbered from 2);
 - gates on lane tiles, at least two tiles from their lane's spawn (a unit
   stopped at a gate on the next tile would stand within the 0.75 m spawn
-  spacing and block that lane for good), one per tile, with at least 1 HP;
+  spacing and block that lane for good), never where two lanes cross, one
+  per tile, with at least 1 HP;
 - tar pits on lane tiles (a spawn tile is allowed), one per tile, never
   under a gate. A tar pit has no HP: nothing attacks it or destroys it;
 - unit limits only for units the level offers, each at least 1 (one per

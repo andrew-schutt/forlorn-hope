@@ -271,7 +271,7 @@ type Problem
     | BlankLaneName
     | LaneHasNoLegs String
     | LegShorterThanOneTile String
-    | LaneDoesNotStartOnSpawnEdge String
+    | LaneDoesNotStartOnEdge String
     | LaneLeavesBoard String
     | LaneCrossesItself String
     | LaneEntersKeep String
@@ -287,6 +287,7 @@ type Problem
     | TowersShareTile Tile
     | GateOffLane Tile
     | GateTooCloseToSpawn Tile
+    | GateOnCrossing Tile
     | GatesShareTile Tile
     | GateHpBelowOne Tile
     | TarPitOffLane Tile
@@ -897,18 +898,19 @@ valid level has:
     twice;
   - at least one lane, and no two lanes with the same name or a blank name;
   - everything on its own board (`size`);
-  - lanes that start on the spawn edge (column 0), stay on the board, never
-    cross themselves or each other, never enter the keep, and end next to
-    it, with at least one leg and every leg at least one tile long (a lane
+  - lanes that start on an edge of the board, stay on it, never cross
+    themselves, never enter the keep, and end next to it, with at least one leg and every leg at least one tile long (a lane
     with no legs would be zero meters long, and its units would reach the
     keep before any tower could fire);
+  - lanes that share a tile only where they cross at right angles, each
+    walking straight through (not where either starts, ends or turns);
   - a keep that covers at least one tile, all on the board;
   - keep HP of at least 1 and a budget of at least 0;
   - towers on the board, off every lane, off the keep, one per tile;
   - gates on lane tiles, at least two tiles from their lane's spawn (a unit
     stopped at a gate on the next tile would stand within the spawn
-    spacing and block the lane's spawn for good), one per tile, each with
-    at least 1 HP;
+    spacing and block the lane's spawn for good), never where two lanes
+    cross, one per tile, each with at least 1 HP;
   - tar pits on lane tiles (a spawn tile is fine: it slows units but never
     stops them), one per tile, never under a gate;
   - unit limits only for units the level offers, each at least 1 (the
@@ -993,8 +995,8 @@ describeProblem problem =
         LegShorterThanOneTile named ->
             "Lane " ++ named ++ " has a leg shorter than one tile."
 
-        LaneDoesNotStartOnSpawnEdge named ->
-            "Lane " ++ named ++ " doesn't start on the spawn edge (column 0)."
+        LaneDoesNotStartOnEdge named ->
+            "Lane " ++ named ++ " doesn't start on an edge of the board."
 
         LaneLeavesBoard named ->
             "Lane " ++ named ++ " leaves the board."
@@ -1009,7 +1011,7 @@ describeProblem problem =
             "Lane " ++ named ++ " doesn't end next to the keep."
 
         LanesShareTiles first second ->
-            "Lanes " ++ first ++ " and " ++ second ++ " share a tile."
+            "Lanes " ++ first ++ " and " ++ second ++ " share a tile other than by crossing straight over each other."
 
         KeepIsEmpty ->
             "The keep covers no tiles (are its corners the wrong way round?)."
@@ -1040,6 +1042,9 @@ describeProblem problem =
 
         GateTooCloseToSpawn tile ->
             "A gate at " ++ tileText tile ++ " is less than two tiles from its lane's spawn."
+
+        GateOnCrossing tile ->
+            "A gate at " ++ tileText tile ++ " stands where two lanes cross."
 
         GatesShareTile tile ->
             "More than one gate stands at " ++ tileText tile ++ "."
@@ -1135,6 +1140,7 @@ problems given =
                     List.concat
                         [ when (not onLane) (GateOffLane gate.tile)
                         , when (onLane && not farEnough) (GateTooCloseToSpawn gate.tile)
+                        , when (List.length (List.filter (tilesOf >> List.member gate.tile) given.lanes) > 1) (GateOnCrossing gate.tile)
                         , when (gate.hp < 1) (GateHpBelowOne gate.tile)
                         ]
                 )
@@ -1192,7 +1198,7 @@ laneProblems boardSize keepArea lane =
         [ when (String.isEmpty (String.trim lane.name)) BlankLaneName
         , when (List.isEmpty lane.legs) (LaneHasNoLegs lane.name)
         , when (List.any (\( _, count ) -> count < 1) lane.legs) (LegShorterThanOneTile lane.name)
-        , when (lane.start.column /= 0) (LaneDoesNotStartOnSpawnEdge lane.name)
+        , when (not (isOnEdge boardSize lane.start)) (LaneDoesNotStartOnEdge lane.name)
         , when (not (List.all (Board.contains boardSize) tiles)) (LaneLeavesBoard lane.name)
         , when (not (List.isEmpty (duplicates tiles))) (LaneCrossesItself lane.name)
         , when (List.any (\tile -> List.member tile keepArea) tiles) (LaneEntersKeep lane.name)
@@ -1200,7 +1206,15 @@ laneProblems boardSize keepArea lane =
         ]
 
 
-{-| One problem for each pair of lanes that share a tile.
+{-| Whether a tile lies along one of the board's four edges.
+-}
+isOnEdge : Board.Size -> Tile -> Bool
+isOnEdge boardSize { column, row } =
+    column == 0 || row == 0 || column == boardSize.columns - 1 || row == boardSize.rows - 1
+
+
+{-| One problem for each pair of lanes that share a tile other than by
+crossing straight over each other there.
 -}
 sharedTiles : List LaneDefinition -> List Problem
 sharedTiles given =
@@ -1208,7 +1222,7 @@ sharedTiles given =
         first :: rest ->
             List.filterMap
                 (\other ->
-                    if List.any (\tile -> List.member tile (tilesOf other)) (tilesOf first) then
+                    if List.any (\tile -> not (crossAt (tilesOf first) (tilesOf other) tile)) (tilesInBoth (tilesOf first) (tilesOf other)) then
                         Just (LanesShareTiles first.name other.name)
 
                     else
@@ -1219,6 +1233,72 @@ sharedTiles given =
 
         [] ->
             []
+
+
+tilesInBoth : List Tile -> List Tile -> List Tile
+tilesInBoth one other =
+    List.filter (\tile -> List.member tile other) one
+
+
+{-| Whether two lanes, given as their tiles in walking order, cross at a
+tile: both walk straight through it, one along its row and the other along
+its column. Lanes that meet where either one starts, ends or turns don't
+cross.
+-}
+crossAt : List Tile -> List Tile -> Tile -> Bool
+crossAt one other tile =
+    case ( axisThrough tile one, axisThrough tile other ) of
+        ( Just AlongRow, Just AlongColumn ) ->
+            True
+
+        ( Just AlongColumn, Just AlongRow ) ->
+            True
+
+        ( Just AlongRow, Just AlongRow ) ->
+            False
+
+        ( Just AlongColumn, Just AlongColumn ) ->
+            False
+
+        ( Nothing, _ ) ->
+            False
+
+        ( _, Nothing ) ->
+            False
+
+
+type Axis
+    = AlongRow
+    | AlongColumn
+
+
+{-| Which way a lane walks straight through a tile; Nothing if it starts,
+ends or turns there, or never comes there.
+-}
+axisThrough : Tile -> List Tile -> Maybe Axis
+axisThrough tile tiles =
+    case tiles of
+        before :: here :: after :: rest ->
+            if here /= tile then
+                axisThrough tile (here :: after :: rest)
+
+            else if before.row == after.row then
+                Just AlongRow
+
+            else if before.column == after.column then
+                Just AlongColumn
+
+            else
+                Nothing
+
+        [ _, _ ] ->
+            Nothing
+
+        [ _ ] ->
+            Nothing
+
+        [] ->
+            Nothing
 
 
 {-| Each value that appears more than once, listed once, in order.
@@ -1605,13 +1685,21 @@ tileAt (Lane lane) distance =
     List.head (List.drop index lane.tiles)
 
 
-{-| The lane of the given level covering a tile, if any.
+{-| The lane of the given level covering a tile, if exactly one does. On
+a tile where two lanes cross there is no telling which is meant, so there
+is none.
 -}
 laneAt : Level -> Tile -> Maybe Lane
 laneAt (Level given) tile =
-    toList given.lanes
-        |> List.filter (\lane -> List.member tile (laneTiles lane))
-        |> List.head
+    case List.filter (\lane -> List.member tile (laneTiles lane)) (toList given.lanes) of
+        [ only ] ->
+            Just only
+
+        [] ->
+            Nothing
+
+        _ :: _ :: _ ->
+            Nothing
 
 
 {-| The path units walk along a lane: from tile center to tile center, through

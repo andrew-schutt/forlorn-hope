@@ -2,7 +2,7 @@ module Game.World exposing (WorldCoordinates)
 
 {-| The coordinate system of the game world.
 
-Axes: X points east (from the attackers' spawn edge towards the keep), Y points
+Axes: X points east (on most levels, from the attackers towards the keep), Y points
 north, Z points up. One tile is one meter.
 
 -}

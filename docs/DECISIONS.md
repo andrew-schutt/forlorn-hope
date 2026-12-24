@@ -1097,6 +1097,16 @@ input (both marked).
     with them; whether any can go is left for the level work later in
     the phase.
 
+- **New layouts (2026-12-24).** A lane may now start on any edge of the
+  board, not only the west one, and two lanes may cross, but only at
+  right angles with both walking straight through. Sharing a stretch, or
+  meeting where one turns, starts or ends, is still rejected: that would
+  be a merging road, which the owner left out. Two choices here:
+  - **A click on a crossing sends nobody**, because it could mean either
+    road; every other tile of both roads works as before. Guessing would
+    sometimes spend money on the wrong road.
+  - **No gate on a crossing**, since it would bar two roads at once.
+
 ## Phase 12: the attacker's campaign
 
 Planned on 2026-12-16 after the owner's playthrough of the whole
