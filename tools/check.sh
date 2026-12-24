@@ -2,12 +2,12 @@
 # Part of `npm run check`: keeps tools/ from rotting.
 #
 # - The balance report is formatted, compiles against the current game, and
-#   still produces its table (it is run for real; about 3 minutes since
-#   Phase 6).
+#   still produces its table (it is run for real).
 # - The long fuzz run's tests (tools/fuzz) are formatted and compile.
 # - The browser scripts need Chrome and a running dev server, so they are
 #   only syntax-checked here (and par-armies.json parsed). Run them by hand
-#   after changing the HUD.
+#   after changing the HUD. Their shared helper, cdp.mjs, has tests of its
+#   own that need no Chrome, which are run.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -18,6 +18,8 @@ node -e 'JSON.parse(require("fs").readFileSync("tools/browser/par-armies.json", 
 for script in tools/browser/*.mjs tools/browser/scenarios/*.js; do
   node --check "$script"
 done
+# The browser scripts' shared helper, tested with a stand-in for Chrome.
+node --test tools/browser/cdp.test.mjs > /dev/null
 for script in tools/*.sh tools/*/*.sh; do
   bash -n "$script"
 done

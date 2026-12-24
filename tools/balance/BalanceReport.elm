@@ -5,8 +5,9 @@ who wins. Not part of the test suite; `run.sh` copies this file into `tests/`
 for one run and removes it again. It plays games with `Support.Siege`, the
 same helper the par-army tests use.
 
-The report is delivered as the "failure" message of a single test, because
-that is the only way elm-test prints a computed string.
+The report is delivered as "failure" messages, because that is the only
+way elm-test prints a computed string: one test per level, so elm-test
+spreads the levels over the machine's cores.
 
 To check a new level, add it to `levels` with the armies worth trying.
 
@@ -283,15 +284,23 @@ gauntlet leading pairs footmen =
 
 suite : Test
 suite =
-    Test.test "balance report" <|
-        \_ ->
-            (List.map (\report -> { name = report.name, level = report.level, armies = List.map (Tuple.mapSecond List.singleton) report.armies }) levels ++ waveLevels)
-                |> List.map reportLevel
-                -- One newline, not a blank line: run.sh prints up to the
-                -- first blank line.
-                |> String.join "\n"
-                |> (\text -> "BALANCE REPORT (seed 2026 result, then wins over seeds 1-50)\n" ++ text)
-                |> Expect.fail
+    let
+        everyLevel : List WaveLevelReport
+        everyLevel =
+            List.map (\report -> { name = report.name, level = report.level, armies = List.map (Tuple.mapSecond List.singleton) report.armies }) levels ++ waveLevels
+    in
+    Test.describe "balance report"
+        (List.indexedMap
+            (\index report ->
+                Test.test report.name <|
+                    \_ ->
+                        -- run.sh puts the levels in order by the first
+                        -- line, checks it has them all, and prints each up
+                        -- to its first blank line.
+                        Expect.fail ("BALANCE LEVEL " ++ String.fromInt (index + 1) ++ " OF " ++ String.fromInt (List.length everyLevel) ++ "\n" ++ reportLevel report)
+            )
+            everyLevel
+        )
 
 
 reportLevel : WaveLevelReport -> String

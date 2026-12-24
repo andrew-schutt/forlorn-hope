@@ -24,7 +24,8 @@ sixteen levels, 138 armies; a level with waves is listed in `waveLevels`,
 one army per wave) with the numbers currently in `src/`. For each army it
 prints the result with seed 2026 (the game's seed) and how many of seeds
 1–50 it wins. "waiting" means every unit bought is gone but budget is left,
-so the real game would wait for more orders. Takes about 2 minutes. To check a new level, add it to the
+so the real game would wait for more orders. Takes about a minute (a test
+per level, spread over the cores). To check a new level, add it to the
 `levels` list with the armies worth trying.
 
 It plays games with `tests/Support/Siege.elm`, the same helper the
