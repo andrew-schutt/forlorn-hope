@@ -904,7 +904,7 @@ crossroads : Level
 crossroads =
     Level
         { name = "Crossroads"
-        , briefing = "Two roads cross under a ballista. A gate and a cauldron bar the West road; tar slows the North road, under archers that a lookout hurries."
+        , briefing = "Two roads cross under a ballista. West: a gate and a cauldron. North: tar, archers and a lookout."
         , units = ( Footman, [ Ram, Scout, Shieldbearer, Sapper, Catapult, Priest ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
@@ -920,7 +920,7 @@ crossroads =
             , { tile = { column = 7, row = 5 }, kind = Cauldron }
             , { tile = { column = 8, row = 1 }, kind = Archer }
             , { tile = { column = 10, row = 1 }, kind = Archer }
-            , { tile = { column = 9, row = 0 }, kind = Lookout }
+            , { tile = { column = 9, row = 1 }, kind = Lookout }
             ]
         , gates = [ { tile = { column = 8, row = 4 }, hp = 300 } ]
         , tarPits = [ { column = 8, row = 2 }, { column = 9, row = 2 }, { column = 10, row = 2 } ]

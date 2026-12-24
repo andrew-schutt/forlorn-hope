@@ -37,6 +37,9 @@ input (both marked).
 | 2026-12-16 | **Adds** the `NoCatchAllInGame` review rule, with its own tests: no case branch in `src/Game.elm` or `src/Game/*` may match anything (`_`, a plain name, a record pattern, or a tuple of those), unless it is the case's only branch. Tests are not covered (their modules are also named `Game.*`). The rule can't see types, so it also applies to cases on lists and numbers. Three branches were rewritten to name their cases, with no change in behaviour | The groundwork removed the catch-alls by hand; this keeps them out. Owner's choice, 2026-12-16 | "Two new review rules" |
 | 2026-12-18 | **Removes a test the types made impossible:** LevelTest's "a unit limited twice" (and `UnitLimitedTwice` from the problem list and its description) | Phase 11 groundwork: unit limits became a record with a field per unit kind (the owner's choice, 2026-12-13), so a kind can no longer be limited twice. The other limit checks (a limit for a unit not offered, a limit below 1) and their fuzz oracle stay | "Groundwork: unit limits are a record" |
 | 2026-12-19 | **Changes a fuzzer's input because the design changed (approved by the owner 2026-12-24):** GameFuzzTest's fuzzed level (Two Roads with every unit) has an 80 HP keep instead of the shipped 120. Every assertion and all three distribution floors are unchanged | The Phase 11 ram change (keep damage 40 → 10): random armies never took the 120 HP keep, so the endings test (at least 20% victories) failed. At 80, about 33% of random games end in victory and 59% in defeat, close to the old mix. 50 was tried first: defeats fell to about 20%, on the floor, and elm-test played games for 72 minutes to decide | "The ram is a gate breaker" |
+| 2026-12-24 | `tools/check.sh` **also** runs `tools/browser/cdp.test.mjs` (three tests, about three seconds) | The layout check crashed part-way: `cdp.mjs` gave up before Chrome had a page, deleted a profile Chrome was still writing to, and about 1 Chrome in 60 hangs on starting, which is now started afresh. Each test fails with its bug put back. Only adds a check | "Browser scripts: wait for Chrome" |
+| 2026-12-24 | **Adds** a check to `tools/browser/layout.mjs`: in windows of 1280 × 720 and up, Start assault is still in view with an army queued | Crossroads' queue pushed it off the bottom of the panel, which the check couldn't see, since it ordered nothing. It failed on Crossroads before the fix | "Start assault stays in view" |
+| 2026-12-24 | The balance report runs one test per level instead of one for all; same armies, seeds and table | It used one core and took two minutes of `npm run check`. Old and new output compared equal, and the script now fails if a level is missing | "Balance report: a test per level" |
 | 2026-12-20 | **Adds** four phone and tablet sizes to the layout check's defaults (`layout.mjs`: 390×844, 360×640, 844×390 and 768×1024, at 2×), so CI checks them on every level. At these sizes only, the HUD may scroll up and down inside its own area; the page still mustn't scroll, and every board check applies. The five desktop sizes are checked exactly as before | The owner asked for the game to work on phones ("Phones and touch" below). A phone's screen can't hold the whole HUD beside or below the board | "Phones: a layout for either way up" |
 | 2026-12-20 | **Removes** the desktop-only note's check (`tools/browser/desktop-only.mjs` and its CI step) along with the note, **approved by the owner (2026-12-20)**, and **adds** `tools/browser/touch.mjs` in its place in CI: on a phone either way up and a touch tablet, nothing is fixed over the page, tapping a tower shows its description, and tapping roads orders units | The game works on phones now, so the note was wrong and covered the HUD. The new check failed with a fixed note put back on the page, and with taps no longer pointing at tiles (both checked) | "Phones: the desktop-only note goes" |
 
@@ -1115,6 +1118,16 @@ input (both marked).
   winning armies, no single kind won, and nothing won much below the
   budget. **Catapults are limited to 2** (as rams are to 4), because 6
   catapults alone won down either road.
+- **The side panel packs tighter in short windows (2026-12-24).** With
+  seven units and six kinds of defence, Crossroads' panel needed 864 px
+  of a 720 px window. In windows up to 800 px high, without a touch
+  screen, its text is 12 px (was 13), its buttons are slimmer and the
+  defenders list uses the panel's full width. Nothing is hidden, and
+  taller windows look as before. Chosen over offering fewer units, since
+  the other exam levels will need the room too.
+  **Start assault, Pause and Restart stay pinned at the panel's bottom**
+  when the panel has to scroll: with an army queued, Start assault was
+  pushed out of sight on Crossroads, at 1440 × 900 too.
 
 ## Phase 12: the attacker's campaign
 

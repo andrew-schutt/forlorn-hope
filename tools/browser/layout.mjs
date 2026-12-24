@@ -29,7 +29,10 @@
 //   6. the board fills the frame: that box is at least 90% of the canvas's
 //      width or 90% of its height, and its middle is within 3% of the
 //      canvas's middle, both ways (before Phase 8 the board filled 86% of
-//      the width and 63% of the height, 5% below the middle).
+//      the width and 63% of the height, 5% below the middle);
+//   7. in a window of at least 1280 x 720, "Start assault" is still wholly
+//      in view after ordering an army in several runs, which the HUD lists
+//      (Phase 11: Crossroads' queue pushed it off the bottom).
 //
 // It prints one line per level and size and exits 0 only if every check
 // passed (1 otherwise, 2 for bad usage). Needs `npm run dev` running and
@@ -105,6 +108,23 @@ const measure = `(() => {
     panel: panel ? { scrollHeight: panel.scrollHeight, clientHeight: panel.clientHeight, scrollWidth: panel.scrollWidth, clientWidth: panel.clientWidth } : null,
     canvas: rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height, bufferWidth: canvas.width, bufferHeight: canvas.height } : null,
   };
+})()`;
+
+// Order one of each unit in turn (four runs at least, if the budget lasts),
+// then say where the button that starts the assault is.
+const orderAndFindStart = `(async () => {
+  const pause = () => new Promise((r) => setTimeout(r, 60));
+  const buttons = () => [...document.querySelectorAll(".hud button")];
+  const units = buttons().filter((b) => /\\(cost \\d+/.test(b.textContent) && !b.textContent.startsWith("Rally")).map((b) => b.textContent.split(" (")[0]);
+  for (let i = 0; i < Math.max(4, units.length); i++) {
+    buttons().find((b) => b.textContent.startsWith(units[i % units.length] + " (")).click();
+    await pause();
+    const send = buttons().filter((b) => b.textContent.startsWith("Deploy to"));
+    send[i % send.length].click();
+    await pause();
+  }
+  const rect = buttons().find((b) => b.textContent === "Start assault").getBoundingClientRect();
+  return { runs: document.querySelectorAll(".hud .queue-run").length, top: rect.top, bottom: rect.bottom, height: innerHeight };
 })()`;
 
 // Decode a PNG screenshot of the canvas in the page and return the box, in
@@ -214,6 +234,13 @@ async function check(level, size, port) {
         if (Math.abs(offX) > maxOffCentre || Math.abs(offY) > maxOffCentre) {
           failures.push(`the board is off-centre by ${Math.round(offX * 100)}% across and ${Math.round(offY * 100)}% down`);
         }
+      }
+    }
+    if (size.width >= 1280 && size.height >= 720) {
+      const start = await browser.evaluate(orderAndFindStart);
+      if (!start.runs) failures.push("ordering units queued nothing, so the check with a queue shows nothing");
+      if (start.top < 0 || start.bottom > start.height) {
+        failures.push(`with ${start.runs} runs queued, Start assault is out of view: ${Math.round(start.top)} to ${Math.round(start.bottom)} in a ${start.height} px window`);
       }
     }
   } catch (error) {

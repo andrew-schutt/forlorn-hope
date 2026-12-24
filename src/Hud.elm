@@ -154,7 +154,9 @@ view messages context =
         , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (Unit.stats (UnitChoice.selected context.unitChoice)).description ]
         , viewCommands messages context
         , viewDefenders (Game.level game)
-        , Html.div [ Html.Attributes.class "row" ]
+        , -- Kept in view at the panel's bottom when the panel has to
+          -- scroll (style.css), so a long queue can't hide Start assault.
+          Html.div [ Html.Attributes.class "row controls" ]
             [ case Game.status game of
                 Planning ->
                     Html.button [ Html.Attributes.class "primary", Html.Events.onClick messages.startAssault ] [ Html.text "Start assault" ]
