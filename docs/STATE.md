@@ -789,7 +789,10 @@ one per new defender: `Level.heavyBolts` ("Heavy Bolts", ballistas) and
 `Level.boilingOil` ("Boiling Oil", cauldrons), `Level.tarRoad` ("Tar
 Road", tar pits) and `Level.lookout` ("The Lookout", the lookout tower),
 then Phase 6's `Level.gauntlet` ("The Gauntlet", the war priest) and
-`Level.reinforcements` ("Reinforcements", the only level with two waves).
+`Level.reinforcements` ("Reinforcements", the only level with two waves),
+then Phase 11's exam levels, starting with `Level.crossroads`
+("Crossroads", the first whose roads cross and the first with a way in
+from the north).
 Built-in levels are written with the private constructor directly,
 not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.

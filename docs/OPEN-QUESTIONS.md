@@ -11,16 +11,18 @@ entry says what was chosen for now and why.
   makes picking easy to test. No other reason. There is no upper limit on
   board size yet; a very large board would be slow to build and too small
   on screen to play.
-- **Fifteen built-in levels** (`Game.Level.all`), in campaign order: The
+- **Sixteen built-in levels** (`Game.Level.all`), in campaign order: The
   Approach, Two Roads, The Long Way, Kill Zone, The Gatehouse, Drawing
   Fire, Shield Wall, Sappers' Road, Out of Reach, Heavy Bolts, Boiling
-  Oil, Tar Road, The Lookout, The Gauntlet and Reinforcements (the only
-  one with two waves). Each has its lanes
+  Oil, Tar Road, The Lookout, The Gauntlet, Reinforcements (the only
+  one with two waves) and Crossroads. All but Crossroads have their lanes
   starting on the west edge (red spawn tiles) and a keep covering a 1 × 3
-  rectangle on the east edge. Layouts were sketched by hand and then tuned
+  rectangle on the east edge; Crossroads has a road in from the north and
+  its keep two tiles in from the east edge. Layouts were sketched by hand and then tuned
   with the balance tool (see "Balance" below). Open: level loading, more
   lanes, lanes that merge or branch.
-- **Lanes never share tiles.** This keeps "click a lane tile to deploy there"
+- **Lanes share tiles only where they cross** (Phase 11), and a click on a
+  crossing sends nobody. This keeps "click a lane tile to deploy there"
   unambiguous. Merging lanes would need another way to choose a lane.
 - **The canvas fills the window beside the HUD panel** (Phase 8), and
   the camera is fitted to it; the player still can't move the camera.
@@ -304,6 +306,10 @@ seeds 1–5 and all 20 of seeds 1–20):
     2 footmen none. Everything in wave 1 wins none; everything held for
     wave 2 wins 23 or 4; footmen in both waves, and shieldbearers and
     footmen in both, win none.
+  - *Crossroads* (every unit, budget 280, keep 100, at most 4 rams and 2
+    catapults; two roads that cross). Army search, 194 random armies: 20
+    won on 3 of 3 seeds, on both roads, in many different mixes, and none
+    of a single kind. The cheapest cost 270.
   With towers at 8–12 damage every 0.67 s. On Two Roads, weaker towers
   let every army win and stronger towers made every army lose. Real
   balance is open.

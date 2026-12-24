@@ -13,5 +13,6 @@
   {"name": "Tar Road", "orders": [["Sapper", "Road", 4], ["Footman", "Road", 10]]},
   {"name": "The Lookout", "orders": [["Sapper", "Road", 3], ["Footman", "Road", 12]]},
   {"name": "The Gauntlet", "orders": [["Shieldbearer", "Road", 1], ["Shieldbearer", "Road", 1], ["War priest", "Road", 1], ["Shieldbearer", "Road", 1], ["War priest", "Road", 1], ["Shieldbearer", "Road", 1], ["War priest", "Road", 1], ["Footman", "Road", 7]]},
-  {"name": "Reinforcements", "orders": [["Sapper", "Road", 4], ["Footman", "Road", 6]], "waves": [[["Shieldbearer", "Road", 3], ["Footman", "Road", 6]]]}
+  {"name": "Reinforcements", "orders": [["Sapper", "Road", 4], ["Footman", "Road", 6]], "waves": [[["Shieldbearer", "Road", 3], ["Footman", "Road", 6]]]},
+  {"name": "Crossroads", "orders": [["Ram", "West", 4], ["Shieldbearer", "West", 4], ["Footman", "West", 8]]}
 ]

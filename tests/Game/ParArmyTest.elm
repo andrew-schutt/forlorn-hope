@@ -343,6 +343,53 @@ suite =
                     ( Siege.winsOver seeds Level.gauntlet (priests 8), Siege.winsOver seeds Level.gauntlet (priests 4 ++ footmen 12) )
                         |> Expect.equal ( 0, 0 )
             ]
+        , Test.describe "Crossroads: two roads, two defences, several answers"
+            [ Test.test "seven different armies win on at least 18 of 20 seeds, three of them down the West road and four down the North" <|
+                \_ ->
+                    [ down "West" [ ( 4, Ram ), ( 4, Shieldbearer ), ( 8, Footman ) ]
+                    , down "West" [ ( 5, Shieldbearer ), ( 3, Sapper ), ( 10, Footman ) ]
+                    , down "West" [ ( 2, Catapult ), ( 9, Shieldbearer ) ]
+                    , down "North" [ ( 4, Sapper ), ( 16, Footman ) ]
+                    , down "North" [ ( 2, Catapult ), ( 5, Sapper ), ( 6, Footman ) ]
+                    , down "North" [ ( 2, Sapper ), ( 1, Priest ), ( 10, Shieldbearer ) ]
+                    , down "North" [ ( 2, Catapult ), ( 5, Shieldbearer ), ( 9, Footman ) ]
+                    ]
+                        |> List.map (\army -> Siege.winsOver seeds Level.crossroads army >= 18)
+                        |> Expect.equal (List.repeat 7 True)
+            , Test.test "the West road's par army wins on none of 20 seeds down the North road, or split evenly across both" <|
+                \_ ->
+                    [ down "North" [ ( 4, Ram ), ( 4, Shieldbearer ), ( 8, Footman ) ]
+                    , List.concat (List.repeat 2 (List.concatMap (\road -> down road [ ( 1, Ram ) ]) [ "West", "North" ]))
+                        ++ List.concat (List.repeat 2 (List.concatMap (\road -> down road [ ( 1, Shieldbearer ) ]) [ "West", "North" ]))
+                        ++ List.concat (List.repeat 4 (List.concatMap (\road -> down road [ ( 1, Footman ) ]) [ "West", "North" ]))
+                    ]
+                        |> List.map (Siege.winsOver seeds Level.crossroads)
+                        |> Expect.equal [ 0, 0 ]
+            , Test.test "no army of a single kind, as many as the budget and limits allow, wins on any of 20 seeds down either road or split" <|
+                \_ ->
+                    Level.units Level.crossroads
+                        |> List.concatMap
+                            (\kind ->
+                                let
+                                    count : Int
+                                    count =
+                                        Level.budget Level.crossroads // (Unit.stats kind).cost
+                                in
+                                [ down "West" [ ( count, kind ) ]
+                                , down "North" [ ( count, kind ) ]
+                                , List.concat (List.repeat (count // 2 + 1) [ ( kind, "West" ), ( kind, "North" ) ])
+                                ]
+                            )
+                        |> List.filter (\army -> Siege.winsOver seeds Level.crossroads army > 0)
+                        |> Expect.equal []
+            , Test.test "why catapults are limited to 2: without the limit, 6 alone win down either road" <|
+                \_ ->
+                    Levels.build crossroadsWithoutLimitsDefinition <|
+                        \unlimited ->
+                            [ "West", "North" ]
+                                |> List.map (\road -> Siege.winsOver seeds unlimited (down road [ ( 6, Catapult ) ]) >= 18)
+                                |> Expect.equal [ True, True ]
+            ]
         , Test.describe "Reinforcements: wave 1 clears the road, wave 2 meets the new towers"
             [ Test.test "two waves: four archers beside the road, then three more set back from it and 120 budget" <|
                 \_ ->
@@ -616,7 +663,19 @@ parArmies =
       , wins = ( "wave 1: 4 sappers, 6 footmen; wave 2: 3 shieldbearers, 6 footmen", reinforcementsPar )
       , loses = ( "16 footmen in wave 1, then 14 in wave 2", [ footmen 16, footmen 14 ] )
       }
+    , { description = "Crossroads (an exam: two crossing roads, each with its own defence and its own answers)"
+      , level = Level.crossroads
+      , wins = ( "4 rams, 4 shieldbearers, then 8 footmen down the West road", [ down "West" [ ( 4, Ram ), ( 4, Shieldbearer ), ( 8, Footman ) ] ] )
+      , loses = ( "the whole budget, cheapest units first, split across both roads", [ wholeBudget Level.crossroads ] )
+      }
     ]
+
+
+{-| Runs of units, in order, all down one road.
+-}
+down : String -> List ( Int, UnitKind ) -> Army
+down road =
+    List.concatMap (\( count, kind ) -> List.repeat count ( kind, road ))
 
 
 {-| Reinforcements' par army: 4 sappers then 6 footmen in wave 1 (all
@@ -717,6 +776,12 @@ tarRoadWithoutTarDefinition : Level.Definition
 tarRoadWithoutTarDefinition =
     Level.definition Level.tarRoad
         |> (\definition -> { definition | tarPits = [] })
+
+
+crossroadsWithoutLimitsDefinition : Level.Definition
+crossroadsWithoutLimitsDefinition =
+    Level.definition Level.crossroads
+        |> (\shipped -> { shipped | name = "Crossroads Without Limits", unitLimits = Level.noLimits })
 
 
 {-| Reinforcements with wave 2 adding budget but no towers, to show the
@@ -990,7 +1055,7 @@ a rejected definition; this names the fixture on its own.
 fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
-        \_ -> Levels.accepted [ heavyBoltsWithArchersDefinition, boilingOilWithArchersDefinition, tarRoadWithoutTarDefinition, reinforcementsWithoutNewTowersDefinition, lookoutRemovedDefinition ]
+        \_ -> Levels.accepted [ heavyBoltsWithArchersDefinition, boilingOilWithArchersDefinition, tarRoadWithoutTarDefinition, reinforcementsWithoutNewTowersDefinition, lookoutRemovedDefinition, crossroadsWithoutLimitsDefinition ]
 
 
 inAssault : Game.Game -> Bool

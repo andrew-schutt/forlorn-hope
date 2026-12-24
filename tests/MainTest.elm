@@ -1519,8 +1519,8 @@ levelList =
             \_ ->
                 ( builtInWith [], builtInWith [ "The Approach", "Two Roads" ] )
                     |> Expect.all
-                        [ Tuple.first >> viewHas [ Selector.text "0 of 15 won" ] []
-                        , Tuple.second >> viewHas [ Selector.text "2 of 15 won" ] []
+                        [ Tuple.first >> viewHas [ Selector.text "0 of 16 won" ] []
+                        , Tuple.second >> viewHas [ Selector.text "2 of 16 won" ] []
                         ]
         , Test.test "the next level is named with its briefing; locked levels' briefings are nowhere, not even as tooltips" <|
             \_ ->
@@ -1557,10 +1557,10 @@ levelList =
                         )
         , Test.test "once every level is won, the list says the campaign is won" <|
             \_ ->
-                ( builtInWith allNames, builtInWith (List.take 14 allNames) )
+                ( builtInWith allNames, builtInWith (List.take 15 allNames) )
                     |> Expect.all
                         [ Tuple.first >> viewHas [ Selector.text "Every level won" ] [ Selector.text "Next:" ]
-                        , Tuple.second >> viewHas [ Selector.text "Next: Reinforcements" ] [ Selector.text "Every level won" ]
+                        , Tuple.second >> viewHas [ Selector.text "Next: Crossroads" ] [ Selector.text "Every level won" ]
                         ]
         , Test.test "winning the last level says the campaign is won instead of offering a next level" <|
             \_ ->

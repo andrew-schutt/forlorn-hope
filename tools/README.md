@@ -20,7 +20,7 @@ tools/balance/run.sh
 ```
 
 Plays fixed armies on each level listed in `BalanceReport.elm` (all
-fifteen levels, 132 armies; a level with waves is listed in `waveLevels`,
+sixteen levels, 138 armies; a level with waves is listed in `waveLevels`,
 one army per wave) with the numbers currently in `src/`. For each army it
 prints the result with seed 2026 (the game's seed) and how many of seeds
 1–50 it wins. "waiting" means every unit bought is gone but budget is left,
@@ -148,7 +148,7 @@ nothing: the campaign doesn't record a win on a level it hasn't opened,
 so the next one stays locked. That's expected, not a bug. The army is
 clicked in through the HUD's buttons, the frame-time readout is turned on,
 and the assault runs until the HUD says victory, defeat or stalled, or a
-timeout. All fifteen levels take about 50 s four at a time with `--speed 2` (the campaign
+timeout. All sixteen levels take about 50 s four at a time with `--speed 2` (the campaign
 scenario takes about four minutes).
 
 Options: `--levels "Two Roads,Tar Road"` (default: every level),

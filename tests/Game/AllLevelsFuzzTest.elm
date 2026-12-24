@@ -22,10 +22,10 @@ import Test exposing (Test)
 suite : Test
 suite =
     Test.describe "every shipped level, under random armies"
-        [ Test.test "covers all fifteen shipped levels" <|
+        [ Test.test "covers all sixteen shipped levels" <|
             \_ ->
                 List.length Level.all
-                    |> Expect.equal 15
+                    |> Expect.equal 16
         , Test.describe "invariants hold in every state"
             (List.map
                 (\level ->

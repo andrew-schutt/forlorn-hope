@@ -1107,6 +1107,15 @@ input (both marked).
     sometimes spend money on the wrong road.
   - **No gate on a crossing**, since it would bar two roads at once.
 
+- **Level 16, Crossroads (2026-12-24),** the first of the four exam
+  levels. The West road is short, with a 300 HP gate beside a cauldron;
+  the North road goes round over tar, under two archers and a lookout; a
+  ballista watches where they cross. All seven units are offered, budget
+  280, keep 100. Tuned with the army search until each road had its own
+  winning armies, no single kind won, and nothing won much below the
+  budget. **Catapults are limited to 2** (as rams are to 4), because 6
+  catapults alone won down either road.
+
 ## Phase 12: the attacker's campaign
 
 Planned on 2026-12-16 after the owner's playthrough of the whole

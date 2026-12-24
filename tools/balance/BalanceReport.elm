@@ -67,7 +67,18 @@ waveLevels =
 
 levels : List LevelReport
 levels =
-    [ { name = "The Approach"
+    [ { name = "Crossroads"
+      , level = Level.crossroads
+      , armies =
+            [ ( "4 rams 4 shb 8 ftm, West", List.repeat 4 ( Ram, "West" ) ++ List.repeat 4 ( Shieldbearer, "West" ) ++ List.repeat 8 ( Footman, "West" ) )
+            , ( "4 rams 4 shb 8 ftm, North", List.repeat 4 ( Ram, "North" ) ++ List.repeat 4 ( Shieldbearer, "North" ) ++ List.repeat 8 ( Footman, "North" ) )
+            , ( "4 sap 16 ftm, North", List.repeat 4 ( Sapper, "North" ) ++ List.repeat 16 ( Footman, "North" ) )
+            , ( "4 sap 16 ftm, West", List.repeat 4 ( Sapper, "West" ) ++ List.repeat 16 ( Footman, "West" ) )
+            , ( "28 footmen, West", List.repeat 28 ( Footman, "West" ) )
+            , ( "28 footmen, North", List.repeat 28 ( Footman, "North" ) )
+            ]
+      }
+    , { name = "The Approach"
       , level = Level.approach
       , armies =
             [ ( "10 footmen", List.repeat 10 ( Footman, "Road" ) )

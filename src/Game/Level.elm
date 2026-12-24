@@ -19,6 +19,7 @@ module Game.Level exposing
     , chapter
     , chapters
     , commands
+    , crossroads
     , definition
     , describeProblem
     , drawingFire
@@ -309,7 +310,7 @@ levels here.
 -}
 all : List Level
 all =
-    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil, tarRoad, lookout, gauntlet, reinforcements ]
+    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil, tarRoad, lookout, gauntlet, reinforcements, crossroads ]
 
 
 {-| The built-in levels grouped by what they teach, in campaign order, for
@@ -320,7 +321,7 @@ chapters =
     [ { title = "Learning the siege", levels = [ approach, level, longWay, killZone, gatehouse ] }
     , { title = "Your new troops", levels = [ drawingFire, shieldWall, sappersRoad, outOfReach ] }
     , { title = "Their new defences", levels = [ heavyBolts, boilingOil, tarRoad, lookout ] }
-    , { title = "The hard road", levels = [ gauntlet, reinforcements ] }
+    , { title = "The hard road", levels = [ gauntlet, reinforcements, crossroads ] }
     ]
 
 
@@ -883,6 +884,48 @@ reinforcements =
                     ]
               }
             ]
+        , commands = [ Rally ]
+        }
+
+
+{-| Level 16, the first exam level, and the first with a way in from the
+north and with roads that cross. It teaches nothing new: every unit is
+offered, most defenders stand here, and each road asks for something else.
+The West road is short, barred by a 300 HP gate beside a cauldron: rams
+behind the taunt break it (4 rams, 4 shieldbearers, 8 footmen). The North
+road has no gate, but goes the long way round over tar, under two archers
+sped up by a lookout: 4 sappers then 16 footmen take the towers down. A
+ballista watches the crossing. Each road's answer has rivals (`ParArmyTest`
+plays seven winners), but no single kind wins, nor does the rams' army on
+the North road, nor any army split evenly. Catapults are limited to 2: six
+of them won down either road.
+-}
+crossroads : Level
+crossroads =
+    Level
+        { name = "Crossroads"
+        , briefing = "Two roads cross under a ballista. A gate and a cauldron bar the West road; tar slows the North road, under archers that a lookout hurries."
+        , units = ( Footman, [ Ram, Scout, Shieldbearer, Sapper, Catapult, Priest ] )
+        , size = { columns = 15, rows = 9 }
+        , lanes =
+            ( laneFrom { name = "West", start = { column = 0, row = 4 }, legs = [ ( East, 11 ) ] }
+            , [ laneFrom { name = "North", start = { column = 5, row = 8 }, legs = [ ( South, 6 ), ( East, 7 ) ] } ]
+            )
+        , keep = { southWest = { column = 12, row = 3 }, northEast = { column = 12, row = 5 } }
+        , keepHp = 100
+        , budget = 280
+        , towers =
+            [ { tile = { column = 6, row = 6 }, kind = Ballista }
+            , { tile = { column = 4, row = 2 }, kind = Archer }
+            , { tile = { column = 7, row = 5 }, kind = Cauldron }
+            , { tile = { column = 8, row = 1 }, kind = Archer }
+            , { tile = { column = 10, row = 1 }, kind = Archer }
+            , { tile = { column = 9, row = 0 }, kind = Lookout }
+            ]
+        , gates = [ { tile = { column = 8, row = 4 }, hp = 300 } ]
+        , tarPits = [ { column = 8, row = 2 }, { column = 9, row = 2 }, { column = 10, row = 2 } ]
+        , unitLimits = { noLimits | ram = Just 4, catapult = Just 2 }
+        , waves = []
         , commands = [ Rally ]
         }
 
