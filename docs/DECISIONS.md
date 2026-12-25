@@ -1137,8 +1137,9 @@ input (both marked).
   - **"Used most" counts units, not money, over the whole game so far.**
     Units still count once dead; an order taken back doesn't. A tie goes
     to the lane listed first.
-  - **An addition the owner hasn't seen yet: with fewer than 10 units sent
-    in all, the reserve goes up beside every road.** Without it, one scout
+  - **An addition to the owner's rule, approved by the owner (2026-12-25):
+    with fewer than 10 units sent in all, the reserve goes up beside every
+    road.** Without it, one scout
     down one road and everything else down the other in wave 2 won
     whatever the towers were, because a held-back crowd beats a split
     defence. A real feint still works. Limits and placing the reserve at

@@ -323,7 +323,7 @@ seeds 1–5 and all 20 of seeds 1–20):
     winners turning both ways and after feints, in many mixes; none sending
     everything down one road twice. Open: a whole wave of 10 scouts as a decoy
     (50 of the 170) is a strong plan; judge by playing whether it feels
-    like a trick or a loophole. Is 10 the right number?
+    like a trick or a loophole.
   With towers at 8–12 damage every 0.67 s. On Two Roads, weaker towers
   let every army win and stronger towers made every army lose. Real
   balance is open.
