@@ -74,6 +74,11 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 @media not all and (pointer: coarse) {
   .playing:not(.board-above) .hud .controls { position: sticky; bottom: 0; padding: 4px 0; background: #1d1f24; }
 }
+/* In windows up to 900 px high the defenders list goes under its label and
+   uses the panel's full width, so its lines wrap less (Phase 11). */
+@media (max-height: 900px) and (not (pointer: coarse)) {
+  .playing:not(.board-above) .hud .defenders { flex-direction: column; gap: 1px; }
+}
 /* A short window without a touch screen (a 720 px laptop): the same panel, packed
    tighter, so a level with every unit and six kinds of defence still fits
    without a scroll, with room left for a few lines of queue. */
@@ -85,7 +90,7 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
   .playing:not(.board-above) .hud button { padding: 3px 7px; }
   .playing:not(.board-above) .hud .queue { gap: 2px 4px; }
   .playing:not(.board-above) .hud .queue-run button { padding: 0 5px; line-height: 1.2; }
-  .playing:not(.board-above) .hud .defenders { flex-direction: column; gap: 1px; font-size: 12px; }
+  .playing:not(.board-above) .hud .defenders { font-size: 12px; }
   .playing:not(.board-above) .hud .defenders ul { gap: 1px; }
   .playing:not(.board-above) .hud .hover-line { font-size: 12px; }
 }

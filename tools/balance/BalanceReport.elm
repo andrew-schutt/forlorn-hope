@@ -44,6 +44,14 @@ waveLevels =
         r : Int -> UnitKind -> Army
         r n kind =
             List.repeat n ( kind, "Road" )
+
+        w : Int -> UnitKind -> Army
+        w n kind =
+            List.repeat n ( kind, "West" )
+
+        e : Int -> UnitKind -> Army
+        e n kind =
+            List.repeat n ( kind, "East" )
     in
     [ { name = "Reinforcements (wave 1 | wave 2)"
       , level = Level.reinforcements
@@ -61,6 +69,19 @@ waveLevels =
             , ( "nothing | 28 ftm", [ [], r 28 Footman ] )
             , ( "16 ftm | 14 ftm", [ r 16 Footman, r 14 Footman ] )
             , ( "3 shb 9 ftm | 2 shb 6 ftm", [ r 3 Shieldbearer ++ r 9 Footman, r 2 Shieldbearer ++ r 6 Footman ] )
+            ]
+      }
+    , { name = "The Reserve (wave 1 | wave 2, E and W the roads)"
+      , level = Level.theReserve
+      , armies =
+            [ ( "E 1 shb 13 ftm | W 2 ram 3 pri 5 ftm", [ e 1 Shieldbearer ++ e 13 Footman, w 2 Ram ++ w 3 Priest ++ w 5 Footman ] )
+            , ( "E 1 shb 13 ftm | E 2 ram 3 pri 5 ftm", [ e 1 Shieldbearer ++ e 13 Footman, e 2 Ram ++ e 3 Priest ++ e 5 Footman ] )
+            , ( "W 2 cat 8 ftm | E 1 ram 3 pri 6 ftm", [ w 2 Catapult ++ w 8 Footman, e 1 Ram ++ e 3 Priest ++ e 6 Footman ] )
+            , ( "W 2 cat 8 ftm | W 1 ram 3 pri 6 ftm", [ w 2 Catapult ++ w 8 Footman, w 1 Ram ++ w 3 Priest ++ w 6 Footman ] )
+            , ( "W 3 ram 8 ftm | E 3 pri 10 ftm", [ w 3 Ram ++ w 8 Footman, e 3 Priest ++ e 10 Footman ] )
+            , ( "E 8 sct W 2 cat 4 ftm | W 3 pri 11 ftm", [ e 8 Scout ++ w 2 Catapult ++ w 4 Footman, w 3 Priest ++ w 11 Footman ] )
+            , ( "E 10 sct | W 10 ftm 3 pri 8 ftm", [ e 10 Scout, w 10 Footman ++ w 3 Priest ++ w 8 Footman ] )
+            , ( "E 1 sct | W 2 cat 3 pri 18 ftm", [ e 1 Scout, w 2 Catapult ++ w 3 Priest ++ w 18 Footman ] )
             ]
       }
     ]

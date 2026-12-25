@@ -450,6 +450,25 @@ waves =
                         playing waveLevel
                             |> updates [ StartAssault, FrameElapsed 50 ]
                             |> viewHas [ Selector.tag "button", Selector.containing [ Selector.text "Start wave 2" ] ] []
+        , Test.test "a level with a reserve says where it heads as orders are given (every road until ten units are ordered), and explains it in the defenders list; other levels don't mention it" <|
+            \_ ->
+                Levels.build reserveLevelDefinition <|
+                    \reserveLevel ->
+                        Expect.all
+                            [ \() -> playing reserveLevel |> viewHas [ Selector.text "Reserve heads for: every road", Selector.text ("Reserve: " ++ Level.reserveDescription) ] []
+                            , \() -> playing reserveLevel |> updates (List.repeat 10 (DeployToLane (laneAfterFirst reserveLevel))) |> viewHas [ Selector.text "Reserve heads for: South" ] []
+                            , \() -> playing Level.reinforcements |> viewHas [] [ Selector.text "Reserve" ]
+                            ]
+                            ()
+        , Test.test "at the break, the status line says where the reserve went up, and the forecast is gone" <|
+            \_ ->
+                Levels.build reserveLevelDefinition <|
+                    \reserveLevel ->
+                        playing reserveLevel
+                            |> updates [ StartAssault, FrameElapsed 50 ]
+                            |> viewHas
+                                [ Selector.text "Wave 1 is over. The reserve went up beside every road. Send units for wave 2, then start it." ]
+                                [ Selector.text "Reserve heads for" ]
         , Test.test "the defenders list marks a kind that only arrives in a later wave" <|
             \_ ->
                 Levels.build waveLevelDefinition <|
@@ -468,7 +487,20 @@ waveLevelDefinition =
         |> (\definition ->
                 { definition
                     | name = "Two Waves"
-                    , waves = [ { budget = 60, towers = [ { tile = { column = 1, row = 4 }, kind = Ballista } ] } ]
+                    , waves = [ { budget = 60, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Ballista } ] } ]
+                }
+           )
+
+
+{-| Two Roads with a ballista held in reserve for wave 2.
+-}
+reserveLevelDefinition : Level.Definition
+reserveLevelDefinition =
+    Level.definition Level.level
+        |> (\definition ->
+                { definition
+                    | name = "Reserve Roads"
+                    , waves = [ { budget = 60, towers = [], reserve = [ { kind = Ballista, tiles = [ ( "North", { column = 1, row = 4 } ), ( "South", { column = 2, row = 4 } ) ] } ] } ]
                 }
            )
 
@@ -481,7 +513,7 @@ budgetOnlyWaveLevelDefinition =
         |> (\definition ->
                 { definition
                     | name = "Budget Only"
-                    , waves = [ { budget = 60, towers = [] } ]
+                    , waves = [ { budget = 60, reserve = [], towers = [] } ]
                 }
            )
 
@@ -548,6 +580,11 @@ ramsOnlyDefinition =
             Level.definition Level.level
     in
     { base | units = [ Ram ] }
+
+
+laneAfterFirst : Level.Level -> Level.Lane
+laneAfterFirst given =
+    Level.lanes given |> List.drop 1 |> List.head |> Maybe.withDefault (Level.firstLane given)
 
 
 north : Level.Lane
@@ -1341,7 +1378,7 @@ rallyLevelDefinition =
 rallyWaveLevelDefinition : Level.Definition
 rallyWaveLevelDefinition =
     rallyLevelDefinition
-        |> (\definition -> { definition | name = "Rally Waves", waves = [ { budget = 60, towers = [] } ] })
+        |> (\definition -> { definition | name = "Rally Waves", waves = [ { budget = 60, reserve = [], towers = [] } ] })
 
 
 {-| Every fixture level here is accepted by `Level.fromDefinition`. Each
@@ -1351,7 +1388,7 @@ a rejected definition; this names the fixture on its own.
 fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
-        \_ -> Levels.accepted [ waveLevelDefinition, budgetOnlyWaveLevelDefinition, weakGateLevelDefinition, ramsOnlyDefinition, lookoutLevelDefinition, rallyLevelDefinition, rallyWaveLevelDefinition ]
+        \_ -> Levels.accepted [ waveLevelDefinition, reserveLevelDefinition, budgetOnlyWaveLevelDefinition, weakGateLevelDefinition, ramsOnlyDefinition, lookoutLevelDefinition, rallyLevelDefinition, rallyWaveLevelDefinition ]
 
 
 savingProgress : Test
@@ -1519,8 +1556,8 @@ levelList =
             \_ ->
                 ( builtInWith [], builtInWith [ "The Approach", "Two Roads" ] )
                     |> Expect.all
-                        [ Tuple.first >> viewHas [ Selector.text "0 of 16 won" ] []
-                        , Tuple.second >> viewHas [ Selector.text "2 of 16 won" ] []
+                        [ Tuple.first >> viewHas [ Selector.text "0 of 17 won" ] []
+                        , Tuple.second >> viewHas [ Selector.text "2 of 17 won" ] []
                         ]
         , Test.test "the next level is named with its briefing; locked levels' briefings are nowhere, not even as tooltips" <|
             \_ ->
@@ -1557,10 +1594,10 @@ levelList =
                         )
         , Test.test "once every level is won, the list says the campaign is won" <|
             \_ ->
-                ( builtInWith allNames, builtInWith (List.take 15 allNames) )
+                ( builtInWith allNames, builtInWith (List.take 16 allNames) )
                     |> Expect.all
                         [ Tuple.first >> viewHas [ Selector.text "Every level won" ] [ Selector.text "Next:" ]
-                        , Tuple.second >> viewHas [ Selector.text "Next: Crossroads" ] [ Selector.text "Every level won" ]
+                        , Tuple.second >> viewHas [ Selector.text "Next: The Reserve" ] [ Selector.text "Every level won" ]
                         ]
         , Test.test "winning the last level says the campaign is won instead of offering a next level" <|
             \_ ->

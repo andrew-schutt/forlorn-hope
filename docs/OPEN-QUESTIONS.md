@@ -11,14 +11,16 @@ entry says what was chosen for now and why.
   makes picking easy to test. No other reason. There is no upper limit on
   board size yet; a very large board would be slow to build and too small
   on screen to play.
-- **Sixteen built-in levels** (`Game.Level.all`), in campaign order: The
+- **Seventeen built-in levels** (`Game.Level.all`), in campaign order: The
   Approach, Two Roads, The Long Way, Kill Zone, The Gatehouse, Drawing
   Fire, Shield Wall, Sappers' Road, Out of Reach, Heavy Bolts, Boiling
-  Oil, Tar Road, The Lookout, The Gauntlet, Reinforcements (the only
-  one with two waves) and Crossroads. All but Crossroads have their lanes
+  Oil, Tar Road, The Lookout, The Gauntlet, Reinforcements (two
+  waves), Crossroads and The Reserve (two waves, and a defender that
+  responds). All but the last two have their lanes
   starting on the west edge (red spawn tiles) and a keep covering a 1 × 3
   rectangle on the east edge; Crossroads has a road in from the north and
-  its keep two tiles in from the east edge. Layouts were sketched by hand and then tuned
+  its keep two tiles in from the east edge; The Reserve has its keep in the
+  middle and a road from each side. Layouts were sketched by hand and then tuned
   with the balance tool (see "Balance" below). Open: level loading, more
   lanes, lanes that merge or branch.
 - **Lanes share tiles only where they cross** (Phase 11), and a click on a
@@ -310,6 +312,18 @@ seeds 1–5 and all 20 of seeds 1–20):
     catapults; two roads that cross). Army search, 194 random armies: 20
     won on 3 of 3 seeds, on both roads, in many different mixes, and none
     of a single kind. The cheapest cost 270.
+  - *The Reserve* (every unit; two waves: budget 170 then 200 more, keep
+    140; at most 18 footmen, 10 scouts and 3 priests; two roads, West with
+    a gate, East with tar). Of 50: a shieldbearer and 13 footmen East,
+    then 2 rams, 3 priests and 5 footmen West win 50, and East again none.
+    2 catapults and 8 footmen West, then a ram, 3 priests and 6 footmen
+    East win 50, and West again none. 8 scouts East while 2 catapults and 4
+    footmen go West, then 3 priests and 11 footmen West win 50. One scout
+    East, then everything West wins none. Army search, about 1,800 plans:
+    winners turning both ways and after feints, in many mixes; none sending
+    everything down one road twice. Open: a whole wave of 10 scouts as a decoy
+    (50 of the 170) is a strong plan; judge by playing whether it feels
+    like a trick or a loophole. Is 10 the right number?
   With towers at 8–12 damage every 0.67 s. On Two Roads, weaker towers
   let every army win and stronger towers made every army lose. Real
   balance is open.

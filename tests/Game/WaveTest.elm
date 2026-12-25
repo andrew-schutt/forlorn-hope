@@ -64,7 +64,7 @@ suite =
                 Levels.build waveLevelDefinition <|
                     \waveLevel ->
                         ( Level.name waveLevel, Level.waves waveLevel )
-                            |> Expect.equal ( "Two Waves", [ { budget = 60, towers = [ { tile = newTowerTile, kind = Ballista } ] } ] )
+                            |> Expect.equal ( "Two Waves", [ { budget = 60, reserve = [], towers = [ { tile = newTowerTile, kind = Ballista } ] } ] )
         , Test.test "a level without waves is wave 1 of 1 throughout" <|
             \_ ->
                 ( Game.wave (Game.init Level.level seed), Game.waveCount (Game.init Level.level seed) )
@@ -365,7 +365,7 @@ withWaves change =
                 { definition
                     | name = "Two Waves"
                     , unitLimits = noLimits
-                    , waves = [ { budget = 60, towers = [ { tile = newTowerTile, kind = Ballista } ] } ]
+                    , waves = [ { budget = 60, reserve = [], towers = [ { tile = newTowerTile, kind = Ballista } ] } ]
                 }
            )
         |> change

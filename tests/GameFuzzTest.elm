@@ -202,8 +202,8 @@ waveFuzzLevelDefinition =
         |> (\definition ->
                 { definition
                     | waves =
-                        [ { budget = 80, towers = [ { tile = { column = 1, row = 4 }, kind = Game.Tower.Ballista }, { tile = { column = 12, row = 4 }, kind = Game.Tower.Archer } ] }
-                        , { budget = 40, towers = [ { tile = { column = 13, row = 7 }, kind = Game.Tower.Archer } ] }
+                        [ { budget = 80, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Game.Tower.Ballista }, { tile = { column = 12, row = 4 }, kind = Game.Tower.Archer } ] }
+                        , { budget = 40, reserve = [], towers = [ { tile = { column = 13, row = 7 }, kind = Game.Tower.Archer } ] }
                         ]
                 }
            )

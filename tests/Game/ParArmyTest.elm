@@ -390,6 +390,68 @@ suite =
                                 |> List.map (\road -> Siege.winsOver seeds unlimited (down road [ ( 6, Catapult ) ]) >= 18)
                                 |> Expect.equal [ True, True ]
             ]
+        , Test.describe "The Reserve: the defender answers the road you used most"
+            [ Test.test "eight different plans win on at least 18 of 20 seeds: West then East, East then West, a feint in wave 1, and a wave of decoys" <|
+                \_ ->
+                    [ [ down "West" [ ( 2, Catapult ), ( 8, Footman ) ], down "East" [ ( 1, Ram ), ( 3, Priest ), ( 6, Footman ) ] ]
+                    , [ down "West" [ ( 2, Catapult ), ( 8, Footman ) ], down "East" [ ( 2, Priest ), ( 4, Footman ), ( 3, Shieldbearer ) ] ]
+                    , [ down "East" [ ( 16, Footman ) ], down "West" [ ( 3, Priest ), ( 3, Shieldbearer ), ( 4, Scout ) ] ]
+                    , [ down "East" [ ( 2, Catapult ), ( 8, Footman ) ], down "West" reserveSecondWave ]
+                    , [ down "East" [ ( 4, Sapper ), ( 7, Footman ) ], down "West" reserveSecondWave ]
+                    , [ down "East" [ ( 8, Scout ) ] ++ down "West" [ ( 2, Catapult ), ( 4, Footman ) ], down "West" [ ( 3, Priest ), ( 11, Footman ) ] ]
+                    , [ down "East" [ ( 10, Scout ) ], down "West" [ ( 10, Footman ), ( 3, Priest ), ( 8, Footman ) ] ]
+                    , [ down "East" [ ( 10, Footman ) ], down "West" [ ( 2, Ram ), ( 3, Priest ), ( 8, Footman ), ( 2, Shieldbearer ) ] ]
+                    ]
+                        |> List.map (\armies -> Siege.winsOverWaves seeds Level.theReserve armies >= 18)
+                        |> Expect.equal (List.repeat 8 True)
+            , Test.test "using the same road twice is what loses: three armies that win by turning win on none of 20 seeds down the road they came by, and on at least 18 if there were no reserve" <|
+                \_ ->
+                    Levels.build theReserveWithoutReserveDefinition <|
+                        \withoutReserve ->
+                            [ ( ( "East", [ ( 1, Shieldbearer ), ( 13, Footman ) ] ), ( "West", reserveSecondWave ) )
+                            , ( ( "East", [ ( 2, Catapult ), ( 8, Footman ) ] ), ( "West", reserveSecondWave ) )
+                            , ( ( "West", [ ( 2, Catapult ), ( 8, Footman ) ] ), ( "East", [ ( 1, Ram ), ( 3, Priest ), ( 6, Footman ) ] ) )
+                            ]
+                                |> List.map
+                                    (\( ( road, first ), ( other, second ) ) ->
+                                        ( Siege.winsOverWaves seeds Level.theReserve [ down road first, down other second ] >= 18
+                                        , Siege.winsOverWaves seeds Level.theReserve [ down road first, down road second ]
+                                        , Siege.winsOverWaves seeds withoutReserve [ down road first, down road second ] >= 18
+                                        )
+                                    )
+                                |> Expect.equal (List.repeat 3 ( True, 0, True ))
+            , Test.test "a feint works: 8 scouts sent East draw the reserve off the West road; sent West with the rest, the same units win on none of 20 seeds" <|
+                \_ ->
+                    [ "East", "West" ]
+                        |> List.map (\scoutsTo -> Siege.winsOverWaves seeds Level.theReserve [ down scoutsTo [ ( 8, Scout ) ] ++ down "West" [ ( 2, Catapult ), ( 4, Footman ) ], down "West" [ ( 3, Priest ), ( 11, Footman ) ] ])
+                        |> Expect.equal [ 20, 0 ]
+            , Test.test "one decoy isn't a feint: a scout or nobody in wave 1, then everything down the other road, wins on none of 20 seeds, and on at least 18 with no reserve" <|
+                \_ ->
+                    Levels.build theReserveWithoutReserveDefinition <|
+                        \withoutReserve ->
+                            [ [ [], down "West" [ ( 2, Catapult ), ( 3, Priest ), ( 18, Footman ) ] ]
+                            , [ down "East" [ ( 1, Scout ) ], down "West" [ ( 3, Priest ), ( 3, Shieldbearer ), ( 18, Footman ) ] ]
+                            , [ down "West" [ ( 1, Scout ) ], down "East" [ ( 4, Sapper ), ( 2, Catapult ), ( 16, Footman ) ] ]
+                            ]
+                                |> List.map (\armies -> ( Siege.winsOverWaves seeds Level.theReserve armies, Siege.winsOverWaves seeds withoutReserve armies >= 18 ))
+                                |> Expect.equal (List.repeat 3 ( 0, True ))
+            , Test.test "no single kind of unit, as many as the money and limits allow in both waves, wins on any of 20 seeds, whichever roads the waves take" <|
+                \_ ->
+                    Level.units Level.theReserve
+                        |> List.concatMap (\kind -> List.map (\( first, second ) -> [ down first [ ( 40, kind ) ], down second [ ( 40, kind ) ] ]) [ ( "West", "West" ), ( "East", "East" ), ( "West", "East" ), ( "East", "West" ) ])
+                        |> List.filter (\armies -> Siege.winsOverWaves seeds Level.theReserve armies > 0)
+                        |> Expect.equal []
+            , Test.test "why footmen, scouts and priests are limited: three armies the limits forbid win on at least 18 of 20 seeds without them, and on none with them" <|
+                \_ ->
+                    Levels.build theReserveWithoutLimitsDefinition <|
+                        \unlimited ->
+                            [ [ down "East" [ ( 11, Footman ) ], down "West" [ ( 22, Footman ) ] ]
+                            , [ down "East" [ ( 10, Scout ) ], down "West" [ ( 6, Priest ), ( 14, Footman ) ] ]
+                            , [ down "West" [ ( 10, Scout ) ], down "East" [ ( 8, Scout ), ( 2, Catapult ), ( 18, Footman ) ] ]
+                            ]
+                                |> List.map (\armies -> ( Siege.winsOverWaves seeds unlimited armies >= 18, Siege.winsOverWaves seeds Level.theReserve armies ))
+                                |> Expect.equal (List.repeat 3 ( True, 0 ))
+            ]
         , Test.describe "Reinforcements: wave 1 clears the road, wave 2 meets the new towers"
             [ Test.test "two waves: four archers beside the road, then three more set back from it and 120 budget" <|
                 \_ ->
@@ -464,7 +526,7 @@ suite =
                                                         , ( Level.name boilingOilWithArchers, kinds boilingOilWithArchers == asArchers Level.boilingOil )
                                                         , ( Level.name tarRoadWithoutTar, List.isEmpty (Level.tarPits tarRoadWithoutTar) && kinds tarRoadWithoutTar == kinds Level.tarRoad )
                                                         , ( Level.name lookoutRemoved, kinds lookoutRemoved == List.filter (\( _, kind ) -> kind /= Lookout) (kinds Level.lookout) )
-                                                        , ( Level.name reinforcementsWithoutNewTowers, Level.waves reinforcementsWithoutNewTowers == [ { budget = 120, towers = [] } ] && kinds reinforcementsWithoutNewTowers == kinds Level.reinforcements )
+                                                        , ( Level.name reinforcementsWithoutNewTowers, Level.waves reinforcementsWithoutNewTowers == [ { budget = 120, reserve = [], towers = [] } ] && kinds reinforcementsWithoutNewTowers == kinds Level.reinforcements )
                                                         ]
                                                             |> Expect.equal
                                                                 [ ( "Heavy Bolts", True )
@@ -668,7 +730,34 @@ parArmies =
       , wins = ( "4 rams, 4 shieldbearers, then 8 footmen down the West road", [ down "West" [ ( 4, Ram ), ( 4, Shieldbearer ), ( 8, Footman ) ] ] )
       , loses = ( "the whole budget, cheapest units first, split across both roads", [ wholeBudget Level.crossroads ] )
       }
+    , { description = "The Reserve (the defender's new towers go up beside the road used most, so the road that worked is the wrong one to use again)"
+      , level = Level.theReserve
+      , wins = ( "1 shieldbearer and 13 footmen down East, then 2 rams, 3 priests and 5 footmen down West", [ down "East" [ ( 1, Shieldbearer ), ( 13, Footman ) ], down "West" reserveSecondWave ] )
+      , loses = ( "the same units, both waves down East", [ down "East" [ ( 1, Shieldbearer ), ( 13, Footman ) ], down "East" reserveSecondWave ] )
+      }
     ]
+
+
+{-| The Reserve's par second wave: rams for the gate, priests for the crowd.
+-}
+reserveSecondWave : List ( Int, UnitKind )
+reserveSecondWave =
+    [ ( 2, Ram ), ( 3, Priest ), ( 5, Footman ) ]
+
+
+{-| The Reserve with nothing held in reserve, to show the reserve is what
+punishes using the same road twice.
+-}
+theReserveWithoutReserveDefinition : Level.Definition
+theReserveWithoutReserveDefinition =
+    Level.definition Level.theReserve
+        |> (\shipped -> { shipped | name = "The Reserve Without One", waves = List.map (\wave -> { wave | reserve = [] }) shipped.waves })
+
+
+theReserveWithoutLimitsDefinition : Level.Definition
+theReserveWithoutLimitsDefinition =
+    Level.definition Level.theReserve
+        |> (\shipped -> { shipped | name = "The Reserve Without Limits", unitLimits = Level.noLimits })
 
 
 {-| Runs of units, in order, all down one road.
@@ -1055,7 +1144,7 @@ a rejected definition; this names the fixture on its own.
 fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
-        \_ -> Levels.accepted [ heavyBoltsWithArchersDefinition, boilingOilWithArchersDefinition, tarRoadWithoutTarDefinition, reinforcementsWithoutNewTowersDefinition, lookoutRemovedDefinition, crossroadsWithoutLimitsDefinition ]
+        \_ -> Levels.accepted [ theReserveWithoutReserveDefinition, theReserveWithoutLimitsDefinition, heavyBoltsWithArchersDefinition, boilingOilWithArchersDefinition, tarRoadWithoutTarDefinition, reinforcementsWithoutNewTowersDefinition, lookoutRemovedDefinition, crossroadsWithoutLimitsDefinition ]
 
 
 inAssault : Game.Game -> Bool

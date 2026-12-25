@@ -128,7 +128,7 @@ describe order =
 waveLevel : Level.Level
 waveLevel =
     Level.definition Level.level
-        |> (\definition -> { definition | name = "Two Waves", waves = [ { budget = 50, towers = [] } ] })
+        |> (\definition -> { definition | name = "Two Waves", waves = [ { budget = 50, reserve = [], towers = [] } ] })
         |> Level.fromDefinition
         |> Result.withDefault Level.level
 

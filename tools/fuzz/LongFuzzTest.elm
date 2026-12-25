@@ -121,8 +121,8 @@ waveLevel =
                     , units = Unit.all
                     , tarPits = [ { column = 4, row = 7 }, { column = 5, row = 2 } ]
                     , waves =
-                        [ { budget = 80, towers = [ { tile = { column = 1, row = 4 }, kind = Tower.Ballista }, { tile = { column = 12, row = 4 }, kind = Tower.Archer } ] }
-                        , { budget = 40, towers = [ { tile = { column = 13, row = 7 }, kind = Tower.Archer } ] }
+                        [ { budget = 80, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Tower.Ballista }, { tile = { column = 12, row = 4 }, kind = Tower.Archer } ] }
+                        , { budget = 40, reserve = [], towers = [ { tile = { column = 13, row = 7 }, kind = Tower.Archer } ] }
                         ]
                 }
            )

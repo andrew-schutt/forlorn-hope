@@ -50,7 +50,8 @@ entity level towers gates =
 
 {-| The high points of a level's keep, towers and gates as they stand at
 full HP: the top corners of a box around each, so the camera can keep
-them all in view. Every wave's towers are included, so the camera doesn't
+them all in view. Every wave's towers are included, wherever a reserve
+may go, so the camera doesn't
 move when reinforcements appear. Keep these in step with the drawing
 functions below.
 -}
@@ -99,7 +100,7 @@ tops level =
                 (fullHeight site.kind)
     in
     keepTop
-        ++ List.concatMap siteTop (Level.towers level ++ List.concatMap .towers (Level.waves level))
+        ++ List.concatMap siteTop (Level.towers level ++ List.concatMap Level.waveSites (Level.waves level))
         ++ List.concatMap (\site -> box (center site.tile) 0.5 gatePostHeight) (Level.gates level)
 
 

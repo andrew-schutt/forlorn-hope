@@ -1129,6 +1129,37 @@ input (both marked).
   when the panel has to scroll: with an army queued, Start assault was
   pushed out of sight on Crossroads, at 1440 × 900 too.
 
+- **The responding defender: "the reserve" (2026-12-25).** The owner's
+  rule: a later wave's new towers go beside the lane the player used most.
+  Built as towers held in reserve, with one tile per lane; the other new
+  towers of a wave stay fixed. Reinforcements is unchanged. Choices made
+  while building it:
+  - **"Used most" counts units, not money, over the whole game so far.**
+    Units still count once dead; an order taken back doesn't. A tie goes
+    to the lane listed first.
+  - **An addition the owner hasn't seen yet: with fewer than 10 units sent
+    in all, the reserve goes up beside every road.** Without it, one scout
+    down one road and everything else down the other in wave 2 won
+    whatever the towers were, because a held-back crowd beats a split
+    defence. A real feint still works. Limits and placing the reserve at
+    the start of wave 2 were tried or worked through first; each only
+    moved the loophole.
+  - **The game says where it is heading.** The panel shows "Reserve heads
+    for: West" (or "every road") as orders are given, and the break says
+    where it went, so the player can plan a feint instead of guessing.
+- **Level 17, The Reserve (2026-12-25),** is the first level to use it.
+  The keep is in the middle with a road from each side, so towers beside
+  one road do little for the other. Footmen (18), scouts (10) and priests
+  (3) are limited, each because one army past that limit won whatever the
+  defender did; a test shows all three. Rams and catapults have no limit
+  here: none of the armies tried without one needed it.
+- **The panel again (2026-12-25).** The Reserve's seven units, six
+  defenders and wave lines needed 960 px of a 900 px window. In windows up
+  to 900 px high, without a touch screen, the defenders list now goes under
+  its label and uses the full width (before, only up to 800 px), and the
+  tar line is shorter ("Halves units' speed. Nothing can destroy it.").
+  Other levels get the same list and tar line.
+
 ## Phase 12: the attacker's campaign
 
 Planned on 2026-12-16 after the owner's playthrough of the whole

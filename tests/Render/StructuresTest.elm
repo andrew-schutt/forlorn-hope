@@ -4,6 +4,7 @@ import Expect
 import Game
 import Game.Board exposing (Tile)
 import Game.Level as Level
+import Point3d
 import Random
 import Render.Structures
 import Test exposing (Test)
@@ -50,4 +51,19 @@ suite =
                 , healthAt (Game.towers planning) { column = 3, row = 6 }
                 )
                     |> Expect.equal ( [ 0.25 ], [ 1 ], [ 1 ] )
+        , Test.test "the camera's high points cover every tile a reserve tower may take, on both roads" <|
+            \_ ->
+                let
+                    tops : List ( Float, Float )
+                    tops =
+                        Render.Structures.tops Level.theReserve |> List.map (Point3d.toMeters >> (\{ x, y } -> ( x, y )))
+
+                    covered : Tile -> Bool
+                    covered { column, row } =
+                        List.any (\( x, y ) -> abs (x - toFloat column - 0.5) < 0.5 && abs (y - toFloat row - 0.5) < 0.5) tops
+                in
+                Level.waves Level.theReserve
+                    |> List.concatMap (.reserve >> List.concatMap .tiles)
+                    |> List.map (\( _, tile ) -> covered tile)
+                    |> Expect.equal (List.repeat 8 True)
         ]

@@ -130,6 +130,12 @@ view messages context =
 
               else
                 Html.text ""
+            , case Game.reserveTarget game of
+                Just target ->
+                    Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Reserve heads for: " ++ targetName target) ]
+
+                Nothing ->
+                    Html.text ""
             , viewGates game
             , case Game.status game of
                 Planning ->
@@ -471,6 +477,13 @@ runningStatusText clock game =
                     else
                         ""
                    )
+                ++ (case Game.reserveAnswered game of
+                        Just target ->
+                            ". The reserve went up beside " ++ targetName target
+
+                        Nothing ->
+                            ""
+                   )
                 ++ ". Send units for wave "
                 ++ String.fromInt next
                 ++ ", then start it."
@@ -493,7 +506,19 @@ runningStatusText clock game =
             "Defeat: the assault is spent and the keep still stands."
 
 
-{-| A line for each kind of tower on the level, then gates and tar if it
+{-| Where the reserve goes, in words: a road's name, or "every road".
+-}
+targetName : Game.ReserveTarget -> String
+targetName target =
+    case target of
+        Game.EveryLane ->
+            "every road"
+
+        Game.Beside lane ->
+            Level.laneName lane
+
+
+{-| A line for each kind of tower on the level, then a reserve, gates and tar if it
 has any, saying what each does.
 -}
 viewDefenders : Level -> Html msg
@@ -524,6 +549,12 @@ viewDefenders level =
         [ Html.span [] [ Html.text "Defenders:" ]
         , Html.ul []
             (List.filterMap towerLine Tower.all
+                ++ (if List.all (.reserve >> List.isEmpty) (Level.waves level) then
+                        []
+
+                    else
+                        [ line "Reserve" Level.reserveDescription ]
+                   )
                 ++ (if List.isEmpty (Level.gates level) then
                         []
 

@@ -383,7 +383,7 @@ type Game
         , budget : Int
         , seed : Random.Seed   -- the simulation's own random state
         , phase : Phase
-        , bought : List UnitKind -- every unit bought this game, dead or alive, every wave
+        , bought : List Order  -- every unit bought this game and its lane, dead or alive, every wave
         }
 
 type Phase                     -- internal, not exported
@@ -393,7 +393,10 @@ type Phase                     -- internal, not exported
     | OverPhase Outcome WaveNumber Battle        -- the wave it ended in
 
 type alias Defences =          -- what carries over between waves
-    { towers : Dict Int Tower, gates : Dict Int Gate, keepHp : Hp, nextUnitId : Int }
+    { towers : Dict Int Tower, gates : Dict Int Gate, keepHp : Hp, nextUnitId : Int
+    , answered : Maybe ReserveTarget }  -- where the new wave's reserve went up, if it had one
+
+type ReserveTarget = EveryLane | Beside Lane
 ```
 
 - `level` is fixed for the whole game. Tests can run the same rules on a
@@ -560,6 +563,8 @@ type alias Defences =          -- what carries over between waves
 | --- | --- |
 | `status` | `Planning`, `BetweenWaves`, `Assault Running` / `Assault Stalled`, or `Over Victory` / `Over Defeat`. A plain union with no game data inside (like `"planning" \| "betweenWaves" \| { assault: "running" \| "stalled" } \| { over: "victory" \| "defeat" }`), so nothing can be built from it. Before Phase 10, "stalled" was a separate true/false (`isStalled`) that `Main` combined with the status by hand |
 | `wave`, `waveCount` | the wave being planned or fought (from 1), and how many the level has |
+| `reserveTarget` | where the reserve would go if the next wave with one began now: `Beside lane` (the lane with the most units ordered this game, a tie going to the lane listed first) or `EveryLane` (fewer than `Level.fewestToRead`, 10, ordered in all). `Nothing` when no reserve is still to come. The HUD shows it live |
+| `reserveAnswered` | in a break only: where this wave's reserve went up |
 | `level`, `budget`, `seed` | the fields of the same name |
 | `keepHp` | the level's value before the first assault, the battle's afterwards (between waves too) |
 | `gates` | the standing gates: the level's at full HP before the first assault, then the battle's (between waves too) |
@@ -739,7 +744,7 @@ type alias Definition =
     , gates : List GateSite      -- { tile : Tile, hp : Int }
     , tarPits : List Tile        -- lane tiles where units walk at half speed
     , unitLimits : UnitLimits    -- { footman : Maybe Int, ram : Maybe Int, … }: most of a kind per game, Nothing = budget only; levels write { noLimits | ram = Just 4 }
-    , waves : List Wave          -- assaults after the first: { budget : Int, towers : List TowerSite }
+    , waves : List Wave          -- assaults after the first: { budget : Int, towers : List TowerSite, reserve : List ReserveTower }
     , commands : List Command    -- the commander's abilities offered here (Phase 10), in HUD order
     }
 ```
@@ -762,6 +767,10 @@ A valid level has:
 - towers on the board, off every lane, off the keep, one per tile, counting
   every later wave's towers too (so a wave's tower never lands on an
   earlier tower's site, rubble or not);
+- each reserve tower with exactly one tile for every lane, by name
+  (`ReserveMissesLane`, `ReserveListsLaneTwice`, `ReserveForUnknownLane`),
+  and every one of those tiles as free as a tower's own, since any may be
+  used;
 - each later wave's budget at least 0 (`NegativeWaveBudget wave`, with the
   wave numbered from 2);
 - gates on lane tiles, at least two tiles from their lane's spawn (a unit
@@ -789,13 +798,23 @@ one per new defender: `Level.heavyBolts` ("Heavy Bolts", ballistas) and
 `Level.boilingOil` ("Boiling Oil", cauldrons), `Level.tarRoad` ("Tar
 Road", tar pits) and `Level.lookout` ("The Lookout", the lookout tower),
 then Phase 6's `Level.gauntlet` ("The Gauntlet", the war priest) and
-`Level.reinforcements` ("Reinforcements", the only level with two waves),
+`Level.reinforcements` ("Reinforcements", the first level with two waves),
 then Phase 11's exam levels, starting with `Level.crossroads`
 ("Crossroads", the first whose roads cross and the first with a way in
-from the north).
+from the north) and `Level.theReserve` ("The Reserve", two waves, the
+first where the defender responds).
 Built-in levels are written with the private constructor directly,
 not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.
+
+**A reserve** (Phase 11) is a wave's towers whose place the player decides:
+`ReserveTower = { kind : TowerKind, tiles : List ( String, Tile ) }`, one
+tile per lane. When the wave before it ends, `Game` asks `readPlayer` which
+lane was used most and `Level.arriving lanes wave` gives the towers that
+join: the fixed ones, then the reserve on those lanes' tiles. An order
+taken back stops counting; one sent during the assault counts.
+`Level.waveSites wave` is every tile a wave may use, for the checks and for
+the camera, which keeps room for a reserve wherever it goes.
 
 `Level.chapters` groups the built-in levels by what they teach, in
 campaign order ("Learning the siege", "Your new troops", "Their new

@@ -338,7 +338,7 @@ gateLevelDefinition =
 
 waveLevelDefinition : Level.Definition
 waveLevelDefinition =
-    rallyLevelDefinition |> (\definition -> { definition | name = "Wave Roads", waves = [ { budget = 50, towers = [] } ] })
+    rallyLevelDefinition |> (\definition -> { definition | name = "Wave Roads", waves = [ { budget = 50, reserve = [], towers = [] } ] })
 
 
 battle : Level -> List UnitSetup -> Game

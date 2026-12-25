@@ -60,6 +60,11 @@ suite =
                             )
                         )
                     |> Expect.equal (Just ( True, True ))
+        , Test.test "The Reserve's briefing says where the reserve goes, and what wave 2 adds to spend" <|
+            \_ ->
+                [ "reserve", "the road you used most", "200 more" ]
+                    |> List.filter (\phrase -> not (String.contains phrase (Level.briefing Level.theReserve)))
+                    |> Expect.equal []
         ]
 
 

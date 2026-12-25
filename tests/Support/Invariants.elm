@@ -408,11 +408,53 @@ pairProblem before after =
       )
     , ( "the keep healed", Game.keepHp after <= Game.keepHp before )
     , ( "the wave went back", Game.wave after >= Game.wave before )
+    , ( "a new wave's towers aren't the level's for that wave, with the reserve where the HUD said it was heading", Game.wave after == Game.wave before || newTowersFit before after )
     , ( "a finished game changed", not (isOver before) || after == before )
     ]
         |> List.filter (\( _, holds ) -> not holds)
         |> List.head
         |> Maybe.map Tuple.first
+
+
+{-| When a break begins, the towers that joined are the wave's own and its
+reserve on its tiles for the target the HUD showed on the tick before: one
+lane, or every lane. With no reserve, nothing was answered.
+-}
+newTowersFit : Game -> Game -> Bool
+newTowersFit before after =
+    let
+        joined : List Level.TowerSite
+        joined =
+            Game.towers after
+                |> List.drop (List.length (Game.towers before))
+                |> List.map (\tower -> { tile = tower.tile, kind = tower.kind })
+
+        sites : List String -> Level.ReserveTower -> List Level.TowerSite
+        sites roads tower =
+            List.filter (\( road, _ ) -> List.member road roads) tower.tiles
+                |> List.map (\( _, tile ) -> { tile = tile, kind = tower.kind })
+    in
+    case ( Game.comingWave after, Game.reserveAnswered after ) of
+        ( Just coming, Just target ) ->
+            let
+                roads : List String
+                roads =
+                    case target of
+                        Game.EveryLane ->
+                            List.map Level.laneName (Level.lanes (Game.level after))
+
+                        Game.Beside lane ->
+                            [ Level.laneName lane ]
+            in
+            not (List.isEmpty coming.reserve)
+                && (Game.reserveTarget before == Just target)
+                && (joined == coming.towers ++ List.concatMap (sites roads) coming.reserve)
+
+        ( Just coming, Nothing ) ->
+            List.isEmpty coming.reserve && joined == coming.towers
+
+        ( Nothing, _ ) ->
+            False
 
 
 {-| No two items are equal. (Ids can't be sorted or put in a set, so

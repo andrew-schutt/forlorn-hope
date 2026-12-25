@@ -6,6 +6,7 @@ module Game exposing
     , Order
     , Outcome(..)
     , Progress(..)
+    , ReserveTarget(..)
     , Setup
     , Shot
     , Status(..)
@@ -30,6 +31,8 @@ module Game exposing
     , maxShots
     , maxUnitsOnField
     , remaining
+    , reserveAnswered
+    , reserveTarget
     , restart
     , seed
     , setTowerHp
@@ -77,9 +80,11 @@ module can build a state the rules can't reach.
 
 `level` is fixed for the whole game. `seed` is the simulation's own random
 state; it is stepped explicitly, so the same seed and the same inputs always
-give the same game. `bought` is the kind of every unit bought this game, in
-order, including units since killed or gone into the keep; it is what the
-level's unit limits count (`remaining`), across every wave.
+give the same game. `bought` is every unit bought this game with the lane
+it was sent to, in order, including units since killed or gone into the
+keep (an order taken back leaves it). It is what the level's unit limits
+count (`remaining`), across every wave, and what the defender's reserve
+goes by (`readPlayer`).
 
 -}
 type Game
@@ -88,7 +93,7 @@ type Game
         , budget : Int
         , seed : Random.Seed
         , phase : Phase
-        , bought : List UnitKind
+        , bought : List Order
         }
 
 
@@ -118,14 +123,24 @@ type Phase
 
 
 {-| What carries over from one wave to the next. There is no field here:
-during a break nothing is on it, waiting or in the air.
+during a break nothing is on it, waiting or in the air. `answered` is
+where the new wave's reserve went up, if it had one; it is kept because
+orders for the new wave can change which lane is busiest.
 -}
 type alias Defences =
     { towers : Dict Int Tower
     , gates : Dict Int Gate
     , keepHp : Hp
     , nextUnitId : Int
+    , answered : Maybe ReserveTarget
     }
+
+
+{-| Where a wave's reserve goes: beside one lane, or beside every lane.
+-}
+type ReserveTarget
+    = EveryLane
+    | Beside Lane
 
 
 {-| The phase as other modules see it: which stage the game is in, with no
@@ -449,6 +464,91 @@ comingWave (Game game) =
             Nothing
 
 
+{-| Between waves, where the new wave's reserve has just gone up. Nothing
+if the wave had no reserve, or at any other time.
+-}
+reserveAnswered : Game -> Maybe ReserveTarget
+reserveAnswered (Game game) =
+    case game.phase of
+        RegroupPhase _ _ defences ->
+            defences.answered
+
+        PlanningPhase _ ->
+            Nothing
+
+        AssaultPhase _ _ ->
+            Nothing
+
+        OverPhase _ _ _ ->
+            Nothing
+
+
+{-| Where the reserve would go if the next wave with one began now
+(`readPlayer`). Nothing once no wave with a reserve is still to come, and
+after the end. The HUD shows it, so the player can see the defender's mind
+change as they send units, and trick it.
+-}
+reserveTarget : Game -> Maybe ReserveTarget
+reserveTarget (Game game) =
+    let
+        reserveToCome : WaveNumber -> Bool
+        reserveToCome current =
+            case Level.waveAfter current game.level of
+                Just ( next, coming ) ->
+                    not (List.isEmpty coming.reserve) || reserveToCome next
+
+                Nothing ->
+                    False
+
+        targetFrom : WaveNumber -> Maybe ReserveTarget
+        targetFrom current =
+            if reserveToCome current then
+                Just (readPlayer game.level game.bought)
+
+            else
+                Nothing
+    in
+    case game.phase of
+        PlanningPhase _ ->
+            targetFrom Level.firstWave
+
+        AssaultPhase current _ ->
+            targetFrom current
+
+        RegroupPhase next _ _ ->
+            targetFrom next
+
+        OverPhase _ _ _ ->
+            Nothing
+
+
+{-| What the defender makes of the units sent this game: the lane most
+went down, each unit counting once whatever it cost, a tie going to the
+lane the level lists first. With fewer than `Level.fewestToRead` sent in
+all, it can't tell, and covers every lane.
+-}
+readPlayer : Level -> List Order -> ReserveTarget
+readPlayer givenLevel orders =
+    let
+        sentDown : Lane -> Int
+        sentDown lane =
+            List.length (List.filter (\order -> Level.laneName order.lane == Level.laneName lane) orders)
+
+        busier : Lane -> Lane -> Lane
+        busier lane busiest =
+            if sentDown lane > sentDown busiest then
+                lane
+
+            else
+                busiest
+    in
+    if List.length orders < Level.fewestToRead then
+        EveryLane
+
+    else
+        Beside (List.foldl busier (Level.firstLane givenLevel) (Level.lanes givenLevel))
+
+
 {-| How many waves the level has: 1 for a single assault.
 -}
 waveCount : Game -> Int
@@ -620,7 +720,7 @@ the level doesn't limit the kind.
 remaining : UnitKind -> Game -> Maybe Int
 remaining kind (Game game) =
     Level.unitLimit kind game.level
-        |> Maybe.map (\most -> max 0 (most - List.length (List.filter ((==) kind) game.bought)))
+        |> Maybe.map (\most -> max 0 (most - List.length (List.filter (\order -> order.kind == kind) game.bought)))
 
 
 {-| Pay for a unit and send it to a lane. Does nothing if the level doesn't
@@ -641,13 +741,13 @@ deploy kind lane (Game game) =
         in
         case game.phase of
             PlanningPhase orders ->
-                Game { game | budget = paid, phase = PlanningPhase (orders ++ [ order ]), bought = game.bought ++ [ kind ] }
+                Game { game | budget = paid, phase = PlanningPhase (orders ++ [ order ]), bought = game.bought ++ [ order ] }
 
             RegroupPhase next orders defences ->
-                Game { game | budget = paid, phase = RegroupPhase next (orders ++ [ order ]) defences, bought = game.bought ++ [ kind ] }
+                Game { game | budget = paid, phase = RegroupPhase next (orders ++ [ order ]) defences, bought = game.bought ++ [ order ] }
 
             AssaultPhase current battle ->
-                Game { game | budget = paid, phase = AssaultPhase current { battle | waiting = battle.waiting ++ [ order ] }, bought = game.bought ++ [ kind ] }
+                Game { game | budget = paid, phase = AssaultPhase current { battle | waiting = battle.waiting ++ [ order ] }, bought = game.bought ++ [ order ] }
 
             OverPhase _ _ _ ->
                 Game game
@@ -778,7 +878,7 @@ takeBack place named (Game game) =
                 { game
                     | budget = game.budget + (Unit.stats named.kind).cost
                     , phase = phase
-                    , bought = removeLast named.kind game.bought
+                    , bought = removeLast named game.bought
                 }
     in
     case game.phase of
@@ -951,7 +1051,7 @@ step (Game game) =
                                         { game
                                             | seed = nextSeed
                                             , budget = game.budget + nextWave.budget
-                                            , phase = RegroupPhase number [] (regroup nextWave next)
+                                            , phase = RegroupPhase number [] (regroup game.level (readPlayer game.level game.bought) nextWave next)
                                         }
 
                                 else
@@ -969,12 +1069,22 @@ step (Game game) =
 
 {-| What carries over into the break before the next wave: every standing
 tower keeps its HP and is ready to fire, rubble stays rubble, and the
-wave's new towers join, standing at full HP and ready; the gates still
-standing, and the keep's HP. Nothing on the field carries over.
+wave's new towers join, standing at full HP and ready, its reserve where
+`target` says; the gates still standing, and the keep's HP. Nothing
+on the field carries over.
 -}
-regroup : Level.Wave -> Battle -> Defences
-regroup nextWave battle =
+regroup : Level -> ReserveTarget -> Level.Wave -> Battle -> Defences
+regroup givenLevel target nextWave battle =
     let
+        answeredLanes : List Lane
+        answeredLanes =
+            case target of
+                EveryLane ->
+                    Level.lanes givenLevel
+
+                Beside lane ->
+                    [ lane ]
+
         ready : Tower -> Tower
         ready tower =
             case tower.condition of
@@ -988,10 +1098,16 @@ regroup nextWave battle =
         Dict.union
             (Dict.map (\_ tower -> ready tower) battle.towers)
             -- The new wave's towers are numbered after every tower so far.
-            (readyTowersFrom (1 + Maybe.withDefault 0 (List.maximum (Dict.keys battle.towers))) nextWave.towers)
+            (readyTowersFrom (1 + Maybe.withDefault 0 (List.maximum (Dict.keys battle.towers))) (Level.arriving answeredLanes nextWave))
     , gates = battle.gates
     , keepHp = battle.keepHp
     , nextUnitId = battle.nextUnitId
+    , answered =
+        if List.isEmpty nextWave.reserve then
+            Nothing
+
+        else
+            Just target
     }
 
 
@@ -1148,7 +1264,7 @@ assaultUnderWay given =
                 , keepHp = Hp.upTo (Level.keepHp given.level) (max 1 given.keepHp)
                 , cooldowns = []
                 }
-        , bought = List.map .kind keptUnits ++ List.map .kind keptWaiting
+        , bought = List.map (\{ kind, lane } -> { kind = kind, lane = lane }) keptUnits ++ keptWaiting
         }
 
 

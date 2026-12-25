@@ -7,12 +7,14 @@ module Game.Level exposing
     , LaneDefinition
     , Level
     , Problem(..)
+    , ReserveTower
     , TowerSite
     , UnitLimits
     , Wave
     , WaveNumber
     , all
     , approach
+    , arriving
     , boilingOil
     , briefing
     , budget
@@ -23,6 +25,8 @@ module Game.Level exposing
     , definition
     , describeProblem
     , drawingFire
+    , fewestToRead
+    , firstLane
     , firstUnit
     , firstWave
     , firstWaveOf
@@ -55,6 +59,7 @@ module Game.Level exposing
     , outOfReach
     , pointOnLane
     , reinforcements
+    , reserveDescription
     , sapStop
     , sappersRoad
     , shieldWall
@@ -62,12 +67,14 @@ module Game.Level exposing
     , tarPitDescription
     , tarPits
     , tarRoad
+    , theReserve
     , tileAt
     , towers
     , unitLimit
     , units
     , waveAfter
     , waveNumber
+    , waveSites
     , waves
     , withBudget
     )
@@ -178,11 +185,26 @@ noLimits =
 
 {-| An assault after the first. Before it starts, `towers` join the
 defenders (on tiles no earlier tower used) and `budget` is added to what
-the player has left.
+the player has left. `reserve` are towers that join too, but where they
+stand answers the player: beside the lane used most so far, or every
+lane if too little was sent to tell (`Game.reserveTarget`). Most waves
+have none.
 -}
 type alias Wave =
     { budget : Int
     , towers : List TowerSite
+    , reserve : List ReserveTower
+    }
+
+
+{-| A tower the defender holds back until it sees which lane the player
+uses most. `tiles` says where it goes for each lane, by the lane's name;
+a valid level gives every lane exactly one. The kind is the same whichever
+lane it answers, so the player can be told what is coming, only not where.
+-}
+type alias ReserveTower =
+    { kind : TowerKind
+    , tiles : List ( String, Tile )
     }
 
 
@@ -244,11 +266,27 @@ gateDescription =
     "Bars its road: units stop and attack it until it falls. Rams break gates fastest."
 
 
+{-| One line for the HUD saying where a wave's reserve goes.
+-}
+reserveDescription : String
+reserveDescription =
+    "Joins the next wave beside the road you used most, or every road after fewer than " ++ String.fromInt fewestToRead ++ " units."
+
+
+{-| How many units the defender must have seen, on all lanes together, to
+tell which lane the player means. With fewer, the reserve answers every
+lane, so a lone decoy can't draw it away from the real assault.
+-}
+fewestToRead : Int
+fewestToRead =
+    10
+
+
 {-| One line for the HUD saying what tar does.
 -}
 tarPitDescription : String
 tarPitDescription =
-    "Units on tar move at half speed. Nothing can destroy it."
+    "Halves units' speed. Nothing can destroy it."
 
 
 {-| Where a tower stands, and what kind it is.
@@ -297,6 +335,9 @@ type Problem
     | LimitForUnitNotOffered UnitKind
     | UnitLimitBelowOne UnitKind
     | NegativeWaveBudget Int
+    | ReserveMissesLane String
+    | ReserveListsLaneTwice String
+    | ReserveForUnknownLane String
 
 
 
@@ -310,7 +351,7 @@ levels here.
 -}
 all : List Level
 all =
-    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil, tarRoad, lookout, gauntlet, reinforcements, crossroads ]
+    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil, tarRoad, lookout, gauntlet, reinforcements, crossroads, theReserve ]
 
 
 {-| The built-in levels grouped by what they teach, in campaign order, for
@@ -321,7 +362,7 @@ chapters =
     [ { title = "Learning the siege", levels = [ approach, level, longWay, killZone, gatehouse ] }
     , { title = "Your new troops", levels = [ drawingFire, shieldWall, sappersRoad, outOfReach ] }
     , { title = "Their new defences", levels = [ heavyBolts, boilingOil, tarRoad, lookout ] }
-    , { title = "The hard road", levels = [ gauntlet, reinforcements, crossroads ] }
+    , { title = "The hard road", levels = [ gauntlet, reinforcements, crossroads, theReserve ] }
     ]
 
 
@@ -882,6 +923,7 @@ reinforcements =
                     , { tile = { column = 11, row = 2 }, kind = Archer }
                     , { tile = { column = 7, row = 2 }, kind = Archer }
                     ]
+              , reserve = []
               }
             ]
         , commands = [ Rally ]
@@ -930,6 +972,57 @@ crossroads =
         }
 
 
+{-| Level 17, the first where the defender responds. The keep stands in the
+middle with a road from each side, so towers beside one road do little for
+the other. Wave 1 meets two archers a road, and a gate on the West one.
+Before wave 2 both roads get ballistas, and the reserve (a ballista, two
+cauldrons and an archer) goes up beside the road that saw the most units.
+
+So the road that worked is the wrong one to use again: a shieldbearer and
+13 footmen down East, then 2 rams, 3 priests and 5 footmen, win if wave 2
+takes the West road and lose if it takes the East again. The other way
+round works too, and so does a feint: scouts down one road while the real
+attack takes the other. `ParArmyTest` plays them all.
+
+Saving everything for wave 2 behind a scout or two loses, because the
+reserve then covers both roads (`fewestToRead`). Each limit stops one army
+that won whatever the defender did: 11 footmen then 22, 6 priests healing a
+crowd, or 18 scouts soaking up the shots. Rams and catapults need none here.
+
+-}
+theReserve : Level
+theReserve =
+    Level
+        { name = "The Reserve"
+        , briefing = "Two roads, lightly held at first. Before wave 2 come oil, ballistas and a reserve beside the road you used most, and 200 more to spend."
+        , units = ( Footman, [ Ram, Scout, Shieldbearer, Sapper, Catapult, Priest ] )
+        , size = { columns = 15, rows = 9 }
+        , lanes =
+            ( laneFrom { name = "West", start = { column = 0, row = 6 }, legs = [ ( East, 3 ), ( South, 4 ), ( East, 3 ), ( North, 2 ) ] }
+            , [ laneFrom { name = "East", start = { column = 14, row = 2 }, legs = [ ( West, 3 ), ( North, 4 ), ( West, 3 ), ( South, 2 ) ] } ]
+            )
+        , keep = { southWest = { column = 7, row = 3 }, northEast = { column = 7, row = 5 } }
+        , keepHp = 140
+        , budget = 170
+        , towers = [ { tile = { column = 2, row = 4 }, kind = Archer }, { tile = { column = 2, row = 2 }, kind = Archer }, { tile = { column = 12, row = 4 }, kind = Archer }, { tile = { column = 10, row = 7 }, kind = Archer } ]
+        , gates = [ { tile = { column = 3, row = 4 }, hp = 300 } ]
+        , tarPits = [ { column = 10, row = 6 }, { column = 9, row = 6 } ]
+        , unitLimits = { noLimits | footman = Just 18, scout = Just 10, priest = Just 3 }
+        , waves =
+            [ { budget = 200
+              , towers = [ { tile = { column = 1, row = 4 }, kind = Ballista }, { tile = { column = 2, row = 1 }, kind = Ballista }, { tile = { column = 13, row = 4 }, kind = Ballista }, { tile = { column = 12, row = 7 }, kind = Ballista }, { tile = { column = 10, row = 4 }, kind = Cauldron } ]
+              , reserve =
+                    [ { kind = Ballista, tiles = [ ( "West", { column = 5, row = 4 } ), ( "East", { column = 9, row = 4 } ) ] }
+                    , { kind = Cauldron, tiles = [ ( "West", { column = 5, row = 3 } ), ( "East", { column = 9, row = 5 } ) ] }
+                    , { kind = Cauldron, tiles = [ ( "West", { column = 5, row = 1 } ), ( "East", { column = 9, row = 7 } ) ] }
+                    , { kind = Archer, tiles = [ ( "West", { column = 6, row = 1 } ), ( "East", { column = 8, row = 7 } ) ] }
+                    ]
+              }
+            ]
+        , commands = [ Rally ]
+        }
+
+
 
 -- CHECKING A DEFINITION
 
@@ -949,7 +1042,9 @@ valid level has:
     walking straight through (not where either starts, ends or turns);
   - a keep that covers at least one tile, all on the board;
   - keep HP of at least 1 and a budget of at least 0;
-  - towers on the board, off every lane, off the keep, one per tile;
+  - towers on the board, off every lane, off the keep, one per tile,
+    counting every wave's and every tile a reserve tower may take;
+  - reserve towers with exactly one tile for each lane of the level;
   - gates on lane tiles, at least two tiles from their lane's spawn (a unit
     stopped at a gate on the next tile would stand within the spawn
     spacing and block the lane's spawn for good), never where two lanes
@@ -1113,6 +1208,15 @@ describeProblem problem =
         NegativeWaveBudget wave ->
             "Wave " ++ String.fromInt wave ++ "'s budget can't be negative."
 
+        ReserveMissesLane named ->
+            "A reserve tower has no tile for lane " ++ named ++ "."
+
+        ReserveListsLaneTwice named ->
+            "A reserve tower has more than one tile for lane " ++ named ++ "."
+
+        ReserveForUnknownLane named ->
+            "A reserve tower has a tile for " ++ named ++ ", which isn't a lane of the level."
+
 
 problems : Definition -> List Problem
 problems given =
@@ -1125,11 +1229,12 @@ problems given =
         laneArea =
             List.concatMap tilesOf given.lanes
 
-        -- The first wave's towers and every later wave's: one set of
-        -- sites, so no tower can ever arrive on another's tile.
+        -- The first wave's towers and every later wave's, with every
+        -- tile a reserve tower may take: one set of sites, so no tower
+        -- can ever arrive on another's tile.
         allTowerSites : List TowerSite
         allTowerSites =
-            given.towers ++ List.concatMap .towers given.waves
+            given.towers ++ List.concatMap waveSites given.waves
 
         isOnBoard : Tile -> Bool
         isOnBoard =
@@ -1158,6 +1263,7 @@ problems given =
         , when (given.budget < 0) NegativeBudget
         , List.indexedMap (\index wave -> when (wave.budget < 0) (NegativeWaveBudget (index + 2))) given.waves
             |> List.concat
+        , List.concatMap (.reserve >> List.concatMap (reserveProblems (List.map .name given.lanes))) given.waves
         , allTowerSites
             |> List.concatMap
                 (\site ->
@@ -1210,6 +1316,23 @@ problems given =
                         Nothing ->
                             []
                 )
+        ]
+
+
+{-| What is wrong with a reserve tower's list of lanes, given the names of
+the level's lanes.
+-}
+reserveProblems : List String -> ReserveTower -> List Problem
+reserveProblems laneNames tower =
+    let
+        answered : List String
+        answered =
+            List.map Tuple.first tower.tiles
+    in
+    List.concat
+        [ laneNames |> List.filter (\named -> not (List.member named answered)) |> List.map ReserveMissesLane
+        , List.map ReserveListsLaneTwice (duplicates answered)
+        , answered |> List.filter (\named -> not (List.member named laneNames)) |> List.map ReserveForUnknownLane
         ]
 
 
@@ -1454,6 +1577,13 @@ lanes (Level given) =
     toList given.lanes
 
 
+{-| The first lane `lanes` lists. Every level has at least one.
+-}
+firstLane : Level -> Lane
+firstLane (Level given) =
+    Tuple.first given.lanes
+
+
 keep : Level -> Keep
 keep (Level given) =
     given.keep
@@ -1481,6 +1611,29 @@ towers (Level given) =
 waves : Level -> List Wave
 waves (Level given) =
     given.waves
+
+
+{-| Every tile a wave's towers may stand on, with the kind that would: its
+`towers`, and each reserve tower once for each lane it may answer.
+-}
+waveSites : Wave -> List TowerSite
+waveSites given =
+    given.towers ++ List.concatMap (\tower -> List.map (\( _, tile ) -> { tile = tile, kind = tower.kind }) tower.tiles) given.reserve
+
+
+{-| The towers that join before a wave if the reserve answers these lanes:
+the wave's `towers`, then its reserve, each on its tile for each lane.
+-}
+arriving : List Lane -> Wave -> List TowerSite
+arriving answered given =
+    let
+        placed : ReserveTower -> List TowerSite
+        placed tower =
+            tower.tiles
+                |> List.filter (\( named, _ ) -> List.member named (List.map laneName answered))
+                |> List.map (\( _, tile ) -> { tile = tile, kind = tower.kind })
+    in
+    given.towers ++ List.concatMap placed given.reserve
 
 
 {-| Which wave of a level: the first assault is wave 1. A wave number
@@ -1544,7 +1697,7 @@ or nothing if the level never has one.
 -}
 firstWaveOf : TowerKind -> Level -> Maybe Int
 firstWaveOf kind given =
-    (towers given :: List.map .towers (waves given))
+    (towers given :: List.map waveSites (waves given))
         |> List.indexedMap (\index sites -> ( index + 1, List.any (\site -> site.kind == kind) sites ))
         |> List.filter Tuple.second
         |> List.head
@@ -1621,7 +1774,8 @@ withBudget amount (Level given) =
 
 
 {-| The same level with only the towers that pass the test, in every
-wave. Removing towers can't make a level invalid.
+wave. A reserve tower stays only if every tile it may take passes, so it
+never lacks a tile for a lane. Removing towers can't make a level invalid.
 
 @test-helper: only tests use this so far.
 
@@ -1631,7 +1785,7 @@ keepTowers keepIt (Level given) =
     Level
         { given
             | towers = List.filter keepIt given.towers
-            , waves = List.map (\later -> { later | towers = List.filter keepIt later.towers }) given.waves
+            , waves = List.map (\later -> { later | towers = List.filter keepIt later.towers, reserve = List.filter (\tower -> List.all (\( _, tile ) -> keepIt { tile = tile, kind = tower.kind }) tower.tiles) later.reserve }) given.waves
         }
 
 
