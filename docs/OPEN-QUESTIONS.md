@@ -25,6 +25,7 @@ entry says what was chosen for now and why.
 - **The canvas fills the window beside the HUD panel** (Phase 8), and
   the camera is fitted to it; the player still can't move the camera.
   Below 1280 × 720 the HUD may need its own scroll; the board still fits.
+  A window taller than it is wide puts the board on top instead.
   Moving the camera is open.
 - **The level rules don't check that a level can be won.** A level whose
   budget can't buy any unit it offers passes `Level.fromDefinition` and is
@@ -60,9 +61,10 @@ entry says what was chosen for now and why.
   check catches WebGL being off, but if the browser drops the context
   later (a driver reset, too many tabs) the board freezes with no message.
   A `webglcontextlost` listener in `main.js` could show the same message.
-- **Touch support is deferred** (owner, Phase 9): the game says it is
-  desktop only for now. Tap to deploy works, but hover (tower
-  descriptions, range rings during the battle) has no touch equivalent.
+- **Touch support** was deferred in Phase 9 and done on 2026-12-20 (the
+  owner's request, between Phases 11 and 12; DECISIONS, "Phones and
+  touch"): a layout for phones either way up, larger buttons on touch
+  screens, and tapping a tower shows what hovering does.
 - **No score or stars.** A level is won or not.
 - **Levels are beaten in order.** Won levels can be replayed. There is no
   way to skip a level; "Reset progress" (on the list, once something is

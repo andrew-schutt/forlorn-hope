@@ -86,12 +86,12 @@ jobs:
         env:
           CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
         run: node tools/browser/no-webgl.mjs
-      # Desktop only for now: the note on touch and small screens.
-      - name: Check the desktop-only note (desktop-only.mjs)
+      # The game works by touch: phones either way up and a tablet.
+      - name: Check the game works by touch (touch.mjs)
         if: success() || failure()
         env:
           CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
-        run: node tools/browser/desktop-only.mjs
+        run: node tools/browser/touch.mjs
       # Keyboard focus is visible on the list and in the HUD.
       - name: Check keyboard focus is visible (focus.mjs)
         if: success() || failure()
