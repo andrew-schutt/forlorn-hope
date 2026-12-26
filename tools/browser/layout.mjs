@@ -19,6 +19,8 @@
 //   2. the side panel's content fits in it (nothing in the HUD needs a
 //      scroll either); in a phone- or tablet-sized window (smaller than
 //      1280 x 720) the HUD may scroll up and down, but not sideways;
+//      Checked with each unit selected in turn, since their descriptions
+//      differ in length;
 //   3. the canvas lies wholly inside the window;
 //   4. the canvas draws at the device's resolution: its drawing buffer is
 //      its CSS size times the pixel ratio (to within a pixel);
@@ -110,6 +112,22 @@ const measure = `(() => {
   };
 })()`;
 
+// Select each unit in turn, ending on the first again, and say with which
+// one the panel overflows most, and by how much.
+const everyUnit = `(async () => {
+  const panel = document.querySelector(".hud");
+  const buttons = () => [...panel.querySelectorAll("button")].filter((b) => /\\(cost \\d+/.test(b.textContent) && !b.textContent.startsWith("Rally"));
+  const units = buttons().map((b) => b.textContent.split(" (")[0]);
+  let worst = { unit: "none", over: 0 };
+  for (const unit of [...units, units[0]]) {
+    buttons().find((b) => b.textContent.startsWith(unit + " (")).click();
+    await new Promise((r) => setTimeout(r, 60));
+    const over = panel.scrollHeight - panel.clientHeight;
+    if (over > worst.over) worst = { unit, over };
+  }
+  return worst;
+})()`;
+
 // Order one of each unit in turn (four runs at least, if the budget lasts),
 // then say where the button that starts the assault is.
 const orderAndFindStart = `(async () => {
@@ -183,6 +201,11 @@ async function check(level, size, port) {
       failures.push("there is no HUD panel");
     } else if (m.panel.scrollWidth > m.panel.clientWidth + 1 || (m.panel.scrollHeight > m.panel.clientHeight + 1 && !phoneSized(m.window))) {
       failures.push(`the HUD doesn't fit its panel: ${m.panel.scrollWidth}x${m.panel.scrollHeight} of content in ${m.panel.clientWidth}x${m.panel.clientHeight}`);
+    }
+    // The panel again with each unit selected (the first one again last).
+    if (!phoneSized(m.window)) {
+      const tallest = await browser.evaluate(everyUnit);
+      if (tallest.over > 1) failures.push(`the HUD doesn't fit its panel with ${tallest.unit} selected: ${tallest.over} px too tall`);
     }
     const c = m.canvas;
     const inWindow = c.left >= 0 && c.top >= 0 && c.left + c.width <= m.window.width + 0.5 && c.top + c.height <= m.window.height + 0.5;

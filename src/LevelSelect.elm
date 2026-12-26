@@ -38,7 +38,8 @@ view messages list campaign =
 
         wonCount : Int
         wonCount =
-            List.length (Campaign.wonNames campaign)
+            -- Not the saved names: those can hold wins that don't count yet.
+            List.length (List.filter (\( _, standing ) -> standing == Won) standings)
 
         total : Int
         total =
@@ -83,7 +84,9 @@ howToPlay =
                 , "Choose a unit, then send it down a road: press \"Deploy to … lane\" or click the road on the board. Each unit costs budget."
                 , "Press \"Start assault\". Your units march on the keep while the towers shoot them. You can send more while budget lasts."
                 , "Bring the keep's HP to 0 to win. You lose if your army is gone and you can't afford another unit."
+                , "Some levels come in waves. A wave ends when none of your units are left; then more towers go up and you get more budget. Unspent budget carries over."
                 , "Hover over a tower to see how far it reaches and what it does."
+                , "A won level shows its best: the most budget left and the most units that survived, each from any win. Units that reached the keep survived."
                 ]
             )
         ]
@@ -205,7 +208,7 @@ viewLevelChoice messages campaign ( number, ( level, standing ) ) =
         , case Campaign.best level campaign of
             Just best ->
                 Html.p [ Html.Attributes.class "best" ]
-                    [ Html.text ("Best: " ++ String.fromInt best.budgetLeft ++ " budget left, " ++ String.fromInt best.survivors ++ " alive") ]
+                    [ Html.text ("Best: " ++ String.fromInt best.budgetLeft ++ " budget left, " ++ String.fromInt best.survivors ++ " survived") ]
 
             Nothing ->
                 Html.text ""

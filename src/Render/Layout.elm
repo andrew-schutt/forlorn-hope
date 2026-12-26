@@ -51,7 +51,8 @@ arrangement window =
         PanelBeside 360
 
 
-{-| The smallest window the game supports (the owner's choice in Phase 8),
+{-| The smallest desktop window (the owner's choice in Phase 8; phones, which
+are smaller, let the HUD scroll),
 and the one tests start from. `tools/browser/layout.mjs` checks the HUD
 fits its panel and the whole board is on screen at this size.
 -}

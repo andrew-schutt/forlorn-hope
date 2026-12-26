@@ -30,8 +30,8 @@ PR #2. Phase 9 (ship it) and Phase 10 (decisions in the assault:
 rally, the queue with take-back, new briefings) are done, reviewed and
 merged through PRs #4 and #5. Phones came next (a layout for either way
 up, touch), merged through PR #8. Phase 11 (campaign depth: levels 16–19,
-the reserve, best results, a gate-breaking ram, a random seed) is built on
-`phase-11`; Phases 12–13 are not started. The repo is public, and `main` is protected: changes reach it
+the reserve, best results, a gate-breaking ram, a random seed) is built and
+reviewed on `phase-11`, not merged yet; Phases 12–13 are not started. The repo is public, and `main` is protected: changes reach it
 through a pull request whose CI is green.
 
 ## Read first
@@ -104,8 +104,8 @@ what was verified and how.
 - elm-program-test can't simulate `Browser.Events` subscriptions (only
   ports), and `Test.Html` can't see the WebGL canvas. Test the pure decision
   (`Main.wantsAnimationFrames`) and check the wiring by playing.
-- A failing event decoder is an error in elm-program-test, so off-lane
-  clicks are tested in `LevelTest` and `PickingTest` instead.
+- A failing event decoder is an error in elm-program-test, so clicks off
+  the board are tested in `LevelTest` and `PickingTest` instead.
 - Write phantom types as `type X = X Never`; `NoUnused` flags `type X = X`.
 - A public function in `src/` that only tests call fails elm-review. If it
   is meant for tests, put `@test-helper` in its doc comment; otherwise make

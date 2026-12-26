@@ -78,13 +78,14 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 /* In windows up to 900 px high the defenders list goes under its label and
    uses the panel's full width, so its lines wrap less (Phase 11). */
 @media (max-height: 900px) and (not (pointer: coarse)) {
+  .playing:not(.board-above) .hud { gap: 5px; }
   .playing:not(.board-above) .hud .defenders { flex-direction: column; gap: 1px; }
 }
 /* A short window without a touch screen (a 720 px laptop): the same panel, packed
    tighter, so a level with every unit and six kinds of defence still fits
    without a scroll, with room left for a few lines of queue. */
 @media (max-height: 800px) and (not (pointer: coarse)) {
-  .playing:not(.board-above) .hud { font-size: 12px; gap: 5px; padding: 8px 12px; }
+  .playing:not(.board-above) .hud { font-size: 12px; gap: 4px; padding: 7px 12px; }
   .playing:not(.board-above) .hud .status { font-size: 13px; }
   .playing:not(.board-above) .hud .row { gap: 5px 14px; }
   .playing:not(.board-above) .hud .group { gap: 4px; }

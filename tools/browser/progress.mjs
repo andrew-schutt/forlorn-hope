@@ -92,11 +92,11 @@ try {
   const { best, ...wins } = JSON.parse(saved || "null") || {};
   check("winning Two Roads stores both names", wins, { version: 1, won: ["The Approach", "Two Roads"] });
   const result = best?.["Two Roads"];
-  check("and its best result (the whole budget spent, some of 24 alive)", [Object.keys(best || {}), result?.budgetLeft, result?.survivors > 0 && result?.survivors <= 24], [["Two Roads"], 0, true]);
+  check("and its best result (the whole budget spent, some of 24 surviving)", [Object.keys(best || {}), result?.budgetLeft, result?.survivors > 0 && result?.survivors <= 24], [["Two Roads"], 0, true]);
   await load();
   check("a reload shows them won", await wonNames(), ["The Approach", "Two Roads"]);
   const bestLines = `[...document.querySelectorAll("li.level .best")].map((p) => p.textContent)`;
-  check("and shows the best result", await browser.evaluate(bestLines), [`Best: ${result?.budgetLeft} budget left, ${result?.survivors} alive`]);
+  check("and shows the best result", await browser.evaluate(bestLines), [`Best: ${result?.budgetLeft} budget left, ${result?.survivors} survived`]);
 
   check("reset asks first", [await click("Reset progress"), await sleep(200).then(() => click("Yes, forget my progress"))], [true, true]);
   await sleep(200);

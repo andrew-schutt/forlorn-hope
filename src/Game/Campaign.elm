@@ -39,7 +39,7 @@ type Campaign
 
 
 {-| The best a won level has been played: the most budget left at a victory,
-and the most units alive at one (`Game.survivors`). Each is a record of its
+and the most units that survived one (`Game.survivors`). Each is a record of its
 own, so they may come from different victories: a thrifty win and a careful
 one both count.
 -}

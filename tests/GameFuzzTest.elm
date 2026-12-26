@@ -155,7 +155,7 @@ waveInvariants waveFuzzLevel =
                     (\game ->
                         List.isEmpty (units game)
                             && List.isEmpty (Game.shots game)
-                            && (List.map .tile (Game.towers game) == List.map .tile (sitesBegun game))
+                            && (List.map .tile (Game.towers game) == List.map .tile (sitesBegun game) ++ reserveTiles game)
                     )
                 >> Expect.equal True
         , check "a destroyed tower never stands again and a standing tower never gains HP, across the breaks too" <|
@@ -193,8 +193,9 @@ waveInvariants waveFuzzLevel =
 
 
 {-| The fuzzed level with two more waves: a ballista at (1, 4) and an
-archer at (12, 4) with 80 more budget, then an archer at (13, 7) with 40
-more. All three tiles are off both lanes.
+archer at (12, 4) with 80 more budget, then an archer at (13, 7) and a
+reserve archer beside the road used most with 40 more. All the tiles are
+off both lanes.
 -}
 waveFuzzLevelDefinition : Level.Definition
 waveFuzzLevelDefinition =
@@ -203,7 +204,7 @@ waveFuzzLevelDefinition =
                 { definition
                     | waves =
                         [ { budget = 80, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Game.Tower.Ballista }, { tile = { column = 12, row = 4 }, kind = Game.Tower.Archer } ] }
-                        , { budget = 40, reserve = [], towers = [ { tile = { column = 13, row = 7 }, kind = Game.Tower.Archer } ] }
+                        , { budget = 40, reserve = [ { kind = Game.Tower.Archer, tiles = [ ( "North", { column = 9, row = 7 } ), ( "South", { column = 7, row = 2 } ) ] } ], towers = [ { tile = { column = 13, row = 7 }, kind = Game.Tower.Archer } ] }
                         ]
                 }
            )
@@ -215,6 +216,34 @@ moneyBegun : Game -> Int
 moneyBegun game =
     Level.budget (Game.level game)
         + List.sum (List.map .budget (List.take (Game.wave game - 1) (Level.waves (Game.level game))))
+
+
+{-| During the break before a wave with a reserve: the tiles its towers
+went up on, beside the road or roads the game says it answered. (Whether
+that is the right road is `Support.Invariants`' and `ReserveTest`'s to
+check.)
+-}
+reserveTiles : Game -> List Tile
+reserveTiles game =
+    let
+        answers : String -> Bool
+        answers road =
+            case Game.reserveAnswered game of
+                Just Game.EveryLane ->
+                    True
+
+                Just (Game.Beside lane) ->
+                    Level.laneName lane == road
+
+                Nothing ->
+                    False
+    in
+    Game.comingWave game
+        |> Maybe.map .reserve
+        |> Maybe.withDefault []
+        |> List.concatMap .tiles
+        |> List.filter (Tuple.first >> answers)
+        |> List.map Tuple.second
 
 
 {-| The tower sites of the first wave and every later wave begun so far,

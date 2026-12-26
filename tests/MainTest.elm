@@ -408,6 +408,39 @@ waves =
                                 [ Tuple.first >> viewHas [ Selector.text "Wave 1 of 2" ] []
                                 , Tuple.second >> viewHas [] [ Selector.text "Wave 1 of" ]
                                 ]
+        , Test.test "while a wave runs, the HUD says what ends it, at both speeds; in the last wave, and on a single assault, it doesn't" <|
+            \_ ->
+                Levels.build waveLevelDefinition <|
+                    \waveLevel ->
+                        let
+                            firstWave : Main.Model
+                            firstWave =
+                                playing waveLevel |> updates [ DeployToLane (northOf waveLevel), StartAssault ]
+
+                            lastWave : Main.Model
+                            lastWave =
+                                playing waveLevel |> updates [ StartAssault, FrameElapsed 50, DeployToLane (northOf waveLevel), StartAssault ]
+
+                            rule : Selector.Selector
+                            rule =
+                                Selector.text "This wave ends when none of your units are left; unspent budget carries over."
+                        in
+                        Expect.all
+                            [ \_ -> firstWave |> viewHas [ rule ] []
+                            , \_ -> firstWave |> updates [ ChangeSpeed Clock.Double ] |> viewHas [ rule ] []
+                            , \_ -> lastWave |> viewHas [ Selector.text "Wave 2 of 2", Selector.text "Assault in progress." ] [ rule ]
+                            , \_ -> initial |> updates [ DeployToLane (northOf Level.level), StartAssault ] |> viewHas [ Selector.text "Assault in progress." ] [ rule ]
+                            ]
+                            ()
+        , Test.test "the selected unit's HP, speed and keep damage are shown" <|
+            \_ ->
+                initial |> viewHas [ Selector.text "30 HP, speed 1.6, hits the keep for 10." ] []
+        , Test.test "at a victory, the HUD says what is left of the budget and how many units survived" <|
+            \_ ->
+                initial
+                    |> withGame (nearlyWonWith 25 Level.level)
+                    |> updates [ FrameElapsed 50 ]
+                    |> viewHas [ Selector.text "Victory! The keep has fallen. 25 budget left, 1 unit survived." ] []
         , Test.test "starting wave 1 with nothing ordered still asks for frames, so the break can begin" <|
             \_ ->
                 Levels.build waveLevelDefinition <|
@@ -477,6 +510,13 @@ waves =
                         playing waveLevel
                             |> viewHas [ Selector.text "Ballista (from wave 2): Long reach" ] [ Selector.text "Archer tower (from" ]
         ]
+
+
+{-| A level's first lane (North on Two Roads).
+-}
+northOf : Level.Level -> Level.Lane
+northOf level =
+    Level.lanes level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 {-| Two Roads with a second wave adding a ballista at (1, 4) and 60
@@ -1448,7 +1488,7 @@ savingProgress =
                     |> Main.updateWithEffect (FrameElapsed 50)
                     |> Expect.all
                         [ Tuple.second >> Expect.equal (SaveProgress { won = [ "First" ], bests = Dict.singleton "First" { budgetLeft = 25, survivors = 1 } })
-                        , Tuple.first >> updates [ ReturnToLevelSelect ] >> viewHas [ Selector.text "Best: 25 budget left, 1 alive" ] []
+                        , Tuple.first >> updates [ ReturnToLevelSelect ] >> viewHas [ Selector.text "Best: 25 budget left, 1 survived" ] []
                         ]
         , Test.test "a level won before results were recorded shows no best" <|
             \_ ->
@@ -1592,6 +1632,13 @@ levelList =
                     |> Expect.all
                         [ Tuple.first >> viewHas [ Selector.text "0 of 19 won" ] []
                         , Tuple.second >> viewHas [ Selector.text "2 of 19 won" ] []
+                        ]
+        , Test.test "saved wins that don't count yet, or that no level has, aren't in the won count" <|
+            \_ ->
+                ( builtInWith ("A Level Since Removed" :: allNames), builtInWith [ "Two Roads", "Kill Zone" ] )
+                    |> Expect.all
+                        [ Tuple.first >> viewHas [ Selector.text "19 of 19 won", Selector.text "Every level won" ] []
+                        , Tuple.second >> viewHas [ Selector.text "0 of 19 won" ] []
                         ]
         , Test.test "the next level is named with its briefing; locked levels' briefings are nowhere, not even as tooltips" <|
             \_ ->

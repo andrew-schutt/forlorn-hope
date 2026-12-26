@@ -85,7 +85,8 @@ is its size times `Render.Layout.drawingScale pixelRatio` (the ratio, kept
 between 1 and 2). `pixelRatio` isn't updated after the start: moving the
 window to a screen with another ratio keeps the old sharpness until a
 reload. Tests' campaigns (`Main.startCampaign`) start in the smallest
-window the game supports, 1280 × 720, at 1×.
+desktop window, 1280 × 720, at 1× (phones are smaller and have a layout of
+their own).
 
 The frame-time readout stays at the top because it is the player's
 preference across levels: switched on in one level, it is still on in the
@@ -103,8 +104,10 @@ unit selected, and nothing aimed.
 
 `Hud.Aim` (Phase 10) is `NotAiming | Aiming Command`. `Hud.aimed aim
 game` is the aim that counts right now: a command picked but no longer
-usable (no assault, too dear, cooling down) counts as `NotAiming`, so the
-board goes back to sending units without the aim having to be cleared.
+usable (no assault, no units on the field, too dear, cooling down) counts
+as `NotAiming`, so the board goes back to sending units. After every
+message `Main.dropLapsedAim` also clears it for good, so it can't come back
+by itself when the command is allowed again.
 
 `UnitChoice` (in `src/UnitChoice.elm`, Phase 9) is opaque: the level's
 units split around the selected one (those before it, it, those after
@@ -143,7 +146,9 @@ it.
   the one stored in `ChoosingLevel` when choosing from the list, or the
   game's own when "Next level: …" is clicked after a victory. Leaving a
   level stores the game's random state in `ChoosingLevel`. So every game
-  rolls differently but is still deterministic from seed 2026.
+  in a visit
+  rolls differently, all following from the one seed in the flags (random
+  per visit; 2026 for tests and test levels).
 
 - `Clock` (in `Game.Clock`) is a `Speed` (`Normal | Double`) plus either
   `Running Float` or `Paused PauseReason` (`TabHidden | PlayerPaused`).
@@ -246,7 +251,8 @@ lanes, units and keep HP from there, and the renderer draws it:
   towers); then the battle's. `Game.gates` likewise gives the level's
   gates at full HP before the first assault, and the standing ones after. They use
   elm-3d-scene's shared primitives, which cost nothing to build, though
-  each block is still its own draw call (about 25 for The Gatehouse).
+  each block is still its own draw call (by count, about 100 on The Last Keep with all three
+  roads answered, before any units).
 
 ## Saved progress and the port (Phase 9)
 
@@ -320,8 +326,10 @@ a command is aimed (and still usable, `Hud.aimed`), a click on any tile
 becomes `UseCommandAt command tile`; otherwise a click on a lane tile
 becomes `DeployToLane lane` (`Level.laneAt` of the level being played; none on a tile where two lanes
 cross, since the click could mean either). A
-click that does neither produces **no message at all**, because the event
-decoder fails on purpose.
+click on the board that does neither becomes `PointAtTile tile`, so a tap on
+a touch screen describes the tower there, as hovering does with a mouse. A
+click off the board produces no message: the event decoder fails on
+purpose.
 
 **Mouse positions.** These are `offsetX`/`offsetY` from the canvas, in CSS
 pixels. The decoder `Main.tileUnderMouse` passes them to
@@ -416,9 +424,10 @@ type ReserveTarget = EveryLane | Beside Lane
   same seed and the same inputs always give the same game.
 - `budget` is how much the player can still spend. Each deploy pays the
   unit's cost up front. The starting budget comes from the level
-  (`Level.budget`, from 100 on The Approach to 250 on Out of Reach). On a
+  (`Level.budget`, from 100 on The Approach to 330 on Kill Zone). On a
   level with waves, each wave's budget is added at the break before it
-  (Reinforcements: 160, then 120 more, 280 in all).
+  (Reinforcements, The Reserve and The Last Keep; for example 180, then 200
+  more).
 - The wave number lives inside the phases that have one, so "planning,
   but wave 2" can't be written: planning is always wave 1. `Game.wave`
   reads it (1 while planning) and `Game.waveCount` says how many the
@@ -439,7 +448,9 @@ type ReserveTarget = EveryLane | Beside Lane
     waiting) and the level has another wave. `defences` is what carries
     over: towers (damage and rubble kept, every standing tower ready to
     fire, the new wave's towers added at full HP), gates still standing,
-    the keep's HP, and the next unit id. It has no field at all.
+    the keep's HP, the next unit id, how many units have reached the keep
+    (`struckKeep`), and where the new wave's reserve went up (`answered`).
+    It has no field at all.
     `orders` are the next wave's units, paid for. Nothing moves; ticks do
     nothing. `status` reads it as `BetweenWaves`, and `startAssault`
     turns it into `AssaultPhase` with `orders` waiting.
@@ -505,11 +516,8 @@ type ReserveTarget = EveryLane | Beside Lane
     or gate it hit. Both are drawn the same way. The hit itself is instant. There
     are never more than `maxShots` (32); when a new one would exceed that,
     the oldest is dropped.
-  - `keepHp` starts at the level's keep HP (50 on The Approach, 120 on
-    the next four levels, 40 on Drawing Fire, 60 on the other Phase 4
-    levels, 80 on Heavy Bolts, 60 on Boiling Oil, 45 on Tar Road, 60 on
-    The Lookout, 60 on The Gauntlet, 120 on Reinforcements) and never goes
-    below 0. Between waves it carries over as it was.
+  - `keepHp` starts at the level's keep HP (`keepHp` in each level of
+    `Game.Level`, from 30 to 150) and never goes below 0. Between waves it carries over as it was.
 - `Unit` is `{ id, kind, lane, progress : Length, hp : Hp, action : UnitAction, ability : AbilityState, hurry : Hurry }`.
   `hurry` (Phase 10) is whether a rally has the unit walking faster:
 
@@ -836,11 +844,13 @@ chapter; the list of levels shows them that way (Phase 9). The list shows
 each level as a card with its number, standing ("Won", "Next" or
 "Locked") and a button named exactly as the level; the next level's
 briefing is shown above the grid, a won level's is its card's tooltip,
-and a locked level's isn't shown at all. It also says "N of M won", and
+and a locked level's isn't shown at all. It also says "N of M won" (counting levels that show as won, not saved
+names that don't count yet), and
 "Every level won" once they are.
 
 Reading a level: `definition`, `name`, `briefing`, `units`, `firstUnit`, `size`, `lanes`, `keep`, `keepHp`, `budget`, `gates`,
-`towers`, `tarPits`, `waves` (the assaults after the first), `unitLimit`, `keepTiles`, `laneAt`,
+`towers`, `tarPits`, `waves` (the assaults after the first), `waveAfter`,
+`laterWave` and `firstWaveOf` (wave numbers), `commands`, `unitLimit`, `keepTiles`, `laneAt`,
 and the HUD's lines `gateDescription` and `tarPitDescription`. Lane geometry: `laneTiles` (the tiles a lane
 covers, in walking order), `laneLength`, `pointOnLane` (the point a
 given distance along it), `gateStop` (where a unit on the lane stops

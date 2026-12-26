@@ -1826,7 +1826,7 @@ healUnits : Battle -> Battle
 healUnits battle =
     let
         -- Each unit's position, worked out once: finding a point on a lane
-        -- rebuilds the lane's path, too slow to repeat for every pair.
+        -- walks along it, too slow to repeat for every pair.
         located : List ( Unit, Point2d Meters WorldCoordinates )
         located =
             List.map (\unit -> ( unit, unitPosition unit )) battle.units

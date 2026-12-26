@@ -491,6 +491,48 @@ there. Record the results here.
     field per waiting order each tick (7.7). Time a siege game when the
     tick's list-building is next touched.
 
+## From the Phase 11 reviews
+
+`docs/reviews/2026-12-25-phase11-campaign-depth.md` (no High findings) and
+`-player.md` (won 18 of 19 from the screen only; lost The Gauntlet four
+times, and opened 15–19 with the dev-only address). Fixed:
+
+- STATE.md's stale lines; the won count could pass the number of levels;
+  the wave fuzz levels have a reserve; The Watch's one-kind test tries a
+  split; `touch.mjs` also plays Crossroads and The Last Keep.
+- The HUD says what ends a wave and that budget carries over, gives each
+  unit's HP, speed and keep damage, says how far and how much a priest
+  heals, and shows the result at a victory. "Alive" is now "survived", and
+  "How to play" explains waves and best results. `layout.mjs` checks the
+  panel with every unit selected.
+
+Open, for the owner:
+
+- **The Gauntlet locks five levels** behind the hardest one for this
+  player. Its text now gives the priest's reach, which is the lesson. Still
+  possible: a hint, or opening the next level after some losses.
+- **Breakers first, wait, then footmen** won five single-assault levels
+  first try, each down one road. Nothing there makes waiting cost anything.
+- **Catapults alone win Out of Reach** with 70 of 250 left.
+- **The player never needed Rally.**
+- **Pointing at a tower's top does nothing**, because picking looks for the
+  ground tile under the mouse. Only the tower's base works.
+- **"Budget left"** doesn't count units still queued at the victory, and a
+  win in wave 1 never gets wave 2's money. Matters once renown pays from it
+  (Phase 12).
+- **Rings and towers overlap** in the last levels' second wave, and
+  **winning looks flat** (Phase 13, Juice).
+
+Not changed, with reasons:
+
+- *Reserve tiles keyed by road name; ids kept both as key and value; best
+  results beside the wins:* each is guarded and tested, and changing them
+  now buys no behaviour.
+- *Two tests expect exactly 20 and 0 wins:* their seeds are fixed, so they
+  can't fail by chance, and loosening a test needs the owner's say.
+- *An older tab drops saved best results:* only results, never wins, and
+  only until that tab is reloaded.
+
 ## From the Phase 9 reviews
 
 Independent review (`reviews/2026-12-13-phase9-ship-it.md`), deferred:

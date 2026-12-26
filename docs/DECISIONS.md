@@ -1085,7 +1085,8 @@ input (both marked).
     (11, 6) moved to (12, 2), so two towers watch only the North road
     and four the South. 24 footmen win on North, lose on South or split.
     The budget went from 200 to 240. Chosen by the owner over keeping
-    the roads even ("Uneven roads"). The ram limit stays.
+    the roads even ("Uneven roads"). The ram limit stays (dropped
+    2026-12-25, below).
   - **Kill Zone**: keep 120 → 90, budget 240 → 330, footman limit
     20 → 18. 5 rams then 18 footmen win on either road; footmen first,
     a split, or one ram fewer lose.
@@ -1098,7 +1099,7 @@ input (both marked).
     without a rally and at least 15 with one.
   - **Ram limits stay where they were for now.** `SpamTest` still passes
     with them; whether any can go is left for the level work later in
-    the phase.
+    the phase (2026-12-25: five went, below).
 
 - **New layouts (2026-12-24).** A lane may now start on any edge of the
   board, not only the west one, and two lanes may cross, but only at
@@ -1185,8 +1186,8 @@ input (both marked).
   HUD tests still play Two Roads as it ships; the limit's own HUD tests
   already used a level made for them.
 - **Best results (2026-12-25).** A won level's card shows, for example,
-  "Best: 40 budget left, 12 alive". Choices made while building it:
-  - **"Alive" means no tower killed it.** A unit that strikes the keep
+  "Best: 40 budget left, 12 survived". Choices made while building it:
+  - **"Survived" means no tower killed it.** A unit that strikes the keep
     leaves the field, so counting only units still on the road would show
     about 0 after most wins. Units that struck the keep count, in every
     wave; units still waiting to enter don't, since they risked nothing.

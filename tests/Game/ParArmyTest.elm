@@ -484,10 +484,10 @@ suite =
                                     |> List.any (\tower -> tower.tile == { column = 4, row = 2 } && tower.condition /= Game.Destroyed)
                             )
                         |> Expect.equal []
-            , Test.test "no army of a single kind, as many as the budget and limits allow, wins on any of 20 seeds down either road" <|
+            , Test.test "no army of a single kind, as many as the budget and limits allow, wins on any of 20 seeds down either road or split" <|
                 \_ ->
                     Level.units Level.watch
-                        |> List.concatMap (\kind -> [ down "South" [ ( 60, kind ) ], down "East" [ ( 60, kind ) ] ])
+                        |> List.concatMap (\kind -> [ down "South" [ ( 60, kind ) ], down "East" [ ( 60, kind ) ], List.concat (List.repeat 30 (down "South" [ ( 1, kind ) ] ++ down "East" [ ( 1, kind ) ])) ])
                         |> List.filter (\army -> Siege.winsOver seeds Level.watch army > 0)
                         |> Expect.equal []
             , Test.test "why catapults are limited to 2: without the limit, 4 catapults and 9 footmen win down the East road" <|

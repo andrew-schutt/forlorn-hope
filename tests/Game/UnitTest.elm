@@ -6,7 +6,9 @@ tool can still tune them.
 -}
 
 import Expect
+import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (Ability(..), UnitKind(..))
+import Length
 import Speed
 import Test exposing (Test)
 
@@ -87,6 +89,18 @@ suite =
                             String.isEmpty (String.trim description) || String.contains "\n" description
                         )
                     |> Expect.equal []
+        , Test.test "the war priest's description gives its real reach and healing" <|
+            \_ ->
+                case (Unit.stats Priest).ability of
+                    Heal heal ->
+                        [ "within " ++ String.fromFloat (Length.inMeters heal.range) ++ " m"
+                        , String.fromInt (heal.amount * 60 // Ticks.toInt heal.cooldownTicks) ++ " HP a second"
+                        ]
+                            |> List.filter (\words -> not (String.contains words (Unit.stats Priest).description))
+                            |> Expect.equal []
+
+                    _ ->
+                        Expect.fail "the war priest doesn't heal"
         ]
 
 

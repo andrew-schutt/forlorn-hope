@@ -22,6 +22,7 @@ import Html exposing (Html)
 import Html.Attributes
 import Html.Events
 import Render.Layout as Layout
+import Speed
 import UnitChoice exposing (UnitChoice)
 
 
@@ -72,7 +73,7 @@ type Aim
 
 
 {-| The aim that counts right now: a command picked but not usable (no
-assault, too dear, or cooling down) counts as not aiming, so the board
+assault, no units on the field, too dear, or cooling down) counts as not aiming, so the board
 goes back to sending units.
 -}
 aimed : Aim -> Game -> Aim
@@ -157,7 +158,7 @@ view messages context =
                 (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton messages (UnitChoice.selected context.unitChoice) game) (Level.lanes (Game.level game)))
             ]
         , viewQueue messages game
-        , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (Unit.stats (UnitChoice.selected context.unitChoice)).description ]
+        , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (unitText (UnitChoice.selected context.unitChoice)) ]
         , viewCommands messages context
         , viewDefenders (Game.level game)
         , -- Kept in view at the panel's bottom when the panel has to
@@ -245,6 +246,25 @@ view messages context =
                     Html.text ""
             ]
         ]
+
+
+{-| What a unit does, then its numbers, from its stats.
+-}
+unitText : UnitKind -> String
+unitText kind =
+    let
+        stats : Unit.Stats
+        stats =
+            Unit.stats kind
+    in
+    stats.description
+        ++ " "
+        ++ String.fromInt stats.maxHp
+        ++ " HP, speed "
+        ++ String.fromFloat (Speed.inMetersPerSecond stats.speed)
+        ++ ", hits the keep for "
+        ++ String.fromInt stats.keepDamage
+        ++ "."
 
 
 {-| The orders not yet on the field, in order: each run of the same unit
@@ -494,16 +514,32 @@ runningStatusText clock game =
         Assault Running ->
             case Clock.speed clock of
                 Clock.Normal ->
-                    "Assault in progress."
+                    "Assault in progress." ++ waveRule game
 
                 Clock.Double ->
-                    "Assault in progress (2× speed)."
+                    "Assault in progress (2× speed)." ++ waveRule game
 
         Over Victory ->
-            "Victory! The keep has fallen."
+            "Victory! The keep has fallen. "
+                ++ String.fromInt (Game.budget game)
+                ++ " budget left, "
+                ++ countOf (Game.survivors game) "unit" "units"
+                ++ " survived."
 
         Over Defeat ->
             "Defeat: the assault is spent and the keep still stands."
+
+
+{-| While a wave with another after it runs: what ends it. In the last wave
+an empty field waits for more units instead, so there is nothing to say.
+-}
+waveRule : Game -> String
+waveRule game =
+    if Game.wave game < Game.waveCount game then
+        " This wave ends when none of your units are left; unspent budget carries over."
+
+    else
+        ""
 
 
 {-| Where the reserve goes, in words: a road's name, or "every road".
