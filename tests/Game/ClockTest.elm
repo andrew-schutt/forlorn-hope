@@ -3,13 +3,19 @@ module Game.ClockTest exposing (suite)
 import Expect
 import Fuzz
 import Game.Clock as Clock
+import Game.Ticks as Ticks
 import Test exposing (Test)
 
 
 suite : Test
 suite =
     Test.describe "Game.Clock"
-        [ Test.describe "accumulate (fixed-timestep accumulator)"
+        [ Test.test "ticks as seconds: every whole number of seconds up to 2 minutes is exact, and any part of a second counts as one more" <|
+            \_ ->
+                List.range 0 120
+                    |> List.filter (\n -> ( Clock.toSeconds (Ticks.fromInt (n * 60)), Clock.toSeconds (Ticks.fromInt (n * 60 + 1)) ) /= ( n, n + 1 ))
+                    |> Expect.equal []
+        , Test.describe "accumulate (fixed-timestep accumulator)"
             [ Test.test "a 10-second frame (tab was in the background) runs at most the capped number of ticks" <|
                 \_ ->
                     Clock.accumulate Clock.Normal 0 10000

@@ -386,6 +386,18 @@ suite =
                             )
                         |> List.filter (\army -> Siege.winsOver seeds Level.crossroads army > 0)
                         |> Expect.equal []
+            , Test.test "waiting costs: rams and shieldbearers, then the footmen, win on at least 18 of 20 seeds up to 6 s after the gate falls, and on none from 10 s, when it is about to close" <|
+                \_ ->
+                    [ 3, 6, 10, 20 ]
+                        |> List.map (\wait -> Siege.winsOverSendingAfterTheGate seeds Level.crossroads (down "West" [ ( 4, Ram ), ( 4, Shieldbearer ) ]) wait (down "West" [ ( 8, Footman ) ]))
+                        |> List.map (\wins -> ( wins >= 18, wins == 0 ))
+                        |> Expect.equal [ ( True, False ), ( True, False ), ( False, True ), ( False, True ) ]
+            , Test.test "if the gate stayed broken, waiting 20 s would cost nothing: the same army wins on at least 18 of 20" <|
+                \_ ->
+                    Levels.build (Level.definition Level.crossroads |> (\definition -> { definition | gateRepair = Level.StaysBroken })) <|
+                        \staysBroken ->
+                            Siege.winsOverSendingAfterTheGate seeds staysBroken (down "West" [ ( 4, Ram ), ( 4, Shieldbearer ) ]) 20 (down "West" [ ( 8, Footman ) ])
+                                |> Expect.atLeast 18
             , Test.test "why catapults are limited to 2: without the limit, 6 alone win down either road" <|
                 \_ ->
                     Levels.build crossroadsWithoutLimitsDefinition <|

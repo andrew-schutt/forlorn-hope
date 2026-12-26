@@ -167,6 +167,7 @@ suite =
                                 )
                             |> Tuple.second
                             |> Expect.equal False
+        , rebuilt
         , Test.fuzz2 armyFuzzer (Fuzz.intRange 1 600) "on a gated level, no unit's progress ever goes down from one tick to the next" <|
             \army ticks ->
                 Levels.build (fuzzLevel 150) <|
@@ -201,6 +202,97 @@ suite =
                                 ( start, False )
                             |> Tuple.second
                             |> Expect.equal False
+        ]
+
+
+{-| Gates the defenders rebuild (`Level.RebuiltAfter`), here after 2 s.
+-}
+rebuilt : Test
+rebuilt =
+    let
+        -- One ram at a gate with one hit left, and others behind it: the
+        -- gate falls on the first tick.
+        falling : List UnitSetup -> (Game -> Expectation) -> Expectation
+        falling others test =
+            Levels.build (gated (Unit.stats Ram).gateDamage |> (\definition -> { definition | gateRepair = Level.RebuiltAfter (Ticks.fromInt 120) })) <|
+                \level ->
+                    Game.assaultUnderWay
+                        { level = level, seed = Random.initialSeed 3, budget = 100, keepHp = 120, units = ramAt 3.5 :: others, waiting = [], shots = [] }
+                        |> Game.steps 1
+                        |> test
+
+        left : Game -> List Int
+        left =
+            Game.brokenGates >> List.map (.left >> Ticks.toInt)
+    in
+    Test.describe "a gate that is rebuilt 2 s after it falls"
+        [ Test.test "it falls, counts down 120 ticks, then stands again at full HP" <|
+            \_ ->
+                falling [] <|
+                    \game ->
+                        ( ( gateHp game, left game ), ( gateHp (Game.steps 119 game), left (Game.steps 119 game) ), ( gateHp (Game.steps 120 game), left (Game.steps 120 game) ) )
+                            |> Expect.equal ( ( Nothing, [ 120 ] ), ( Nothing, [ 1 ] ), ( Just (Unit.stats Ram).gateDamage, [] ) )
+        , Test.test "a unit that comes too late stops at the rebuilt gate and attacks it; the ram that broke it is through" <|
+            \_ ->
+                -- The footman starts at 0 m and needs 2.2 s to reach the gate.
+                falling [ footmanAt 0 ] <|
+                    \game ->
+                        Game.steps 140 game
+                            |> Game.units
+                            |> List.map (\unit -> ( unit.kind, isAttacking unit, isPast gateTile unit ))
+                            |> Expect.equal [ ( Ram, False, True ), ( Footman, True, False ) ]
+        , Test.test "it can't close on a unit in its gateway: it waits, due, and closes on the tick the way is clear" <|
+            \_ ->
+                -- The footman is let through 2 s later, at the gateway's start.
+                falling [ footmanAt 0.6 ] <|
+                    \game ->
+                        let
+                            due : Game
+                            due =
+                                Game.steps 120 game
+
+                            untilClosed : Int -> Game -> Int
+                            untilClosed ticks current =
+                                if ticks > 200 || not (List.isEmpty (Game.gates current)) then
+                                    ticks
+
+                                else
+                                    untilClosed (ticks + 1) (Game.steps 1 current)
+
+                            closed : Game
+                            closed =
+                                Game.steps (untilClosed 0 due) due
+                        in
+                        ( ( left due, gateHp due )
+                        , ( untilClosed 0 due > 0, List.length (Game.gates closed) )
+                        , Game.units closed |> List.map (.progress >> Quantity.greaterThanOrEqualTo (Length.meters 4.5))
+                        )
+                            |> Expect.equal ( ( [ 0 ], Nothing ), ( True, 1 ), [ True, True ] )
+        , Test.test "with the field empty and money left, the rebuilding goes on, and the assault stalls only once the gate stands" <|
+            \_ ->
+                Levels.build (gated (Unit.stats Ram).gateDamage |> (\definition -> { definition | gateRepair = Level.RebuiltAfter (Ticks.fromInt (60 * 60)) })) <|
+                    \level ->
+                        let
+                            -- The ram breaks the gate, then strikes the keep.
+                            empty : Game
+                            empty =
+                                Game.assaultUnderWay
+                                    { level = level, seed = Random.initialSeed 3, budget = 100, keepHp = 120, units = [ ramAt 3.5 ], waiting = [], shots = [] }
+                                    |> Game.steps 1800
+                        in
+                        ( ( Game.units empty |> List.length, Game.status empty, left empty )
+                        , ( Game.status (Game.steps 1801 empty), Game.steps 1801 empty |> Game.gates |> List.length )
+                        )
+                            |> Expect.equal
+                                ( ( 0, Game.Assault Game.Running, [ 1801 ] )
+                                , ( Game.Assault Game.Stalled, 1 )
+                                )
+        , Test.test "on every other level a gate stays broken: nothing counts down" <|
+            \_ ->
+                battle (Unit.stats Ram).gateDamage [ ramAt 3.5 ] <|
+                    \game ->
+                        ( left (Game.steps 1 game), gateHp (Game.steps 1200 game) )
+                            |> Expect.equal ( [], Nothing )
         ]
 
 

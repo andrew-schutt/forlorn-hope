@@ -1141,7 +1141,7 @@ scene model session =
         , background = Scene3d.backgroundColor (Color.rgb255 29 31 36)
         , entities =
             Render.Board.entity (LevelInPlay.board session.play)
-                :: Render.Structures.entity (Game.level game) (Game.towers game) (Game.gates game)
+                :: Render.Structures.entity game
                 :: Render.Board.hoverHighlight session.hoveredTile
                 :: Scene3d.group (Render.Rings.entities (rangeRings game session.hoveredTile))
                 :: (case aimRing session of

@@ -349,6 +349,26 @@ stateProblem level game =
     , ( "the keep's HP left 0 to the level's", Game.keepHp game >= 0 && Game.keepHp game <= Level.keepHp level )
     , ( "more live bolts than the cap", List.length (Game.shots game) <= Game.maxShots )
     , ( "the wave left 1 to the level's count", Game.wave game >= 1 && Game.wave game <= Game.waveCount game )
+    , ( "a gate is both standing and broken, or a level whose gates stay broken is rebuilding one"
+      , List.all (\broken -> List.all (\gate -> gate.id /= broken.gate.id) (Game.gates game)) (Game.brokenGates game)
+            && (Level.gateRepair level /= Level.StaysBroken || List.isEmpty (Game.brokenGates game))
+      )
+    , ( "a unit is inside a standing gate or past the point where it stops at one, without having gone through"
+      , Game.units game
+            |> List.all
+                (\unit ->
+                    Game.gates game
+                        |> List.all
+                            (\gate ->
+                                case Level.gateStop unit.lane gate.tile of
+                                    Just stop ->
+                                        (unit.progress |> Quantity.lessThanOrEqualTo stop) || Level.tileAt unit.lane unit.progress /= Just gate.tile
+
+                                    Nothing ->
+                                        True
+                            )
+                )
+      )
     , ( "two towers share an id, or two gates do"
       , allDistinct (List.map .id (Game.towers game)) && allDistinct (List.map .id (Game.gates game))
       )
@@ -399,11 +419,12 @@ pairProblem before after =
       , Game.towers after
             |> List.all (\later -> List.all (\earlier -> earlier.tile /= later.tile || earlier.id == later.id) (Game.towers before))
       )
-    , ( "a gate gained HP, or a broken gate stood again"
+    , ( "a gate gained HP, or a broken gate stood again before its time, below full HP, or on a level whose gates stay broken"
       , Game.gates after
             |> List.all
                 (\later ->
                     List.any (\earlier -> earlier.tile == later.tile && Hp.left earlier.hp >= Hp.left later.hp) (Game.gates before)
+                        || (Hp.left later.hp == Hp.most later.hp && List.any (\broken -> broken.gate.id == later.id && Ticks.toInt broken.left <= 1) (Game.brokenGates before))
                 )
       )
     , ( "the keep healed", Game.keepHp after <= Game.keepHp before )

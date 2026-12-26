@@ -412,7 +412,7 @@ type Phase                     -- internal, not exported
     | OverPhase Outcome WaveNumber Battle        -- the wave it ended in
 
 type alias Defences =          -- what carries over between waves
-    { towers : Dict Int Tower, gates : Dict Int Gate, keepHp : Hp, nextUnitId : Int
+    { towers : Dict Int Tower, gates : Dict Int Gate, broken : List BrokenGate, keepHp : Hp, nextUnitId : Int
     , struckKeep : Int                  -- units that reached the keep so far
     , answered : Maybe ReserveTarget }  -- where the new wave's reserve went up, if it had one
 
@@ -465,7 +465,7 @@ type ReserveTarget = EveryLane | Beside Lane
     "won but still running" can't be represented. The only way into it is
     a tick that decides the game is over.
 - `Order` is `{ kind : UnitKind, lane : Lane }`.
-- `Battle` (internal) is `{ units, waiting, nextUnitId, towers, gates, shots, keepHp, struckKeep, cooldowns }`.
+- `Battle` (internal) is `{ units, waiting, nextUnitId, towers, gates, broken, shots, keepHp, struckKeep, cooldowns }`.
   `struckKeep` counts the units that reached the keep, over every wave;
   `Game.survivors` is that plus the units on the field.
   - `cooldowns : List ( Command, Ticks )` (Phase 10): the commands used
@@ -589,11 +589,12 @@ type ReserveTarget = EveryLane | Beside Lane
 | `reserveAnswered` | in a break only: where this wave's reserve went up |
 | `level`, `budget`, `seed` | the fields of the same name |
 | `keepHp` | the level's value before the first assault, the battle's afterwards (between waves too) |
+| `brokenGates` | the gates being rebuilt, each `{ gate, left }`: the gate as it will stand (full HP) and the ticks until then, 0 when it is only waiting for units in its gateway to pass. Always empty on a level whose `gateRepair` is `StaysBroken` |
 | `gates` | the standing gates: the level's at full HP before the first assault, then the battle's (between waves too) |
 | `towers` | the level's towers, every one standing at full HP and ready, before the first assault; then the battle's, standing or destroyed (between waves, with the next wave's towers added). The renderer draws this list directly |
 | `units`, `shots` | what's on the field; empty lists while planning and between waves. After the end, `shots` still returns the last tick's bolts; the view chooses not to draw them |
 | `waiting` | orders paid for but not on the field yet: all orders while planning or between waves, then those still waiting for their lane |
-| `Assault Stalled` (in `status`) | during the **last** wave's assault, when nothing can happen until the player acts: no units on the field, none waiting, no bolts in flight (and so, since it isn't a defeat, money left to send more). Before the last wave an empty field isn't a stall: the next tick begins the break (this was a bug: the game stopped asking for frames and never reached the break). The HUD then says "Your units are spent and the keep still stands. Send more, or restart." and no animation frames are asked for |
+| `Assault Stalled` (in `status`) | during the **last** wave's assault, when nothing can happen until the player acts: no units on the field, none waiting, no bolts in flight, no gate being rebuilt (and so, since it isn't a defeat, money left to send more). Before the last wave an empty field isn't a stall: the next tick begins the break (this was a bug: the game stopped asking for frames and never reached the break). The HUD then says "Your units are spent and the keep still stands. Send more, or restart." and no animation frames are asked for |
 
 ### Changing a game
 
@@ -764,6 +765,7 @@ type alias Definition =
     , budget : Int               -- what the player starts with
     , towers : List TowerSite    -- { tile : Tile, kind : TowerKind }
     , gates : List GateSite      -- { tile : Tile, hp : Int }
+    , gateRepair : GateRepair    -- StaysBroken, or RebuiltAfter ticks (Crossroads only)
     , tarPits : List Tile        -- lane tiles where units walk at half speed
     , unitLimits : UnitLimits    -- { footman : Maybe Int, ram : Maybe Int, … }: most of a kind per game, Nothing = budget only; levels write { noLimits | ram = Just 4 }
     , waves : List Wave          -- assaults after the first: { budget : Int, towers : List TowerSite, reserve : List ReserveTower }

@@ -97,7 +97,7 @@ suite =
                     |> Expect.equal ( True, True )
         , Test.test "tar and gates have one-line descriptions for the HUD too" <|
             \_ ->
-                [ Level.tarPitDescription, Level.gateDescription ]
+                [ Level.tarPitDescription, Level.gateDescription Level.gatehouse, Level.gateDescription Level.crossroads ]
                     |> List.filter (\description -> String.isEmpty (String.trim description) || String.contains "\n" description)
                     |> Expect.equal []
         , Test.test "Tower.shooting gives a shooter's numbers and nothing for a spotter" <|

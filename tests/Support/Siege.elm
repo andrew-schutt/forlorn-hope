@@ -1,4 +1,4 @@
-module Support.Siege exposing (Army, Commanding(..), leavingForRallies, playOut, playOutWaves, winsOver, winsOverWaves, winsOverWavesWith)
+module Support.Siege exposing (Army, Commanding(..), leavingForRallies, playOut, playOutWaves, winsOver, winsOverSendingAfterTheGate, winsOverWaves, winsOverWavesWith)
 
 {-| Play whole games with a fixed army, for the par-army tests and the
 balance report (`tools/balance`).
@@ -101,6 +101,41 @@ winsOver seeds level army =
 winsOverWaves : List Int -> Level -> List Army -> Int
 winsOverWaves =
     winsOverWavesWith NoCommands
+
+
+{-| On how many of the given seeds the level is won by a player who sends
+`first`, waits until a gate has fallen (or `first` is spent), waits this many
+seconds more, and then sends `second`.
+-}
+winsOverSendingAfterTheGate : List Int -> Level -> Army -> Int -> Army -> Int
+winsOverSendingAfterTheGate seeds level first seconds second =
+    let
+        send : Army -> Game -> Game
+        send army game =
+            List.foldl (\( kind, laneName ) current -> deployTo kind laneName current) game army
+
+        untilTheGateFalls : Int -> Game -> Game
+        untilTheGateFalls ticksLeft game =
+            if ticksLeft <= 0 || List.length (Game.gates game) < List.length (Level.gates level) || Game.status game /= Assault Running then
+                game
+
+            else
+                untilTheGateFalls (ticksLeft - 1) (Game.steps 1 game)
+    in
+    seeds
+        |> List.filter
+            (\seed ->
+                Game.init level (Random.initialSeed seed)
+                    |> send first
+                    |> Game.startAssault
+                    |> untilTheGateFalls 20000
+                    |> Game.steps (seconds * 60)
+                    |> send second
+                    |> runUntilOver NoCommands 20000
+                    |> Game.status
+                    |> (==) (Over Victory)
+            )
+        |> List.length
 
 
 winsOverWavesWith : Commanding -> List Int -> Level -> List Army -> Int

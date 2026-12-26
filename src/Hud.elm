@@ -426,17 +426,17 @@ commandButton messages game aim command =
         stats =
             Command.stats command
 
-        cooldownTicks : Int
-        cooldownTicks =
-            Ticks.toInt (Game.commandCooldown command game)
+        cooldownSeconds : Int
+        cooldownSeconds =
+            Clock.toSeconds (Game.commandCooldown command game)
 
         label : String
         label =
             if aim == Aiming command then
                 "Cancel " ++ String.toLower stats.name
 
-            else if cooldownTicks > 0 then
-                stats.name ++ " (ready in " ++ String.fromInt (ceiling (toFloat cooldownTicks * Clock.tickMs / 1000)) ++ " s)"
+            else if cooldownSeconds > 0 then
+                stats.name ++ " (ready in " ++ String.fromInt cooldownSeconds ++ " s)"
 
             else
                 stats.name ++ " (cost " ++ String.fromInt stats.cost ++ ")"
@@ -512,12 +512,17 @@ runningStatusText clock game =
             "Your units are spent and the keep still stands. Send more, or restart."
 
         Assault Running ->
-            case Clock.speed clock of
-                Clock.Normal ->
-                    "Assault in progress." ++ waveRule game
+            if List.isEmpty (Game.units game) && List.isEmpty (Game.waiting game) && not (List.isEmpty (Game.brokenGates game)) then
+                -- Only the rebuilding goes on: say what waiting costs.
+                "Your units are spent and the defenders are rebuilding. Send more before the gate closes, or restart."
 
-                Clock.Double ->
-                    "Assault in progress (2× speed)." ++ waveRule game
+            else
+                case Clock.speed clock of
+                    Clock.Normal ->
+                        "Assault in progress." ++ waveRule game
+
+                    Clock.Double ->
+                        "Assault in progress (2× speed)." ++ waveRule game
 
         Over Victory ->
             "Victory! The keep has fallen. "
@@ -595,7 +600,7 @@ viewDefenders level =
                         []
 
                     else
-                        [ line "Gate" Level.gateDescription ]
+                        [ line "Gate" (Level.gateDescription level) ]
                    )
                 ++ (if List.isEmpty (Level.tarPits level) then
                         []
@@ -650,16 +655,34 @@ hoverText game tile =
             if List.any (\site -> site.tile == tile) (Level.gates level) then
                 case List.filter (\gate -> gate.tile == tile) (Game.gates game) of
                     gate :: _ ->
-                        Just ("Gate (" ++ String.fromInt (Hp.left gate.hp) ++ "/" ++ String.fromInt (Hp.most gate.hp) ++ " HP): " ++ Level.gateDescription)
+                        Just ("Gate (" ++ String.fromInt (Hp.left gate.hp) ++ "/" ++ String.fromInt (Hp.most gate.hp) ++ " HP): " ++ Level.gateDescription level)
 
                     [] ->
-                        Just "Gate: broken."
+                        Just
+                            (case List.filter (\broken -> broken.gate.tile == tile) (Game.brokenGates game) of
+                                rebuilding :: _ ->
+                                    "Gate: broken; " ++ rebuiltText rebuilding ++ "."
+
+                                [] ->
+                                    "Gate: broken."
+                            )
 
             else if List.member tile (Level.tarPits level) then
                 Just ("Tar: " ++ Level.tarPitDescription)
 
             else
                 Nothing
+
+
+{-| When a broken gate stands again, or what holds it open.
+-}
+rebuiltText : Game.BrokenGate -> String
+rebuiltText { left } =
+    if Ticks.isZero left then
+        "your units hold it open"
+
+    else
+        "rebuilt in " ++ String.fromInt (Clock.toSeconds left) ++ " s"
 
 
 countOf : Int -> String -> String -> String
@@ -681,14 +704,12 @@ viewGates game =
     else
         Html.p [ Html.Attributes.class "stat" ]
             [ Html.text
-                (case Game.gates game of
+                (case List.map (\gate -> String.fromInt (Hp.left gate.hp) ++ " / " ++ String.fromInt (Hp.most gate.hp) ++ " HP") (Game.gates game) ++ List.map rebuiltText (Game.brokenGates game) of
                     [] ->
                         "Gates: all broken"
 
-                    standing ->
-                        "Gates: "
-                            ++ String.join ", "
-                                (List.map (\gate -> String.fromInt (Hp.left gate.hp) ++ " / " ++ String.fromInt (Hp.most gate.hp) ++ " HP") standing)
+                    states ->
+                        "Gates: " ++ String.join ", " states
                 )
             ]
 

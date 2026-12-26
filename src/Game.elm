@@ -1,5 +1,6 @@
 module Game exposing
     ( AbilityState(..)
+    , BrokenGate
     , Game
     , Gate
     , Hurry(..)
@@ -16,6 +17,7 @@ module Game exposing
     , UnitAction(..)
     , UnitSetup
     , assaultUnderWay
+    , brokenGates
     , budget
     , canAfford
     , canCommand
@@ -131,6 +133,7 @@ orders for the new wave can change which lane is busiest.
 type alias Defences =
     { towers : Dict Int Tower
     , gates : Dict Int Gate
+    , broken : List BrokenGate
     , keepHp : Hp
     , nextUnitId : Int
     , struckKeep : Int
@@ -158,7 +161,8 @@ type Status
 {-| How an assault under way is going.
 
   - `Running`: something can still happen without the player: units on
-    the field or waiting to enter, or bolts in flight.
+    the field or waiting to enter, bolts in flight, or a broken gate being
+    rebuilt (so waiting with an empty field costs the open gate).
   - `Stalled`: nothing can happen until the player acts: no units on the
     field, none waiting to enter, and no bolts still in flight, in the
     last wave (before it, an empty field begins the break on the next
@@ -197,6 +201,7 @@ type alias Battle =
     , nextUnitId : Int
     , towers : Dict Int Tower
     , gates : Dict Int Gate
+    , broken : List BrokenGate
     , shots : List Shot
     , keepHp : Hp
     , struckKeep : Int
@@ -231,6 +236,16 @@ by id, and a destroyed tower keeps its id.
 -}
 type TowerId
     = TowerId Int
+
+
+{-| A gate that fell on a level whose gates are rebuilt: the gate, and the
+ticks until it stands again (zero: due, and only waiting for the units in
+its gateway to pass).
+-}
+type alias BrokenGate =
+    { gate : Gate
+    , left : Ticks
+    }
 
 
 {-| Which gate: numbered in the level's order from 1. A gate that falls
@@ -415,7 +430,7 @@ progress : WaveNumber -> Battle -> Level -> Progress
 progress current battle givenLevel =
     -- Before the last wave, an empty field isn't stuck: the next tick
     -- begins the break.
-    if List.isEmpty battle.units && List.isEmpty battle.waiting && List.isEmpty battle.shots && Level.isLastWave current givenLevel then
+    if List.isEmpty battle.units && List.isEmpty battle.waiting && List.isEmpty battle.shots && List.isEmpty battle.broken && Level.isLastWave current givenLevel then
         Stalled
 
     else
@@ -660,6 +675,25 @@ towers (Game game) =
 
         OverPhase _ _ battle ->
             Dict.values battle.towers
+
+
+{-| The gates that fell and are being rebuilt. Always none on a level whose
+gates stay broken.
+-}
+brokenGates : Game -> List BrokenGate
+brokenGates (Game game) =
+    case game.phase of
+        PlanningPhase _ ->
+            []
+
+        RegroupPhase _ _ defences ->
+            defences.broken
+
+        AssaultPhase _ battle ->
+            battle.broken
+
+        OverPhase _ _ battle ->
+            battle.broken
 
 
 {-| The gates still standing: the level's gates at full HP while planning,
@@ -961,6 +995,7 @@ startAssault (Game game) =
                             , nextUnitId = 0
                             , towers = readyTowers game.level
                             , gates = levelGates game.level
+                            , broken = []
                             , shots = []
                             , keepHp = Hp.full (Level.keepHp game.level)
                             , struckKeep = 0
@@ -978,6 +1013,7 @@ startAssault (Game game) =
                             , nextUnitId = defences.nextUnitId
                             , towers = defences.towers
                             , gates = defences.gates
+                            , broken = defences.broken
                             , shots = []
                             , keepHp = defences.keepHp
                             , struckKeep = defences.struckKeep
@@ -1049,6 +1085,7 @@ step (Game game) =
                                 |> ageShots
                                 |> fireCatapults
                                 |> healUnits
+                                |> rebuildGates game.level battle.gates
                                 |> fireTowers game.seed
 
                         next : Battle
@@ -1128,6 +1165,7 @@ regroup givenLevel target nextWave battle =
             -- The new wave's towers are numbered after every tower so far.
             (readyTowersFrom (1 + Maybe.withDefault 0 (List.maximum (Dict.keys battle.towers))) (Level.arriving answeredLanes nextWave))
     , gates = battle.gates
+    , broken = battle.broken
     , keepHp = battle.keepHp
     , nextUnitId = battle.nextUnitId
     , struckKeep = battle.struckKeep
@@ -1287,6 +1325,7 @@ assaultUnderWay given =
                 , nextUnitId = List.length fieldUnits + 1
                 , towers = readyTowers given.level
                 , gates = levelGates given.level
+                , broken = []
                 , shots =
                     List.drop (List.length given.shots - maxShots) given.shots
                         |> List.map (\shot -> { shot | ticksLeft = Ticks.fromInt (clamp 1 (Ticks.toInt shotLifetimeTicks) (Ticks.toInt shot.ticksLeft)) })
@@ -1569,6 +1608,49 @@ damageGates hits standing =
     standing
         |> Dict.map (\_ gate -> { gate | hp = Hp.damage (damageTo gate.id) gate.hp })
         |> Dict.filter (\_ gate -> not (Hp.isEmpty gate.hp))
+
+
+{-| On a level whose gates are rebuilt, start the countdown of each gate
+that fell this tick (one in `before` that no longer stands), move the others
+on, and stand up again, at full HP, each gate whose time has come and whose
+gateway is clear.
+-}
+rebuildGates : Level -> Dict Int Gate -> Battle -> Battle
+rebuildGates givenLevel before battle =
+    case Level.gateRepair givenLevel of
+        Level.StaysBroken ->
+            battle
+
+        Level.RebuiltAfter ticks ->
+            let
+                fallen : List BrokenGate
+                fallen =
+                    Dict.diff before battle.gates
+                        |> Dict.values
+                        |> List.map (\gate -> { gate = { gate | hp = Hp.full (Hp.most gate.hp) }, left = ticks })
+
+                ( rebuilt, stillBroken ) =
+                    battle.broken
+                        |> List.map (\broken -> { broken | left = Ticks.countDown broken.left })
+                        |> List.partition (\broken -> Ticks.isZero broken.left && not (List.any (isInGateway broken.gate.tile) battle.units))
+            in
+            { battle
+                | gates = List.foldl (\{ gate } -> Dict.insert (gateKey gate.id) gate) battle.gates rebuilt
+                , broken = stillBroken ++ fallen
+            }
+
+
+{-| Whether a unit is past where it would stop for a gate at this tile, but
+not yet off the tile.
+-}
+isInGateway : Tile -> Unit -> Bool
+isInGateway tile unit =
+    case Level.gateStop unit.lane tile of
+        Just stop ->
+            (unit.progress |> Quantity.greaterThan stop) && Level.tileAt unit.lane unit.progress == Just tile
+
+        Nothing ->
+            False
 
 
 {-| Every sapper at a standing tower counts down its cooldown and, when

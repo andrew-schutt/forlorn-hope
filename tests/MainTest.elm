@@ -48,6 +48,7 @@ suite =
         , levelList
         , rallyInTheHud
         , pointingAtTheBoard
+        , aGateRebuilt
         , theQueue
         , Test.test "on a level that offers only rams, the ram starts selected and is the only unit button" <|
             \_ ->
@@ -323,7 +324,7 @@ defenders =
         , Test.test "a level with a gate lists the gate" <|
             \_ ->
                 playing Level.gatehouse
-                    |> viewHas [ Selector.text ("Gate: " ++ Level.gateDescription) ] []
+                    |> viewHas [ Selector.text ("Gate: " ++ Level.gateDescription Level.gatehouse) ] []
         , Test.test "hovering the lookout says how many towers it is speeding up, and they are outlined" <|
             \_ ->
                 playing Level.lookout
@@ -364,7 +365,7 @@ defenders =
             \_ ->
                 playing Level.gatehouse
                     |> updates [ PointAtTile (Level.gates Level.gatehouse |> List.head |> Maybe.map .tile) ]
-                    |> viewHas [ Selector.text ("Gate (500/500 HP): " ++ Level.gateDescription) ] []
+                    |> viewHas [ Selector.text ("Gate (500/500 HP): " ++ Level.gateDescription Level.gatehouse) ] []
         , Test.test "the hover line keeps its place when nothing is hovered, so the board below doesn't jump as the mouse moves onto a tower" <|
             \_ ->
                 ( playing Level.lookout |> updates [ PointAtTile Nothing ]
@@ -1425,6 +1426,60 @@ rallyLevelDefinition : Level.Definition
 rallyLevelDefinition =
     Level.definition Level.level
         |> (\definition -> { definition | name = "Rally Roads", commands = [ Rally ] })
+
+
+{-| Crossroads' gate is rebuilt 15 s after it falls; what the HUD says.
+-}
+aGateRebuilt : Test
+aGateRebuilt =
+    let
+        west : List Level.Lane
+        west =
+            List.take 1 (Level.lanes Level.crossroads)
+
+        -- Ten rams at the gate: 300 HP goes in one tick.
+        broken : List Game.UnitSetup -> Main.Model
+        broken behind =
+            playing Level.crossroads
+                |> withGame
+                    (\game ->
+                        Game.assaultUnderWay
+                            { level = Level.crossroads
+                            , seed = Game.seed game
+                            , budget = 100
+                            , keepHp = 100
+                            , units = List.concatMap (\lane -> List.repeat 10 { kind = Ram, lane = lane, progress = Length.meters 7.5, hp = 1 }) west ++ behind
+                            , waiting = []
+                            , shots = []
+                            }
+                            |> Game.steps 1
+                    )
+    in
+    Test.describe "a gate that is rebuilt"
+        [ Test.test "the defenders list says so, and how soon" <|
+            \_ ->
+                playing Level.crossroads |> viewHas [ Selector.text "Stops units until it falls. Rams break it fastest. Rebuilt 15 s after it falls." ] []
+        , Test.test "on other levels it doesn't" <|
+            \_ ->
+                playing Level.boilingOil |> viewHas [ Selector.text "Stops units until it falls. Rams break it fastest." ] []
+        , Test.test "once it falls the panel counts down, and pointing at it says the same" <|
+            \_ ->
+                broken []
+                    |> updates [ PointAtTile (Just { column = 8, row = 4 }) ]
+                    |> Expect.all
+                        [ viewHas [ Selector.text "Gates: rebuilt in 15 s", Selector.text "Gate: broken; rebuilt in 15 s." ] []
+                        , withGame (Game.steps 121) >> viewHas [ Selector.text "Gates: rebuilt in 13 s" ] []
+                        ]
+        , Test.test "with the field empty it says what waiting costs, and once the gate stands, the usual line" <|
+            \_ ->
+                broken []
+                    |> withGame (Game.steps 800)
+                    |> Expect.all
+                        [ gameOf >> Maybe.map (Game.units >> List.length) >> Expect.equal (Just 0)
+                        , viewHas [ Selector.text "Your units are spent and the defenders are rebuilding. Send more before the gate closes, or restart." ] []
+                        , withGame (Game.steps 200) >> viewHas [ Selector.text "Your units are spent and the keep still stands. Send more, or restart.", Selector.text "Gates: 300 / 300 HP" ] []
+                        ]
+        ]
 
 
 {-| Mouse events on the board, as the page's own decoders read them. Two

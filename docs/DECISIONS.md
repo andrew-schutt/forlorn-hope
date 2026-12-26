@@ -1242,6 +1242,34 @@ input (both marked).
   shots at the nearest unit.", "Scalds every unit close to it at once.",
   "Stops units until it falls. Rams break it fastest."), on every level.
 
+## Trial: gates that are rebuilt (2026-12-26)
+
+**A trial, on branch `rebuilt-gates`; the owner decides after playing it.**
+The Phase 11 player review won five levels with one plan: breakers first,
+wait, then footmen. The owner: waiting is the strategy, but what could it
+cost? On Crossroads the gate is now rebuilt at full HP 15 s after it falls.
+
+- **It can't close on a unit in its gateway.** It waits until the way is
+  clear, so a steady stream of units holds it open.
+- **The clock keeps running with the field empty** while a gate is being
+  rebuilt; otherwise the game would stop and waiting would stay free. Once
+  the gate stands, the assault stalls as before. During the break between
+  waves nothing is rebuilt.
+- **What it does,** wins of 10, with 4 rams and 4 shieldbearers down West,
+  then 8 footmen sent this long after the gate falls:
+
+  | Gate | sent together | 0 s | 3 s | 6 s | 10 s | 20 s |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | stays broken | 10 | 6 | 10 | 10 | 10 | 10 |
+  | rebuilt after 20 s | 10 | 6 | 10 | 10 | 10 | 0 |
+  | **rebuilt after 15 s** | 10 | 6 | 10 | 10 | 0 | 0 |
+  | rebuilt after 9 s | 10 | 6 | 9 | 0 | 0 | 0 |
+
+- **What it doesn't do:** 4 rams, a long wait, then 16 footmen still win 9
+  of 10. Those rams die before the gate falls, and damage to a standing
+  gate is never repaired. On Boiling Oil, Shield Wall and The Gatehouse a
+  rebuilt gate changed nothing for the same plan, so it isn't used there.
+
 ## Phase 12: the attacker's campaign
 
 Planned on 2026-12-16 after the owner's playthrough of the whole
