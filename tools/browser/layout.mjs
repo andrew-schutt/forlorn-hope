@@ -5,6 +5,8 @@
 // usage: node tools/browser/layout.mjs [options]
 //
 //   --levels "A,B"   only these levels (default: every level in the game)
+//   --shard K/N      only the Kth of N equal shares of those levels (CI spreads
+//                    them over N machines; see shard.mjs)
 //   --sizes  "WxH@D,..."  window sizes in CSS pixels, with the device pixel
 //                    ratio after @ (default
 //                    "1280x720@1,1440x900@1,1920x1080@1,1280x720@2,1440x900@2,390x844@2,844x390@2,360x640@2,768x1024@2")
@@ -43,13 +45,14 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openBrowser, sleep } from "./cdp.mjs";
+import { parseShard, takeShard } from "./shard.mjs";
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 && i + 1 < args.length ? args[i + 1] : fallback;
 };
-const known = new Set(["levels", "sizes", "jobs", "shots"]);
+const known = new Set(["levels", "shard", "sizes", "jobs", "shots"]);
 for (let i = 0; i < args.length; i += 2) {
   if (!args[i].startsWith("--") || !known.has(args[i].slice(2)) || i + 1 >= args.length) {
     console.error(`unknown or incomplete option: ${args[i]} (see the top of tools/browser/layout.mjs)`);
@@ -66,6 +69,11 @@ const sizes = option("sizes", "1280x720@1,1440x900@1,1920x1080@1,1280x720@2,1440
     }
     return { width: Number(match[1]), height: Number(match[2]), ratio: Number(match[3]) };
   });
+const shard = option("shard", null) === null ? null : parseShard(option("shard", null));
+if (option("shard", null) !== null && !shard) {
+  console.error(`bad --shard: ${option("shard", null)} (expected e.g. 2/5)`);
+  process.exit(2);
+}
 const jobs = Math.max(1, Number(option("jobs", "4")));
 const shotsDir = option("shots", null);
 const baseUrl = process.env.URL || "http://localhost:5173/";
@@ -118,27 +126,54 @@ const measure = `(() => {
 // read as empty, and each unit's text may have been measured too early.)
 const redrawn = `() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`;
 
+// Every click makes Elm draw the whole 3D board again, which takes a software
+// renderer (GitHub's) up to half a second a frame: most of this script's time
+// there. The checks that click only read the HUD, so the board isn't drawn
+// while they do. `window.boardDrawing` turns it off and on, and counts the
+// draws made while it is on. Waits for frames are unaffected.
+const controlDrawing = `(() => {
+  const drawing = (window.boardDrawing = { on: true, draws: 0 });
+  for (const context of [WebGLRenderingContext, WebGL2RenderingContext]) {
+    for (const name of ["clear", "drawArrays", "drawElements"]) {
+      const real = context.prototype[name];
+      context.prototype[name] = function (...args) {
+        if (!drawing.on) return;
+        if (name !== "clear") drawing.draws++;
+        return real.apply(this, args);
+      };
+    }
+  }
+  return true;
+})()`;
+
 // Select each unit in turn, ending on the first again, and say with which
-// one the panel overflows most, and by how much.
+// one the panel overflows most, and by how much. The board is drawn again
+// for the last of these clicks, since its picture is taken next; `drawn` is
+// how many draw calls that took.
 const everyUnit = `(async () => {
   const redrawn = ${redrawn};
   const panel = document.querySelector(".hud");
   const buttons = () => [...panel.querySelectorAll("button")].filter((b) => /\\(cost \\d+/.test(b.textContent) && !b.textContent.startsWith("Rally"));
   const units = buttons().map((b) => b.textContent.split(" (")[0]);
   let worst = { unit: "none", over: 0 };
-  for (const unit of [...units, units[0]]) {
+  const order = [...units, units[0]];
+  boardDrawing.on = false;
+  for (const [i, unit] of order.entries()) {
+    if (i === order.length - 1) Object.assign(boardDrawing, { on: true, draws: 0 });
     buttons().find((b) => b.textContent.startsWith(unit + " (")).click();
     await redrawn();
     const over = panel.scrollHeight - panel.clientHeight;
     if (over > worst.over) worst = { unit, over };
   }
-  return worst;
+  return { ...worst, drawn: boardDrawing.draws };
 })()`;
 
 // Order one of each unit in turn (four runs at least, if the budget lasts),
-// then say where the button that starts the assault is.
+// then say where the button that starts the assault is. Nothing looks at the
+// board after this, so it isn't drawn.
 const orderAndFindStart = `(async () => {
   const redrawn = ${redrawn};
+  boardDrawing.on = false;
   const buttons = () => [...document.querySelectorAll(".hud button")];
   const units = buttons().filter((b) => /\\(cost \\d+/.test(b.textContent) && !b.textContent.startsWith("Rally")).map((b) => b.textContent.split(" (")[0]);
   for (let i = 0; i < Math.max(4, units.length); i++) {
@@ -182,6 +217,7 @@ const contentBox = (base64) => `(async () => {
 })()`;
 
 async function check(level, size, port) {
+  const started = Date.now();
   const label = `${level} @ ${size.width}x${size.height}@${size.ratio}`;
   const failures = [];
   const browser = await openBrowser(port);
@@ -209,10 +245,12 @@ async function check(level, size, port) {
     } else if (m.panel.scrollWidth > m.panel.clientWidth + 1 || (m.panel.scrollHeight > m.panel.clientHeight + 1 && !phoneSized(m.window))) {
       failures.push(`the HUD doesn't fit its panel: ${m.panel.scrollWidth}x${m.panel.scrollHeight} of content in ${m.panel.clientWidth}x${m.panel.clientHeight}`);
     }
+    await browser.evaluate(controlDrawing);
     // The panel again with each unit selected (the first one again last).
     if (!phoneSized(m.window)) {
       const tallest = await browser.evaluate(everyUnit);
       if (tallest.over > 1) failures.push(`the HUD doesn't fit its panel with ${tallest.unit} selected: ${tallest.over} px too tall`);
+      if (!tallest.drawn) failures.push("the board wasn't drawn again before its picture was taken");
     }
     const c = m.canvas;
     const inWindow = c.left >= 0 && c.top >= 0 && c.left + c.width <= m.window.width + 0.5 && c.top + c.height <= m.window.height + 0.5;
@@ -278,10 +316,11 @@ async function check(level, size, port) {
   } finally {
     await browser.close();
   }
-  return { label, failures };
+  return { label, failures, seconds: ((Date.now() - started) / 1000).toFixed(1) };
 }
 
-const levels = option("levels", null)?.split(",").map((n) => n.trim()) || (await gameLevels(firstPort));
+const allLevels = option("levels", null)?.split(",").map((n) => n.trim()) || (await gameLevels(firstPort));
+const levels = shard ? takeShard(allLevels, shard) : allLevels;
 const cases = levels.flatMap((level) => sizes.map((size) => ({ level, size })));
 const results = new Array(cases.length);
 let next = 0;
@@ -291,7 +330,7 @@ await Promise.all(
       const i = next++;
       results[i] = await check(cases[i].level, cases[i].size, firstPort + 1 + slot);
       const r = results[i];
-      console.log(r.failures.length ? `FAIL ${r.label}\n${r.failures.map((f) => `     - ${f}`).join("\n")}` : `ok   ${r.label}`);
+      console.log(r.failures.length ? `FAIL ${r.label}\n${r.failures.map((f) => `     - ${f}`).join("\n")}` : `ok   ${r.label} (${r.seconds} s)`);
     }
   }),
 );

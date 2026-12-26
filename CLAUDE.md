@@ -135,7 +135,8 @@ what was verified and how.
   server running and the phase name filled in; it must not read source
   or docs. Address both reviews' findings.
 - `npm run check:quick` (about 5 s) while working; `npm run check` (about
-  5 minutes) is still done. CI runs the full check on every push, and
+  5 minutes) is still done. CI runs the full check on every push (split
+  over several machines; a new part goes in `tools/ci/`), and
   plays every level for pull requests into `main`; both must pass before
   `main` accepts a change. A weekly long fuzz run (`tools/fuzz/run.sh`)
   explores long and crowded games. Human playtests go in

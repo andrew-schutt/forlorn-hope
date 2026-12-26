@@ -6,7 +6,7 @@ looks like, and speed.
 `npm run check` includes `tools/check.sh`, which runs the balance report for
 real (so it must compile against the current game) and syntax-checks the
 browser scripts, and `tools/ci/deploy-guard.mjs` checks that the GitHub
-Pages deploy in `.github/workflows/check.yml` still waits for both checks
+Pages deploy in `.github/workflows/check.yml` still waits for every check
 and runs only for pushes to `main`. The browser scripts need Chrome and a running dev server,
 so the check can't run them. If you change HUD button labels, update the
 scenarios and run them by hand.
@@ -84,11 +84,28 @@ way to scale.
 ## Continuous integration
 
 `.github/workflows/check.yml` runs `npm run check` on every push and pull
-request. For pull requests into `main`, pushes to `main` and manual runs,
-a second job starts the dev server and plays every level with its par
-army (`levels.mjs --speed 2`) in headless Chrome, then runs the layout
-check (`layout.mjs`, since Phase 8), uploading the results and
-screenshots. Branch protection on `main` requires both. On GitHub's Ubuntu runners Chrome
+request. For pull requests into `main`, pushes to `main` and manual runs
+it also runs the browser checks: every level played with its par army
+(`levels.mjs --speed 2`), the layout check (`layout.mjs`), and
+`progress.mjs`, `no-webgl.mjs`, `touch.mjs` and `focus.mjs`.
+
+Both are split over several machines working at once (since 2026-12-26):
+
+- `npm run check` in five parts: the three slow test files, `check:tools`,
+  and the rest. `tools/ci/check-part.mjs` works the parts out from
+  `package.json` and the test files, so a new check or test file is always
+  in one of them. It is for CI; use `npm run check` locally.
+- `levels.mjs` and `layout.mjs` with `--shard K/N`: the Kth of N equal
+  shares of the game's own level list, so a new level is always in one.
+  To use more machines, lengthen the `shard` list in `check.yml`.
+
+A final job for each, "npm run check" and "every level won (levels.mjs)",
+fails unless every part succeeded; a part that failed, was cancelled or
+was skipped turns it red. Branch protection on `main` requires those two
+names, and the deploy waits for both. `tools/ci/deploy-guard.mjs` (part of
+`npm run check`) fails if a part, its command, a shard or one of those
+conditions is removed. Results and screenshots are uploaded per machine.
+On GitHub's Ubuntu runners Chrome
 needs `--no-sandbox`, so CI sets `CHROME=tools/ci/chrome.sh`. The
 200-unit stress check (`stress.sh`) isn't run in CI: it measures frame
 rate, which CI's software renderer on shared machines can't say
