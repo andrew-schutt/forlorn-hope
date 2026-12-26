@@ -1623,6 +1623,12 @@ savingProgress =
                     |> Main.updateWithEffect ResetProgress
                     |> Tuple.mapFirst standings
                     |> Expect.equal ( [ Won, Open, Locked ], NoEffect )
+        , Test.test "the list links to what the game records, with an address that works wherever the game is hosted" <|
+            \_ ->
+                Main.view campaign
+                    |> Query.fromHtml
+                    |> Query.find [ Selector.tag "a", Selector.containing [ Selector.text "What this game records" ] ]
+                    |> Query.has [ Selector.attribute (Html.Attributes.href "privacy.html") ]
         , Test.test "the list asks to reset only once something is won, and the question shows only after asking" <|
             \_ ->
                 ( campaign

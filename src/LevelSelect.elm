@@ -52,6 +52,7 @@ view messages list campaign =
         , Html.div [ Html.Attributes.class "heading" ]
             [ Html.h2 [] [ Html.text "Choose a level" ]
             , Html.p [ Html.Attributes.class "won-count" ] [ Html.text (String.fromInt wonCount ++ " of " ++ String.fromInt total ++ " won") ]
+            , Html.a [ Html.Attributes.class "records", Html.Attributes.href "privacy.html" ] [ Html.text "What this game records" ]
             ]
         , case List.filter (\( _, standing ) -> standing == Open) standings of
             ( next, _ ) :: _ ->
