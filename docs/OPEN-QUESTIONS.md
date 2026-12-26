@@ -11,16 +11,19 @@ entry says what was chosen for now and why.
   makes picking easy to test. No other reason. There is no upper limit on
   board size yet; a very large board would be slow to build and too small
   on screen to play.
-- **Seventeen built-in levels** (`Game.Level.all`), in campaign order: The
+- **Nineteen built-in levels** (`Game.Level.all`), in campaign order: The
   Approach, Two Roads, The Long Way, Kill Zone, The Gatehouse, Drawing
   Fire, Shield Wall, Sappers' Road, Out of Reach, Heavy Bolts, Boiling
   Oil, Tar Road, The Lookout, The Gauntlet, Reinforcements (two
-  waves), Crossroads and The Reserve (two waves, and a defender that
-  responds). All but the last two have their lanes
+  waves), Crossroads, The Reserve (two waves, and a defender that
+  responds), The Watch and The Last Keep (two waves, a reserve, three
+  roads). All but the last four have their lanes
   starting on the west edge (red spawn tiles) and a keep covering a 1 × 3
   rectangle on the east edge; Crossroads has a road in from the north and
   its keep two tiles in from the east edge; The Reserve has its keep in the
-  middle and a road from each side. Layouts were sketched by hand and then tuned
+  middle and a road from each side; The Watch has its keep on the north
+  side, with roads from the south and east; The Last Keep has roads from
+  the west, south and east. Layouts were sketched by hand and then tuned
   with the balance tool (see "Balance" below). Open: level loading, more
   lanes, lanes that merge or branch.
 - **Lanes share tiles only where they cross** (Phase 11), and a click on a
@@ -324,6 +327,19 @@ seeds 1–5 and all 20 of seeds 1–20):
     everything down one road twice. Open: a whole wave of 10 scouts as a decoy
     (50 of the 170) is a strong plan; judge by playing whether it feels
     like a trick or a loophole.
+  - *The Watch* (every unit, budget 280, keep 110, at most 2 catapults; a
+    South road and an East road, a lookout beside each). Of 50: 6 sappers
+    and 13 footmen win 50 South and none East; 2 catapults, a sapper and 8
+    shieldbearers win 50 East and 23 South. 28 footmen win none on either.
+    2 catapults and 19 footmen South win 18, or all with no lookouts.
+  - *The Last Keep* (every unit; two waves: budget 180 then 200 more, keep
+    150, at most 2 catapults; three roads and a reserve). Of 50: 18
+    footmen East, then 2 catapults, 2 sappers and 6 footmen South win 50,
+    and East again none. Army search, about 3,500 plans: winners in five
+    of the six ways of turning (South then West found none), none down
+    West twice, and one army each down South twice and East twice (2
+    catapults and 9 footmen, then 6 priests and 2 footmen South, win 50).
+    A first wave of 10 scouts as a decoy works here too.
   With towers at 8–12 damage every 0.67 s. On Two Roads, weaker towers
   let every army win and stronger towers made every army lose. Real
   balance is open.

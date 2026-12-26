@@ -338,12 +338,12 @@ checkingDefinitions =
                 Level.fromDefinition { base | waves = [ { budget = 60, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Archer } ] } ] }
                     |> Result.map Level.waves
                     |> Expect.equal (Ok [ { budget = 60, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Archer } ] } ])
-        , Test.test "every built-in level but Reinforcements and The Reserve has a single assault" <|
+        , Test.test "every built-in level but Reinforcements, The Reserve and The Last Keep has a single assault" <|
             \_ ->
                 Level.all
                     |> List.filter (\level -> not (List.isEmpty (Level.waves level)))
                     |> List.map Level.name
-                    |> Expect.equal [ "Reinforcements", "The Reserve" ]
+                    |> Expect.equal [ "Reinforcements", "The Reserve", "The Last Keep" ]
         , Test.test "describes problems in plain English, naming the lane or tile" <|
             \_ ->
                 [ TowerOnLane { column = 4, row = 7 }, LanesShareTiles "North" "Copy", LaneDoesNotStartOnEdge "North", GateOnCrossing { column = 3, row = 6 }, KeepHpBelowOne, LaneHasNoLegs "Stub", BlankLaneName, BlankLevelName, NoUnits, UnitListedTwice Ram, CommandListedTwice Rally, GateOffLane { column = 5, row = 5 }, GateTooCloseToSpawn { column = 1, row = 7 }, GatesShareTile { column = 4, row = 7 }, GateHpBelowOne { column = 4, row = 7 }, TarPitOffLane { column = 5, row = 5 }, TarPitsShareTile { column = 4, row = 7 }, TarPitOnGate { column = 4, row = 7 }, LimitForUnitNotOffered Scout, UnitLimitBelowOne Ram, NegativeWaveBudget 2, ReserveMissesLane "North", ReserveListsLaneTwice "North", ReserveForUnknownLane "East" ]

@@ -52,6 +52,10 @@ waveLevels =
         e : Int -> UnitKind -> Army
         e n kind =
             List.repeat n ( kind, "East" )
+
+        s : Int -> UnitKind -> Army
+        s n kind =
+            List.repeat n ( kind, "South" )
     in
     [ { name = "Reinforcements (wave 1 | wave 2)"
       , level = Level.reinforcements
@@ -84,6 +88,20 @@ waveLevels =
             , ( "E 1 sct | W 2 cat 3 pri 18 ftm", [ e 1 Scout, w 2 Catapult ++ w 3 Priest ++ w 18 Footman ] )
             ]
       }
+    , { name = "The Last Keep (wave 1 | wave 2, E, W and S the roads)"
+      , level = Level.lastKeep
+      , armies =
+            [ ( "E 18 ftm | S 2 cat 2 sap 6 ftm", [ e 18 Footman, s 2 Catapult ++ s 2 Sapper ++ s 6 Footman ] )
+            , ( "E 18 ftm | E 2 cat 2 sap 6 ftm", [ e 18 Footman, e 2 Catapult ++ e 2 Sapper ++ e 6 Footman ] )
+            , ( "E 10 ftm | W 2 cat 16 ftm 1 ram", [ e 10 Footman, w 2 Catapult ++ w 16 Footman ++ w 1 Ram ] )
+            , ( "S 2 cat 9 ftm | E 12 ftm 4 shb", [ s 2 Catapult ++ s 9 Footman, e 12 Footman ++ e 4 Shieldbearer ] )
+            , ( "S 2 cat 9 ftm | S 12 ftm 4 shb", [ s 2 Catapult ++ s 9 Footman, s 12 Footman ++ s 4 Shieldbearer ] )
+            , ( "S 2 cat 9 ftm | S 6 pri 2 ftm", [ s 2 Catapult ++ s 9 Footman, s 6 Priest ++ s 2 Footman ] )
+            , ( "W 2 cat 14 sct | E 4 sap 12 ftm", [ w 2 Catapult ++ w 14 Scout, e 4 Sapper ++ e 12 Footman ] )
+            , ( "E 10 sct | S 4 sap 23 ftm", [ e 10 Scout, s 4 Sapper ++ s 23 Footman ] )
+            , ( "nothing | S 4 sap 28 ftm", [ [], s 4 Sapper ++ s 28 Footman ] )
+            ]
+      }
     ]
 
 
@@ -98,6 +116,18 @@ levels =
             , ( "4 sap 16 ftm, West", List.repeat 4 ( Sapper, "West" ) ++ List.repeat 16 ( Footman, "West" ) )
             , ( "28 footmen, West", List.repeat 28 ( Footman, "West" ) )
             , ( "28 footmen, North", List.repeat 28 ( Footman, "North" ) )
+            ]
+      }
+    , { name = "The Watch"
+      , level = Level.watch
+      , armies =
+            [ ( "6 sap 13 ftm, South", List.repeat 6 ( Sapper, "South" ) ++ List.repeat 13 ( Footman, "South" ) )
+            , ( "6 sap 13 ftm, East", List.repeat 6 ( Sapper, "East" ) ++ List.repeat 13 ( Footman, "East" ) )
+            , ( "2 cat 1 sap 8 shb, East", List.repeat 2 ( Catapult, "East" ) ++ List.repeat 1 ( Sapper, "East" ) ++ List.repeat 8 ( Shieldbearer, "East" ) )
+            , ( "2 cat 1 sap 8 shb, South", List.repeat 2 ( Catapult, "South" ) ++ List.repeat 1 ( Sapper, "South" ) ++ List.repeat 8 ( Shieldbearer, "South" ) )
+            , ( "2 cat 19 ftm, South", List.repeat 2 ( Catapult, "South" ) ++ List.repeat 19 ( Footman, "South" ) )
+            , ( "28 footmen, South", List.repeat 28 ( Footman, "South" ) )
+            , ( "28 footmen, East", List.repeat 28 ( Footman, "East" ) )
             ]
       }
     , { name = "The Approach"

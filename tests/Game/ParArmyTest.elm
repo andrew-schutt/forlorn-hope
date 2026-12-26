@@ -452,6 +452,116 @@ suite =
                                 |> List.map (\armies -> ( Siege.winsOverWaves seeds unlimited armies >= 18, Siege.winsOverWaves seeds Level.theReserve armies ))
                                 |> Expect.equal (List.repeat 3 ( True, 0 ))
             ]
+        , Test.describe "The Watch: each road's towers are driven by a lookout"
+            [ Test.test "seven different armies win on at least 18 of 20 seeds, four down the South road and three down the East" <|
+                \_ ->
+                    [ [ down "South" [ ( 3, Sapper ), ( 2, Catapult ), ( 11, Footman ) ] ]
+                    , [ down "South" [ ( 6, Sapper ), ( 13, Footman ) ] ]
+                    , [ down "South" [ ( 1, Ram ), ( 5, Sapper ), ( 10, Footman ) ] ]
+                    , [ down "South" [ ( 1, Ram ), ( 3, Sapper ), ( 4, Shieldbearer ), ( 5, Footman ), ( 4, Scout ) ] ]
+                    , [ down "East" [ ( 2, Catapult ), ( 3, Sapper ), ( 3, Shieldbearer ), ( 5, Footman ) ] ]
+                    , [ down "East" [ ( 2, Catapult ), ( 1, Sapper ), ( 8, Shieldbearer ) ] ]
+                    , [ down "East" [ ( 2, Catapult ), ( 1, Sapper ), ( 6, Shieldbearer ), ( 1, Footman ), ( 1, Priest ) ] ]
+                    ]
+                        |> List.map (\armies -> Siege.winsOverWaves seeds Level.watch armies >= 18)
+                        |> Expect.equal (List.repeat 7 True)
+            , Test.test "the lookouts matter: 2 catapults and 19 footmen down South win on at most 8 of 20 seeds, and on at least 18 with the lookouts gone" <|
+                \_ ->
+                    Levels.build watchWithoutLookoutsDefinition <|
+                        \withoutLookouts ->
+                            -- Measured: 6 and 20.
+                            ( Siege.winsOver seeds Level.watch (down "South" [ ( 2, Catapult ), ( 19, Footman ) ]) <= 8
+                            , Siege.winsOver seeds withoutLookouts (down "South" [ ( 2, Catapult ), ( 19, Footman ) ]) >= 18
+                            )
+                                |> Expect.equal ( True, True )
+            , Test.test "the par army takes the South lookout down on every one of 20 seeds" <|
+                \_ ->
+                    seeds
+                        |> List.filter
+                            (\seed ->
+                                Siege.playOut Level.watch (down "South" [ ( 6, Sapper ), ( 13, Footman ) ]) (Random.initialSeed seed)
+                                    |> Game.towers
+                                    |> List.any (\tower -> tower.tile == { column = 4, row = 2 } && tower.condition /= Game.Destroyed)
+                            )
+                        |> Expect.equal []
+            , Test.test "no army of a single kind, as many as the budget and limits allow, wins on any of 20 seeds down either road" <|
+                \_ ->
+                    Level.units Level.watch
+                        |> List.concatMap (\kind -> [ down "South" [ ( 60, kind ) ], down "East" [ ( 60, kind ) ] ])
+                        |> List.filter (\army -> Siege.winsOver seeds Level.watch army > 0)
+                        |> Expect.equal []
+            , Test.test "why catapults are limited to 2: without the limit, 4 catapults and 9 footmen win down the East road" <|
+                \_ ->
+                    Levels.build watchWithoutLimitsDefinition <|
+                        \unlimited ->
+                            ( Siege.winsOver seeds unlimited (down "East" [ ( 4, Catapult ), ( 9, Footman ) ]) >= 18
+                            , Siege.winsOver seeds Level.watch (down "East" [ ( 4, Catapult ), ( 9, Footman ) ])
+                            )
+                                |> Expect.equal ( True, 0 )
+            ]
+        , Test.describe "The Last Keep: three roads, and a reserve that can answer only one"
+            [ Test.test "nine different plans win on at least 18 of 20 seeds, turning from one road to another in five of the six ways" <|
+                \_ ->
+                    [ [ down "East" [ ( 18, Footman ) ], down "South" [ ( 2, Catapult ), ( 2, Sapper ), ( 6, Footman ) ] ]
+                    , [ down "East" [ ( 2, Scout ), ( 17, Footman ) ], down "South" [ ( 5, Priest ), ( 5, Footman ) ] ]
+                    , [ down "East" [ ( 17, Footman ) ], down "South" [ ( 2, Catapult ), ( 1, Sapper ), ( 4, Shieldbearer ) ] ]
+                    , [ down "East" [ ( 2, Scout ), ( 17, Footman ) ], down "West" [ ( 2, Catapult ), ( 2, Footman ), ( 3, Priest ) ] ]
+                    , [ down "East" [ ( 10, Footman ) ], down "West" [ ( 2, Catapult ), ( 16, Footman ), ( 1, Ram ) ] ]
+                    , [ down "South" [ ( 2, Catapult ), ( 9, Footman ) ], down "East" [ ( 12, Footman ), ( 4, Shieldbearer ) ] ]
+                    , [ down "South" [ ( 2, Catapult ), ( 9, Footman ) ], down "East" [ ( 2, Footman ), ( 4, Sapper ), ( 4, Shieldbearer ) ] ]
+                    , [ down "West" [ ( 2, Catapult ), ( 14, Scout ) ], down "East" [ ( 4, Sapper ), ( 12, Footman ) ] ]
+                    , [ down "West" [ ( 15, Scout ) ], down "South" [ ( 4, Sapper ), ( 17, Footman ), ( 1, Priest ) ] ]
+                    ]
+                        |> List.map (\armies -> Siege.winsOverWaves seeds Level.lastKeep armies >= 18)
+                        |> Expect.equal (List.repeat 9 True)
+            , Test.test "three plans that win by turning win on none of 20 seeds down the road they came by, and on at least 18 there if there were no reserve" <|
+                \_ ->
+                    Levels.build lastKeepWithoutReserveDefinition <|
+                        \withoutReserve ->
+                            [ ( ( "East", [ ( 18, Footman ) ] ), ( "South", [ ( 2, Catapult ), ( 2, Sapper ), ( 6, Footman ) ] ) )
+                            , ( ( "East", [ ( 2, Scout ), ( 17, Footman ) ] ), ( "South", [ ( 5, Priest ), ( 5, Footman ) ] ) )
+                            , ( ( "South", [ ( 2, Catapult ), ( 9, Footman ) ] ), ( "East", [ ( 2, Footman ), ( 4, Sapper ), ( 4, Shieldbearer ) ] ) )
+                            ]
+                                |> List.map
+                                    (\( ( road, first ), ( other, second ) ) ->
+                                        ( Siege.winsOverWaves seeds Level.lastKeep [ down road first, down other second ] >= 18
+                                        , Siege.winsOverWaves seeds Level.lastKeep [ down road first, down road second ]
+                                        , Siege.winsOverWaves seeds withoutReserve [ down road first, down road second ] >= 18
+                                        )
+                                    )
+                                |> Expect.equal (List.repeat 3 ( True, 0, True ))
+            , Test.test "saving everything for wave 2, or sending one scout first, wins on none of 20 seeds down any road, and on at least 18 with no reserve" <|
+                \_ ->
+                    Levels.build lastKeepWithoutReserveDefinition <|
+                        \withoutReserve ->
+                            [ [ [], down "East" [ ( 4, Sapper ), ( 28, Footman ) ] ]
+                            , [ [], down "South" [ ( 4, Sapper ), ( 28, Footman ) ] ]
+                            , [ [], down "West" [ ( 2, Catapult ), ( 29, Footman ) ] ]
+                            , [ down "West" [ ( 1, Scout ) ], down "East" [ ( 4, Sapper ), ( 27, Footman ) ] ]
+                            , [ down "East" [ ( 1, Scout ) ], down "South" [ ( 4, Sapper ), ( 27, Footman ) ] ]
+                            , [ down "East" [ ( 1, Scout ) ], down "West" [ ( 2, Catapult ), ( 28, Footman ) ] ]
+                            ]
+                                |> List.map (\armies -> ( Siege.winsOverWaves seeds Level.lastKeep armies, Siege.winsOverWaves seeds withoutReserve armies >= 18 ))
+                                |> Expect.equal (List.repeat 6 ( 0, True ))
+            , Test.test "no single kind of unit, as many as the money and limits allow in both waves, wins on any of 20 seeds, whichever roads the waves take" <|
+                \_ ->
+                    let
+                        roads : List String
+                        roads =
+                            List.map Level.laneName (Level.lanes Level.lastKeep)
+                    in
+                    Level.units Level.lastKeep
+                        |> List.concatMap (\kind -> List.concatMap (\first -> List.map (\second -> [ down first [ ( 40, kind ) ], down second [ ( 40, kind ) ] ]) roads) roads)
+                        |> List.filter (\armies -> Siege.winsOverWaves seeds Level.lastKeep armies > 0)
+                        |> Expect.equal []
+            , Test.test "why catapults are limited to 2: without the limit, 10 scouts down East, then 4 catapults and 15 footmen down West, win" <|
+                \_ ->
+                    Levels.build lastKeepWithoutLimitsDefinition <|
+                        \unlimited ->
+                            [ unlimited, Level.lastKeep ]
+                                |> List.map (\level -> Siege.winsOverWaves seeds level [ down "East" [ ( 10, Scout ) ], down "West" [ ( 4, Catapult ), ( 15, Footman ) ] ])
+                                |> Expect.equal [ 20, 0 ]
+            ]
         , Test.describe "Reinforcements: wave 1 clears the road, wave 2 meets the new towers"
             [ Test.test "two waves: four archers beside the road, then three more set back from it and 120 budget" <|
                 \_ ->
@@ -735,7 +845,43 @@ parArmies =
       , wins = ( "1 shieldbearer and 13 footmen down East, then 2 rams, 3 priests and 5 footmen down West", [ down "East" [ ( 1, Shieldbearer ), ( 13, Footman ) ], down "West" reserveSecondWave ] )
       , loses = ( "the same units, both waves down East", [ down "East" [ ( 1, Shieldbearer ), ( 13, Footman ) ], down "East" reserveSecondWave ] )
       }
+    , { description = "The Watch (each road's towers are driven by a lookout; sappers fell the South one, shieldbearers and catapults carry the East)"
+      , level = Level.watch
+      , wins = ( "6 sappers then 13 footmen down South", [ down "South" [ ( 6, Sapper ), ( 13, Footman ) ] ] )
+      , loses = ( "28 footmen down South", [ down "South" [ ( 28, Footman ) ] ] )
+      }
+    , { description = "The Last Keep (three roads, and a reserve that can answer only one)"
+      , level = Level.lastKeep
+      , wins = ( "18 footmen down East, then 2 catapults, 2 sappers and 6 footmen down South", [ down "East" [ ( 18, Footman ) ], down "South" [ ( 2, Catapult ), ( 2, Sapper ), ( 6, Footman ) ] ] )
+      , loses = ( "the same units, both waves down East", [ down "East" [ ( 18, Footman ) ], down "East" [ ( 2, Catapult ), ( 2, Sapper ), ( 6, Footman ) ] ] )
+      }
     ]
+
+
+{-| The Watch with no lookout towers, to show the lookouts matter.
+-}
+watchWithoutLookoutsDefinition : Level.Definition
+watchWithoutLookoutsDefinition =
+    Level.definition Level.watch
+        |> (\shipped -> { shipped | name = "The Watch Without Lookouts", towers = List.filter (\site -> site.kind /= Lookout) shipped.towers })
+
+
+watchWithoutLimitsDefinition : Level.Definition
+watchWithoutLimitsDefinition =
+    Level.definition Level.watch
+        |> (\shipped -> { shipped | name = "The Watch Without Limits", unitLimits = Level.noLimits })
+
+
+lastKeepWithoutReserveDefinition : Level.Definition
+lastKeepWithoutReserveDefinition =
+    Level.definition Level.lastKeep
+        |> (\shipped -> { shipped | name = "The Last Keep Without a Reserve", waves = List.map (\wave -> { wave | reserve = [] }) shipped.waves })
+
+
+lastKeepWithoutLimitsDefinition : Level.Definition
+lastKeepWithoutLimitsDefinition =
+    Level.definition Level.lastKeep
+        |> (\shipped -> { shipped | name = "The Last Keep Without Limits", unitLimits = Level.noLimits })
 
 
 {-| The Reserve's par second wave: rams for the gate, priests for the crowd.
@@ -1144,7 +1290,7 @@ a rejected definition; this names the fixture on its own.
 fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
-        \_ -> Levels.accepted [ theReserveWithoutReserveDefinition, theReserveWithoutLimitsDefinition, heavyBoltsWithArchersDefinition, boilingOilWithArchersDefinition, tarRoadWithoutTarDefinition, reinforcementsWithoutNewTowersDefinition, lookoutRemovedDefinition, crossroadsWithoutLimitsDefinition ]
+        \_ -> Levels.accepted [ watchWithoutLookoutsDefinition, watchWithoutLimitsDefinition, lastKeepWithoutReserveDefinition, lastKeepWithoutLimitsDefinition, theReserveWithoutReserveDefinition, theReserveWithoutLimitsDefinition, heavyBoltsWithArchersDefinition, boilingOilWithArchersDefinition, tarRoadWithoutTarDefinition, reinforcementsWithoutNewTowersDefinition, lookoutRemovedDefinition, crossroadsWithoutLimitsDefinition ]
 
 
 inAssault : Game.Game -> Bool

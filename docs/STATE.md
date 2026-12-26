@@ -802,7 +802,9 @@ then Phase 6's `Level.gauntlet` ("The Gauntlet", the war priest) and
 then Phase 11's exam levels, starting with `Level.crossroads`
 ("Crossroads", the first whose roads cross and the first with a way in
 from the north) and `Level.theReserve` ("The Reserve", two waves, the
-first where the defender responds).
+first where the defender responds), `Level.watch` ("The Watch", a lookout
+on each road) and `Level.lastKeep` ("The Last Keep", two waves, a reserve
+and three roads).
 Built-in levels are written with the private constructor directly,
 not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.

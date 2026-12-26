@@ -303,7 +303,7 @@ defenders =
                 playing Level.lookout
                     |> viewHas
                         [ Selector.text "Defenders:"
-                        , Selector.text "Archer tower: Shoots the nearest unit in range, quickly, for light damage."
+                        , Selector.text "Archer tower: Quick, light shots at the nearest unit."
                         , Selector.text "Lookout tower: Never shoots. Other towers within 2 m fire 25% faster while it stands."
                         ]
                         [ Selector.text "Ballista:", Selector.text "Oil cauldron:", Selector.text "Tar:", Selector.text "Gate:" ]
@@ -324,7 +324,7 @@ defenders =
             \_ ->
                 playing Level.lookout
                     |> updates [ PointAtTile (Just { column = 4, row = 6 }) ]
-                    |> viewHas [ Selector.text "Archer tower (100/100 HP): Shoots the nearest unit in range, quickly, for light damage." ] []
+                    |> viewHas [ Selector.text "Archer tower (100/100 HP): Quick, light shots at the nearest unit." ] []
         , Test.test "hovering a damaged tower gives its HP left" <|
             \_ ->
                 playing Level.lookout
@@ -1556,8 +1556,8 @@ levelList =
             \_ ->
                 ( builtInWith [], builtInWith [ "The Approach", "Two Roads" ] )
                     |> Expect.all
-                        [ Tuple.first >> viewHas [ Selector.text "0 of 17 won" ] []
-                        , Tuple.second >> viewHas [ Selector.text "2 of 17 won" ] []
+                        [ Tuple.first >> viewHas [ Selector.text "0 of 19 won" ] []
+                        , Tuple.second >> viewHas [ Selector.text "2 of 19 won" ] []
                         ]
         , Test.test "the next level is named with its briefing; locked levels' briefings are nowhere, not even as tooltips" <|
             \_ ->
@@ -1594,10 +1594,10 @@ levelList =
                         )
         , Test.test "once every level is won, the list says the campaign is won" <|
             \_ ->
-                ( builtInWith allNames, builtInWith (List.take 16 allNames) )
+                ( builtInWith allNames, builtInWith (List.take 18 allNames) )
                     |> Expect.all
                         [ Tuple.first >> viewHas [ Selector.text "Every level won" ] [ Selector.text "Next:" ]
-                        , Tuple.second >> viewHas [ Selector.text "Next: The Reserve" ] [ Selector.text "Every level won" ]
+                        , Tuple.second >> viewHas [ Selector.text "Next: The Last Keep" ] [ Selector.text "Every level won" ]
                         ]
         , Test.test "winning the last level says the campaign is won instead of offering a next level" <|
             \_ ->

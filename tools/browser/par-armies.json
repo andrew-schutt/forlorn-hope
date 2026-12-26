@@ -15,5 +15,7 @@
   {"name": "The Gauntlet", "orders": [["Shieldbearer", "Road", 1], ["Shieldbearer", "Road", 1], ["War priest", "Road", 1], ["Shieldbearer", "Road", 1], ["War priest", "Road", 1], ["Shieldbearer", "Road", 1], ["War priest", "Road", 1], ["Footman", "Road", 7]]},
   {"name": "Reinforcements", "orders": [["Sapper", "Road", 4], ["Footman", "Road", 6]], "waves": [[["Shieldbearer", "Road", 3], ["Footman", "Road", 6]]]},
   {"name": "Crossroads", "orders": [["Ram", "West", 4], ["Shieldbearer", "West", 4], ["Footman", "West", 8]]},
-  {"name": "The Reserve", "orders": [["Shieldbearer", "East", 1], ["Footman", "East", 13]], "waves": [[["Ram", "West", 2], ["War priest", "West", 3], ["Footman", "West", 5]]]}
+  {"name": "The Reserve", "orders": [["Shieldbearer", "East", 1], ["Footman", "East", 13]], "waves": [[["Ram", "West", 2], ["War priest", "West", 3], ["Footman", "West", 5]]]},
+  {"name": "The Watch", "orders": [["Sapper", "South", 6], ["Footman", "South", 13]]},
+  {"name": "The Last Keep", "orders": [["Footman", "East", 18]], "waves": [[["Catapult", "South", 2], ["Sapper", "South", 2], ["Footman", "South", 6]]]}
 ]

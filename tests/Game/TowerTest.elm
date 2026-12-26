@@ -19,7 +19,7 @@ suite =
                 Tower.stats Archer
                     |> Expect.equal
                         { name = "Archer tower"
-                        , description = "Shoots the nearest unit in range, quickly, for light damage."
+                        , description = "Quick, light shots at the nearest unit."
                         , range = Length.meters 2.5
                         , maxHp = 100
                         , role = Shoots { cooldownTicks = Ticks.fromInt 40, damage = Roll { min = 8, max = 12 }, targeting = Nearest }

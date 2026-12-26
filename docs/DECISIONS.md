@@ -1160,6 +1160,26 @@ input (both marked).
   its label and uses the full width (before, only up to 800 px), and the
   tar line is shorter ("Halves units' speed. Nothing can destroy it.").
   Other levels get the same list and tar line.
+- **Level 18, The Watch (2026-12-25).** One assault. The keep is on the
+  north side; a road comes from the south over tar, and one from the east
+  through a gate. A lookout stands beside each road, where sappers can
+  reach it. Each road has its own answers, and a test shows that a plain
+  army that mostly fails gets through once the lookouts are gone.
+- **Level 19, The Last Keep (2026-12-25),** ends the campaign: three roads
+  from three edges, every kind of defence, two waves and a reserve that can
+  answer only one road. Two choices made while building it:
+  - **Two waves, not three.** In a three-wave version, the towers piled up
+    by wave 3 stopped nearly everything, so the last wave decided nothing
+    unless the player had hoarded for it.
+  - **One road twice is hard, not impossible:** the search found one
+    winning army each for South twice and East twice.
+  Both levels limit **catapults to 2**, because 4 of them won too easily;
+  a test shows it for each. Rams have no limit on either.
+- **Shorter defender descriptions (2026-12-25).** The Last Keep lists seven
+  kinds of defence, and its panel was 52 px too tall for a 720 px window.
+  The archer, cauldron and gate lines now fit one line each ("Quick, light
+  shots at the nearest unit.", "Scalds every unit close to it at once.",
+  "Stops units until it falls. Rams break it fastest."), on every level.
 
 ## Phase 12: the attacker's campaign
 

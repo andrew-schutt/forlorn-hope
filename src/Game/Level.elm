@@ -50,6 +50,7 @@ module Game.Level exposing
     , laneName
     , laneTiles
     , lanes
+    , lastKeep
     , laterWave
     , level
     , longWay
@@ -72,6 +73,7 @@ module Game.Level exposing
     , towers
     , unitLimit
     , units
+    , watch
     , waveAfter
     , waveNumber
     , waveSites
@@ -263,7 +265,7 @@ type alias GateSite =
 -}
 gateDescription : String
 gateDescription =
-    "Bars its road: units stop and attack it until it falls. Rams break gates fastest."
+    "Stops units until it falls. Rams break it fastest."
 
 
 {-| One line for the HUD saying where a wave's reserve goes.
@@ -351,7 +353,7 @@ levels here.
 -}
 all : List Level
 all =
-    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil, tarRoad, lookout, gauntlet, reinforcements, crossroads, theReserve ]
+    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil, tarRoad, lookout, gauntlet, reinforcements, crossroads, theReserve, watch, lastKeep ]
 
 
 {-| The built-in levels grouped by what they teach, in campaign order, for
@@ -362,7 +364,7 @@ chapters =
     [ { title = "Learning the siege", levels = [ approach, level, longWay, killZone, gatehouse ] }
     , { title = "Your new troops", levels = [ drawingFire, shieldWall, sappersRoad, outOfReach ] }
     , { title = "Their new defences", levels = [ heavyBolts, boilingOil, tarRoad, lookout ] }
-    , { title = "The hard road", levels = [ gauntlet, reinforcements, crossroads, theReserve ] }
+    , { title = "The hard road", levels = [ gauntlet, reinforcements, crossroads, theReserve, watch, lastKeep ] }
     ]
 
 
@@ -1017,6 +1019,77 @@ theReserve =
                     , { kind = Cauldron, tiles = [ ( "West", { column = 5, row = 1 } ), ( "East", { column = 9, row = 7 } ) ] }
                     , { kind = Archer, tiles = [ ( "West", { column = 6, row = 1 } ), ( "East", { column = 8, row = 7 } ) ] }
                     ]
+              }
+            ]
+        , commands = [ Rally ]
+        }
+
+
+{-| Level 18. Two roads, each driven by a lookout that stands beside it, so
+the watch is what a player must deal with. The South road runs over tar
+under two archers, a ballista and oil: sappers fell the lookout, then a
+crowd of footmen gets through. The East road has a gate, two archers and
+oil by the keep: shieldbearers and catapults carry it, with a sapper or two.
+`ParArmyTest` plays several armies for each road, and shows that footmen
+and catapults alone would do on the South road without the lookouts.
+Catapults are limited to 2, since 4 with footmen walked down the East road.
+-}
+watch : Level
+watch =
+    Level
+        { name = "The Watch"
+        , briefing = "A lookout drives the towers on each road. South: tar, then oil. East: a gate, and oil by the keep."
+        , units = ( Footman, [ Ram, Scout, Shieldbearer, Sapper, Catapult, Priest ] )
+        , size = { columns = 15, rows = 9 }
+        , lanes =
+            ( laneFrom { name = "South", start = { column = 3, row = 0 }, legs = [ ( North, 3 ), ( East, 4 ), ( North, 3 ) ] }
+            , [ laneFrom { name = "East", start = { column = 14, row = 1 }, legs = [ ( West, 3 ), ( North, 6 ), ( West, 2 ) ] } ]
+            )
+        , keep = { southWest = { column = 6, row = 7 }, northEast = { column = 8, row = 7 } }
+        , keepHp = 110
+        , budget = 280
+        , towers = [ { tile = { column = 4, row = 2 }, kind = Lookout }, { tile = { column = 4, row = 4 }, kind = Archer }, { tile = { column = 5, row = 2 }, kind = Archer }, { tile = { column = 8, row = 4 }, kind = Ballista }, { tile = { column = 10, row = 3 }, kind = Lookout }, { tile = { column = 10, row = 4 }, kind = Archer }, { tile = { column = 12, row = 3 }, kind = Archer }, { tile = { column = 10, row = 6 }, kind = Cauldron }, { tile = { column = 6, row = 2 }, kind = Cauldron } ]
+        , gates = [ { tile = { column = 11, row = 4 }, hp = 200 } ]
+        , tarPits = [ { column = 6, row = 3 }, { column = 7, row = 3 }, { column = 7, row = 4 } ]
+        , unitLimits = { noLimits | catapult = Just 2 }
+        , waves = []
+        , commands = [ Rally ]
+        }
+
+
+{-| Level 19, the last: three roads from three edges, two waves, and a
+reserve that can answer only one road. West has a gate, South is short but
+runs over tar past oil, East is long under a lookout. Before wave 2 a
+ballista reaches the West and South roads, another and oil the East, and
+the reserve (a ballista and three cauldrons) goes up beside the road used
+most. So the player picks two roads and an army for each: five of the six
+ways to turn have winning armies, in different mixes. Using one road twice
+is much harder, though not impossible down South or East.
+-}
+lastKeep : Level
+lastKeep =
+    Level
+        { name = "The Last Keep"
+        , briefing = "A gate West, oil South, a lookout East. Wave 2 adds a reserve beside your busiest road, and 200 more to spend."
+        , units = ( Footman, [ Ram, Scout, Shieldbearer, Sapper, Catapult, Priest ] )
+        , size = { columns = 15, rows = 9 }
+        , lanes =
+            ( laneFrom { name = "West", start = { column = 0, row = 6 }, legs = [ ( East, 3 ), ( South, 2 ), ( East, 3 ) ] }
+            , [ laneFrom { name = "South", start = { column = 3, row = 0 }, legs = [ ( North, 1 ), ( East, 4 ), ( North, 2 ) ] }
+              , laneFrom { name = "East", start = { column = 14, row = 2 }, legs = [ ( West, 3 ), ( North, 3 ), ( West, 3 ) ] }
+              ]
+            )
+        , keep = { southWest = { column = 7, row = 4 }, northEast = { column = 7, row = 6 } }
+        , keepHp = 150
+        , budget = 180
+        , towers = [ { tile = { column = 4, row = 5 }, kind = Archer }, { tile = { column = 2, row = 4 }, kind = Archer }, { tile = { column = 6, row = 0 }, kind = Cauldron }, { tile = { column = 5, row = 2 }, kind = Archer }, { tile = { column = 8, row = 2 }, kind = Archer }, { tile = { column = 12, row = 4 }, kind = Archer }, { tile = { column = 12, row = 3 }, kind = Lookout }, { tile = { column = 9, row = 6 }, kind = Archer } ]
+        , gates = [ { tile = { column = 3, row = 5 }, hp = 300 } ]
+        , tarPits = [ { column = 5, row = 1 }, { column = 6, row = 1 } ]
+        , unitLimits = { noLimits | catapult = Just 2 }
+        , waves =
+            [ { budget = 200
+              , towers = [ { tile = { column = 5, row = 3 }, kind = Ballista }, { tile = { column = 10, row = 3 }, kind = Ballista }, { tile = { column = 10, row = 6 }, kind = Cauldron } ]
+              , reserve = [ { kind = Ballista, tiles = [ ( "West", { column = 2, row = 7 } ), ( "South", { column = 6, row = 3 } ), ( "East", { column = 12, row = 5 } ) ] }, { kind = Cauldron, tiles = [ ( "West", { column = 6, row = 5 } ), ( "South", { column = 6, row = 2 } ), ( "East", { column = 9, row = 4 } ) ] }, { kind = Cauldron, tiles = [ ( "West", { column = 5, row = 5 } ), ( "South", { column = 8, row = 3 } ), ( "East", { column = 10, row = 4 } ) ] }, { kind = Cauldron, tiles = [ ( "West", { column = 2, row = 5 } ), ( "South", { column = 8, row = 1 } ), ( "East", { column = 8, row = 6 } ) ] } ]
               }
             ]
         , commands = [ Rally ]
