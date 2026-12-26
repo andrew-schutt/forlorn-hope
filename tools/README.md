@@ -20,7 +20,7 @@ tools/balance/run.sh
 ```
 
 Plays fixed armies on each level listed in `BalanceReport.elm` (all
-nineteen levels, 162 armies; a level with waves is listed in `waveLevels`,
+nineteen levels, 169 armies; a level with waves is listed in `waveLevels`,
 one army per wave) with the numbers currently in `src/`. For each army it
 prints the result with seed 2026 (the game's seed) and how many of seeds
 1–50 it wins. "waiting" means every unit bought is gone but budget is left,
@@ -121,8 +121,7 @@ printed "hud" is the whole page's text.
 
 - `scenarios/victory.js`: plays the campaign from the start. It wins The
   Approach with 10 footmen, follows "Next level: Two Roads", and plays its
-  known winning army (4 rams, the level's limit, and 8 footmen on the
-  North lane). Wait about
+  known winning army (`par-armies.json`). Wait about
   75 s; the HUD then shows Two Roads won and offers "Next level: The Long
   Way".
 - `scenarios/campaign.js`: plays the whole campaign from the start, each

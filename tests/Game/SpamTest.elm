@@ -4,7 +4,9 @@ module Game.SpamTest exposing (suite)
 the budget and the level's limit allow and send them all down one lane
 (or split them across the lanes). The owner found that after Phase 4 a
 whole budget of rams won every level that offers rams but Heavy Bolts;
-the levels now cap rams (see DECISIONS, "Ram spam and unit limits").
+levels then capped rams (see DECISIONS, "Ram spam and unit limits"). Since
+the ram became a gate breaker (Phase 11), only Kill Zone and Boiling Oil
+still need a cap.
 -}
 
 import Expect
@@ -33,7 +35,36 @@ suite =
                 )
                 ramLevels
             )
+        , Test.test "Kill Zone and Boiling Oil still need their ram limit: without it, rams alone win on some of 20 seeds, and no other level limits rams" <|
+            \_ ->
+                let
+                    spamWins : Level -> Bool
+                    spamWins level =
+                        ramArmies level |> List.any (\( _, army ) -> Siege.winsOver (List.range 1 20) level army > 0)
+                in
+                Level.all
+                    |> List.filter (\level -> Level.unitLimit Ram level /= Nothing)
+                    |> List.map (\level -> ( Level.name level, spamWins (withoutRamLimit level) ))
+                    |> Expect.equal [ ( "Kill Zone", True ), ( "Boiling Oil", True ) ]
         ]
+
+
+{-| The level with no limit on rams. If it were rejected this is the level
+itself, on which rams alone don't win, so the test above would fail.
+-}
+withoutRamLimit : Level -> Level
+withoutRamLimit given =
+    let
+        shipped : Level.Definition
+        shipped =
+            Level.definition given
+
+        limits : Level.UnitLimits
+        limits =
+            shipped.unitLimits
+    in
+    Level.fromDefinition { shipped | unitLimits = { limits | ram = Nothing } }
+        |> Result.withDefault given
 
 
 ramLevels : List Level

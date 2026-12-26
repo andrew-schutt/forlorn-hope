@@ -51,7 +51,7 @@ suite =
                         in
                         Expect.all
                             [ \_ -> sessionOf model |> Maybe.map (.unitChoice >> UnitChoice.selected) |> Expect.equal (Just Ram)
-                            , \_ -> Main.view model |> Query.fromHtml |> Query.has [ Selector.text "Ram (cost 30, 4 left)" ]
+                            , \_ -> Main.view model |> Query.fromHtml |> Query.has [ Selector.text "Ram (cost 30)" ]
                             , \_ -> Main.view model |> Query.fromHtml |> Query.hasNot [ Selector.text "Footman (cost 10)" ]
                             ]
                             ()
@@ -479,7 +479,7 @@ waves =
 
 
 {-| Two Roads with a second wave adding a ballista at (1, 4) and 60
-budget, with its ram limit.
+budget.
 -}
 waveLevelDefinition : Level.Definition
 waveLevelDefinition =
@@ -568,7 +568,7 @@ defeated =
         |> Game.steps 1
 
 
-{-| The default level offering only rams, with its ram limit of 4. If the definition
+{-| The default level offering only rams. If the definition
 were ever rejected, this falls back to the default level and the test
 above fails.
 -}

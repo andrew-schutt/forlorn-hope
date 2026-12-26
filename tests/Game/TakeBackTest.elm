@@ -9,9 +9,10 @@ field) can't take back the wrong one.
 
 import Expect
 import Game exposing (Game, Order)
-import Game.Level as Level exposing (Lane)
+import Game.Level as Level exposing (Lane, noLimits)
 import Game.Unit as Unit exposing (UnitKind(..))
 import Random
+import Support.Levels as Levels
 import Test exposing (Test)
 
 
@@ -35,15 +36,19 @@ suite =
                     |> Expect.equal ( [ "Ram North", "Footman North" ], (Unit.stats Footman).cost )
         , Test.test "a taken-back unit no longer counts against the level's limit" <|
             \_ ->
-                let
-                    fourRams : Game
-                    fourRams =
-                        planned (List.repeat 4 ( Ram, north ))
-                in
-                ( Game.remaining Ram fourRams
-                , Game.remaining Ram (Game.takeBack 3 { kind = Ram, lane = north } fourRams)
-                )
-                    |> Expect.equal ( Just 0, Just 1 )
+                Levels.build fourRamsDefinition <|
+                    \limited ->
+                        let
+                            fourRams : Game
+                            fourRams =
+                                List.foldl (\( kind, lane ) -> Game.deploy kind lane)
+                                    (Game.init limited (Random.initialSeed 1))
+                                    (List.repeat 4 ( Ram, north ))
+                        in
+                        ( Game.remaining Ram fourRams
+                        , Game.remaining Ram (Game.takeBack 3 { kind = Ram, lane = north } fourRams)
+                        )
+                            |> Expect.equal ( Just 0, Just 1 )
         , Test.test "nothing happens if the order at that place isn't the one named" <|
             \_ ->
                 let
@@ -116,6 +121,14 @@ suite =
 planned : List ( UnitKind, Lane ) -> Game
 planned orders =
     List.foldl (\( kind, lane ) -> Game.deploy kind lane) (Game.init Level.level (Random.initialSeed 1)) orders
+
+
+{-| Two Roads with at most 4 rams.
+-}
+fourRamsDefinition : Level.Definition
+fourRamsDefinition =
+    Level.definition Level.level
+        |> (\definition -> { definition | name = "Four Rams", unitLimits = { noLimits | ram = Just 4 } })
 
 
 describe : Order -> String

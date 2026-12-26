@@ -1175,6 +1175,15 @@ input (both marked).
     winning army each for South twice and East twice.
   Both levels limit **catapults to 2**, because 4 of them won too easily;
   a test shows it for each. Rams have no limit on either.
+- **Ram limits go where they are no longer needed (2026-12-25),** as the
+  owner decided on 2026-12-18 ("`SpamTest` decides"). With every ram limit
+  removed, rams alone won only Kill Zone and Boiling Oil, so those two keep
+  theirs (5 and 4) and Two Roads, The Long Way, The Gatehouse, Shield Wall
+  and Crossroads have none now. Their lesson tests pass unchanged, and the
+  army search found no cheap or one-kind win on them. `SpamTest` now also
+  checks that exactly those two levels limit rams, and that they need to.
+  HUD tests still play Two Roads as it ships; the limit's own HUD tests
+  already used a level made for them.
 - **Shorter defender descriptions (2026-12-25).** The Last Keep lists seven
   kinds of defence, and its panel was 52 px too tall for a 720 px window.
   The archer, cauldron and gate lines now fit one line each ("Quick, light

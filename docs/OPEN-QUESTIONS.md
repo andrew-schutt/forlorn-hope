@@ -219,45 +219,35 @@ seeds 1–5 and all 20 of seeds 1–20):
   seeds:
   - *The Approach* (footmen only, budget 100, keep 50, two towers): 10
     footmen win 50; 7 win 35; 5 win none.
-  - *Two Roads* (budget 200, keep 120, six towers; at most 4 rams): 4
-    rams plus 8 footmen on one lane win on either lane (50). The same army
-    split, footmen-only armies and 4 rams alone never win. 3 rams plus 11
-    footmen is a coin flip on the North lane (22) and almost never wins on
-    the South lane (1).
+  - *Two Roads* (budget 240, keep 120; two towers watch only the North
+    road, four the South): 24 footmen win on North, and lose on South or
+    split. 20 footmen on North win 24; 3 rams plus 11 footmen there 9;
+    4 rams plus 8 footmen none on either road.
   - *The Long Way* (budget 200, keep 120; five towers on the Short lane,
-    two on the Long; at most 4 rams): 20 footmen or 4 rams plus 8 footmen
-    on the Long lane win 50. The same armies on the Short lane, or split,
-    never win; nor do 10 footmen, or 4 rams alone, on the Long lane.
-  - *Kill Zone* (budget 240, keep 120; both lanes between two rows of
-    three towers, level with each other since the Phase 7 retune; at most
-    5 rams and 20 footmen): 5 rams then 9 footmen win 50 on either lane;
-    4 rams then 12 footmen 40 on North, 44 on South. Footmen first, rams
-    on one lane and footmen on the other, rams alone, armies split across
-    both lanes, and footman swarms never win. (Before the retune the par
-    army won only 16 of 50 on North.)
-  - *The Gatehouse* (budget 200, keep 120; a 500 HP gate on the Gated
-    lane covered by two towers, (6, 4) and (8, 2), a third at (10, 4)
-    over the stretch after it and the Open lane, and five along the Open
-    lane; at most 4 rams): 4 rams plus 8 footmen on the Gated lane win 50;
-    4 rams alone never win. Footman-only
-    armies never break the gate (a test checks it holds against 20) and
-    never win. Mixed armies with only 1 or 2 rams win none: the rams
-    break the gate but too little reaches the keep. Before the Phase 3
-    review the gate had one tower, and 20 footmen broke it every time,
-    which contradicted the level's briefing; the tower at (6, 4) was
-    added to fix that.
+    two on the Long): 20 footmen on the Long lane win 50. On the Short
+    lane, or split, they never win; nor do 4 rams plus 8 footmen anywhere,
+    or 10 footmen on the Long lane.
+  - *Kill Zone* (budget 330, keep 90; both lanes between two rows of three
+    towers; at most 5 rams and 18 footmen): 5 rams then 18 footmen win on
+    either lane. Footmen first, rams alone (up to the limit), one ram
+    fewer, and armies split across both lanes lose.
+  - *The Gatehouse* (budget 200, keep 60; a 500 HP gate on the Gated lane
+    covered by two towers, a third over the stretch after it, and five
+    along the Open lane): 4 rams plus 8 footmen, or 2 plus 14, on the
+    Gated lane win 50; 1 ram plus 17 footmen win 1. The rams must go
+    first. Rams alone and footmen alone never win (a test checks the gate
+    holds against 20). Before the Phase 3 review the gate had one tower,
+    and 20 footmen broke it, against the level's briefing.
   - *Drawing Fire* (footmen and scouts, budget 150, keep 40; one road,
     four towers bunched near the keep): 10 footmen then 10 scouts win
     50; 8 footmen then 14 scouts 45; 12 footmen then 6 scouts 10. The
     same 20 units with the scouts first, scouts and footmen alternating,
     15 footmen, or 30 scouts win none.
-  - *Shield Wall* (footmen, rams and shieldbearers, budget 240, keep 60;
+  - *Shield Wall* (footmen, rams and shieldbearers, budget 240, keep 40;
     a 500 HP gate under four towers): rams followed by shieldbearers win
-    50 in every mix tried (4/4/4 with footmen, 3/4/7, 5/3/3, and ram and
-    shieldbearer alternating with 9 footmen behind). The same
-    units with the shieldbearers first, 12 shieldbearers, 24 footmen, or 4
-    rams alone (the limit) win none. Before the ram limit, 8 rams also
-    won 50.
+    50 in every mix tried. The same units with the shieldbearers first, 12
+    shieldbearers, 24 footmen, or 8 rams alone win none. The army search
+    also found wins without shieldbearers (4 rams then 12 footmen).
   - *Sappers' Road* (footmen, scouts, shieldbearers and sappers, budget
     200, keep 60; six towers beside one road): 3, 4 or 5 sappers followed
     by footmen win 50, also with a shieldbearer in front. 10 footmen then
@@ -269,15 +259,15 @@ seeds 1–5 and all 20 of seeds 1–20):
     without footmen and a shieldbearer behind. 11 footmen then 3
     catapults, 4 sappers then 15 footmen, 2 shieldbearers then 21
     footmen, 12 footmen then 26 scouts, and 25 footmen win none.
-  - *Heavy Bolts* (every unit, budget 200, keep 80; two pairs of
+  - *Heavy Bolts* (every unit, budget 200, keep 70; two pairs of
     ballistas two tiles back from one road): 20 or 16 footmen, 40
     scouts, 2 rams then 14 footmen, and 2 catapults with 11 footmen win
     50. 4 rams then 8 footmen, 6 rams then 2 footmen, 10 shieldbearers,
     3 catapults with 6 footmen, and 8 sappers win none.
   - *Boiling Oil* (footmen, rams, scouts, shieldbearers, budget 240, keep
-    60; a 300 HP gate with four cauldrons around it; at most 4 rams): 4
+    30; a 300 HP gate with four cauldrons around it; at most 4 rams): 4
     rams then 6 shieldbearers, and 4 rams, 4 shieldbearers, 4 footmen win
-    50. 4 rams alone never win. 4 rams then 12 footmen, 3
+    50. 4 rams alone never win; 8 would, hence the limit. 4 rams then 12 footmen, 3
     rams then 15 footmen, 3 rams, 5 shieldbearers, 5 footmen, 24
     footmen, 48 scouts and 12 shieldbearers win none.
   - *Tar Road* (footmen, scouts, shieldbearers, sappers, catapults,
@@ -311,7 +301,7 @@ seeds 1–5 and all 20 of seeds 1–20):
     2 footmen none. Everything in wave 1 wins none; everything held for
     wave 2 wins 23 or 4; footmen in both waves, and shieldbearers and
     footmen in both, win none.
-  - *Crossroads* (every unit, budget 280, keep 100, at most 4 rams and 2
+  - *Crossroads* (every unit, budget 280, keep 100, at most 2
     catapults; two roads that cross). Army search, 194 random armies: 20
     won on 3 of 3 seeds, on both roads, in many different mixes, and none
     of a single kind. The cheapest cost 270.
@@ -343,11 +333,6 @@ seeds 1–5 and all 20 of seeds 1–20):
   With towers at 8–12 damage every 0.67 s. On Two Roads, weaker towers
   let every army win and stronger towers made every army lose. Real
   balance is open.
-
-- **Two Roads now teaches "pick one lane and commit"** rather than "North
-  is the right lane": with rams capped at 4, its winning army (4 rams, 8
-  footmen) wins down either lane and loses split. Making one lane clearly
-  better would mean moving its towers. Worth judging by playing.
 
 ## HUD and controls
 

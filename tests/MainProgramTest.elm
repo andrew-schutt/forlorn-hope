@@ -142,7 +142,7 @@ levelSelect =
                                             , waiting = []
                                             , shots = []
                                             }
-                                            -- The level's 4 rams (its limit) hit the
+                                            -- The 4 rams hit the
                                             -- 300 HP gate for 30 each at ticks 1, 61
                                             -- and 121: 360 in all.
                                             |> Game.steps 125
@@ -167,29 +167,28 @@ hudFlows =
         , Test.test "picking the ram first makes the deploy button send a ram (cost 30)" <|
             \_ ->
                 start
-                    |> ProgramTest.clickButton "Ram (cost 30, 4 left)"
+                    |> ProgramTest.clickButton "Ram (cost 30)"
                     |> ProgramTest.clickButton "Deploy to South lane"
                     |> ProgramTest.expectViewHas [ Selector.text "Budget: 210" ]
         , Test.test "the HUD says what the selected unit does, and changes when another is picked" <|
             \_ ->
                 start
                     |> ProgramTest.ensureViewHas [ Selector.text (Game.Unit.stats Footman).description ]
-                    |> ProgramTest.clickButton "Ram (cost 30, 4 left)"
+                    |> ProgramTest.clickButton "Ram (cost 30)"
                     |> ProgramTest.ensureViewHasNot [ Selector.text (Game.Unit.stats Footman).description ]
                     |> ProgramTest.expectViewHas [ Selector.text (Game.Unit.stats Ram).description ]
         , Test.test "the selected unit button is marked as pressed" <|
             \_ ->
                 start
-                    |> ProgramTest.clickButton "Ram (cost 30, 4 left)"
+                    |> ProgramTest.clickButton "Ram (cost 30)"
                     |> ProgramTest.expectView
                         (Query.find [ Selector.tag "button", Selector.attribute (Html.Attributes.attribute "aria-pressed" "true") ]
-                            >> Query.has [ Selector.text "Ram (cost 30, 4 left)" ]
+                            >> Query.has [ Selector.text "Ram (cost 30)" ]
                         )
         , Test.test "deploy buttons are disabled once the selected unit is unaffordable" <|
             \_ ->
-                -- Footmen: Two Roads doesn't limit them, so only the money
-                -- (240, 24 footmen) can disable the button. (Rams would hit
-                -- their limit of 4 first.)
+                -- Two Roads has no unit limits, so only the money (240, 24
+                -- footmen) can disable the button.
                 start
                     |> clickTimes 24 "Deploy to North lane"
                     |> ProgramTest.ensureViewHas [ Selector.text "Budget: 0" ]
@@ -423,8 +422,8 @@ start =
     startWith identity
 
 
-{-| Start the app already playing today's level, Two Roads as it ships
-(with its limit of 4 rams), after applying some change to that model.
+{-| Start the app already playing today's level, Two Roads as it ships,
+after applying some change to that model.
 -}
 startWith : (Main.Model -> Main.Model) -> Program
 startWith prepare =

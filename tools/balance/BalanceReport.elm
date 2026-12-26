@@ -141,11 +141,14 @@ levels =
     , { name = "Two Roads"
       , level = Level.level
       , armies =
-            [ ( "20 footmen, split", List.concat (List.repeat 10 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
+            [ ( "24 footmen, North", List.repeat 24 ( Footman, "North" ) )
+            , ( "24 footmen, South", List.repeat 24 ( Footman, "South" ) )
+            , ( "24 footmen, split", List.concat (List.repeat 12 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
+            , ( "20 footmen, split", List.concat (List.repeat 10 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
             , ( "20 footmen, North", List.repeat 20 ( Footman, "North" ) )
             , ( "20 footmen, South", List.repeat 20 ( Footman, "South" ) )
-            , ( "4 rams (limit) + 8 ftm, North", List.repeat 4 ( Ram, "North" ) ++ List.repeat 8 ( Footman, "North" ) )
-            , ( "4 rams (limit) + 8 ftm, South", List.repeat 4 ( Ram, "South" ) ++ List.repeat 8 ( Footman, "South" ) )
+            , ( "4 rams + 8 ftm, North", List.repeat 4 ( Ram, "North" ) ++ List.repeat 8 ( Footman, "North" ) )
+            , ( "4 rams + 8 ftm, South", List.repeat 4 ( Ram, "South" ) ++ List.repeat 8 ( Footman, "South" ) )
             , ( "4 rams + 8 footmen, split", List.concat (List.repeat 2 [ ( Ram, "North" ), ( Ram, "South" ) ]) ++ List.concat (List.repeat 4 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
             , ( "4 rams alone, North", List.repeat 4 ( Ram, "North" ) )
             , ( "3 rams + 11 footmen, South", List.repeat 3 ( Ram, "South" ) ++ List.repeat 11 ( Footman, "South" ) )
@@ -159,16 +162,18 @@ levels =
             , ( "10 footmen, Long", List.repeat 10 ( Footman, "Long" ) )
             , ( "20 footmen, Short", List.repeat 20 ( Footman, "Short" ) )
             , ( "20 footmen, split", List.concat (List.repeat 10 [ ( Footman, "Long" ), ( Footman, "Short" ) ]) )
-            , ( "4 rams (limit) + 8 ftm, Long", List.repeat 4 ( Ram, "Long" ) ++ List.repeat 8 ( Footman, "Long" ) )
-            , ( "4 rams (limit) + 8 ftm, Short", List.repeat 4 ( Ram, "Short" ) ++ List.repeat 8 ( Footman, "Short" ) )
+            , ( "4 rams + 8 ftm, Long", List.repeat 4 ( Ram, "Long" ) ++ List.repeat 8 ( Footman, "Long" ) )
+            , ( "4 rams + 8 ftm, Short", List.repeat 4 ( Ram, "Short" ) ++ List.repeat 8 ( Footman, "Short" ) )
             , ( "4 rams alone, Long", List.repeat 4 ( Ram, "Long" ) )
             ]
       }
     , { name = "Kill Zone"
       , level = Level.killZone
       , armies =
-            [ ( "20 footmen (limit), split", List.concat (List.repeat 10 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
-            , ( "20 footmen (limit), North", List.repeat 20 ( Footman, "North" ) )
+            [ ( "5 rams + 18 ftm, North", List.repeat 5 ( Ram, "North" ) ++ List.repeat 18 ( Footman, "North" ) )
+            , ( "5 rams + 18 ftm, South", List.repeat 5 ( Ram, "South" ) ++ List.repeat 18 ( Footman, "South" ) )
+            , ( "18 footmen (limit), split", List.concat (List.repeat 10 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
+            , ( "18 footmen (limit), North", List.repeat 20 ( Footman, "North" ) )
             , ( "9 ftm then 5 rams, North", List.repeat 9 ( Footman, "North" ) ++ List.repeat 5 ( Ram, "North" ) )
             , ( "5 rams (limit) + 9 ftm, South", List.repeat 5 ( Ram, "South" ) ++ List.repeat 9 ( Footman, "South" ) )
             , ( "5 rams (limit) + 9 ftm, North", List.repeat 5 ( Ram, "North" ) ++ List.repeat 9 ( Footman, "North" ) )
@@ -183,8 +188,8 @@ levels =
             [ ( "20 footmen, Gated", List.repeat 20 ( Footman, "Gated" ) )
             , ( "20 footmen, Open", List.repeat 20 ( Footman, "Open" ) )
             , ( "20 footmen, split", List.concat (List.repeat 10 [ ( Footman, "Gated" ), ( Footman, "Open" ) ]) )
-            , ( "4 rams (limit) + 8 ftm, Gated", List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 8 ( Footman, "Gated" ) )
-            , ( "4 rams (limit) + 8 ftm, Open", List.repeat 4 ( Ram, "Open" ) ++ List.repeat 8 ( Footman, "Open" ) )
+            , ( "4 rams + 8 ftm, Gated", List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 8 ( Footman, "Gated" ) )
+            , ( "4 rams + 8 ftm, Open", List.repeat 4 ( Ram, "Open" ) ++ List.repeat 8 ( Footman, "Open" ) )
             , ( "4 rams alone, Gated", List.repeat 4 ( Ram, "Gated" ) )
             , ( "2 rams + 14 footmen, Gated", List.repeat 2 ( Ram, "Gated" ) ++ List.repeat 14 ( Footman, "Gated" ) )
             , ( "14 footmen + 2 rams, Gated", List.repeat 14 ( Footman, "Gated" ) ++ List.repeat 2 ( Ram, "Gated" ) )
@@ -210,7 +215,8 @@ levels =
             , ( "3 rams/4 shields/7 footmen", List.repeat 3 ( Ram, "Gated" ) ++ List.repeat 4 ( Shieldbearer, "Gated" ) ++ List.repeat 7 ( Footman, "Gated" ) )
             , ( "ram, shield x3, 9 footmen", List.concat (List.repeat 3 [ ( Ram, "Gated" ), ( Shieldbearer, "Gated" ) ]) ++ List.repeat 9 ( Footman, "Gated" ) )
             , ( "4 shields/4 rams/4 footmen", List.repeat 4 ( Shieldbearer, "Gated" ) ++ List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 4 ( Footman, "Gated" ) )
-            , ( "4 rams alone (the limit)", List.repeat 4 ( Ram, "Gated" ) )
+            , ( "8 rams alone", List.repeat 8 ( Ram, "Gated" ) )
+            , ( "4 rams alone", List.repeat 4 ( Ram, "Gated" ) )
             , ( "4 rams + 8 footmen", List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 8 ( Footman, "Gated" ) )
             , ( "12 shieldbearers", List.repeat 12 ( Shieldbearer, "Gated" ) )
             , ( "24 footmen", List.repeat 24 ( Footman, "Gated" ) )

@@ -91,9 +91,9 @@ what was verified and how.
 - Par armies live in two places that must agree: `tests/Game/ParArmyTest.elm`
   and `tools/browser/par-armies.json` (tests can't read files).
 - A level that offers rams must pass `SpamTest` (rams alone, up to the
-  level's limit, never win); set `unitLimits` if it doesn't. HUD tests run
-  on Two Roads as it ships, ram limit included ("Ram (cost 30, 4 left)");
-  the owner chose that over a copy without the limit.
+  level's limit, never win); set `unitLimits` if it doesn't. Only Kill
+  Zone and Boiling Oil still limit rams. HUD tests run on Two Roads as it
+  ships; the owner chose that over a changed copy.
 
 - Break the code on purpose to confirm important tests fail. This has
   already caught tests that passed for the wrong reason.

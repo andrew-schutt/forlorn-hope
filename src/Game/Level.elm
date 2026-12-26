@@ -437,7 +437,7 @@ level =
             ]
         , gates = []
         , tarPits = []
-        , unitLimits = { noLimits | ram = Just 4 }
+        , unitLimits = noLimits
         , waves = []
         , commands = []
         }
@@ -445,8 +445,8 @@ level =
 
 {-| Level 3. The Short lane runs straight past five towers; the Long lane
 zig-zags past only two. 20 footmen down the Long lane win; anything sent
-down the Short lane, or split between them, dies. Rams are limited to 4,
-which alone can't take the keep.
+down the Short lane, or split between them, dies. Rams alone
+can't take the keep, so they need no limit (`SpamTest`).
 -}
 longWay : Level
 longWay =
@@ -478,7 +478,7 @@ longWay =
             ]
         , gates = []
         , tarPits = []
-        , unitLimits = { noLimits | ram = Just 4 }
+        , unitLimits = noLimits
         , waves = []
         , commands = []
         }
@@ -530,9 +530,8 @@ killZone =
 {-| Level 5. A 500 HP gate bars the Gated lane, with two towers covering it,
 (6, 4) and (8, 2); (10, 4) covers the stretch after the gate and the Open
 lane. The Open lane runs past five towers. Footmen (2 damage a second
-each) die at the gate before it falls; rams (30 a second) break it. Rams
-are limited to 4, too few to take the keep alone: 4 rams with 8 footmen
-win. (Phase 11: the keep went from 120 to 60 HP when the ram's keep
+each) die at the gate before it falls; rams (30 a second) break it. 4 rams
+with 8 footmen win; rams alone break the gate and die at the keep. (Phase 11: the keep went from 120 to 60 HP when the ram's keep
 damage went from 40 to 10; the same army wins.)
 -}
 gatehouse : Level
@@ -560,7 +559,7 @@ gatehouse =
             ]
         , gates = [ { tile = { column = 7, row = 3 }, hp = 500 } ]
         , tarPits = []
-        , unitLimits = { noLimits | ram = Just 4 }
+        , unitLimits = noLimits
         , waves = []
         , commands = []
         }
@@ -604,10 +603,9 @@ A tower must shoot a shieldbearer in range, so shieldbearers at the gate
 take every arrow while the rams break it. Shieldbearers are faster than
 rams, so sent after them they arrive together. 4 rams, then 4
 shieldbearers, then 4 footmen win; the same units with the shieldbearers
-first lose (they reach the gate alone), and so do footmen alone. Rams are
-limited to 4, which alone can't win (8 rams used to). (Phase 11: the keep
-went from 60 to 40 HP when the ram's keep damage went from 40 to 10; the
-same army wins.)
+first lose (they reach the gate alone), and so do footmen alone. (Phase 11:
+the keep went from 60 to 40 HP when the ram's keep damage went from 40 to
+10; the same army wins. Rams alone no longer do, so their limit went.)
 -}
 shieldWall : Level
 shieldWall =
@@ -628,7 +626,7 @@ shieldWall =
             ]
         , gates = [ { tile = { column = 7, row = 4 }, hp = 500 } ]
         , tarPits = []
-        , unitLimits = { noLimits | ram = Just 4 }
+        , unitLimits = noLimits
         , waves = []
         , commands = [ Rally ]
         }
@@ -742,7 +740,7 @@ heavyBolts =
 four oil cauldrons around it, every one covering the spot where units stop
 at the gate. A pour hits everyone within reach, so a crowd waiting at the
 gate is boiled together. Rams break it with few footmen in the way; rams
-are limited to 4, so they need tough company: 4 rams, 4 shieldbearers and
+are limited to 4 (8 alone would win), so they need tough company: 4 rams, 4 shieldbearers and
 4 footmen win, and so do 4 rams with 6 shieldbearers. Ram-light crowds (4 rams then 12 footmen; 3 rams, 5
 shieldbearers and 5 footmen, since the taunt doesn't stop oil) lose; with
 archer towers in the same places, both win. Sappers and catapults aren't offered: cauldrons
@@ -968,7 +966,7 @@ crossroads =
             ]
         , gates = [ { tile = { column = 8, row = 4 }, hp = 300 } ]
         , tarPits = [ { column = 8, row = 2 }, { column = 9, row = 2 }, { column = 10, row = 2 } ]
-        , unitLimits = { noLimits | ram = Just 4, catapult = Just 2 }
+        , unitLimits = { noLimits | catapult = Just 2 }
         , waves = []
         , commands = [ Rally ]
         }

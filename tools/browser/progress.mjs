@@ -8,15 +8,18 @@
 //   1. nothing stored: nothing is won;
 //   2. something unreadable stored: the page still starts, nothing won;
 //   3. The Approach stored as won: it shows "Won" and Two Roads is open;
-//   4. winning Two Roads through the HUD (rams and footmen, the level
-//      runner's par army) stores both names, and a reload still shows them;
+//   4. winning Two Roads through the HUD (its par army in
+//      par-armies.json, as the level runner) stores both names, and a reload still shows them;
 //   5. "Reset progress", then "Yes, forget my progress", stores nothing won,
 //      and a reload shows nothing won.
 // Prints each step and exits 1 on the first that fails.
 //
 // env: URL (default http://localhost:5173/), PORT (DevTools, default 9420),
 //      GL, CHROME: see cdp.mjs
+import { readFileSync } from "node:fs";
 import { openBrowser, sleep } from "./cdp.mjs";
+
+const parArmies = JSON.parse(readFileSync(new URL("./par-armies.json", import.meta.url), "utf8"));
 
 const url = process.env.URL || "http://localhost:5173/";
 const key = "forlorn-hope.progress";
@@ -57,14 +60,13 @@ try {
   await load();
   check("stored progress is shown", (await standings()).slice(0, 2), [["The Approach", "Won"], ["Two Roads", "Next"]]);
 
-  // Two Roads' par army: 4 rams, then 8 footmen, down the North lane.
   await click("Two Roads");
   await sleep(300);
-  for (const [unit, count] of [["Ram", 4], ["Footman", 8]]) {
+  for (const [unit, lane, count] of parArmies.find((level) => level.name === "Two Roads").orders) {
     await browser.evaluate(`[...document.querySelectorAll("button")].find((x) => x.textContent.trim().startsWith(${JSON.stringify(unit + " (")}))?.click(); true`);
     await sleep(100);
     for (let i = 0; i < count; i++) {
-      await click("Deploy to North lane");
+      await click(`Deploy to ${lane} lane`);
       await sleep(60);
     }
   }

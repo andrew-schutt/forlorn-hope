@@ -782,7 +782,7 @@ parArmies =
       }
     , { description = "The Gatehouse (teaches that a gate needs a ram)"
       , level = Level.gatehouse
-      , wins = ( "4 rams (the level's limit) and 8 footmen on the Gated lane", [ List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 8 ( Footman, "Gated" ) ] )
+      , wins = ( "4 rams and 8 footmen on the Gated lane", [ List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 8 ( Footman, "Gated" ) ] )
       , loses = ( "20 footmen on the Gated lane", [ List.repeat 20 ( Footman, "Gated" ) ] )
       }
     , { description = "Drawing Fire (teaches that scouts sent behind footmen catch up and draw fire)"
