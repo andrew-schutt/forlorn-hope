@@ -28,7 +28,7 @@ done
 # passes, and only for pushes to main (Phase 9). The guard's own tests break
 # each of its rules.
 node tools/ci/deploy-guard.mjs
-node --test tools/ci/deploy-guard.test.mjs > /dev/null
+node --test tools/ci/deploy-guard.test.mjs tools/ci/check-part.test.mjs > /dev/null
 
 tools/balance/run.sh > /dev/null
 

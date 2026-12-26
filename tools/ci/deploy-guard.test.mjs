@@ -39,7 +39,7 @@ test("a condition moved from a job to one of its steps doesn't count", () => {
   noticed(inJob("deploy", line, "").replace("      - run: npx vite build", `      - if: ${line.trim().slice(4)}\n        run: npx vite build`), /deploy job must keep: if/);
 });
 
-for (const [verdict, parts] of Object.entries({ levels: ["levels-part", "layout-part", "browser-part"] })) {
+for (const [verdict, parts] of Object.entries({ check: ["check-part"], levels: ["levels-part", "layout-part", "browser-part"] })) {
   test(`${verdict} waits for every one of its parts`, () => {
     const needs = /needs: \[(.*)\]/.exec(jobText(verdict))[1];
     assert.equal(needs, parts.join(", "));
@@ -71,11 +71,19 @@ test("every check still runs", () => {
   noticed(workflow.replace("      - name: Every part passed", "      - continue-on-error: true\n        name: Every part passed"), /continue-on-error/);
 });
 
+test("every part of npm run check is listed", () => {
+  for (const part of ["par-armies, ", "game-fuzz, ", "all-levels-fuzz, ", "tools, ", ", rest"]) {
+    noticed(inJob("check-part", part, ""), /check-part job must keep: part/);
+  }
+  noticed(inJob("check-part", "run: node tools/ci/check-part.mjs ${{ matrix.part }}", "run: true"), /check-part job must run/);
+  noticed(inJob("check-part", "      matrix:\n", "      matrix:\n        exclude: [{ part: tools }]\n"), /only its list/);
+});
+
 test("no shard is left out or repeated", () => {
   for (const part of ["levels-part", "layout-part"]) {
     noticed(inJob(part, "shard: [1, 2, ", "shard: [1, "), /none left out/);
     noticed(inJob(part, "shard: [1, 2, ", "shard: [1, 1, "), /none left out/);
-    noticed(inJob(part, "      matrix:\n", "      matrix:\n        exclude: [{ shard: 2 }]\n"), /only its shards/);
+    noticed(inJob(part, "      matrix:\n", "      matrix:\n        exclude: [{ shard: 2 }]\n"), /only its list/);
   }
 });
 

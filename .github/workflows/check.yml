@@ -1,10 +1,12 @@
 # Runs the definition of done (`npm run check`) on every push and pull
 # request. Plays every level in headless Chrome only for merges into main
 # (pull requests into main, and pushes to main): the owner's choice, to
-# save CI minutes. Branch protection on main requires both jobs to pass
-# before anything reaches it (the owner made the repo public for this;
-# see docs/DECISIONS.md, Phase 7). After both pass on a push to main, the
-# game is deployed to GitHub Pages (Phase 9).
+# save CI minutes. Both run in parts, on several machines at once, and a
+# final job for each ("npm run check", "every level won (levels.mjs)")
+# fails unless all its parts succeeded. Branch protection on main requires
+# those two before anything reaches it (the owner made the repo public for
+# this; see docs/DECISIONS.md, Phase 7). After both pass on a push to main,
+# the game is deployed to GitHub Pages (Phase 9).
 name: check
 
 on:
@@ -20,22 +22,37 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  check:
-    name: npm run check
+  # `npm run check`, on several machines at once. tools/ci/check-part.mjs
+  # works out each part from package.json and the test files, so together
+  # they are exactly that command; deploy-guard.mjs checks all are listed.
+  check-part:
+    name: check ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [par-armies, game-fuzz, all-levels-fuzz, tools, rest]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - uses: actions/cache@v4
-        with:
-          path: ~/.elm
-          key: elm-${{ runner.os }}-${{ hashFiles('elm.json', 'review/elm.json') }}
-      - run: npm ci
-      - run: npm run check
+      - uses: ./.github/actions/setup
+      - run: node tools/ci/check-part.mjs ${{ matrix.part }}
+
+  # The verdict on `npm run check`, under the name branch protection
+  # requires (see `levels` below for why it is written this way).
+  check:
+    name: npm run check
+    needs: [check-part]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq 'map_values(.result)' <<< "$NEEDS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS"
 
   # The browser checks, on several machines at once. Each machine takes its
   # share of the game's own level list (--shard, tools/browser/shard.mjs),
@@ -77,7 +94,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -157,7 +174,7 @@ jobs:
           jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS"
 
   # The hosted game (Phase 9): https://andrew-schutt.github.io/forlorn-hope/
-  # Only for pushes to main, and only after both checks above passed
+  # Only for pushes to main, and only after both verdicts above passed
   # (`needs`), so a red check never reaches the hosted game.
   # tools/check.sh checks this job keeps those conditions.
   deploy:

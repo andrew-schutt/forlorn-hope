@@ -47,7 +47,8 @@ in elm-test, most of it `tests/GameFuzzTest.elm`. While working,
 `npm run check:quick` compiles, runs every test file except the three slow
 ones (listed in `tools/quick-tests.sh`), and runs elm-review and
 elm-format, in about 5 seconds. It is a shortcut, not the definition of
-done; CI runs the full check on every push (`.github/workflows/check.yml`).
+done; CI runs the full check on every push, split over several machines
+(`.github/workflows/check.yml`; `tools/README.md` says how).
 
 ## Compiler version: Elm 0.19.3
 

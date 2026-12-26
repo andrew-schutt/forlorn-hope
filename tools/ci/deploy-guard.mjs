@@ -8,12 +8,18 @@
 // unless every one of them succeeded; the deploy waits for both verdicts.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { parts } from "./check-part.mjs";
 
 const forMain =
   "(github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'";
 
 // The verdict jobs, the parts each must wait for, and what each part runs.
 const verdicts = {
+  check: {
+    name: "name: npm run check",
+    if: "if: always()",
+    parts: { "check-part": ["node tools/ci/check-part.mjs ${{ matrix.part }}"] },
+  },
   levels: {
     name: `name: \${{ (${forMain}) && 'every level won (levels.mjs)' || 'browser checks (not run for this push)' }}`,
     if: `if: always() && (${forMain})`,
@@ -61,15 +67,13 @@ export function problems(workflow) {
     if (jobs[id] && !jobs[id].all.some((line) => line.replace(/^(- )?run: /, "") === command)) found.push(`the ${id} job must run: ${command}`);
   };
 
-  const expected = ["deploy", "check", ...Object.entries(verdicts).flatMap(([id, v]) => [id, ...Object.keys(v.parts)])];
+  const expected = ["deploy", ...Object.entries(verdicts).flatMap(([id, v]) => [id, ...Object.keys(v.parts)])];
   for (const id of expected) if (!jobs[id]) found.push(`there is no ${id} job`);
   // A job this file doesn't know could fail without stopping a deploy.
   for (const id of Object.keys(jobs)) if (!expected.includes(id)) found.push(`nothing waits for the ${id} job: add it to a verdict job's needs, and to deploy-guard.mjs`);
 
   mustKeep("deploy", "needs: [check, levels]");
   mustKeep("deploy", "if: github.event_name == 'push' && github.ref == 'refs/heads/main'");
-  mustKeep("check", "name: npm run check");
-  runs("check", "npm run check");
   for (const [id, verdict] of Object.entries(verdicts)) {
     mustKeep(id, verdict.name);
     mustKeep(id, verdict.if);
@@ -81,14 +85,17 @@ export function problems(workflow) {
     }
   }
 
+  // Every part of `npm run check`.
+  mustKeep("check-part", `part: [${Object.keys(parts()).join(", ")}]`, "all");
+
   // Shards numbered 1, 2, 3...: one left out or repeated would leave levels
   // unchecked.
   for (const [id, job] of Object.entries(jobs)) {
+    if (job.all.some((line) => /^(- )?(exclude|include|max-parallel):/.test(line))) found.push(`the ${id} job's matrix must be only its list of parts`);
     if (!job.all.some((line) => line.includes("matrix.shard"))) continue;
     const list = job.all.map((line) => /^shard: \[(.*)\]$/.exec(line)?.[1]).find(Boolean);
     const shards = list?.split(",").map(Number) ?? [];
     if (!shards.length || shards.some((n, i) => n !== i + 1)) found.push(`the ${id} job's shards must be 1, 2, 3... with none left out: [${list}]`);
-    if (job.all.some((line) => /^(exclude|include|max-parallel):/.test(line))) found.push(`the ${id} job's matrix must be only its shards`);
   }
   if (/^\s*(- )?continue-on-error:/m.test(workflow)) found.push("continue-on-error would let a failed check pass");
   return found;
