@@ -188,6 +188,13 @@ Each level's par army, in campaign order: `[{ "name": "<level>",
 are the armies `tests/Game/ParArmyTest.elm` says should win; when a level
 is added or a par army changes, change both.
 
+Every browser script also takes `FONT=Verdana`, which draws the page in that
+font, and `FRAME_DELAY=1500`, which holds each animation frame back that many
+ms. They stand in for GitHub's Linux runners, whose font is wider than a
+Mac's and whose graphics are slow. Both found failures here that only CI had
+shown (2026-12-26). Run `layout.mjs` and `progress.mjs` with `FONT=Verdana`
+after changing the HUD's or the list's text or CSS.
+
 ### Does saved progress work? `progress.mjs`
 
 ```sh

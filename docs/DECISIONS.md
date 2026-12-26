@@ -1217,6 +1217,15 @@ input (both marked).
 
   At 120 HP the winning army won only 13 of 20. Two more towers were tried
   instead: every army tried lost.
+- **Tighter panels and a wider list, for fonts wider than a Mac's
+  (2026-12-26).** GitHub's Linux runners found the list of levels up to 37
+  px too tall for 1280 x 720 and The Reserve's panel 15 px too tall at 1440
+  x 900, though both fit on a Mac. In windows up to 900 px high the panel's
+  "Forlorn Hope" now sits beside the level's name and its rows are closer;
+  the list may be 1240 px wide (was 1100) so results don't wrap, and is
+  packed closer in windows up to 800 px high. Everything now fits in
+  Verdana too, which is wider than the runners' font (`FONT=Verdana`,
+  `tools/README.md`).
 - **A random seed per visit (2026-12-25)** comes in through the flags, and
   each game in the visit carries on from it. Tests, and the dev server's
   `?level=` pages that the level runner uses, keep the fixed seed 2026.

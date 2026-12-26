@@ -2,7 +2,7 @@ html, body { margin: 0; background: #1d1f24; color: #e8e4d8; font-family: system
 /* No double-tap zoom on touch screens: taps on the board and buttons act
    at once. Pinch zoom still works. */
 html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
-.layout { max-width: 1100px; margin: 0 auto; padding: 16px; }
+.layout { max-width: 1240px; margin: 0 auto; padding: 16px; }
 .layout h1 { margin: 0 0 12px; font-size: 24px; letter-spacing: 0.04em; }
 /* Playing a level: the HUD in a side panel (its width is set by the game,
    Render.Layout.panelWidth) and the board filling the rest of the window
@@ -76,25 +76,42 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
   .playing:not(.board-above) .hud .controls { position: sticky; bottom: 0; padding: 4px 0; background: #1d1f24; }
 }
 /* In windows up to 900 px high the defenders list goes under its label and
-   uses the panel's full width, so its lines wrap less (Phase 11). */
+   uses the panel's full width, so its lines wrap less, the game's name sits
+   beside the level's, and rows and buttons are packed closer. The space
+   left over is for fonts wider than a Mac's: Linux's made The Reserve's
+   panel 15 px too tall (Phase 11). */
 @media (max-height: 900px) and (not (pointer: coarse)) {
-  .playing:not(.board-above) .hud { gap: 5px; }
+  .playing:not(.board-above) .hud { gap: 5px; padding: 7px 12px; }
+  .playing:not(.board-above) .hud h1 { align-self: flex-end; margin-bottom: calc(-1.2em - 5px); font-size: 12px; line-height: 1.2; }
+  .playing:not(.board-above) .hud .row { gap: 5px 14px; }
+  .playing:not(.board-above) .hud .group { gap: 4px; }
+  .playing:not(.board-above) .hud button { padding: 4px 8px; }
   .playing:not(.board-above) .hud .defenders { flex-direction: column; gap: 1px; }
 }
 /* A short window without a touch screen (a 720 px laptop): the same panel, packed
    tighter, so a level with every unit and six kinds of defence still fits
    without a scroll, with room left for a few lines of queue. */
 @media (max-height: 800px) and (not (pointer: coarse)) {
-  .playing:not(.board-above) .hud { font-size: 12px; gap: 4px; padding: 7px 12px; }
+  .playing:not(.board-above) .hud { font-size: 12px; gap: 3px; padding: 4px 12px; }
   .playing:not(.board-above) .hud .status { font-size: 13px; }
-  .playing:not(.board-above) .hud .row { gap: 5px 14px; }
-  .playing:not(.board-above) .hud .group { gap: 4px; }
-  .playing:not(.board-above) .hud button { padding: 3px 7px; }
+  .playing:not(.board-above) .hud h1 { margin-bottom: calc(-1.2em - 3px); }
+  .playing:not(.board-above) .hud .row { gap: 3px 14px; }
+  .playing:not(.board-above) .hud button { padding: 3px 6px; }
   .playing:not(.board-above) .hud .queue { gap: 2px 4px; }
   .playing:not(.board-above) .hud .queue-run button { padding: 0 5px; line-height: 1.2; }
   .playing:not(.board-above) .hud .defenders { font-size: 12px; }
   .playing:not(.board-above) .hud .defenders ul { gap: 1px; }
   .playing:not(.board-above) .hud .hover-line { font-size: 12px; }
+}
+/* The list of levels in a short window: closer together, so that with every
+   level won, each with its result, it fits in wide fonts too (Phase 11). */
+@media (max-height: 800px) and (not (pointer: coarse)) {
+  .layout { padding: 8px 16px; }
+  .layout h1 { margin-bottom: 6px; }
+  .levels .intro, .levels .next, .levels .how-to-play { margin-bottom: 6px; }
+  .levels .chapters { gap: 4px; }
+  .levels h3.chapter { margin-bottom: 2px; }
+  .levels .reset { margin-top: 8px; }
 }
 .hud .campaign-won { color: #f3d98b; font-weight: 600; }
 .levels .how-to-play { margin: 0 0 10px; color: #b8b2a2; font-size: 14px; }

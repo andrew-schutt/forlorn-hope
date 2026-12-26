@@ -112,16 +112,23 @@ const measure = `(() => {
   };
 })()`;
 
+// Wait until the page shows what a click did. Elm redraws on the next
+// animation frame, asked for before these two, so this holds however slow
+// frames are. (A fixed 60 ms was too short on GitHub's runners: the queue
+// read as empty, and each unit's text may have been measured too early.)
+const redrawn = `() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`;
+
 // Select each unit in turn, ending on the first again, and say with which
 // one the panel overflows most, and by how much.
 const everyUnit = `(async () => {
+  const redrawn = ${redrawn};
   const panel = document.querySelector(".hud");
   const buttons = () => [...panel.querySelectorAll("button")].filter((b) => /\\(cost \\d+/.test(b.textContent) && !b.textContent.startsWith("Rally"));
   const units = buttons().map((b) => b.textContent.split(" (")[0]);
   let worst = { unit: "none", over: 0 };
   for (const unit of [...units, units[0]]) {
     buttons().find((b) => b.textContent.startsWith(unit + " (")).click();
-    await new Promise((r) => setTimeout(r, 60));
+    await redrawn();
     const over = panel.scrollHeight - panel.clientHeight;
     if (over > worst.over) worst = { unit, over };
   }
@@ -131,15 +138,15 @@ const everyUnit = `(async () => {
 // Order one of each unit in turn (four runs at least, if the budget lasts),
 // then say where the button that starts the assault is.
 const orderAndFindStart = `(async () => {
-  const pause = () => new Promise((r) => setTimeout(r, 60));
+  const redrawn = ${redrawn};
   const buttons = () => [...document.querySelectorAll(".hud button")];
   const units = buttons().filter((b) => /\\(cost \\d+/.test(b.textContent) && !b.textContent.startsWith("Rally")).map((b) => b.textContent.split(" (")[0]);
   for (let i = 0; i < Math.max(4, units.length); i++) {
     buttons().find((b) => b.textContent.startsWith(units[i % units.length] + " (")).click();
-    await pause();
+    await redrawn();
     const send = buttons().filter((b) => b.textContent.startsWith("Deploy to"));
     send[i % send.length].click();
-    await pause();
+    await redrawn();
   }
   const rect = buttons().find((b) => b.textContent === "Start assault").getBoundingClientRect();
   return { runs: document.querySelectorAll(".hud .queue-run").length, top: rect.top, bottom: rect.bottom, height: innerHeight };

@@ -4,6 +4,11 @@
 // env: GL      Chrome GL flag      (default --use-angle=swiftshader, software;
 //                                   --use-angle=metal uses the GPU on macOS)
 //      CHROME  Chrome binary       (default: the macOS app path)
+//      FONT    draw the page in this font instead of the system's (Linux's
+//              and Windows' are wider than a Mac's; Verdana is wider still)
+//      FRAME_DELAY  hold every animation frame back this many ms, as a slow
+//              graphics renderer does (GitHub's runners); Elm redraws the
+//              page on animation frames, so the page changes later too
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -113,6 +118,15 @@ export async function openBrowser(port, extraArgs = []) {
     };
     const screenshot = async () => Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64");
     await send("Page.enable");
+    if (process.env.FONT) {
+      const css = `* { font-family: ${JSON.stringify(process.env.FONT)}, sans-serif !important; }`;
+      const source = `addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = ${JSON.stringify(css)}; document.head.append(s); })`;
+      await send("Page.addScriptToEvaluateOnNewDocument", { source });
+    }
+    if (process.env.FRAME_DELAY) {
+      const source = `{ const real = requestAnimationFrame; window.requestAnimationFrame = (f) => real(() => setTimeout(() => real(f), ${Number(process.env.FRAME_DELAY)})); }`;
+      await send("Page.addScriptToEvaluateOnNewDocument", { source });
+    }
     return {
       send,
       evaluate,
