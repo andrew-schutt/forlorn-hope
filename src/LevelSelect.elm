@@ -65,7 +65,7 @@ view messages list campaign =
 
                 else
                     Html.text ""
-        , Html.div [ Html.Attributes.class "chapters" ] (List.map (viewChapter messages) (byChapter standings))
+        , Html.div [ Html.Attributes.class "chapters" ] (List.map (viewChapter messages campaign) (byChapter standings))
         , viewReset messages list campaign
         ]
 
@@ -118,11 +118,11 @@ byChapter standings =
         |> List.reverse
 
 
-viewChapter : Messages msg -> ( String, List ( Int, ( Level, Standing ) ) ) -> Html msg
-viewChapter messages ( chapterTitle, entries ) =
+viewChapter : Messages msg -> Campaign -> ( String, List ( Int, ( Level, Standing ) ) ) -> Html msg
+viewChapter messages campaign ( chapterTitle, entries ) =
     Html.section [ Html.Attributes.class "chapter-group" ]
         [ Html.h3 [ Html.Attributes.class "chapter" ] [ Html.text chapterTitle ]
-        , Html.ol [ Html.Attributes.class "level-grid" ] (List.map (viewLevelChoice messages) entries)
+        , Html.ol [ Html.Attributes.class "level-grid" ] (List.map (viewLevelChoice messages campaign) entries)
         ]
 
 
@@ -163,11 +163,11 @@ viewReset messages list campaign =
 
 {-| One level's card: its number, its standing, and a button to play it
 (disabled while locked) whose text is just the level's name. A won
-level's briefing is the card's tooltip; the open level's is shown above
+level also shows its best result, and its briefing is the card's tooltip; the open level's is shown above
 the grid; a locked level's isn't anywhere.
 -}
-viewLevelChoice : Messages msg -> ( Int, ( Level, Standing ) ) -> Html msg
-viewLevelChoice messages ( number, ( level, standing ) ) =
+viewLevelChoice : Messages msg -> Campaign -> ( Int, ( Level, Standing ) ) -> Html msg
+viewLevelChoice messages campaign ( number, ( level, standing ) ) =
     let
         ( standingClass, standingText ) =
             case standing of
@@ -202,4 +202,11 @@ viewLevelChoice messages ( number, ( level, standing ) ) =
             , Html.Attributes.disabled (standing == Locked)
             ]
             [ Html.text (Level.name level) ]
+        , case Campaign.best level campaign of
+            Just best ->
+                Html.p [ Html.Attributes.class "best" ]
+                    [ Html.text ("Best: " ++ String.fromInt best.budgetLeft ++ " budget left, " ++ String.fromInt best.survivors ++ " alive") ]
+
+            Nothing ->
+                Html.text ""
         ]

@@ -196,9 +196,6 @@ seeds 1–5 and all 20 of seeds 1–20):
   tower height to unit height, so a catapult's shell starts 1.5 m above
   the catapult and lands at the tower's foot. A `Shot` that says who
   fired would let the renderer draw an arc. Low priority.
-- **The seed is fixed at 2026**, so every game rolls the same way when
-  played the same way. A random seed per game would need a seed from JS
-  (flags) or a `Random.generate` command in `Main`.
 - **Towers have HP (archer tower: 100) and can be destroyed** by sappers
   and catapults (Phase 4), through `Game.damageTowers`. A damaged tower
   is drawn shorter; a destroyed one never fires and is drawn as rubble.

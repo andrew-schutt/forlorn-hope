@@ -1184,6 +1184,21 @@ input (both marked).
   checks that exactly those two levels limit rams, and that they need to.
   HUD tests still play Two Roads as it ships; the limit's own HUD tests
   already used a level made for them.
+- **Best results (2026-12-25).** A won level's card shows, for example,
+  "Best: 40 budget left, 12 alive". Choices made while building it:
+  - **"Alive" means no tower killed it.** A unit that strikes the keep
+    leaves the field, so counting only units still on the road would show
+    about 0 after most wins. Units that struck the keep count, in every
+    wave; units still waiting to enter don't, since they risked nothing.
+  - **The two numbers are separate records** and may come from different
+    wins. One record for a whole win would need a rule for weighing money
+    against lives, which is Phase 12's renown to decide.
+  - **The save format is still version 1**, with an added part. Older saves
+    keep their wins (and show no best until the level is won again), and an
+    older copy of the game can still read the wins in a new save.
+- **A random seed per visit (2026-12-25)** comes in through the flags, and
+  each game in the visit carries on from it. Tests, and the dev server's
+  `?level=` pages that the level runner uses, keep the fixed seed 2026.
 - **Shorter defender descriptions (2026-12-25).** The Last Keep lists seven
   kinds of defence, and its panel was 52 px too tall for a 720 px window.
   The archer, cauldron and gate lines now fit one line each ("Quick, light

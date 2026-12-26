@@ -50,13 +50,14 @@ record: there is nothing to remember to reset.
 `main.js` passes Elm's start-up value ("flags", like a constructor
 argument; not a port), a JSON object:
 `{ testLevel, window: { width, height }, pixelRatio, savedProgress,
-devControls }` (`devControls` is true on the dev server only), read
+seed, devControls }` (`devControls` is true on the dev server only; `seed` is
+a random number per visit, `null` on a test level), read
 once from `window.innerWidth`/`innerHeight`, `window.devicePixelRatio` and
 `localStorage` (`savedProgress`: what was stored, or `null`).
 `Main.init` takes it as raw JSON and decodes each field on its own into a
 `Flags` record, private to `Main` (tests pass raw JSON) (Phase 9): a missing or malformed field falls back to
-its default (no test level, 1280 × 720, a ratio of 1, nothing won, no
-developer controls) and the
+its default (no test level, 1280 × 720, a ratio of 1, nothing won, the
+fixed seed 2026, no developer controls) and the
 others are kept, so a wrong shape starts the game instead of throwing. The
 campaign starts with the saved levels won (`Campaign.restore`). The app
 starts on the list of levels in that window. For test runs only, the dev
@@ -90,9 +91,9 @@ The frame-time readout stays at the top because it is the player's
 preference across levels: switched on in one level, it is still on in the
 next. It is drawn and fed with frames only while playing.
 
-Initial state: `Main.startCampaign Level.all (Random.initialSeed 2026)`.
+Initial state: `Main.startCampaign Level.all (Random.initialSeed seed)`.
 That is a new campaign over every built-in level with nothing won, the list
-of levels on screen (holding seed 2026), the frame-time readout hidden,
+of levels on screen (holding the seed from the flags), the frame-time readout hidden,
 and a 1280 × 720 window at 1× until `init` puts in the real one.
 (`startCampaign` is also how tests start campaigns of their own levels.)
 
@@ -121,9 +122,13 @@ it.
   and open levels. `Campaign.recordWin level` only changes anything when
   `level` is the open one. `Campaign.start` keeps only the first copy of a
   level listed twice, since a second copy could never be won. Progress is
-  saved (Phase 9): `Campaign.wonNames` is what goes into `localStorage`,
-  `Campaign.restore names` rebuilds the wins from it, and `Campaign.reset`
-  forgets them. Inside, the campaign also keeps any saved names `restore`
+  saved (Phase 9): `Campaign.progress`, a `Progress`
+  `{ won : List String, bests : Dict String Best }`, is what goes into
+  `localStorage`, `Campaign.restore` rebuilds the campaign from it, and
+  `Campaign.reset` forgets it. A `Best` is `{ budgetLeft, survivors }`, each
+  the most in any victory on that level (Phase 11). `Campaign.recordBest`
+  notes a victory's; `Campaign.best level` is `Nothing` for a level not won,
+  or won before results were recorded. Inside, the campaign also keeps any saved names `restore`
   couldn't count yet (a won level after one that isn't won, as when a
   level is inserted mid-campaign, or a level this campaign lacks): they are
   saved again with the rest, so a save never loses a win, and they count as
@@ -246,8 +251,10 @@ lanes, units and keep HP from there, and the renderer draws it:
 ## Saved progress and the port (Phase 9)
 
 Progress is kept in the browser's `localStorage` under
-`forlorn-hope.progress`, as `{"version":1,"won":[level names]}`
-(`src/SavedProgress.elm`). Names, not a count, so a save keeps meaning the
+`forlorn-hope.progress`, as `{"version":1,"won":[level names],"best":{level
+name: {"budgetLeft":0,"survivors":12}}}` (`src/SavedProgress.elm`). `best`
+may be missing (saves from before Phase 11), and a result that can't be read
+is left out without costing the win. Names, not a count, so a save keeps meaning the
 same levels if levels are added or reordered; `Campaign.restore` counts
 the levels won in order, ignoring unknown names. The page has **one port**,
 `saveProgress` (an outgoing message to `main.js`, which stores it; the
@@ -256,10 +263,10 @@ saved progress comes in once, through the flags.
 
 `Main.update` returns `( Model, Cmd Msg )` as Elm requires, but is built
 on `Main.updateWithEffect : Msg -> Model -> ( Model, Effect )`, where
-`Effect` is `NoEffect | SaveProgress (List String)`. A `Cmd` can't be
+`Effect` is `NoEffect | SaveProgress Campaign.Progress`. A `Cmd` can't be
 looked inside, so tests check the `Effect`. After every message, if the
-won levels' names changed (a first win, or a reset), the effect is
-`SaveProgress` with the new names; otherwise `NoEffect`.
+progress changed (a first win, a better result, or a reset), the effect is
+`SaveProgress` with it; otherwise `NoEffect`.
 
 ## `Main.Msg`: what can happen
 
@@ -296,7 +303,8 @@ name, with no catch-all: adding a message is a compile error until both
 screens say what it does (Phase 9).
 
 **Winning a level.** After every message, if the level being played is
-won, `update` records the win in the campaign (`Campaign.recordWin`).
+won, `update` records the win and its result in the campaign
+(`Campaign.recordWin`, `Campaign.recordBest`).
 Recording a win twice changes nothing, so this is safe to repeat. Losing
 records nothing.
 
@@ -394,6 +402,7 @@ type Phase                     -- internal, not exported
 
 type alias Defences =          -- what carries over between waves
     { towers : Dict Int Tower, gates : Dict Int Gate, keepHp : Hp, nextUnitId : Int
+    , struckKeep : Int                  -- units that reached the keep so far
     , answered : Maybe ReserveTarget }  -- where the new wave's reserve went up, if it had one
 
 type ReserveTarget = EveryLane | Beside Lane
@@ -442,7 +451,9 @@ type ReserveTarget = EveryLane | Beside Lane
     "won but still running" can't be represented. The only way into it is
     a tick that decides the game is over.
 - `Order` is `{ kind : UnitKind, lane : Lane }`.
-- `Battle` (internal) is `{ units, waiting, nextUnitId, towers, gates, shots, keepHp, cooldowns }`.
+- `Battle` (internal) is `{ units, waiting, nextUnitId, towers, gates, shots, keepHp, struckKeep, cooldowns }`.
+  `struckKeep` counts the units that reached the keep, over every wave;
+  `Game.survivors` is that plus the units on the field.
   - `cooldowns : List ( Command, Ticks )` (Phase 10): the commands used
     this wave that aren't ready yet, with the ticks left. A command whose
     cooldown runs out leaves the list, so a listed one always has at least

@@ -1,6 +1,7 @@
 module MainTest exposing (suite)
 
 import Browser.Events exposing (Visibility(..))
+import Dict
 import Expect
 import FrameReadout
 import Game exposing (Game)
@@ -676,11 +677,16 @@ updates msgs model =
 frame wins the level.
 -}
 nearlyWon : Level.Level -> Game -> Game
-nearlyWon level game =
+nearlyWon =
+    nearlyWonWith 0
+
+
+nearlyWonWith : Int -> Level.Level -> Game -> Game
+nearlyWonWith budget level game =
     Game.assaultUnderWay
         { level = level
         , seed = Game.seed game
-        , budget = 0
+        , budget = budget
         , keepHp = 1
         , units =
             List.take 1 (Level.lanes level)
@@ -1419,13 +1425,13 @@ savingProgress =
             Campaign.levels model.campaign |> List.take 3 |> List.map Tuple.second
     in
     Test.describe "saved progress (the owner's choice: localStorage through a port)"
-        [ Test.test "winning the open level saves the won levels' names" <|
+        [ Test.test "winning the open level saves its name and its result" <|
             \_ ->
                 campaign
                     |> aboutToWin first
                     |> effectOf (FrameElapsed 50)
-                    |> Expect.equal (SaveProgress [ "First" ])
-        , Test.test "winning a level already won saves nothing, since nothing changed" <|
+                    |> Expect.equal (SaveProgress { won = [ "First" ], bests = Dict.singleton "First" { budgetLeft = 0, survivors = 1 } })
+        , Test.test "winning a level already won, no better than before, saves nothing" <|
             \_ ->
                 campaign
                     |> aboutToWin first
@@ -1433,6 +1439,34 @@ savingProgress =
                     |> aboutToWin first
                     |> effectOf (FrameElapsed 50)
                     |> Expect.equal NoEffect
+        , Test.test "winning it better saves the better result, which the list then shows on its card" <|
+            \_ ->
+                campaign
+                    |> aboutToWin first
+                    |> updates [ FrameElapsed 50, ReturnToLevelSelect, ChooseLevel first ]
+                    |> withGame (nearlyWonWith 25 first)
+                    |> Main.updateWithEffect (FrameElapsed 50)
+                    |> Expect.all
+                        [ Tuple.second >> Expect.equal (SaveProgress { won = [ "First" ], bests = Dict.singleton "First" { budgetLeft = 25, survivors = 1 } })
+                        , Tuple.first >> updates [ ReturnToLevelSelect ] >> viewHas [ Selector.text "Best: 25 budget left, 1 alive" ] []
+                        ]
+        , Test.test "a level won before results were recorded shows no best" <|
+            \_ ->
+                Main.init (withSaved (SavedProgress.encode { won = [ "The Approach" ], bests = Dict.empty }))
+                    |> Tuple.first
+                    |> viewHas [ Selector.text "1 of 19 won" ] [ Selector.text "Best:" ]
+        , Test.test "the seed main.js passes seeds the first game; without one, or with a wrong shape, the seed is fixed" <|
+            \_ ->
+                [ [ ( "seed", Encode.int 7 ) ], [], [ ( "seed", Encode.null ) ] ]
+                    |> List.map
+                        (Encode.object
+                            >> Main.init
+                            >> Tuple.first
+                            >> updates [ ChooseLevel Level.approach ]
+                            >> gameOf
+                            >> Maybe.map Game.seed
+                        )
+                    |> Expect.equal (List.map (Random.initialSeed >> Just) [ 7, 2026, 2026 ])
         , Test.test "playing without winning saves nothing" <|
             \_ ->
                 campaign
@@ -1441,7 +1475,7 @@ savingProgress =
                     |> Expect.equal NoEffect
         , Test.test "the game starts with the progress main.js read from the browser" <|
             \_ ->
-                Main.init (withSaved (SavedProgress.encode [ "The Approach", "Two Roads" ]))
+                Main.init (withSaved (SavedProgress.encode { won = [ "The Approach", "Two Roads" ], bests = Dict.empty }))
                     |> Tuple.first
                     |> builtInStandings
                     |> Expect.equal [ Won, Won, Open ]
@@ -1464,7 +1498,7 @@ savingProgress =
                     |> updates [ FrameElapsed 50, ReturnToLevelSelect, AskToResetProgress ]
                     |> Main.updateWithEffect ResetProgress
                     |> Tuple.mapFirst standings
-                    |> Expect.equal ( [ Open, Locked, Locked ], SaveProgress [] )
+                    |> Expect.equal ( [ Open, Locked, Locked ], SaveProgress { won = [], bests = Dict.empty } )
         , Test.test "with nothing won, asking to reset does nothing: there is nothing to forget" <|
             \_ ->
                 campaign
@@ -1519,7 +1553,7 @@ levelList =
             Main.init
                 (Encode.object
                     [ ( "window", Encode.object [ ( "width", Encode.int 1280 ), ( "height", Encode.int 720 ) ] )
-                    , ( "savedProgress", SavedProgress.encode won )
+                    , ( "savedProgress", SavedProgress.encode { won = won, bests = Dict.empty } )
                     ]
                 )
                 |> Tuple.first

@@ -113,7 +113,7 @@ try {
   const status = await run(`return document.querySelector(".status")?.textContent.trim() || "";`);
   if (resumed) console.log(`     the tab was hidden and the game paused ${resumed} time(s); resumed`);
   check("Two Roads is won", status.startsWith("Victory"), status);
-  check("both wins are saved", saved === JSON.stringify({ version: 1, won: ["The Approach", "Two Roads"] }), saved || "nothing saved");
+  check("both wins are saved", JSON.stringify(JSON.parse(saved || "{}").won) === '["The Approach","Two Roads"]', saved || "nothing saved");
   await shot("victory");
 } finally {
   await call("DELETE", `/session/${id}`).catch(() => {});

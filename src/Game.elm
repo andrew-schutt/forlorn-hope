@@ -43,6 +43,7 @@ module Game exposing
     , startAssault
     , status
     , steps
+    , survivors
     , takeBack
     , towers
     , unitPosition
@@ -132,6 +133,7 @@ type alias Defences =
     , gates : Dict Int Gate
     , keepHp : Hp
     , nextUnitId : Int
+    , struckKeep : Int
     , answered : Maybe ReserveTarget
     }
 
@@ -185,7 +187,9 @@ type alias Order =
 
 {-| The field during a wave. `cooldowns` are the commands used this wave
 that can't be used again yet, each with the ticks left (never zero: a
-command whose cooldown runs out leaves the list).
+command whose cooldown runs out leaves the list). `struckKeep` counts the
+units that reached the keep, in this wave and those before it (they leave
+the field, but no tower killed them; see `survivors`).
 -}
 type alias Battle =
     { units : List Unit
@@ -195,6 +199,7 @@ type alias Battle =
     , gates : Dict Int Gate
     , shots : List Shot
     , keepHp : Hp
+    , struckKeep : Int
     , cooldowns : List ( Command, Ticks )
     }
 
@@ -597,6 +602,27 @@ units =
     battleField .units
 
 
+{-| How many units, over every wave so far, entered the field and weren't
+killed: those that struck the keep (they leave the field, but no tower
+killed them) and those on the field now. Units still waiting to enter
+don't count: they risked nothing.
+-}
+survivors : Game -> Int
+survivors (Game game) =
+    case game.phase of
+        PlanningPhase _ ->
+            0
+
+        RegroupPhase _ _ defences ->
+            defences.struckKeep
+
+        AssaultPhase _ battle ->
+            battle.struckKeep + List.length battle.units
+
+        OverPhase _ _ battle ->
+            battle.struckKeep + List.length battle.units
+
+
 {-| Orders paid for but not yet on the field: everything ordered while
 planning, then whatever is still waiting for its lane to clear.
 -}
@@ -937,6 +963,7 @@ startAssault (Game game) =
                             , gates = levelGates game.level
                             , shots = []
                             , keepHp = Hp.full (Level.keepHp game.level)
+                            , struckKeep = 0
                             , cooldowns = []
                             }
                 }
@@ -953,6 +980,7 @@ startAssault (Game game) =
                             , gates = defences.gates
                             , shots = []
                             , keepHp = defences.keepHp
+                            , struckKeep = defences.struckKeep
                             , cooldowns = []
                             }
                 }
@@ -1102,6 +1130,7 @@ regroup givenLevel target nextWave battle =
     , gates = battle.gates
     , keepHp = battle.keepHp
     , nextUnitId = battle.nextUnitId
+    , struckKeep = battle.struckKeep
     , answered =
         if List.isEmpty nextWave.reserve then
             Nothing
@@ -1262,6 +1291,7 @@ assaultUnderWay given =
                     List.drop (List.length given.shots - maxShots) given.shots
                         |> List.map (\shot -> { shot | ticksLeft = Ticks.fromInt (clamp 1 (Ticks.toInt shotLifetimeTicks) (Ticks.toInt shot.ticksLeft)) })
                 , keepHp = Hp.upTo (Level.keepHp given.level) (max 1 given.keepHp)
+                , struckKeep = 0
                 , cooldowns = []
                 }
         , bought = List.map (\{ kind, lane } -> { kind = kind, lane = lane }) keptUnits ++ keptWaiting
@@ -1911,7 +1941,7 @@ unitsReachKeep battle =
         damage =
             arrived |> List.map (\unit -> (Unit.stats unit.kind).keepDamage) |> List.sum
     in
-    { battle | units = walking, keepHp = Hp.damage damage battle.keepHp }
+    { battle | units = walking, keepHp = Hp.damage damage battle.keepHp, struckKeep = battle.struckKeep + List.length arrived }
 
 
 {-| Victory when the keep has no HP left. Defeat when nothing is left to

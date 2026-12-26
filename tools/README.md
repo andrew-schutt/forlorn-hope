@@ -196,9 +196,11 @@ Checks saved progress in the real page (Phase 9): `main.js`, the
 `saveProgress` port and `localStorage` together, which elm-test can't
 see. In one fresh Chrome profile it reloads the page with nothing stored,
 with something unreadable stored, and with The Approach stored as won;
-wins Two Roads through the HUD and checks both names are stored and still
-shown after a reload; then resets progress and checks nothing is stored
-as won. Prints a line per step and exits 1 if any failed. CI runs it for
+wins Two Roads through the HUD and checks both names and its best result
+are stored and still shown after a reload; resets progress and checks
+nothing is stored as won; then checks that with 1 to all levels won, each
+showing a result, the list fits a 1280 x 720 window (`SHOT=file.png` saves
+a picture). Prints a line per step and exits 1 if any failed. CI runs it for
 pull requests into `main`. It passed on the dev server and on a
 production build (`vite preview`) when it was written.
 

@@ -1,5 +1,6 @@
 module Game.CampaignTest exposing (suite)
 
+import Dict
 import Expect
 import Fuzz exposing (Fuzzer)
 import Game.Campaign as Campaign exposing (Campaign, Standing(..))
@@ -122,6 +123,7 @@ suite =
                     )
                     |> Expect.equal (List.length names)
         , saving
+        , bestResults
         ]
 
 
@@ -149,24 +151,24 @@ saving =
         , Test.fuzz winsFuzzer "restoring a fresh campaign from the saved names gives the same campaign" <|
             \wins ->
                 Campaign.start threeLevels
-                    |> Campaign.restore (Campaign.wonNames (campaignAfter wins))
+                    |> Campaign.restore (Campaign.progress (campaignAfter wins))
                     |> Expect.equal (campaignAfter wins)
         , Test.test "levels are won in order, so names after a gap are ignored" <|
             \_ ->
                 Campaign.start threeLevels
-                    |> Campaign.restore [ "First", "Third" ]
+                    |> Campaign.restore (won [ "First", "Third" ])
                     |> standings
                     |> Expect.equal [ Won, Open, Locked ]
         , Test.test "names of levels not in the campaign are ignored, and the order of the names doesn't matter" <|
             \_ ->
                 Campaign.start threeLevels
-                    |> Campaign.restore [ "No Such Level", "Second", "First" ]
+                    |> Campaign.restore (won [ "No Such Level", "Second", "First" ])
                     |> standings
                     |> Expect.equal [ Won, Won, Open ]
         , Test.test "restoring replaces what was won" <|
             \_ ->
                 campaignAfter [ first, second, third ]
-                    |> Campaign.restore [ "First" ]
+                    |> Campaign.restore (won [ "First" ])
                     |> standings
                     |> Expect.equal [ Won, Open, Locked ]
         , Test.test "names restore can't use yet are kept, and saved again, so a level inserted later doesn't erase later wins" <|
@@ -174,13 +176,13 @@ saving =
                 -- As if Second were a new level inserted before Third, which
                 -- the player had already won.
                 Campaign.start threeLevels
-                    |> Campaign.restore [ "First", "Third" ]
+                    |> Campaign.restore (won [ "First", "Third" ])
                     |> Campaign.wonNames
                     |> Expect.equal [ "First", "Third" ]
         , Test.test "winning the inserted level counts the kept wins after it again" <|
             \_ ->
                 Campaign.start threeLevels
-                    |> Campaign.restore [ "First", "Third" ]
+                    |> Campaign.restore (won [ "First", "Third" ])
                     |> Campaign.recordWin second
                     |> Expect.all
                         [ standings >> Expect.equal [ Won, Won, Won ]
@@ -189,14 +191,14 @@ saving =
         , Test.test "names of levels not in the campaign are kept too (a level removed, or from a later version)" <|
             \_ ->
                 Campaign.start threeLevels
-                    |> Campaign.restore [ "First", "Gone" ]
+                    |> Campaign.restore (won [ "First", "Gone" ])
                     |> Campaign.recordWin second
                     |> Campaign.wonNames
                     |> Expect.equal [ "First", "Second", "Gone" ]
         , Test.test "reset forgets the kept names as well" <|
             \_ ->
                 Campaign.start threeLevels
-                    |> Campaign.restore [ "First", "Third", "Gone" ]
+                    |> Campaign.restore (won [ "First", "Third", "Gone" ])
                     |> Campaign.reset
                     |> Campaign.wonNames
                     |> Expect.equal []
@@ -206,6 +208,73 @@ saving =
                     |> Campaign.reset
                     |> Expect.equal (Campaign.start threeLevels)
         ]
+
+
+bestResults : Test
+bestResults =
+    let
+        wonFirst : Campaign
+        wonFirst =
+            Campaign.start threeLevels |> Campaign.recordWin first
+    in
+    Test.describe "best results"
+        [ Test.test "a won level has none until one is recorded" <|
+            \_ ->
+                ( Campaign.best first wonFirst, Campaign.best first (wonFirst |> Campaign.recordBest first { budgetLeft = 10, survivors = 4 }) )
+                    |> Expect.equal ( Nothing, Just { budgetLeft = 10, survivors = 4 } )
+        , Test.fuzz (Fuzz.listOfLengthBetween 1 6 resultFuzzer) "each measure keeps its own best over every victory, whatever their order" <|
+            \results ->
+                List.foldl (Campaign.recordBest first) wonFirst results
+                    |> Campaign.best first
+                    |> Expect.equal
+                        (Maybe.map2 Campaign.Best
+                            (List.maximum (List.map .budgetLeft results))
+                            (List.maximum (List.map .survivors results))
+                        )
+        , Test.test "a level that isn't won records nothing" <|
+            \_ ->
+                Campaign.start threeLevels
+                    |> Campaign.recordBest first { budgetLeft = 10, survivors = 4 }
+                    |> Expect.equal (Campaign.start threeLevels)
+        , Test.test "one level's best is not another's" <|
+            \_ ->
+                wonFirst
+                    |> Campaign.recordWin second
+                    |> Campaign.recordBest second { budgetLeft = 10, survivors = 4 }
+                    |> Campaign.best first
+                    |> Expect.equal Nothing
+        , Test.test "saving and restoring keeps them, also for a win that can't count yet" <|
+            \_ ->
+                Campaign.start threeLevels
+                    |> Campaign.restore { won = [ "First", "Third" ], bests = Dict.fromList [ ( "First", { budgetLeft = 1, survivors = 2 } ), ( "Third", { budgetLeft = 3, survivors = 4 } ) ] }
+                    |> Campaign.progress
+                    |> (\saved -> Campaign.start threeLevels |> Campaign.restore saved |> Campaign.recordWin second)
+                    |> (\campaign -> List.map (\level -> Campaign.best level campaign) threeLevels)
+                    |> Expect.equal [ Just { budgetLeft = 1, survivors = 2 }, Nothing, Just { budgetLeft = 3, survivors = 4 } ]
+        , Test.test "a saved best for a level that isn't won is dropped" <|
+            \_ ->
+                Campaign.start threeLevels
+                    |> Campaign.restore { won = [ "First" ], bests = Dict.singleton "Second" { budgetLeft = 1, survivors = 2 } }
+                    |> Expect.equal wonFirst
+        , Test.test "reset forgets them" <|
+            \_ ->
+                wonFirst
+                    |> Campaign.recordBest first { budgetLeft = 10, survivors = 4 }
+                    |> Campaign.reset
+                    |> Expect.equal (Campaign.start threeLevels)
+        ]
+
+
+resultFuzzer : Fuzzer Campaign.Best
+resultFuzzer =
+    Fuzz.map2 Campaign.Best (Fuzz.intRange 0 300) (Fuzz.intRange 0 60)
+
+
+{-| Progress with these levels won and no best results.
+-}
+won : List String -> Campaign.Progress
+won names =
+    { won = names, bests = Dict.empty }
 
 
 {-| Standings in campaign order.

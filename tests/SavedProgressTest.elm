@@ -1,9 +1,10 @@
 module SavedProgressTest exposing (suite)
 
 {-| The saved progress as it is stored in the browser: a JSON object with a
-format version and the won levels' names.
+format version, the won levels' names and their best results.
 -}
 
+import Dict
 import Expect
 import Fuzz
 import Game.Campaign as Campaign
@@ -17,30 +18,47 @@ import Test exposing (Test)
 suite : Test
 suite =
     Test.describe "SavedProgress"
-        [ Test.test "is stored as a version and the won levels' names" <|
+        [ Test.test "is stored as a version, the won levels' names and their best results" <|
             \_ ->
-                SavedProgress.encode [ "The Approach", "Two Roads" ]
+                SavedProgress.encode { won = [ "The Approach", "Two Roads" ], bests = Dict.singleton "Two Roads" { budgetLeft = 5, survivors = 12 } }
                     |> Encode.encode 0
-                    |> Expect.equal """{"version":1,"won":["The Approach","Two Roads"]}"""
+                    |> Expect.equal """{"version":1,"won":["The Approach","Two Roads"],"best":{"Two Roads":{"budgetLeft":5,"survivors":12}}}"""
         , Test.fuzz (Fuzz.list Fuzz.string) "any names read back as they were saved" <|
             \names ->
-                SavedProgress.encode names
-                    |> Encode.encode 0
-                    |> Decode.decodeString SavedProgress.decoder
-                    |> Expect.equal (Ok names)
-        , Test.fuzz (Fuzz.intRange 0 (List.length Level.all)) "saving the built-in campaign then loading it gives the same campaign" <|
-            \wins ->
+                SavedProgress.encode { won = names, bests = Dict.empty }
+                    |> readBack
+                    |> Expect.equal (Ok { won = names, bests = Dict.empty })
+        , Test.fuzz (Fuzz.pair (Fuzz.intRange 0 (List.length Level.all)) (Fuzz.intRange 0 100)) "saving the built-in campaign then loading it gives the same campaign, best results included" <|
+            \( wins, survivors ) ->
                 let
+                    win : Level.Level -> Campaign.Campaign -> Campaign.Campaign
+                    win level =
+                        Campaign.recordWin level >> Campaign.recordBest level { budgetLeft = Level.budget level, survivors = survivors }
+
                     played : Campaign.Campaign
                     played =
-                        List.foldl Campaign.recordWin (Campaign.start Level.all) (List.take wins Level.all)
+                        List.foldl win (Campaign.start Level.all) (List.take wins Level.all)
                 in
-                Campaign.wonNames played
+                Campaign.progress played
                     |> SavedProgress.encode
-                    |> Encode.encode 0
-                    |> Decode.decodeString SavedProgress.decoder
-                    |> Result.map (\names -> Campaign.restore names (Campaign.start Level.all))
+                    |> readBack
+                    |> Result.map (\saved -> Campaign.restore saved (Campaign.start Level.all))
                     |> Expect.equal (Ok played)
+        , Test.test "a save from before best results (Phases 9 and 10) still loads its wins" <|
+            \_ ->
+                """{"version":1,"won":["The Approach"]}"""
+                    |> Decode.decodeString SavedProgress.decoder
+                    |> Expect.equal (Ok { won = [ "The Approach" ], bests = Dict.empty })
+        , Test.test "best results that can't be read are left out, and cost neither the wins nor the other results" <|
+            \_ ->
+                [ """{"version":1,"won":["A","B"],"best":7}"""
+                , """{"version":1,"won":["A","B"],"best":{"A":{"budgetLeft":-1,"survivors":2},"B":{"budgetLeft":3,"survivors":4}}}"""
+                ]
+                    |> List.map (Decode.decodeString SavedProgress.decoder)
+                    |> Expect.equal
+                        [ Ok { won = [ "A", "B" ], bests = Dict.empty }
+                        , Ok { won = [ "A", "B" ], bests = Dict.singleton "B" { budgetLeft = 3, survivors = 4 } }
+                        ]
         , Test.test "another version isn't read: a later format can't be misread" <|
             \_ ->
                 """{"version":2,"won":["The Approach"]}"""
@@ -53,3 +71,8 @@ suite =
                     |> List.filterMap (Decode.decodeString SavedProgress.decoder >> Result.toMaybe)
                     |> Expect.equal []
         ]
+
+
+readBack : Encode.Value -> Result Decode.Error Campaign.Progress
+readBack =
+    Encode.encode 0 >> Decode.decodeString SavedProgress.decoder
