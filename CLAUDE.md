@@ -28,7 +28,10 @@ high-DPI drawing, range rings, health bars, unit shapes with checked
 colours, and the layout check) is done, reviewed and merged through
 PR #2. Phase 9 (ship it) and Phase 10 (decisions in the assault:
 rally, the queue with take-back, new briefings) are done, reviewed and
-merged through PRs #4 and #5; Phases 11–13 are not started. The repo is public, and `main` is protected: changes reach it
+merged through PRs #4 and #5. Phones came next (a layout for either way
+up, touch), merged through PR #8. Phase 11 (campaign depth: levels 16–19,
+the reserve, best results, a gate-breaking ram, a random seed) is built on
+`phase-11`; Phases 12–13 are not started. The repo is public, and `main` is protected: changes reach it
 through a pull request whose CI is green.
 
 ## Read first
