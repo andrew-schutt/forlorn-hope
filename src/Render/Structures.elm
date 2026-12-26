@@ -1,4 +1,4 @@
-module Render.Structures exposing (entity, fullHeight, gatePostHeight, isRubble, tops, towerHealth)
+module Render.Structures exposing (entity, fullHeight, gatePostHeight, isRubble, solids, tops, towerHealth)
 
 {-| The keep, the defenders' towers and the gates of a level. A tower the
 game says is destroyed is drawn as rubble, and a damaged one shorter. A gate
@@ -24,6 +24,7 @@ import Game.World exposing (WorldCoordinates)
 import Length exposing (Meters)
 import Point2d
 import Point3d exposing (Point3d)
+import Render.Picking as Picking
 import Scene3d exposing (Entity)
 import Scene3d.Material as Material
 
@@ -83,25 +84,42 @@ tops level =
 
         siteTop : Level.TowerSite -> List (Point3d Meters WorldCoordinates)
         siteTop site =
-            box (center site.tile)
-                (case site.kind of
-                    Archer ->
-                        0.4
-
-                    Ballista ->
-                        0.42
-
-                    Cauldron ->
-                        0.4
-
-                    Lookout ->
-                        0.3
-                )
-                (fullHeight site.kind)
+            box (center site.tile) (halfWidthOf site.kind) (fullHeight site.kind)
     in
     keepTop
         ++ List.concatMap siteTop (Level.towers level ++ List.concatMap Level.waveSites (Level.waves level))
         ++ List.concatMap (\site -> box (center site.tile) 0.5 gatePostHeight) (Level.gates level)
+
+
+{-| Half the width of a tower's widest part, in meters.
+-}
+halfWidthOf : TowerKind -> Float
+halfWidthOf kind =
+    case kind of
+        Archer ->
+            0.4
+
+        Ballista ->
+            0.42
+
+        Cauldron ->
+            0.4
+
+        Lookout ->
+            0.3
+
+
+{-| What the mouse can point at above the ground: a box around each
+standing tower and gate, as tall as it is drawn now. Rubble is too low to
+hide anything, so pointing at it is pointing at its tile.
+-}
+solids : Game.Game -> List Picking.Solid
+solids game =
+    (Game.towers game
+        |> List.filter (isRubble >> not)
+        |> List.map (\given -> { tile = given.tile, halfWidth = halfWidthOf given.kind, height = towerTop given.kind (towerHealth given) })
+    )
+        ++ List.map (\given -> { tile = given.tile, halfWidth = 0.5, height = gatePostHeight }) (Game.gates game)
 
 
 {-| How tall a tower of this kind is drawn at full HP, in meters.

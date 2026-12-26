@@ -521,8 +521,9 @@ Open, for the owner:
 - **Catapults alone won Out of Reach** with 70 of 250 left. *Fixed
   2026-12-26: its keep went from 60 to 110 HP (DECISIONS, Phase 11).*
 - **The player never needed Rally.**
-- **Pointing at a tower's top does nothing**, because picking looks for the
-  ground tile under the mouse. Only the tower's base works.
+- **Pointing at a tower's top did nothing**, because picking looked for the
+  ground tile under the mouse. *Fixed 2026-12-26: a tower or gate is picked
+  by any part of it (DECISIONS, Phase 11).*
 - **"Budget left"** doesn't count units still queued at the victory, and a
   win in wave 1 never gets wave 2's money. Matters once renown pays from it
   (Phase 12).
