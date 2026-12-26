@@ -132,6 +132,8 @@ printed "hud" is the whole page's text.
 - `scenarios/stress.js`: orders 200 units. Use it through `stress.sh`.
 - `scenarios/stress-priests.js`: orders 200 war priests. Use it through
   `stress.sh ... priests`.
+- `scenarios/stress-last-keep.js`: orders 200 rams on The Last Keep and
+  rallies them all. Use it through `stress.sh ... last-keep`.
 
 ### Play every level at once: `levels.mjs`
 
@@ -314,6 +316,10 @@ Since Phase 8 the canvas draws at the screen's pixel ratio, so also run
 it on a high-DPI window: `WINDOW=1440x900@2` (any `WxH@ratio`; passed to
 `drive.mjs`). On an Apple M4 in Phase 8 both footmen at 1440×900@2 and
 priests at 1920×1080@2 averaged 16.7 ms.
+
+With `last-keep` as the second argument it measures the most the game draws
+(Phase 11): The Last Keep with all 23 towers it can ever have standing, and
+200 rams, every one rallied.
 
 ```sh
 GL=--use-angle=metal tools/browser/stress.sh stress.png priests

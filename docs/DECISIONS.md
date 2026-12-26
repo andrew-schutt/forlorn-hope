@@ -1618,7 +1618,9 @@ found no weakened checks. What was done about each finding:
   later phase.
 - **Open: the 200-unit stress check with rally.** Each hurried unit adds
   one draw call (its mark). The stress check hasn't been rerun with
-  every unit hurried.
+  every unit hurried. **Done 2026-12-25** (`stress.sh ... last-keep`): 200
+  rams, all rallied, among The Last Keep's 23 towers averaged 16.7 ms (60
+  fps) on an Apple M4, at 1× and 2× speed and in a 1920×1080@2 window.
 - **Agreed: "naive armies still lose with rally"** is checked with one
   greedy rallying player, so it is a floor, not a proof; the player
   review is the other check.
