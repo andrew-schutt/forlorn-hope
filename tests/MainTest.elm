@@ -19,8 +19,15 @@ import Json.Encode as Encode
 import Length
 import LevelInPlay
 import Main exposing (Effect(..), Msg(..), Screen(..))
+import Pixels
+import Point2d
+import Point3d
+import Point3d.Projection
 import Quantity
 import Random
+import Rectangle2d
+import Render.Camera
+import Render.Layout
 import SavedProgress
 import Support.Levels as Levels exposing (first, second, third, threeLevels)
 import Test exposing (Test)
@@ -40,6 +47,7 @@ suite =
         , savingProgress
         , levelList
         , rallyInTheHud
+        , pointingAtTheBoard
         , theQueue
         , Test.test "on a level that offers only rams, the ram starts selected and is the only unit button" <|
             \_ ->
@@ -1417,6 +1425,61 @@ rallyLevelDefinition : Level.Definition
 rallyLevelDefinition =
     Level.definition Level.level
         |> (\definition -> { definition | name = "Rally Roads", commands = [ Rally ] })
+
+
+{-| Mouse events on the board, as the page's own decoders read them. Two
+Roads' archer tower at (3, 6) is 1.55 m tall, and its top covers the
+ground of the tile behind it, (3, 7), which is the North road.
+-}
+pointingAtTheBoard : Test
+pointingAtTheBoard =
+    let
+        towerTile : Tile
+        towerTile =
+            { column = 3, row = 6 }
+
+        mouse : String -> Main.Model -> Event.Event Msg
+        mouse name model =
+            let
+                viewport : { width : Quantity.Quantity Float Pixels.Pixels, height : Quantity.Quantity Float Pixels.Pixels }
+                viewport =
+                    Render.Layout.boardViewport model.window
+
+                at : { x : Float, y : Float }
+                at =
+                    Point3d.meters 3.5 6.5 1.5
+                        |> Point3d.Projection.toScreenSpace
+                            (Render.Camera.forLevel Level.level viewport)
+                            (Rectangle2d.from (Point2d.xy Quantity.zero viewport.height) (Point2d.xy viewport.width Quantity.zero))
+                        |> Point2d.toPixels
+            in
+            Main.view model
+                |> Query.fromHtml
+                |> Query.find [ Selector.class "board" ]
+                |> Event.simulate (Event.custom name (Encode.object [ ( "offsetX", Encode.float at.x ), ( "offsetY", Encode.float at.y ) ]))
+    in
+    Test.describe "pointing at a tower's top, which covers the road behind it"
+        [ Test.test "moving the mouse there points at the tower" <|
+            \_ ->
+                initial |> mouse "mousemove" |> Event.expect (PointAtTile (Just towerTile))
+        , Test.test "a click or tap there describes the tower; it doesn't send a unit up the hidden road" <|
+            \_ ->
+                initial |> mouse "click" |> Event.expect (PointAtTile (Just towerTile))
+        , Test.test "while rally is aimed, both mean the ground there, so a tower can't take the aim" <|
+            \_ ->
+                Levels.build rallyLevelDefinition <|
+                    \rallyLevel ->
+                        let
+                            aiming : Main.Model
+                            aiming =
+                                playing rallyLevel |> updates [ DeployToLane north, StartAssault, FrameElapsed 50, AimCommand Rally ]
+                        in
+                        Expect.all
+                            [ mouse "mousemove" >> Event.expect (PointAtTile (Just { column = 3, row = 7 }))
+                            , mouse "click" >> Event.expect (UseCommandAt Rally { column = 3, row = 7 })
+                            ]
+                            aiming
+        ]
 
 
 {-| Rally Roads with a second wave that brings only money.

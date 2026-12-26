@@ -1217,6 +1217,13 @@ input (both marked).
 
   At 120 HP the winning army won only 13 of 20. Two more towers were tried
   instead: every army tried lost.
+- **You point at what you see (2026-12-26).** Pointing at or tapping a
+  tower's top used to mean the ground tile behind it. Now it means the
+  tower, whose box is as tall as it is drawn (`Picking.pointedAt`,
+  `Structures.solids`). So a click on a tower's top never sends a unit up a
+  road the tower hides; the rest of the road still does. While Rally is
+  aimed the ground counts, as before, so a tower can't take the aim. Rubble
+  is flat enough to count as ground.
 - **Tighter panels and a wider list, for fonts wider than a Mac's
   (2026-12-26).** GitHub's Linux runners found the list of levels up to 37
   px too tall for 1280 x 720 and The Reserve's panel 15 px too tall at 1440

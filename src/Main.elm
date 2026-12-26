@@ -1002,11 +1002,6 @@ hudMessages =
 
 viewPlaying : Model -> Session -> List (Html Msg)
 viewPlaying model session =
-    let
-        level : Level
-        level =
-            Game.level (gameOf session)
-    in
     [ Hud.view hudMessages
         { game = gameOf session
         , clock = session.clock
@@ -1020,9 +1015,9 @@ viewPlaying model session =
         }
     , Html.div
         [ Html.Attributes.class "board"
-        , Html.Events.on "mousemove" (Decode.map PointAtTile (tileUnderMouse level model.window))
+        , Html.Events.on "mousemove" (Decode.map PointAtTile (tileUnderMouse session model.window))
         , Html.Events.on "mouseleave" (Decode.succeed (PointAtTile Nothing))
-        , Html.Events.on "click" (clickDecoder session level model.window)
+        , Html.Events.on "click" (clickDecoder session model.window)
         ]
         [ scene model session ]
     ]
@@ -1032,16 +1027,38 @@ viewPlaying model session =
 `offsetX`/`offsetY` are relative to the event's target element, which is the
 canvas (it fills this wrapper exactly). The camera is the one `scene` draws
 with in a window of this size.
+
+Pointing at a tower or gate, base or top, points at its tile, as the eye
+expects. While a command is aimed it is the ground that counts, so a tower
+standing in front of the road can't take the aim.
+
 -}
-tileUnderMouse : Level -> Window -> Decoder (Maybe Tile)
-tileUnderMouse level window =
+tileUnderMouse : Session -> Window -> Decoder (Maybe Tile)
+tileUnderMouse session window =
     let
+        game : Game
+        game =
+            gameOf session
+
+        level : Level
+        level =
+            Game.level game
+
+        solids : List Picking.Solid
+        solids =
+            case Hud.aimed session.aim game of
+                Hud.Aiming _ ->
+                    []
+
+                Hud.NotAiming ->
+                    Render.Structures.solids game
+
         viewport : Picking.Viewport
         viewport =
             Layout.boardViewport window
     in
     Decode.map2
-        (\x y -> Picking.tileAt (Level.size level) (Render.Camera.forLevel level viewport) viewport (Point2d.pixels x y))
+        (\x y -> Picking.pointedAt solids (Level.size level) (Render.Camera.forLevel level viewport) viewport (Point2d.pixels x y))
         (Decode.field "offsetX" Decode.float)
         (Decode.field "offsetY" Decode.float)
 
@@ -1051,9 +1068,9 @@ to do points at the tile clicked (or at nothing, off the board), as the
 mouse does when it moves: a touch screen has no hover, so tapping a tower
 is how its description and range ring are shown.
 -}
-clickDecoder : Session -> Level -> Window -> Decoder Msg
-clickDecoder session level window =
-    tileUnderMouse level window
+clickDecoder : Session -> Window -> Decoder Msg
+clickDecoder session window =
+    tileUnderMouse session window
         |> Decode.map
             (\tile ->
                 Maybe.andThen (boardClick session) tile

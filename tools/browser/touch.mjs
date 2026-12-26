@@ -54,16 +54,19 @@ async function tryAt(browser, width, height, level = "Two Roads") {
     return [...document.body.querySelectorAll("*")].some((e) => getComputedStyle(e).position === "fixed" && getComputedStyle(e).display !== "none" && !debuggerOwn(e));
   })()`);
   const c = await browser.evaluate(`(() => { const r = document.querySelector(".board canvas").getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
+  // Tap across the board until a tap has described a tower and one has
+  // ordered a unit. (A tower can come first: its top counts too.)
   let towerText = false;
-  for (let fy = 0.2; fy <= 0.85 && !towerText; fy += 0.05) {
-    for (let fx = 0.08; fx <= 0.92 && !towerText; fx += 0.03) {
+  let ordered = false;
+  for (let fy = 0.2; fy <= 0.85 && !(towerText && ordered); fy += 0.05) {
+    for (let fx = 0.08; fx <= 0.92 && !(towerText && ordered); fx += 0.03) {
       await browser.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: c.x + fx * c.w, y: c.y + fy * c.h }] });
       await browser.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await sleep(60);
-      towerText = await browser.evaluate(`/tower/i.test(document.querySelector(".hover-info")?.innerText || "")`);
+      towerText ||= await browser.evaluate(`/tower/i.test(document.querySelector(".hover-info")?.innerText || "")`);
+      ordered ||= await browser.evaluate(`/[1-9]\\d* ordered/.test(document.querySelector(".hud")?.innerText || "")`);
     }
   }
-  const ordered = await browser.evaluate(`/[1-9]\\d* ordered/.test(document.querySelector(".hud")?.innerText || "")`);
   return { started, covered, towerText, ordered };
 }
 

@@ -334,7 +334,9 @@ purpose.
 
 **Mouse positions.** These are `offsetX`/`offsetY` from the canvas, in CSS
 pixels. The decoder `Main.tileUnderMouse` passes them to
-`Render.Picking.tileAt`, which casts a ray from the camera onto the ground.
+`Render.Picking.pointedAt`, which casts a ray from the camera and gives the
+tile of the tower or gate it meets first (`Render.Structures.solids`), or of
+the ground. While a command is aimed, only the ground counts.
 The camera (`Render.Camera.forLevel`, for the level and the current
 window) and the board's edges (`Level.size`) are the same ones the scene
 is drawn with.

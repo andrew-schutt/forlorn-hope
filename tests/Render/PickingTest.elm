@@ -5,6 +5,7 @@ import Camera3d exposing (Camera3d)
 import Direction3d
 import Expect
 import Fuzz
+import Game
 import Game.Board as Board exposing (Tile)
 import Game.Level as Level exposing (Level)
 import Game.World exposing (WorldCoordinates)
@@ -14,6 +15,7 @@ import Point2d exposing (Point2d)
 import Point3d exposing (Point3d)
 import Point3d.Projection
 import Quantity
+import Random
 import Rectangle2d
 import Render.Camera
 import Render.Layout
@@ -61,6 +63,47 @@ suite =
                 -- 20 degrees down from 0.5 m up lands at about x = 8.9.
                 Picking.tileAt standard groundLevelCamera oldViewport (Point2d.pixels 480 598)
                     |> Expect.equal (Just { column = 8, row = 4 })
+        , Test.describe "every shipped level, pointing at what stands on it (the Phase 11 player review: pointing at a tower's top did nothing)"
+            (List.map standingOn Level.all)
+        , Test.test "pointing at the top of a destroyed tower points at the ground behind it, since only rubble is left" <|
+            \_ ->
+                let
+                    game : Game.Game
+                    game =
+                        Game.init Level.level (Random.initialSeed 1)
+                            |> Game.startAssault
+                            |> Game.setTowerHp { column = 3, row = 6 } 0
+                in
+                topOf { column = 3, row = 6 } 1.5
+                    |> pointAt game
+                    |> Maybe.map .row
+                    |> Expect.equal (Just 7)
+        , Test.test "where two solids overlap on screen, the nearer one is pointed at, whichever comes first in the list" <|
+            \_ ->
+                let
+                    near : Picking.Solid
+                    near =
+                        { tile = { column = 7, row = 3 }, halfWidth = 0.4, height = 2.4 }
+
+                    far : Picking.Solid
+                    far =
+                        { tile = { column = 7, row = 4 }, halfWidth = 0.4, height = 2.4 }
+
+                    camera : Camera3d Meters WorldCoordinates
+                    camera =
+                        Render.Camera.camera standard [] smallest
+
+                    pick : List Picking.Solid -> Maybe Tile
+                    pick solids =
+                        Picking.pointedAt solids standard camera smallest (screenPoint3d camera smallest ( 7.5, 3.5, 2.2 ))
+                in
+                ( pick [ near, far ], pick [ far, near ], pick [ far ] )
+                    |> Expect.equal ( Just near.tile, Just near.tile, Just far.tile )
+        , Test.test "a solid behind the camera isn't pointed at" <|
+            \_ ->
+                -- The ground-level camera stands at x = 7.5 looking east.
+                Picking.pointedAt [ { tile = { column = 2, row = 4 }, halfWidth = 0.5, height = 3 } ] standard groundLevelCamera oldViewport (Point2d.pixels 480 300)
+                    |> Expect.equal Nothing
         , Test.test "the board's share of the smallest window: the window less the side panel" <|
             \_ ->
                 smallest
@@ -228,6 +271,72 @@ keepHighCorners size =
     , Point3d.meters 0 (toFloat size.rows) 2.4
     , Point3d.meters (toFloat size.columns) (toFloat size.rows) 2.4
     ]
+
+
+{-| Every tower (a later wave's come later) and gate of a level, pointed at
+near its top, picks its own tile, unless something nearer the camera covers
+that spot; and the ground just in front of each, on the camera's side, still
+picks its own tile.
+-}
+standingOn : Level -> Test
+standingOn level =
+    let
+        game : Game.Game
+        game =
+            Game.init level (Random.initialSeed 1)
+
+        heights : List ( Tile, Float )
+        heights =
+            List.map (\tower -> ( tower.tile, Render.Structures.fullHeight tower.kind )) (Game.towers game)
+                ++ List.map (\gate -> ( gate.tile, Render.Structures.gatePostHeight )) (Game.gates game)
+
+        standing : List Tile
+        standing =
+            List.map Tuple.first heights
+
+        coveredFromTheSouth : Tile -> Bool
+        coveredFromTheSouth tile =
+            List.any (\other -> abs (other.column - tile.column) <= 1 && other.row < tile.row && other.row >= tile.row - 2) standing
+    in
+    Test.describe (Level.name level)
+        [ Test.test "a tower or gate is pointed at by its top" <|
+            \_ ->
+                heights
+                    |> List.filter (Tuple.first >> coveredFromTheSouth >> not)
+                    |> List.filter (\( tile, height ) -> pointAt game (topOf tile (height - 0.05)) /= Just tile)
+                    |> Expect.equal []
+        , Test.test "the ground in front of a tower or gate is still the ground" <|
+            \_ ->
+                standing
+                    |> List.map (\tile -> { tile | row = tile.row - 1 })
+                    |> List.filter (\tile -> tile.row >= 0 && not (List.member tile standing) && not (coveredFromTheSouth tile))
+                    |> List.filter (\tile -> pointAt game (topOf tile 0) /= Just tile)
+                    |> Expect.equal []
+        ]
+
+
+{-| The point this high above the middle of a tile.
+-}
+topOf : Tile -> Float -> ( Float, Float, Float )
+topOf tile height =
+    let
+        ( x, y ) =
+            centerOf tile
+    in
+    ( x, y, height )
+
+
+{-| The tile the mouse points at when it is over this point of the game's
+board, drawn in the smallest window.
+-}
+pointAt : Game.Game -> ( Float, Float, Float ) -> Maybe Tile
+pointAt game point =
+    let
+        camera : Camera3d Meters WorldCoordinates
+        camera =
+            Render.Camera.forLevel (Game.level game) smallest
+    in
+    Picking.pointedAt (Render.Structures.solids game) (Level.size (Game.level game)) camera smallest (screenPoint3d camera smallest point)
 
 
 {-| The picking tests for one board size and canvas. Sizes are odd, so
