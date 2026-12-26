@@ -671,8 +671,11 @@ sappersRoad =
 each two tiles back from the road on either side: close enough for an
 archer (2.5 m) to cover the road, too far for a sapper to reach. A
 catapult (3.5 m) hits them from further out than they hit back, and fires
-as it walks. 3 catapults then 11 footmen win; the same units with the
-footmen first lose, and so do footmen alone and sappers leading footmen.
+as it walks. 3 catapults, then a shieldbearer and 9 footmen win; the same
+units with the footmen first lose, and so do footmen alone and sappers
+leading footmen. The keep's 110 HP is more than the 5 catapults the budget
+buys can take (20 each), so catapults need company. (It was 60 until
+2026-12-26, when catapults alone won with money to spare.)
 -}
 outOfReach : Level
 outOfReach =
@@ -683,7 +686,7 @@ outOfReach =
         , size = { columns = 15, rows = 9 }
         , lanes = ( laneFrom { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
-        , keepHp = 60
+        , keepHp = 110
         , budget = 250
         , towers =
             [ { tile = { column = 4, row = 6 }, kind = Archer }

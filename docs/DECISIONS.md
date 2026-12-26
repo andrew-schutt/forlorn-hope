@@ -1197,6 +1197,26 @@ input (both marked).
   - **The save format is still version 1**, with an added part. Older saves
     keep their wins (and show no best until the level is won again), and an
     older copy of the game can still read the wins in a new save.
+- **You must win to advance (owner, 2026-12-26).** The player review
+  suggested opening the next level after a few losses at The Gauntlet; the
+  owner said no.
+- **Out of Reach is harder (owner, 2026-12-26):** its keep goes from 60 to
+  110 HP; nothing else changes. The owner asked for it because catapults
+  alone won with 70 of the 250 budget left. The budget buys 5 catapults at
+  most, and each takes 20 from the keep, so they can no longer win alone.
+  The winning army is now 3 catapults, a shieldbearer, then 9 footmen (50
+  of 50; it was 3 catapults then 11 footmen). Timing matters now too. Wins
+  of 20, with the footmen sent this long after the catapults:
+
+  | Army | together | 4 s | 8 s | 12 s | 30 s |
+  | --- | --- | --- | --- | --- | --- |
+  | 3 catapults, then 11 footmen | 7 | 16 | 20 | 20 | 20 |
+  | 4 catapults, then 7 footmen | 1 | 1 | 20 | 20 | 20 |
+  | 2 catapults, then 16 footmen | 6 | 20 | 12 | 2 | 4 |
+  | 1 catapult, then 20 footmen | 0 | 0 | 0 | 0 | 0 |
+
+  At 120 HP the winning army won only 13 of 20. Two more towers were tried
+  instead: every army tried lost.
 - **A random seed per visit (2026-12-25)** comes in through the flags, and
   each game in the visit carries on from it. Tests, and the dev server's
   `?level=` pages that the level runner uses, keep the fixed seed 2026.

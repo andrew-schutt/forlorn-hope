@@ -251,10 +251,12 @@ seeds 1–5 and all 20 of seeds 1–20):
     4 sappers, 8 sappers, 2 shieldbearers then 16 footmen, 10 footmen then
     20 scouts, and 20 footmen win none.
   - *Out of Reach* (footmen, scouts, shieldbearers, sappers and
-    catapults, budget 250, keep 60; three pairs of towers two tiles back
-    from one road): 2, 3, 4 or 5 catapults sent first win 50, with or
-    without footmen and a shieldbearer behind. 11 footmen then 3
-    catapults, 4 sappers then 15 footmen, 2 shieldbearers then 21
+    catapults, budget 250, keep 110 since 2026-12-26; three pairs of towers
+    two tiles back from one road): 3 catapults, a shieldbearer, then 9
+    footmen win 50. All sent at once, 3 catapults then 11 footmen win 17, 2
+    then 16 footmen 20, 4 then 7 footmen 3; given a few seconds' start,
+    those catapults win too (DECISIONS). 5 catapults, 9 footmen then a
+    shieldbearer and 3 catapults, 4 sappers then 15 footmen, 2 shieldbearers then 21
     footmen, 12 footmen then 26 scouts, and 25 footmen win none.
   - *Heavy Bolts* (every unit, budget 200, keep 70; two pairs of
     ballistas two tiles back from one road): 20 or 16 footmen, 40
@@ -509,11 +511,15 @@ times, and opened 15–19 with the dev-only address). Fixed:
 Open, for the owner:
 
 - **The Gauntlet locks five levels** behind the hardest one for this
-  player. Its text now gives the priest's reach, which is the lesson. Still
-  possible: a hint, or opening the next level after some losses.
+  player. Its text now gives the priest's reach, which is the lesson.
+  *Answered 2026-12-26: the next level never opens after losses; you must
+  win to advance.*
 - **Breakers first, wait, then footmen** won five single-assault levels
   first try, each down one road. Nothing there makes waiting cost anything.
-- **Catapults alone win Out of Reach** with 70 of 250 left.
+  The owner (2026-12-26): waiting is the strategy, but they want to hear what
+  it could cost. Still open.
+- **Catapults alone won Out of Reach** with 70 of 250 left. *Fixed
+  2026-12-26: its keep went from 60 to 110 HP (DECISIONS, Phase 11).*
 - **The player never needed Rally.**
 - **Pointing at a tower's top does nothing**, because picking looks for the
   ground tile under the mouse. Only the tower's base works.

@@ -180,7 +180,11 @@ suite =
                         |> Expect.equal []
             , Test.test "the par army's units with the footmen sent first win on none of 20 seeds" <|
                 \_ ->
-                    Siege.winsOver seeds Level.outOfReach (footmen 11 ++ catapults 3)
+                    Siege.winsOver seeds Level.outOfReach (footmen 9 ++ ( Shieldbearer, "Road" ) :: catapults 3)
+                        |> Expect.equal 0
+            , Test.test "catapults alone, 5 for the whole budget, win on none of 20 seeds" <|
+                \_ ->
+                    Siege.winsOver seeds Level.outOfReach (catapults 5)
                         |> Expect.equal 0
             , Test.test "Sappers' Road's idea, 4 sappers then 15 footmen, wins on none of 20 seeds" <|
                 \_ ->
@@ -802,7 +806,7 @@ parArmies =
       }
     , { description = "Out of Reach (teaches that catapults outrange towers set back from the road)"
       , level = Level.outOfReach
-      , wins = ( "3 catapults, then 11 footmen", [ outOfReachPar ] )
+      , wins = ( "3 catapults, then a shieldbearer, then 9 footmen", [ outOfReachPar ] )
       , loses = ( "25 footmen, the whole budget", [ footmen 25 ] )
       }
     , { description = "Heavy Bolts (teaches that ballistas punish rams: every bolt takes half a unit's HP)"
@@ -1075,7 +1079,7 @@ catapults n =
 
 outOfReachPar : Army
 outOfReachPar =
-    catapults 3 ++ footmen 11
+    catapults 3 ++ ( Shieldbearer, "Road" ) :: footmen 9
 
 
 sappersRoadPar : Army

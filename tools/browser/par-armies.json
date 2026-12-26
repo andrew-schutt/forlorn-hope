@@ -7,7 +7,7 @@
   {"name": "Drawing Fire", "orders": [["Footman", "Road", 10], ["Scout", "Road", 10]]},
   {"name": "Shield Wall", "orders": [["Ram", "Gated", 4], ["Shieldbearer", "Gated", 4], ["Footman", "Gated", 4]]},
   {"name": "Sappers' Road", "orders": [["Sapper", "Road", 4], ["Footman", "Road", 10]]},
-  {"name": "Out of Reach", "orders": [["Catapult", "Road", 3], ["Footman", "Road", 11]]},
+  {"name": "Out of Reach", "orders": [["Catapult", "Road", 3], ["Shieldbearer", "Road", 1], ["Footman", "Road", 9]]},
   {"name": "Heavy Bolts", "orders": [["Footman", "Road", 20]]},
   {"name": "Boiling Oil", "orders": [["Ram", "Gated", 4], ["Shieldbearer", "Gated", 4], ["Footman", "Gated", 4]]},
   {"name": "Tar Road", "orders": [["Sapper", "Road", 4], ["Footman", "Road", 10]]},
