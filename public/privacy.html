@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>What Forlorn Hope records</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <style>
+      body { max-width: 640px; margin: 48px auto; padding: 0 16px; line-height: 1.5; font-family: system-ui, sans-serif; background: #1b1d22; color: #e8e4d8; }
+      h1 { font-size: 24px; }
+      a { color: #f3d98b; }
+      button { font: inherit; padding: 10px 14px; border-radius: 4px; border: 1px solid #c9a945; background: #5a4a1e; color: inherit; cursor: pointer; }
+      a:focus-visible, button:focus-visible { outline: 2px solid #f3d98b; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <h1>What this game records</h1>
+    <p>To make the game better, this site records how it is played:</p>
+    <ul>
+      <li>what you click or tap, including where on the board, when, and whether by mouse, touch or keyboard</li>
+      <li>what you do in the game: levels started, won, lost and left, units ordered, commands used</li>
+      <li>a random number for each visit, made afresh every time the page loads</li>
+    </ul>
+    <p>It doesn't ask for or record your name, your email or anything you type, and it sets no cookies. The records go to a server run by the game's author, hosted by Fly.io, and are not shared or sold. As with any website, your browser's requests carry your IP address; it is not stored with the records.</p>
+    <p>Your saved progress stays in your own browser.</p>
+    <p id="state" role="status"></p>
+    <p><button id="toggle" type="button" hidden></button></p>
+    <p><a href="./">Back to the game</a></p>
+    <script>
+      // The same name as in recording.js.
+      const key = "forlorn-hope.no-recording";
+      const state = document.getElementById("state");
+      const toggle = document.getElementById("toggle");
+      function show() {
+        const off = localStorage.getItem(key) !== null;
+        state.textContent = off ? "Recording is off in this browser." : "Recording is on in this browser.";
+        toggle.textContent = off ? "Turn recording on" : "Turn recording off";
+        toggle.hidden = false;
+      }
+      toggle.addEventListener("click", () => {
+        if (localStorage.getItem(key) === null) localStorage.setItem(key, "1");
+        else localStorage.removeItem(key);
+        show();
+      });
+      try {
+        show();
+      } catch {
+        state.textContent = "Your browser blocks storage for this site, so nothing is recorded.";
+      }
+    </script>
+  </body>
+</html>

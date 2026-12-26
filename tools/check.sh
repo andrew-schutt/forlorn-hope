@@ -18,15 +18,17 @@ node -e 'JSON.parse(require("fs").readFileSync("tools/browser/par-armies.json", 
 for script in tools/browser/*.mjs tools/browser/scenarios/*.js; do
   node --check "$script"
 done
-# The browser scripts' shared helper, tested with a stand-in for Chrome.
-node --test tools/browser/cdp.test.mjs > /dev/null
+# The browser scripts' shared helpers, tested with a stand-in for Chrome.
+node --test tools/browser/cdp.test.mjs tools/browser/shard.test.mjs > /dev/null
 for script in tools/*.sh tools/*/*.sh; do
   bash -n "$script"
 done
 
-# The deploy to GitHub Pages runs only after both checks pass, and only for
-# pushes to main (Phase 9).
+# The deploy to GitHub Pages runs only after every part of both checks
+# passes, and only for pushes to main (Phase 9). The guard's own tests break
+# each of its rules.
 node tools/ci/deploy-guard.mjs
+node --test tools/ci/deploy-guard.test.mjs tools/ci/check-part.test.mjs > /dev/null
 
 tools/balance/run.sh > /dev/null
 

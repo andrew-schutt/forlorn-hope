@@ -42,6 +42,7 @@ input (both marked).
 | 2026-12-24 | The balance report runs one test per level instead of one for all; same armies, seeds and table | It used one core and took two minutes of `npm run check`. Old and new output compared equal, and the script now fails if a level is missing | "Balance report: a test per level" |
 | 2026-12-20 | **Adds** four phone and tablet sizes to the layout check's defaults (`layout.mjs`: 390×844, 360×640, 844×390 and 768×1024, at 2×), so CI checks them on every level. At these sizes only, the HUD may scroll up and down inside its own area; the page still mustn't scroll, and every board check applies. The five desktop sizes are checked exactly as before | The owner asked for the game to work on phones ("Phones and touch" below). A phone's screen can't hold the whole HUD beside or below the board | "Phones: a layout for either way up" |
 | 2026-12-20 | **Removes** the desktop-only note's check (`tools/browser/desktop-only.mjs` and its CI step) along with the note, **approved by the owner (2026-12-20)**, and **adds** `tools/browser/touch.mjs` in its place in CI: on a phone either way up and a touch tablet, nothing is fixed over the page, tapping a tower shows its description, and tapping roads orders units | The game works on phones now, so the note was wrong and covered the HUD. The new check failed with a fixed note put back on the page, and with taps no longer pointing at tiles (both checked) | "Phones: the desktop-only note goes" |
+| 2026-12-26 | CI runs the same checks **split over several machines**, and `layout.mjs` doesn't draw the board while it clicks through the HUD. No check, test, level, window size or fuzz count changed. `tools/check.sh` **also** runs tests for the split and for the deploy guard, and the guard checks more | The owner asked for faster publishing without dropping or loosening a check | "Publishing faster" |
 
 ## Where the project departs from the seed
 
@@ -1330,6 +1331,21 @@ The roadmap's Phase 12 has the plan and its open design questions.
   checked to contain no Rastro code, with and without the variable.
   Turning it on for real players waits for a hosted collector and a
   privacy note (Rastro's `docs/ROADMAP.md`, phase 6).
+  **Changed 2026-12-26:** see the next point.
+
+- **The hosted game records by default (2026-12-26).** The owner's
+  choice, over a private link that recorded only them. Rastro's roadmap
+  asks for a plain statement and an opt-out before players are recorded,
+  so the list of levels links to `public/privacy.html`, which has both.
+  The link shares the "Choose a level" row, so the list is no taller on a
+  desktop. The choice is kept in localStorage; a browser that refuses
+  storage couldn't keep it, so it isn't recorded. Only andrew-schutt.com
+  records, so CI, previews and forks don't. The collector's address and
+  its key are public in this repo, as they must be in every visitor's
+  browser: the key only keeps stray traffic out, and a password protects
+  the sessions. Rastro isn't published, so a bundled copy sits in
+  `vendor/`. `tools/browser/recording.mjs` checks all this on a built
+  game. It is run by hand, not in CI.
 
 ## Phones and touch (2026-12-20)
 

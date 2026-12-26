@@ -1,0 +1,32 @@
+# What every job in check.yml needs before its own work: Node, the Elm
+# packages from the cache, the npm packages and, for the browser checks,
+# the dev server running on port 5173 (its output goes to dev-server.log).
+name: set up
+description: Node, Elm and npm packages, and the dev server if asked for
+inputs:
+  dev-server:
+    description: "'true' to start the dev server"
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: npm
+    - uses: actions/cache@v4
+      with:
+        path: ~/.elm
+        key: elm-${{ runner.os }}-${{ hashFiles('elm.json', 'review/elm.json') }}
+    - run: npm ci
+      shell: bash
+    - if: inputs.dev-server == 'true'
+      shell: bash
+      run: |
+        npm run dev -- --port 5173 --strictPort > dev-server.log 2>&1 &
+        for i in $(seq 1 60); do
+          curl -sf http://localhost:5173/ > /dev/null && exit 0
+          sleep 2
+        done
+        cat dev-server.log
+        exit 1

@@ -552,10 +552,11 @@ Independent review (`reviews/2026-12-13-phase9-ship-it.md`), deferred:
 - **GitHub Actions are pinned by tag, not commit SHA** (7.6), in a public
   repo whose deploy job can write Pages. Pinning to SHAs (and keeping them
   current) is the usual fix; left for the owner to decide.
-- **`deploy-guard.mjs` reads lines, not YAML** (7.4): a step-level `if:`
-  with the same text could satisfy it if the job's own `if:` were removed.
-  Parsing YAML would mean a dependency; it guards against the likely
-  mistakes only.
+- **`deploy-guard.mjs` reads lines, not YAML** (7.4). Since
+  2026-12-26 it tells a job's own `if:` from a step's, and its tests break
+  each rule in turn, but YAML written another way (a list over several
+  lines) fails it rather than being understood. Parsing YAML would mean a
+  dependency.
 - **A won level's briefing is only a tooltip** on the list, which keyboard
   and screen-reader users usually don't get; and **keyboard focus falls to
   the page** when the focused button disappears (Start assault once the

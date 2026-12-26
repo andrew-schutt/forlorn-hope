@@ -4,6 +4,8 @@
 // usage: node tools/browser/levels.mjs [options]
 //
 //   --levels "A,B"   only these levels (default: every level in the armies file)
+//   --shard K/N      only the Kth of N equal shares of those levels (CI spreads
+//                    them over N machines; see shard.mjs)
 //   --armies FILE    armies to play (default tools/browser/par-armies.json):
 //                    [{ "name": "<level>", "orders": [["<Unit>", "<Lane>", count], ...],
 //                       "waves": [[...orders for wave 2...], ...] }]  ("waves" only for
@@ -34,13 +36,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openBrowser, rendererExpression, sleep } from "./cdp.mjs";
+import { parseShard, takeShard } from "./shard.mjs";
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 && i + 1 < args.length ? args[i + 1] : fallback;
 };
-const known = new Set(["levels", "armies", "jobs", "timeout", "out", "shots", "speed"]);
+const known = new Set(["levels", "shard", "armies", "jobs", "timeout", "out", "shots", "speed"]);
 for (let i = 0; i < args.length; i += 2) {
   if (!args[i].startsWith("--") || !known.has(args[i].slice(2)) || i + 1 >= args.length) {
     console.error(`unknown or incomplete option: ${args[i]} (see the top of tools/browser/levels.mjs)`);
@@ -61,6 +64,12 @@ if (speed !== "1" && speed !== "2") {
 const baseUrl = process.env.URL || "http://localhost:5173/";
 const firstPort = Number(process.env.PORT || "9400");
 const onlyLevels = option("levels", null)?.split(",").map((n) => n.trim());
+
+const shard = option("shard", null) === null ? null : parseShard(option("shard", null));
+if (option("shard", null) !== null && !shard) {
+  console.error(`bad --shard: ${option("shard", null)} (expected e.g. 2/5)`);
+  process.exit(2);
+}
 
 if (shotsDir) mkdirSync(shotsDir, { recursive: true });
 
@@ -230,6 +239,8 @@ if (onlyLevels) {
     process.exit(1);
   }
 }
+
+if (shard) toPlay = takeShard(toPlay, shard);
 
 // Play them, `jobs` at a time.
 const startedAt = new Date();
