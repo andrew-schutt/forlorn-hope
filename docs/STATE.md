@@ -262,10 +262,11 @@ name: {"budgetLeft":0,"survivors":12}}}` (`src/SavedProgress.elm`). `best`
 may be missing (saves from before Phase 11), and a result that can't be read
 is left out without costing the win. Names, not a count, so a save keeps meaning the
 same levels if levels are added or reordered; `Campaign.restore` counts
-the levels won in order, ignoring unknown names. The page has **one port**,
-`saveProgress` (an outgoing message to `main.js`, which stores it; the
-owner approved it under hard rule 5). Nothing comes back through a port:
-saved progress comes in once, through the flags.
+the levels won in order, ignoring unknown names. The page has **two
+ports**, both outgoing, both approved by the owner under hard rule 5:
+`saveProgress` (to `main.js`, which stores it) and `telemetry` (the
+player's actions, for Rastro; see "Telemetry" below). Nothing comes back
+through a port: saved progress comes in once, through the flags.
 
 `Main.update` returns `( Model, Cmd Msg )` as Elm requires, but is built
 on `Main.updateWithEffect : Msg -> Model -> ( Model, Effect )`, where
@@ -876,3 +877,14 @@ At 2× speed the clamped delta is doubled before it is turned into ticks, and
 the cap is 10 ticks per frame (`ticksPerFrameCap`), so a 60 fps frame runs
 two ticks. `Clock.accumulate speed carried delta` is the pure arithmetic,
 exposed so it can be fuzz-tested at both speeds.
+
+## Telemetry (2026-12-18)
+
+`Main.update` also sends `Main.telemetry msg before after` through the
+`telemetry` port (`src/Telemetry.elm`): a list of events, each a fixed
+name such as `level.won` and its details (`Text`, `Whole` or `Flag`
+values). It is a pure function of the message and the model before and
+after it, so tests call it directly, as they check `Effect`. On the dev
+server with `VITE_RASTRO_DIR` set, `main.js` passes the events to Rastro;
+anywhere else nothing listens. The events and why are in
+`docs/DECISIONS.md`, "Telemetry for Rastro".

@@ -71,7 +71,32 @@ function startGame() {
     },
   });
 
-  // The game's one port (hard rule 5; the owner approved it in Phase 9): it
-  // sends the progress whenever it changes.
+  // The game's first port (hard rule 5; the owner approved it in Phase 9):
+  // it sends the progress (won levels and best results) whenever it changes.
   app.ports.saveProgress.subscribe(saveProgress);
+
+  // Rastro, the owner's observability tool, on the dev server only, and only
+  // when VITE_RASTRO_DIR names a rastro checkout (README, "Seeing how the
+  // game is played"). It records the page's clicks, including where on the
+  // board, and the game's own events from the telemetry port. A production
+  // build drops this branch, and so does a dev server without the variable,
+  // which is how CI and tools/browser run.
+  if (import.meta.env.DEV && import.meta.env.VITE_RASTRO_DIR) {
+    connectRastro(app, import.meta.env.VITE_RASTRO_DIR);
+  }
+}
+
+async function connectRastro(app, rastroDir) {
+  const endpoint = import.meta.env.VITE_RASTRO_ENDPOINT || "http://localhost:4318/v1/logs";
+  try {
+    const { connectPort, otlpExporter, start } = await import(
+      /* @vite-ignore */ `/@fs${rastroDir}/packages/elm/dist/index.js`
+    );
+    const rastro = start({ app: "forlorn-hope", exporter: otlpExporter({ endpoint }) });
+    connectPort(app.ports.telemetry, rastro);
+    console.info(`[forlorn-hope] Rastro is recording this session (${rastro.sessionId}) to ${endpoint}.`);
+  } catch (error) {
+    // A wrong path or an unbuilt checkout: the game goes on without it.
+    console.warn("[forlorn-hope] Rastro did not start:", error);
+  }
 }
