@@ -5,6 +5,8 @@
 // usage: node tools/browser/layout.mjs [options]
 //
 //   --levels "A,B"   only these levels (default: every level in the game)
+//   --shard K/N      only the Kth of N equal shares of those levels (CI spreads
+//                    them over N machines; see shard.mjs)
 //   --sizes  "WxH@D,..."  window sizes in CSS pixels, with the device pixel
 //                    ratio after @ (default
 //                    "1280x720@1,1440x900@1,1920x1080@1,1280x720@2,1440x900@2,390x844@2,844x390@2,360x640@2,768x1024@2")
@@ -43,13 +45,14 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openBrowser, sleep } from "./cdp.mjs";
+import { parseShard, takeShard } from "./shard.mjs";
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 && i + 1 < args.length ? args[i + 1] : fallback;
 };
-const known = new Set(["levels", "sizes", "jobs", "shots"]);
+const known = new Set(["levels", "shard", "sizes", "jobs", "shots"]);
 for (let i = 0; i < args.length; i += 2) {
   if (!args[i].startsWith("--") || !known.has(args[i].slice(2)) || i + 1 >= args.length) {
     console.error(`unknown or incomplete option: ${args[i]} (see the top of tools/browser/layout.mjs)`);
@@ -66,6 +69,11 @@ const sizes = option("sizes", "1280x720@1,1440x900@1,1920x1080@1,1280x720@2,1440
     }
     return { width: Number(match[1]), height: Number(match[2]), ratio: Number(match[3]) };
   });
+const shard = option("shard", null) === null ? null : parseShard(option("shard", null));
+if (option("shard", null) !== null && !shard) {
+  console.error(`bad --shard: ${option("shard", null)} (expected e.g. 2/5)`);
+  process.exit(2);
+}
 const jobs = Math.max(1, Number(option("jobs", "4")));
 const shotsDir = option("shots", null);
 const baseUrl = process.env.URL || "http://localhost:5173/";
@@ -281,7 +289,8 @@ async function check(level, size, port) {
   return { label, failures };
 }
 
-const levels = option("levels", null)?.split(",").map((n) => n.trim()) || (await gameLevels(firstPort));
+const allLevels = option("levels", null)?.split(",").map((n) => n.trim()) || (await gameLevels(firstPort));
+const levels = shard ? takeShard(allLevels, shard) : allLevels;
 const cases = levels.flatMap((level) => sizes.map((size) => ({ level, size })));
 const results = new Array(cases.length);
 let next = 0;

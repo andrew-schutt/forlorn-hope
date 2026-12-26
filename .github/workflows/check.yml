@@ -37,77 +37,124 @@ jobs:
       - run: npm ci
       - run: npm run check
 
-  levels:
-    name: every level won (levels.mjs)
+  # The browser checks, on several machines at once. Each machine takes its
+  # share of the game's own level list (--shard, tools/browser/shard.mjs),
+  # so a new level is always checked by one of them. To use more machines,
+  # lengthen the `shard` list: the total comes from its length.
+  levels-part:
+    name: levels ${{ matrix.shard }}
     if: (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    env:
+      CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup
         with:
-          node-version: 24
-          cache: npm
-      - uses: actions/cache@v4
-        with:
-          path: ~/.elm
-          key: elm-${{ runner.os }}-${{ hashFiles('elm.json', 'review/elm.json') }}
-      - run: npm ci
-      - name: Start the dev server
-        run: |
-          npm run dev -- --port 5173 --strictPort > dev-server.log 2>&1 &
-          for i in $(seq 1 60); do
-            curl -sf http://localhost:5173/ > /dev/null && exit 0
-            sleep 2
-          done
-          cat dev-server.log
-          exit 1
+          dev-server: "true"
       - name: Play every level with its par army
-        env:
-          CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
-        run: node tools/browser/levels.mjs --speed 2 --jobs 2 --timeout 400 --out levels-results.json --shots level-shots
-      # The whole board on screen at every supported window size and density
-      # (Phase 8). Runs even if a level was lost, so both are reported. The
-      # job keeps its name: branch protection requires it by that name.
+        run: node tools/browser/levels.mjs --shard ${{ matrix.shard }}/${{ strategy.job-total }} --speed 2 --jobs 2 --timeout 400 --out levels-results.json --shots level-shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: levels-${{ matrix.shard }}
+          path: |
+            levels-results.json
+            level-shots/
+            dev-server.log
+          if-no-files-found: ignore
+
+  # The whole board on screen at every supported window size and density
+  # (Phase 8).
+  layout-part:
+    name: layout ${{ matrix.shard }}
+    if: (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          dev-server: "true"
       - name: Check the whole board is on screen (layout.mjs)
-        if: success() || failure()
-        env:
-          CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
-        run: node tools/browser/layout.mjs --jobs 2 --shots layout-shots
+        run: node tools/browser/layout.mjs --shard ${{ matrix.shard }}/${{ strategy.job-total }} --jobs 2 --shots layout-shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: layout-${{ matrix.shard }}
+          path: |
+            layout-shots/
+            dev-server.log
+          if-no-files-found: ignore
+
+  # The short browser checks, one after another. Each runs even if an
+  # earlier one failed, so all are reported.
+  browser-part:
+    name: touch, progress, no WebGL, focus
+    if: (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          dev-server: "true"
       # Saved progress through main.js, the port and localStorage (Phase 9).
       - name: Check saved progress (progress.mjs)
         if: success() || failure()
-        env:
-          CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
         run: node tools/browser/progress.mjs
       # A browser without WebGL gets a plain message, not a blank board.
       - name: Check the no-WebGL message (no-webgl.mjs)
         if: success() || failure()
-        env:
-          CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
         run: node tools/browser/no-webgl.mjs
       # The game works by touch: phones either way up and a tablet.
       - name: Check the game works by touch (touch.mjs)
         if: success() || failure()
-        env:
-          CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
         run: node tools/browser/touch.mjs
       # Keyboard focus is visible on the list and in the HUD.
       - name: Check keyboard focus is visible (focus.mjs)
         if: success() || failure()
-        env:
-          CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
         run: node tools/browser/focus.mjs
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: levels
-          path: |
-            levels-results.json
-            level-shots/
-            layout-shots/
-            dev-server.log
+          name: browser
+          path: dev-server.log
           if-no-files-found: ignore
+
+  # The verdict on the browser checks, under the name branch protection
+  # requires. `always()` makes it run, and fail, when a part failed, was
+  # cancelled or was skipped; without it GitHub would skip this job, and it
+  # counts a skipped required check as passed. For the same reason a push
+  # to another branch, where the browser checks don't run at all, gets a
+  # different name here: its skipped job must not stand in for the pull
+  # request's real one, which appears only once the parts have finished.
+  levels:
+    name: ${{ ((github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch') && 'every level won (levels.mjs)' || 'browser checks (not run for this push)' }}
+    needs: [levels-part, layout-part, browser-part]
+    if: always() && ((github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq 'map_values(.result)' <<< "$NEEDS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS"
 
   # The hosted game (Phase 9): https://andrew-schutt.github.io/forlorn-hope/
   # Only for pushes to main, and only after both checks above passed
