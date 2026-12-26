@@ -359,9 +359,9 @@ as long so the field is the same as at 1×. In every mode the check fails
 if the assault isn't still running when the frames are read (a finished
 game measures no simulation).
 
-## Recording only from the private link
+## Recording on the hosted game
 
-`tools/browser/recording.mjs` checks, on a built game, that Rastro records
-from the owner's private link and that without it nothing is sent or
-downloaded. Its first lines say how to run it. Run it by hand after changing
-`main.js`, `recording.js` or `vendor/rastro-elm.js`.
+`tools/browser/recording.mjs` checks, on a built game, that Rastro records on
+the hosted game, stops when the player opts out, and records nothing on any
+other host. Its first lines say how to run it. Run it by hand after changing
+`main.js`, `recording.js`, `public/privacy.html` or `vendor/rastro-elm.js`.

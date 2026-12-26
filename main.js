@@ -1,5 +1,5 @@
 import { Elm } from "./src/Main.elm";
-import { recordingEndpoint } from "./recording.js";
+import { collector, shouldRecord } from "./recording.js";
 
 // For test runs only: on the dev server, ?level=<name> starts that level at
 // once (tools/browser/levels.mjs uses it). A production build passes null.
@@ -78,20 +78,19 @@ function startGame() {
 
   // Rastro, the owner's observability tool: the page's clicks, including
   // where on the board, and the game's own events from the telemetry port.
-  // It is off unless asked for, in one of two ways:
-  // - on the dev server, VITE_RASTRO_DIR names a rastro checkout (README,
+  // It records in two places:
+  // - on the dev server, when VITE_RASTRO_DIR names a rastro checkout (README,
   //   "Seeing how the game is played"); a production build drops this branch;
-  // - anywhere, the owner's private link (recording.js). Without it the
-  //   bundled copy of Rastro is not even downloaded.
-  const privateEndpoint = recordingEndpoint(window.location.hash);
+  // - on the hosted game, unless the player opted out (recording.js). Any
+  //   other copy, CI's and tools/browser's included, records nothing.
   if (import.meta.env.DEV && import.meta.env.VITE_RASTRO_DIR) {
     connectRastro(
       app,
       () => import(/* @vite-ignore */ `/@fs${import.meta.env.VITE_RASTRO_DIR}/packages/elm/dist/index.js`),
       import.meta.env.VITE_RASTRO_ENDPOINT || "http://localhost:4318/v1/logs",
     );
-  } else if (privateEndpoint !== null) {
-    connectRastro(app, () => import("./vendor/rastro-elm.js"), privateEndpoint);
+  } else if (shouldRecord()) {
+    connectRastro(app, () => import("./vendor/rastro-elm.js"), collector);
   }
 }
 

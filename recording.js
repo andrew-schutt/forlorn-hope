@@ -1,13 +1,22 @@
-// Recording the hosted game, for the owner's own play (README, "Recording
-// the hosted game"). The game records only when its address ends in
-// #rastro=<key>, which nothing in the game links to.
+// Recording on the hosted game (README, "Recording the hosted game"). What
+// is recorded is told to players in public/privacy.html: keep them in step.
 
-// The key follows the #, so browsers never send it to the site's host.
-// The collector checks it; a wrong one is refused there.
-const collector = "https://rastro-37b523.fly.dev/v1/logs";
+// The key is public, since every visitor's browser sends it. It only keeps
+// stray traffic out of the collector; reading sessions needs a password.
+export const collector = "https://rastro-37b523.fly.dev/v1/logs?key=8d5ba1af53e61096e996d467";
 
-/** Where to send events, or null (don't record) without a key in the address. */
-export function recordingEndpoint(hash) {
-  const key = new URLSearchParams(hash.replace(/^#/, "")).get("rastro");
-  return key ? `${collector}?key=${encodeURIComponent(key)}` : null;
+// Only the hosted game records, so a copy, a preview or a test run doesn't.
+const hostedOn = "andrew-schutt.com";
+
+/** Set by the button on public/privacy.html, which repeats this name. */
+const optOutKey = "forlorn-hope.no-recording";
+
+export function shouldRecord() {
+  if (window.location.hostname !== hostedOn) return false;
+  try {
+    return window.localStorage.getItem(optOutKey) === null;
+  } catch {
+    // No storage, so no way to have opted out: don't record.
+    return false;
+  }
 }

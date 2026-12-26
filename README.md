@@ -95,10 +95,11 @@ The browser console says when Rastro is recording, and names the session.
 
 ### Recording the hosted game
 
-The hosted game records only when its address ends in `#rastro=<key>`: the
-owner's private link. Events then go to the owner's collector (its address
-is in `recording.js`), which refuses a wrong key. Anyone else's play is not
-recorded, and their browser doesn't download Rastro.
+The hosted game (andrew-schutt.com) records how it is played and sends it to
+the owner's collector (its address is in `recording.js`). The list of levels
+links to `public/privacy.html`, which says what is recorded and has a button
+to turn it off in that browser. Change that page whenever what is recorded
+changes. No other copy of the game records: not a preview, a fork or CI.
 
 Rastro isn't on npm yet, so `vendor/rastro-elm.js` is a bundled copy, never
 edited by hand. To renew it, build a rastro checkout, then run from there:
