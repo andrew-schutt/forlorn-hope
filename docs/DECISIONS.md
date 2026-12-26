@@ -1303,50 +1303,21 @@ The roadmap's Phase 12 has the plan and its open design questions.
   checked to contain no Rastro code, with and without the variable.
   Turning it on for real players waits for a hosted collector and a
   privacy note (Rastro's `docs/ROADMAP.md`, phase 6).
+  **Changed 2026-12-26:** see the next point.
 
-## Publishing faster (2026-12-26)
-
-The owner asked for less time between merging into `main` and the new
-version being live, with no check dropped or loosened.
-
-- **The checks run in parts, side by side.** `npm run check` is five jobs
-  (the three slow test files, `check:tools`, the rest); the browser checks
-  are seven (levels on three machines, layouts on three, the short ones on
-  one). `npm run check` itself is unchanged for local use.
-- **The parts are worked out, not listed by hand.** `check-part.mjs` reads
-  `package.json` and `tests/`, and `--shard K/N` divides the game's own
-  level list, so a new check, test file or level is always in some part. A
-  shard with nothing to do is an error.
-- **Two final jobs keep the names `main` requires.** Each runs whatever
-  happened to its parts, and fails unless all succeeded: GitHub counts a
-  skipped required job as passed. On a push to another branch the browser
-  checks are skipped, as before, but the skipped job no longer has the
-  required name. The real one now appears only when its parts finish, and
-  until then the skipped one could have passed for it.
-- **`layout.mjs` was slow because every click redrew the 3D board**, not
-  because of starting Chrome (about 0.3 s of 3 to 20 s a layout, so each
-  still gets a fresh one). Clicks took 70 to 80% of the time at the large
-  sizes on GitHub's software renderer, and those checks read only the HUD.
-  Drawing is now off for them and on again for the last click before the
-  board's picture; the check fails if that click draws nothing. The
-  two-frame waits stay. With each of three layout bugs put in, the old and
-  new scripts failed on the same layouts with the same numbers.
-- **`deploy-guard.mjs` is stricter.** It also checks the parts, their
-  commands, the shards and the final jobs, and that nothing is left
-  unwaited for. Its tests break each rule in turn.
-- **Proved on GitHub by breaking things** on throwaway branches. Each of
-  these turned its final job red and stopped the deploy: a failing test in
-  each of the four parts that run tests, the deploy guard in `check:tools`,
-  a lost level, a board cut off, hidden keyboard focus, a skipped part, and
-  a cancelled run.
-- **Times.** Pushes to `main` before: 26.1 and 20.7 minutes, about one of
-  them the deploy. All the checks after, in three runs: 4.9, 4.0 and 4.4
-  minutes. With the deploy, about 5 to 6 minutes; that sum is an estimate
-  until the first merge. GitHub runs 20 jobs at once for this account, so
-  several pushes together queue: a run took 7 to 13 minutes while six
-  others ran.
-- **Not done: skipping the checks on `main`** when the pull request passed
-  on the same files. It changes when checks run, so it is the owner's call.
+- **The hosted game records by default (2026-12-26).** The owner's
+  choice, over a private link that recorded only them. Rastro's roadmap
+  asks for a plain statement and an opt-out before players are recorded,
+  so the list of levels links to `public/privacy.html`, which has both.
+  The link shares the "Choose a level" row, so the list is no taller on a
+  desktop. The choice is kept in localStorage; a browser that refuses
+  storage couldn't keep it, so it isn't recorded. Only andrew-schutt.com
+  records, so CI, previews and forks don't. The collector's address and
+  its key are public in this repo, as they must be in every visitor's
+  browser: the key only keeps stray traffic out, and a password protects
+  the sessions. Rastro isn't published, so a bundled copy sits in
+  `vendor/`. `tools/browser/recording.mjs` checks all this on a built
+  game. It is run by hand, not in CI.
 
 ## Phones and touch (2026-12-20)
 
