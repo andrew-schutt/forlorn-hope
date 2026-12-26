@@ -1303,6 +1303,19 @@ The roadmap's Phase 12 has the plan and its open design questions.
   checked to contain no Rastro code, with and without the variable.
   Turning it on for real players waits for a hosted collector and a
   privacy note (Rastro's `docs/ROADMAP.md`, phase 6).
+  **Changed 2026-12-26:** see the next point.
+
+- **The hosted game records the owner, and nobody else (2026-12-26).** The
+  owner is the only player for now, plays on a phone, and wants to see
+  those sessions. So the hosted game records only when its address ends in
+  `#rastro=<key>`, a link only the owner has. Without it, nothing is sent
+  and Rastro isn't downloaded, so no privacy note is needed yet; recording
+  other players still waits for one. The key follows a `#`, so it never
+  reaches GitHub's servers, and it isn't remembered: opening the plain
+  address stops recording. The collector's address is public in this repo;
+  its password is what protects the sessions. Rastro isn't published, so
+  a bundled copy sits in `vendor/`. `tools/browser/recording.mjs` checks
+  all this on a built game. It is run by hand, not in CI.
 
 ## Publishing faster (2026-12-26)
 

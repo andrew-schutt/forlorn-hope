@@ -1,4 +1,5 @@
 import { Elm } from "./src/Main.elm";
+import { recordingEndpoint } from "./recording.js";
 
 // For test runs only: on the dev server, ?level=<name> starts that level at
 // once (tools/browser/levels.mjs uses it). A production build passes null.
@@ -75,28 +76,34 @@ function startGame() {
   // it sends the progress (won levels and best results) whenever it changes.
   app.ports.saveProgress.subscribe(saveProgress);
 
-  // Rastro, the owner's observability tool, on the dev server only, and only
-  // when VITE_RASTRO_DIR names a rastro checkout (README, "Seeing how the
-  // game is played"). It records the page's clicks, including where on the
-  // board, and the game's own events from the telemetry port. A production
-  // build drops this branch, and so does a dev server without the variable,
-  // which is how CI and tools/browser run.
+  // Rastro, the owner's observability tool: the page's clicks, including
+  // where on the board, and the game's own events from the telemetry port.
+  // It is off unless asked for, in one of two ways:
+  // - on the dev server, VITE_RASTRO_DIR names a rastro checkout (README,
+  //   "Seeing how the game is played"); a production build drops this branch;
+  // - anywhere, the owner's private link (recording.js). Without it the
+  //   bundled copy of Rastro is not even downloaded.
+  const privateEndpoint = recordingEndpoint(window.location.hash);
   if (import.meta.env.DEV && import.meta.env.VITE_RASTRO_DIR) {
-    connectRastro(app, import.meta.env.VITE_RASTRO_DIR);
+    connectRastro(
+      app,
+      () => import(/* @vite-ignore */ `/@fs${import.meta.env.VITE_RASTRO_DIR}/packages/elm/dist/index.js`),
+      import.meta.env.VITE_RASTRO_ENDPOINT || "http://localhost:4318/v1/logs",
+    );
+  } else if (privateEndpoint !== null) {
+    connectRastro(app, () => import("./vendor/rastro-elm.js"), privateEndpoint);
   }
 }
 
-async function connectRastro(app, rastroDir) {
-  const endpoint = import.meta.env.VITE_RASTRO_ENDPOINT || "http://localhost:4318/v1/logs";
+async function connectRastro(app, load, endpoint) {
   try {
-    const { connectPort, otlpExporter, start } = await import(
-      /* @vite-ignore */ `/@fs${rastroDir}/packages/elm/dist/index.js`
-    );
+    const { connectPort, otlpExporter, start } = await load();
     const rastro = start({ app: "forlorn-hope", exporter: otlpExporter({ endpoint }) });
     connectPort(app.ports.telemetry, rastro);
-    console.info(`[forlorn-hope] Rastro is recording this session (${rastro.sessionId}) to ${endpoint}.`);
+    // Without the query, which holds the key.
+    console.info(`[forlorn-hope] Rastro is recording this session (${rastro.sessionId}) to ${endpoint.split("?")[0]}.`);
   } catch (error) {
-    // A wrong path or an unbuilt checkout: the game goes on without it.
+    // A wrong path, an unbuilt checkout or no network: the game goes on.
     console.warn("[forlorn-hope] Rastro did not start:", error);
   }
 }

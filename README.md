@@ -81,7 +81,7 @@ On the dev server the game can report how it is played to
 [Rastro](https://github.com/andrew-schutt/rastro): every click on the page,
 including where on the board, and the player's actions (levels started,
 won, lost and left, units ordered, commands used). It is off unless asked
-for, and never in the hosted game.
+for.
 
 1. In a rastro checkout: `pnpm install && pnpm build`, then start its
    collector (`node apps/collector/dist/server.js`, port 4318) and, to look
@@ -92,6 +92,25 @@ for, and never in the hosted game.
    `http://localhost:4318/v1/logs`).
 
 The browser console says when Rastro is recording, and names the session.
+
+### Recording the hosted game
+
+The hosted game records only when its address ends in `#rastro=<key>`: the
+owner's private link. Events then go to the owner's collector (its address
+is in `recording.js`), which refuses a wrong key. Anyone else's play is not
+recorded, and their browser doesn't download Rastro.
+
+Rastro isn't on npm yet, so `vendor/rastro-elm.js` is a bundled copy, never
+edited by hand. To renew it, build a rastro checkout, then run from there:
+
+```sh
+pnpm --filter dashboard exec esbuild "$PWD/packages/elm/dist/index.js" --bundle \
+  --format=esm --minify --target=es2020 --legal-comments=none \
+  --outfile=/absolute/path/to/forlorn-hope/vendor/rastro-elm.js
+```
+
+and put the first line of the old file back, with the new commit. Then run
+`tools/browser/recording.mjs` (its first lines say how).
 
 ## Layout
 

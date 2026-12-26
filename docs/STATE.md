@@ -886,7 +886,8 @@ exposed so it can be fuzz-tested at both speeds.
 `telemetry` port (`src/Telemetry.elm`): a list of events, each a fixed
 name such as `level.won` and its details (`Text`, `Whole` or `Flag`
 values). It is a pure function of the message and the model before and
-after it, so tests call it directly, as they check `Effect`. On the dev
-server with `VITE_RASTRO_DIR` set, `main.js` passes the events to Rastro;
-anywhere else nothing listens. The events and why are in
+after it, so tests call it directly, as they check `Effect`. `main.js`
+passes the events to Rastro on the dev server with `VITE_RASTRO_DIR` set,
+and anywhere when the page is opened from the owner's private link
+(`recording.js`); otherwise nothing listens. The events and why are in
 `docs/DECISIONS.md`, "Telemetry for Rastro".
