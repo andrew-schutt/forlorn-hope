@@ -2,7 +2,7 @@ html, body { margin: 0; background: #1d1f24; color: #e8e4d8; font-family: system
 /* No double-tap zoom on touch screens: taps on the board and buttons act
    at once. Pinch zoom still works. */
 html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
-.layout { max-width: 1100px; margin: 0 auto; padding: 16px; }
+.layout { max-width: 1240px; margin: 0 auto; padding: 16px; }
 .layout h1 { margin: 0 0 12px; font-size: 24px; letter-spacing: 0.04em; }
 /* Playing a level: the HUD in a side panel (its width is set by the game,
    Render.Layout.panelWidth) and the board filling the rest of the window
@@ -42,16 +42,17 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .levels .next { margin: 0 0 10px; padding: 8px 10px; border-left: 3px solid #c9a945; background: #2d2a20; color: #b8b2a2; font-style: italic; }
 .levels .next-label { color: #f3d98b; font-style: normal; font-weight: 600; }
 .levels .campaign-won { margin: 0 0 8px; color: #f3d98b; font-weight: 600; }
-.levels .chapters { display: flex; flex-direction: column; gap: 10px; }
+.levels .chapters { display: flex; flex-direction: column; gap: 6px; }
 .levels h3.chapter { margin: 0 0 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #9a958a; }
-.levels .level-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.levels .level-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px 8px; }
 @media (max-width: 900px) { .levels .level-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .levels .level-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .layout { padding: 12px; } }
-.levels .level { box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-radius: 6px; border: 1px solid #343842; background: #24272d; }
+.levels .level { box-sizing: border-box; display: flex; flex-direction: column; gap: 3px; padding: 5px 8px; border-radius: 6px; border: 1px solid #343842; background: #24272d; }
 .levels .level.open { border-color: #c9a945; background: #2d2a20; }
 .levels .level.locked { opacity: 0.6; }
 .levels .card-top { display: flex; justify-content: space-between; font-size: 12px; color: #9a958a; }
 .levels .standing.won { color: #9fd18b; font-weight: 600; }
+.levels .best { margin: 0; font-size: 12px; line-height: 1.2; color: #b8b2a2; }
 .levels .standing.open { color: #f3d98b; font-weight: 600; }
 .levels button { font: inherit; font-size: 14px; font-weight: 600; padding: 4px 8px; border-radius: 4px; border: 1px solid #c9a945; background: #5a4a1e; color: inherit; cursor: pointer; text-align: left; }
 .levels button:hover:not(:disabled) { background: #6b5926; }
@@ -68,6 +69,50 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .hud .queue { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
 .hud .queue-run { display: inline-flex; align-items: center; gap: 4px; padding: 1px 2px 1px 7px; border-radius: 4px; background: #262a31; border: 1px solid #343842; white-space: nowrap; }
 .hud .queue-run button { padding: 0 6px; line-height: 1.3; }
+/* With a mouse and the panel beside the board, the assault controls stay
+   in view at the panel's bottom while the rest scrolls behind them: a long
+   queue pushed "Start assault" out of sight (Phase 11). */
+@media not all and (pointer: coarse) {
+  .playing:not(.board-above) .hud .controls { position: sticky; bottom: 0; padding: 4px 0; background: #1d1f24; }
+}
+/* In windows up to 900 px high the defenders list goes under its label and
+   uses the panel's full width, so its lines wrap less, the game's name sits
+   beside the level's, and rows and buttons are packed closer. The space
+   left over is for fonts wider than a Mac's: Linux's made The Reserve's
+   panel 15 px too tall (Phase 11). */
+@media (max-height: 900px) and (not (pointer: coarse)) {
+  .playing:not(.board-above) .hud { gap: 5px; padding: 7px 12px; }
+  .playing:not(.board-above) .hud h1 { align-self: flex-end; margin-bottom: calc(-1.2em - 5px); font-size: 12px; line-height: 1.2; }
+  .playing:not(.board-above) .hud .row { gap: 5px 14px; }
+  .playing:not(.board-above) .hud .group { gap: 4px; }
+  .playing:not(.board-above) .hud button { padding: 4px 8px; }
+  .playing:not(.board-above) .hud .defenders { flex-direction: column; gap: 1px; }
+}
+/* A short window without a touch screen (a 720 px laptop): the same panel, packed
+   tighter, so a level with every unit and six kinds of defence still fits
+   without a scroll, with room left for a few lines of queue. */
+@media (max-height: 800px) and (not (pointer: coarse)) {
+  .playing:not(.board-above) .hud { font-size: 12px; gap: 3px; padding: 4px 12px; }
+  .playing:not(.board-above) .hud .status { font-size: 13px; }
+  .playing:not(.board-above) .hud h1 { margin-bottom: calc(-1.2em - 3px); }
+  .playing:not(.board-above) .hud .row { gap: 3px 14px; }
+  .playing:not(.board-above) .hud button { padding: 3px 6px; }
+  .playing:not(.board-above) .hud .queue { gap: 2px 4px; }
+  .playing:not(.board-above) .hud .queue-run button { padding: 0 5px; line-height: 1.2; }
+  .playing:not(.board-above) .hud .defenders { font-size: 12px; }
+  .playing:not(.board-above) .hud .defenders ul { gap: 1px; }
+  .playing:not(.board-above) .hud .hover-line { font-size: 12px; }
+}
+/* The list of levels in a short window: closer together, so that with every
+   level won, each with its result, it fits in wide fonts too (Phase 11). */
+@media (max-height: 800px) and (not (pointer: coarse)) {
+  .layout { padding: 8px 16px; }
+  .layout h1 { margin-bottom: 6px; }
+  .levels .intro, .levels .next, .levels .how-to-play { margin-bottom: 6px; }
+  .levels .chapters { gap: 4px; }
+  .levels h3.chapter { margin-bottom: 2px; }
+  .levels .reset { margin-top: 8px; }
+}
 .hud .campaign-won { color: #f3d98b; font-weight: 600; }
 .levels .how-to-play { margin: 0 0 10px; color: #b8b2a2; font-size: 14px; }
 .levels .how-to-play summary { cursor: pointer; color: #e8e4d8; }

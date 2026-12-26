@@ -3,6 +3,7 @@ module GameTest exposing (suite)
 import Expect
 import Game exposing (Game, Status(..), Unit)
 import Game.Clock as Clock
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
@@ -69,7 +70,7 @@ deploying =
         , Test.test "deploying to a lane that isn't in the level does nothing" <|
             \_ ->
                 newGame
-                    |> Game.deploy Footman { name = "Nowhere", start = ( 0, 0 ), legs = [ ( Level.East, 3 ) ] }
+                    |> Game.deploy Footman (Level.laneFrom { name = "Nowhere", start = { column = 0, row = 0 }, legs = [ ( Level.East, 3 ) ] })
                     |> Expect.equal newGame
         , Test.test "canAfford compares the unit's cost with the budget" <|
             \_ ->
@@ -112,7 +113,7 @@ deploying =
                     |> Game.deploy Footman south
                     |> Game.steps 1
                     |> units
-                    |> List.map (\unit -> ( unit.kind, unit.lane.name ))
+                    |> List.map (\unit -> ( unit.kind, Level.laneName unit.lane ))
                     |> Expect.equal [ ( Footman, "South" ) ]
         ]
 
@@ -129,7 +130,7 @@ startingTheAssault =
                     |> Game.startAssault
                     |> Game.steps 1
                     |> units
-                    |> List.map (\unit -> ( unit.kind, unit.lane.name ))
+                    |> List.map (\unit -> ( unit.kind, Level.laneName unit.lane ))
                     |> Expect.equal [ ( Footman, "North" ), ( Ram, "South" ) ]
         , Test.test "while the field holds maxUnitsOnField units, waiting orders keep waiting" <|
             \_ ->
@@ -174,7 +175,7 @@ startingTheAssault =
                     |> Game.startAssault
                     |> Game.steps 1
                     |> units
-                    |> List.map (\unit -> ( Length.inMeters unit.progress, unit.hp ))
+                    |> List.map (\unit -> ( Length.inMeters unit.progress, Hp.left unit.hp ))
                     |> Expect.equal [ ( 0, (Unit.stats Ram).maxHp ) ]
         , Test.test "starting twice changes nothing the second time" <|
             \_ ->
@@ -257,6 +258,6 @@ south =
 laneNamed : String -> Lane
 laneNamed name =
     Level.lanes Level.level
-        |> List.filter (\lane -> lane.name == name)
+        |> List.filter (\lane -> Level.laneName lane == name)
         |> List.head
-        |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
+        |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })

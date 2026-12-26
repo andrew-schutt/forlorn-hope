@@ -6,6 +6,8 @@ module Game.GateTest exposing (suite)
 import Expect exposing (Expectation)
 import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Unit, UnitAction(..), UnitSetup)
+import Game.Board exposing (Tile)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane)
 import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (UnitKind(..))
@@ -26,7 +28,7 @@ suite =
                     |> Expect.equal (Ok [ { tile = gateTile, hp = 300 } ])
         , Test.test "a unit stops at the near edge of a gate's tile: half a tile before its center" <|
             \_ ->
-                ( Level.gateStop north gateTile, Level.gateStop north ( 5, 5 ) )
+                ( Level.gateStop north gateTile, Level.gateStop north { column = 5, row = 5 } )
                     |> Expect.equal ( Just (Length.meters 3.5), Nothing )
         , Test.test "a walking unit stops at the gate and goes no further while it stands" <|
             \_ ->
@@ -80,7 +82,7 @@ suite =
                             |> Expect.equal []
         , Test.test "with two gates on one lane, units stop at the nearer one first, then at the next" <|
             \_ ->
-                Levels.build { towerless | gates = [ { tile = ( 7, 7 ), hp = 1000 }, { tile = gateTile, hp = 60 } ] } <|
+                Levels.build { towerless | gates = [ { tile = { column = 7, row = 7 }, hp = 1000 }, { tile = gateTile, hp = 60 } ] } <|
                     \twoGates ->
                         let
                             start : Game
@@ -114,6 +116,7 @@ suite =
                     \level ->
                         Game.init level (Random.initialSeed 1)
                             |> Game.gates
+                            |> List.map (\gate -> { tile = gate.tile, hp = Hp.left gate.hp, maxHp = Hp.most gate.hp })
                             |> Expect.equal [ { tile = gateTile, hp = 300, maxHp = 300 } ]
         , Test.test "the test fixture won't place a unit past a standing gate: it stands at the gate instead" <|
             \_ ->
@@ -145,7 +148,7 @@ suite =
                             broken : Game -> Bool
                             broken game =
                                 List.any (\unit -> List.any (\gate -> isPast gate.tile unit) (Game.gates game)) (Game.units game)
-                                    || List.any (\gate -> gate.hp < 1 || gate.hp > gate.maxHp) (Game.gates game)
+                                    || List.any (\gate -> Hp.left gate.hp < 1 || Hp.left gate.hp > Hp.most gate.hp) (Game.gates game)
                         in
                         List.range 1 ticks
                             |> List.foldl
@@ -205,9 +208,9 @@ suite =
 -- HELPERS
 
 
-gateTile : ( Int, Int )
+gateTile : Tile
 gateTile =
-    ( 4, 7 )
+    { column = 4, row = 7 }
 
 
 {-| Today's level without towers, with one gate on the North lane at (4, 7),
@@ -244,7 +247,7 @@ battle hp fieldUnits test =
 
 gateHp : Game -> Maybe Int
 gateHp =
-    Game.gates >> List.head >> Maybe.map .hp
+    Game.gates >> List.head >> Maybe.map (.hp >> Hp.left)
 
 
 isAttacking : Unit -> Bool
@@ -263,7 +266,7 @@ isAttacking unit =
 {-| The unit is on the gate's lane and has walked beyond where it should
 have stopped.
 -}
-isPast : ( Int, Int ) -> Unit -> Bool
+isPast : Tile -> Unit -> Bool
 isPast tile unit =
     case Level.gateStop unit.lane tile of
         Just stop ->
@@ -314,6 +317,6 @@ south =
 laneNamed : String -> Lane
 laneNamed name =
     Level.lanes Level.level
-        |> List.filter (\lane -> lane.name == name)
+        |> List.filter (\lane -> Level.laneName lane == name)
         |> List.head
-        |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
+        |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })

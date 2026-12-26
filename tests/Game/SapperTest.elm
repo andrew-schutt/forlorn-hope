@@ -9,6 +9,7 @@ destroyed (fuzzed in `GameTest`).
 import Expect
 import Game exposing (Game, TowerCondition(..), UnitAction(..), UnitSetup)
 import Game.Board exposing (Tile)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
@@ -27,11 +28,11 @@ suite =
             \_ ->
                 Levels.build oneTowerDefinition <|
                     \oneTower ->
-                        Levels.build (towerOnly ( 13, 6 )) <|
+                        Levels.build (towerOnly { column = 13, row = 6 }) <|
                             \besideKeep ->
                                 [ oneTower, besideKeep ]
                                     |> List.map (\level -> ( Level.units level, List.map .tile (Level.towers level) ))
-                                    |> Expect.equal [ ( Unit.all, [ towerTile ] ), ( Unit.all, [ ( 13, 6 ) ] ) ]
+                                    |> Expect.equal [ ( Unit.all, [ towerTile ] ), ( Unit.all, [ { column = 13, row = 6 } ] ) ]
         , stopsBesideTowers
         , sapping
         , Test.test "only sappers damage towers: every other kind has no tower damage" <|
@@ -55,31 +56,31 @@ stopsBesideTowers =
     Test.describe "where a sapper stops"
         [ Test.test "level with a tower that shares an edge with a lane tile: at that tile's center" <|
             \_ ->
-                Level.sapStop north ( 3, 6 )
+                Level.sapStop north { column = 3, row = 6 }
                     |> Expect.equal (Just (Length.meters 3))
         , Test.test "at the first such tile in walking order, if the tower touches several" <|
             \_ ->
                 -- (9, 6) touches (8, 6), 9 m along, and (9, 5), 11 m along.
-                Level.sapStop north ( 9, 6 )
+                Level.sapStop north { column = 9, row = 6 }
                     |> Expect.equal (Just (Length.meters 9))
         , Test.test "not for a tower that only touches the lane at a corner" <|
             \_ ->
                 -- (9, 8) touches (8, 7) only diagonally.
-                Level.sapStop north ( 9, 8 )
+                Level.sapStop north { column = 9, row = 8 }
                     |> Expect.equal Nothing
         , Test.test "not for a tower two tiles from the lane" <|
             \_ ->
-                Level.sapStop north ( 3, 2 )
+                Level.sapStop north { column = 3, row = 2 }
                     |> Expect.equal Nothing
         , Test.test "not beside the last tile, where a sapper has already reached the keep" <|
             \_ ->
                 -- (13, 6) touches only the North lane's last tile, (13, 5).
-                Level.sapStop north ( 13, 6 )
+                Level.sapStop north { column = 13, row = 6 }
                     |> Expect.equal Nothing
         , Test.test "not beside the spawn tile, where a stopped sapper would block the lane" <|
             \_ ->
                 -- (0, 6) touches only the spawn tile (0, 7).
-                Level.sapStop north ( 0, 6 )
+                Level.sapStop north { column = 0, row = 6 }
                     |> Expect.equal Nothing
         ]
 
@@ -91,10 +92,14 @@ sapping =
             \_ ->
                 Levels.build oneTowerDefinition <|
                     \oneTower ->
-                        duel oneTower [ sapperAt 2.9 ]
-                            |> Game.steps 10
+                        let
+                            after : Game
+                            after =
+                                duel oneTower [ sapperAt 2.9 ] |> Game.steps 10
+                        in
+                        after
                             |> Game.units
-                            |> List.map (\unit -> ( Length.inMeters unit.progress, unit.action |> sappingTile ))
+                            |> List.map (\unit -> ( Length.inMeters unit.progress, unit.action |> sappingTile after ))
                             |> Expect.equal [ ( 3, Just towerTile ) ]
         , Test.test "it hits on arriving, then again each time its cooldown runs out, for its tower damage" <|
             \_ ->
@@ -146,7 +151,7 @@ sapping =
                             |> Expect.equal (List.filter (\kind -> kind /= Sapper) Unit.all)
         , Test.test "a sapper passing a tower beside the last tile walks into the keep and leaves the tower whole" <|
             \_ ->
-                Levels.build (towerOnly ( 13, 6 )) <|
+                Levels.build (towerOnly { column = 13, row = 6 }) <|
                     \besideKeep ->
                         Game.assaultUnderWay
                             { level = besideKeep
@@ -162,7 +167,7 @@ sapping =
                                 [ Game.units >> Expect.equal []
                                 , Game.keepHp >> Expect.equal (100 - sapper.keepDamage)
                                 , -- The tower may have fired at the sapper; only its HP matters.
-                                  towerHpAt ( 13, 6 ) >> Expect.equal (Just archer.maxHp)
+                                  towerHpAt { column = 13, row = 6 } >> Expect.equal (Just archer.maxHp)
                                 ]
         , Test.test "two sappers at one tower both hit it" <|
             \_ ->
@@ -192,7 +197,7 @@ sapping =
 
 towerTile : Tile
 towerTile =
-    ( 3, 6 )
+    { column = 3, row = 6 }
 
 
 {-| Two Roads with only the tower at (3, 6), beside the North lane's first
@@ -226,7 +231,7 @@ duel oneTower fieldUnits =
 
 north : Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
+    Level.lanes Level.level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 at : UnitKind -> Float -> UnitSetup
@@ -256,11 +261,13 @@ archer =
     Tower.stats Archer
 
 
-sappingTile : UnitAction -> Maybe Tile
-sappingTile action =
+{-| The tile of the tower a unit is sapping, if it is sapping one.
+-}
+sappingTile : Game -> UnitAction -> Maybe Tile
+sappingTile game action =
     case action of
         Sapping sap ->
-            Just sap.tower
+            Game.towers game |> List.filter (\tower -> tower.id == sap.tower) |> List.head |> Maybe.map .tile
 
         _ ->
             Nothing
@@ -280,7 +287,7 @@ towerHpAt : Tile -> Game -> Maybe Int
 towerHpAt tile game =
     case conditionAt tile game of
         Just (Standing standing) ->
-            Just standing.hp
+            Just (Hp.left standing.hp)
 
         _ ->
             Nothing

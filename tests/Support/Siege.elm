@@ -183,7 +183,7 @@ crowdTile given game =
 
 deployTo : UnitKind -> String -> Game -> Game
 deployTo kind laneName game =
-    case List.filter (\lane -> lane.name == laneName) (Level.lanes (Game.level game)) of
+    case List.filter (\lane -> Level.laneName lane == laneName) (Level.lanes (Game.level game)) of
         lane :: _ ->
             Game.deploy kind lane game
 

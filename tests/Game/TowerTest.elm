@@ -2,6 +2,7 @@ module Game.TowerTest exposing (suite)
 
 import Expect
 import Game
+import Game.Hp as Hp
 import Game.Level as Level
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (Damage(..), Role(..), Targeting(..), TowerKind(..))
@@ -18,7 +19,7 @@ suite =
                 Tower.stats Archer
                     |> Expect.equal
                         { name = "Archer tower"
-                        , description = "Shoots the nearest unit in range, quickly, for light damage."
+                        , description = "Quick, light shots at the nearest unit."
                         , range = Length.meters 2.5
                         , maxHp = 100
                         , role = Shoots { cooldownTicks = Ticks.fromInt 40, damage = Roll { min = 8, max = 12 }, targeting = Nearest }
@@ -108,9 +109,10 @@ suite =
             \_ ->
                 Game.init Level.level (Random.initialSeed 0)
                     |> Game.towers
+                    |> List.map (\tower -> { tile = tower.tile, kind = tower.kind, condition = tower.condition })
                     |> Expect.equal
                         (Level.towers Level.level
-                            |> List.map (\site -> { tile = site.tile, kind = site.kind, condition = Game.Standing { hp = (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } })
+                            |> List.map (\site -> { tile = site.tile, kind = site.kind, condition = Game.Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } })
                         )
         , Test.test "starting the assault doesn't change the towers" <|
             \_ ->

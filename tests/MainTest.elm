@@ -1,6 +1,7 @@
 module MainTest exposing (suite)
 
 import Browser.Events exposing (Visibility(..))
+import Dict
 import Expect
 import FrameReadout
 import Game exposing (Game)
@@ -51,7 +52,7 @@ suite =
                         in
                         Expect.all
                             [ \_ -> sessionOf model |> Maybe.map (.unitChoice >> UnitChoice.selected) |> Expect.equal (Just Ram)
-                            , \_ -> Main.view model |> Query.fromHtml |> Query.has [ Selector.text "Ram (cost 30, 4 left)" ]
+                            , \_ -> Main.view model |> Query.fromHtml |> Query.has [ Selector.text "Ram (cost 30)" ]
                             , \_ -> Main.view model |> Query.fromHtml |> Query.hasNot [ Selector.text "Footman (cost 10)" ]
                             ]
                             ()
@@ -303,7 +304,7 @@ defenders =
                 playing Level.lookout
                     |> viewHas
                         [ Selector.text "Defenders:"
-                        , Selector.text "Archer tower: Shoots the nearest unit in range, quickly, for light damage."
+                        , Selector.text "Archer tower: Quick, light shots at the nearest unit."
                         , Selector.text "Lookout tower: Never shoots. Other towers within 2 m fire 25% faster while it stands."
                         ]
                         [ Selector.text "Ballista:", Selector.text "Oil cauldron:", Selector.text "Tar:", Selector.text "Gate:" ]
@@ -318,38 +319,38 @@ defenders =
         , Test.test "hovering the lookout says how many towers it is speeding up, and they are outlined" <|
             \_ ->
                 playing Level.lookout
-                    |> updates [ PointAtTile (Just ( 5, 5 )) ]
+                    |> updates [ PointAtTile (Just { column = 5, row = 5 }) ]
                     |> viewHas [ Selector.text "Lookout tower (100/100 HP): speeding up 3 towers, outlined in white." ] []
         , Test.test "hovering an archer tower gives its HP and what it does" <|
             \_ ->
                 playing Level.lookout
-                    |> updates [ PointAtTile (Just ( 4, 6 )) ]
-                    |> viewHas [ Selector.text "Archer tower (100/100 HP): Shoots the nearest unit in range, quickly, for light damage." ] []
+                    |> updates [ PointAtTile (Just { column = 4, row = 6 }) ]
+                    |> viewHas [ Selector.text "Archer tower (100/100 HP): Quick, light shots at the nearest unit." ] []
         , Test.test "hovering a damaged tower gives its HP left" <|
             \_ ->
                 playing Level.lookout
                     |> updates [ DeployToLane (firstLane Level.lookout), StartAssault ]
-                    |> withGame (Game.setTowerHp ( 4, 6 ) 37)
-                    |> updates [ PointAtTile (Just ( 4, 6 )) ]
+                    |> withGame (Game.setTowerHp { column = 4, row = 6 } 37)
+                    |> updates [ PointAtTile (Just { column = 4, row = 6 }) ]
                     |> viewHas [ Selector.text "Archer tower (37/100 HP):" ] []
         , Test.test "hovering a destroyed tower says so" <|
             \_ ->
                 playing Level.lookout
                     |> updates [ DeployToLane (firstLane Level.lookout), StartAssault ]
-                    |> withGame (Game.setTowerHp ( 4, 6 ) 0)
-                    |> updates [ PointAtTile (Just ( 4, 6 )) ]
+                    |> withGame (Game.setTowerHp { column = 4, row = 6 } 0)
+                    |> updates [ PointAtTile (Just { column = 4, row = 6 }) ]
                     |> viewHas [ Selector.text "Archer tower: destroyed." ] []
         , Test.test "hovering a destroyed lookout says so, and speeds up nothing" <|
             \_ ->
                 playing Level.lookout
                     |> updates [ DeployToLane (firstLane Level.lookout), StartAssault ]
-                    |> withGame (Game.setTowerHp ( 5, 5 ) 0)
-                    |> updates [ PointAtTile (Just ( 5, 5 )) ]
+                    |> withGame (Game.setTowerHp { column = 5, row = 5 } 0)
+                    |> updates [ PointAtTile (Just { column = 5, row = 5 }) ]
                     |> viewHas [ Selector.text "Lookout tower: destroyed." ] [ Selector.text "speeding up" ]
         , Test.test "hovering tar says what it does" <|
             \_ ->
                 playing Level.tarRoad
-                    |> updates [ PointAtTile (Just ( 5, 4 )) ]
+                    |> updates [ PointAtTile (Just { column = 5, row = 4 }) ]
                     |> viewHas [ Selector.class "hover-info", Selector.text ("Tar: " ++ Level.tarPitDescription) ] []
         , Test.test "hovering a gate gives its HP and what it does" <|
             \_ ->
@@ -359,7 +360,7 @@ defenders =
         , Test.test "the hover line keeps its place when nothing is hovered, so the board below doesn't jump as the mouse moves onto a tower" <|
             \_ ->
                 ( playing Level.lookout |> updates [ PointAtTile Nothing ]
-                , playing Level.lookout |> updates [ PointAtTile (Just ( 5, 5 )) ]
+                , playing Level.lookout |> updates [ PointAtTile (Just { column = 5, row = 5 }) ]
                 )
                     |> Expect.all
                         [ Tuple.first >> viewHas [ Selector.class "hover-line" ] []
@@ -374,14 +375,14 @@ defenders =
                         playing weakGateLevel
                             |> updates [ SelectUnitType Ram, DeployToLane (firstLane weakGateLevel), StartAssault ]
                             |> updates (List.repeat 200 (FrameElapsed 50))
-                            |> updates [ PointAtTile (Just ( 4, 7 )) ]
+                            |> updates [ PointAtTile (Just { column = 4, row = 7 }) ]
                             |> Expect.all
                                 [ \model -> gameOf model |> Maybe.map (Game.gates >> List.length) |> Expect.equal (Just 0)
                                 , viewHas [ Selector.class "hover-info", Selector.text "Gate: broken." ] []
                                 ]
         , Test.test "hovering an empty tile, or nothing, shows no hover line" <|
             \_ ->
-                ( playing Level.lookout |> updates [ PointAtTile (Just ( 0, 0 )) ]
+                ( playing Level.lookout |> updates [ PointAtTile (Just { column = 0, row = 0 }) ]
                 , playing Level.lookout |> updates [ PointAtTile Nothing ]
                 )
                     |> Expect.all
@@ -407,6 +408,39 @@ waves =
                                 [ Tuple.first >> viewHas [ Selector.text "Wave 1 of 2" ] []
                                 , Tuple.second >> viewHas [] [ Selector.text "Wave 1 of" ]
                                 ]
+        , Test.test "while a wave runs, the HUD says what ends it, at both speeds; in the last wave, and on a single assault, it doesn't" <|
+            \_ ->
+                Levels.build waveLevelDefinition <|
+                    \waveLevel ->
+                        let
+                            firstWave : Main.Model
+                            firstWave =
+                                playing waveLevel |> updates [ DeployToLane (northOf waveLevel), StartAssault ]
+
+                            lastWave : Main.Model
+                            lastWave =
+                                playing waveLevel |> updates [ StartAssault, FrameElapsed 50, DeployToLane (northOf waveLevel), StartAssault ]
+
+                            rule : Selector.Selector
+                            rule =
+                                Selector.text "This wave ends when none of your units are left; unspent budget carries over."
+                        in
+                        Expect.all
+                            [ \_ -> firstWave |> viewHas [ rule ] []
+                            , \_ -> firstWave |> updates [ ChangeSpeed Clock.Double ] |> viewHas [ rule ] []
+                            , \_ -> lastWave |> viewHas [ Selector.text "Wave 2 of 2", Selector.text "Assault in progress." ] [ rule ]
+                            , \_ -> initial |> updates [ DeployToLane (northOf Level.level), StartAssault ] |> viewHas [ Selector.text "Assault in progress." ] [ rule ]
+                            ]
+                            ()
+        , Test.test "the selected unit's HP, speed and keep damage are shown" <|
+            \_ ->
+                initial |> viewHas [ Selector.text "30 HP, speed 1.6, hits the keep for 10." ] []
+        , Test.test "at a victory, the HUD says what is left of the budget and how many units survived" <|
+            \_ ->
+                initial
+                    |> withGame (nearlyWonWith 25 Level.level)
+                    |> updates [ FrameElapsed 50 ]
+                    |> viewHas [ Selector.text "Victory! The keep has fallen. 25 budget left, 1 unit survived." ] []
         , Test.test "starting wave 1 with nothing ordered still asks for frames, so the break can begin" <|
             \_ ->
                 Levels.build waveLevelDefinition <|
@@ -450,6 +484,25 @@ waves =
                         playing waveLevel
                             |> updates [ StartAssault, FrameElapsed 50 ]
                             |> viewHas [ Selector.tag "button", Selector.containing [ Selector.text "Start wave 2" ] ] []
+        , Test.test "a level with a reserve says where it heads as orders are given (every road until ten units are ordered), and explains it in the defenders list; other levels don't mention it" <|
+            \_ ->
+                Levels.build reserveLevelDefinition <|
+                    \reserveLevel ->
+                        Expect.all
+                            [ \() -> playing reserveLevel |> viewHas [ Selector.text "Reserve heads for: every road", Selector.text ("Reserve: " ++ Level.reserveDescription) ] []
+                            , \() -> playing reserveLevel |> updates (List.repeat 10 (DeployToLane (laneAfterFirst reserveLevel))) |> viewHas [ Selector.text "Reserve heads for: South" ] []
+                            , \() -> playing Level.reinforcements |> viewHas [] [ Selector.text "Reserve" ]
+                            ]
+                            ()
+        , Test.test "at the break, the status line says where the reserve went up, and the forecast is gone" <|
+            \_ ->
+                Levels.build reserveLevelDefinition <|
+                    \reserveLevel ->
+                        playing reserveLevel
+                            |> updates [ StartAssault, FrameElapsed 50 ]
+                            |> viewHas
+                                [ Selector.text "Wave 1 is over. The reserve went up beside every road. Send units for wave 2, then start it." ]
+                                [ Selector.text "Reserve heads for" ]
         , Test.test "the defenders list marks a kind that only arrives in a later wave" <|
             \_ ->
                 Levels.build waveLevelDefinition <|
@@ -459,8 +512,15 @@ waves =
         ]
 
 
+{-| A level's first lane (North on Two Roads).
+-}
+northOf : Level.Level -> Level.Lane
+northOf level =
+    Level.lanes level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+
+
 {-| Two Roads with a second wave adding a ballista at (1, 4) and 60
-budget, with its ram limit.
+budget.
 -}
 waveLevelDefinition : Level.Definition
 waveLevelDefinition =
@@ -468,7 +528,20 @@ waveLevelDefinition =
         |> (\definition ->
                 { definition
                     | name = "Two Waves"
-                    , waves = [ { budget = 60, towers = [ { tile = ( 1, 4 ), kind = Ballista } ] } ]
+                    , waves = [ { budget = 60, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Ballista } ] } ]
+                }
+           )
+
+
+{-| Two Roads with a ballista held in reserve for wave 2.
+-}
+reserveLevelDefinition : Level.Definition
+reserveLevelDefinition =
+    Level.definition Level.level
+        |> (\definition ->
+                { definition
+                    | name = "Reserve Roads"
+                    , waves = [ { budget = 60, towers = [], reserve = [ { kind = Ballista, tiles = [ ( "North", { column = 1, row = 4 } ), ( "South", { column = 2, row = 4 } ) ] } ] } ]
                 }
            )
 
@@ -481,7 +554,7 @@ budgetOnlyWaveLevelDefinition =
         |> (\definition ->
                 { definition
                     | name = "Budget Only"
-                    , waves = [ { budget = 60, towers = [] } ]
+                    , waves = [ { budget = 60, reserve = [], towers = [] } ]
                 }
            )
 
@@ -509,7 +582,7 @@ viewHas present absent model =
 
 firstLane : Level.Level -> Level.Lane
 firstLane level =
-    Level.lanes level |> List.head |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
+    Level.lanes level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 {-| Two Roads with a 2 HP gate at (4, 7) on the North lane.
@@ -517,7 +590,7 @@ firstLane level =
 weakGateLevelDefinition : Level.Definition
 weakGateLevelDefinition =
     Level.definition Level.level
-        |> (\definition -> { definition | name = "Weak Gate", gates = [ { tile = ( 4, 7 ), hp = 2 } ] })
+        |> (\definition -> { definition | name = "Weak Gate", gates = [ { tile = { column = 4, row = 7 }, hp = 2 } ] })
 
 
 {-| No money left and nothing on the field: one tick in, a defeat.
@@ -536,7 +609,7 @@ defeated =
         |> Game.steps 1
 
 
-{-| The default level offering only rams, with its ram limit of 4. If the definition
+{-| The default level offering only rams. If the definition
 were ever rejected, this falls back to the default level and the test
 above fails.
 -}
@@ -550,9 +623,14 @@ ramsOnlyDefinition =
     { base | units = [ Ram ] }
 
 
+laneAfterFirst : Level.Level -> Level.Lane
+laneAfterFirst given =
+    Level.lanes given |> List.drop 1 |> List.head |> Maybe.withDefault (Level.firstLane given)
+
+
 north : Level.Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
+    Level.lanes Level.level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
 
 
 initial : Main.Model
@@ -639,11 +717,16 @@ updates msgs model =
 frame wins the level.
 -}
 nearlyWon : Level.Level -> Game -> Game
-nearlyWon level game =
+nearlyWon =
+    nearlyWonWith 0
+
+
+nearlyWonWith : Int -> Level.Level -> Game -> Game
+nearlyWonWith budget level game =
     Game.assaultUnderWay
         { level = level
         , seed = Game.seed game
-        , budget = 0
+        , budget = budget
         , keepHp = 1
         , units =
             List.take 1 (Level.lanes level)
@@ -656,18 +739,18 @@ nearlyWon level game =
 rangeRings : Test
 rangeRings =
     let
-        ringed : Maybe Tile -> Main.Model -> Maybe (List ( Int, Int ))
+        ringed : Maybe Tile -> Main.Model -> Maybe (List Tile)
         ringed hovered model =
             gameOf model |> Maybe.map (\game -> Main.rangeRings game hovered |> List.map .tile)
 
-        allSix : List ( Int, Int )
+        allSix : List Tile
         allSix =
-            [ ( 3, 6 ), ( 3, 2 ), ( 7, 4 ), ( 10, 4 ), ( 11, 6 ), ( 11, 2 ) ]
+            [ { column = 3, row = 6 }, { column = 3, row = 2 }, { column = 7, row = 4 }, { column = 10, row = 4 }, { column = 11, row = 2 }, { column = 12, row = 2 } ]
     in
     Test.describe "range rings (the owner's choice: every tower's while planning, the hovered tower's in battle)"
         [ Test.test "while planning, every tower has its ring, hovered or not" <|
             \_ ->
-                ( ringed Nothing initial, ringed (Just ( 0, 0 )) initial )
+                ( ringed Nothing initial, ringed (Just { column = 0, row = 0 }) initial )
                     |> Expect.equal ( Just allSix, Just allSix )
         , Test.test "during the assault, nothing hovered: no rings" <|
             \_ ->
@@ -675,17 +758,17 @@ rangeRings =
                     |> Expect.equal (Just [])
         , Test.test "during the assault, only the hovered tower has its ring" <|
             \_ ->
-                ringed (Just ( 7, 4 )) assaultUnderWay
-                    |> Expect.equal (Just [ ( 7, 4 ) ])
+                ringed (Just { column = 7, row = 4 }) assaultUnderWay
+                    |> Expect.equal (Just [ { column = 7, row = 4 } ])
         , Test.test "during the assault, hovering a tile with no tower shows no ring" <|
             \_ ->
-                ringed (Just ( 7, 5 )) assaultUnderWay
+                ringed (Just { column = 7, row = 5 }) assaultUnderWay
                     |> Expect.equal (Just [])
         , Test.test "a destroyed tower has no ring, even hovered" <|
             \_ ->
                 assaultUnderWay
-                    |> withGame (Game.setTowerHp ( 7, 4 ) 0)
-                    |> ringed (Just ( 7, 4 ))
+                    |> withGame (Game.setTowerHp { column = 7, row = 4 } 0)
+                    |> ringed (Just { column = 7, row = 4 })
                     |> Expect.equal (Just [])
         , Test.test "between waves the player plans again: every standing tower has its ring, the new wave's included" <|
             \_ ->
@@ -694,7 +777,7 @@ rangeRings =
                         playing waveLevel
                             |> updates [ StartAssault, FrameElapsed 50 ]
                             |> ringed Nothing
-                            |> Maybe.map (List.member ( 1, 4 ))
+                            |> Maybe.map (List.member { column = 1, row = 4 })
                             |> Expect.equal (Just True)
         , Test.test "after the end, only the hovered tower has its ring" <|
             \_ ->
@@ -703,8 +786,8 @@ rangeRings =
                     won =
                         initial |> withGame (nearlyWon Level.level) |> updates [ FrameElapsed 50 ]
                 in
-                ( won |> gameOf |> Maybe.map Game.status, ringed Nothing won, ringed (Just ( 3, 6 )) won )
-                    |> Expect.equal ( Just (Game.Over Game.Victory), Just [], Just [ ( 3, 6 ) ] )
+                ( won |> gameOf |> Maybe.map Game.status, ringed Nothing won, ringed (Just { column = 3, row = 6 }) won )
+                    |> Expect.equal ( Just (Game.Over Game.Victory), Just [], Just [ { column = 3, row = 6 } ] )
         , Test.test "each ring's radius is its tower kind's range" <|
             \_ ->
                 Levels.build lookoutLevelDefinition <|
@@ -725,7 +808,7 @@ lookoutLevelDefinition =
                 { definition
                     | towers =
                         List.take 1 definition.towers
-                            ++ [ { tile = ( 6, 6 ), kind = Lookout }, { tile = ( 8, 2 ), kind = Ballista }, { tile = ( 1, 4 ), kind = Cauldron } ]
+                            ++ [ { tile = { column = 6, row = 6 }, kind = Lookout }, { tile = { column = 8, row = 2 }, kind = Ballista }, { tile = { column = 1, row = 4 }, kind = Cauldron } ]
                 }
            )
 
@@ -819,7 +902,7 @@ theWindow =
         , Test.test "a resize forgets the hovered tile: the board moved under the mouse, and the next mouse move picks again" <|
             \_ ->
                 playing Level.level
-                    |> updates [ PointAtTile (Just ( 7, 4 )), WindowResized 1600 900 ]
+                    |> updates [ PointAtTile (Just { column = 7, row = 4 }), WindowResized 1600 900 ]
                     |> sessionOf
                     |> Maybe.map .hoveredTile
                     |> Expect.equal (Just Nothing)
@@ -1070,11 +1153,11 @@ rallyInTheHud =
             \_ ->
                 Levels.build rallyLevelDefinition <|
                     \rallyLevel ->
-                        ( underWay rallyLevel |> updates [ AimCommand Rally ] |> (\model -> ( boardClick ( 6, 4 ) model, boardClick ( 1, 7 ) model ))
-                        , underWay rallyLevel |> (\model -> ( boardClick ( 6, 4 ) model, boardClick ( 1, 7 ) model ))
+                        ( underWay rallyLevel |> updates [ AimCommand Rally ] |> (\model -> ( boardClick { column = 6, row = 4 } model, boardClick { column = 1, row = 7 } model ))
+                        , underWay rallyLevel |> (\model -> ( boardClick { column = 6, row = 4 } model, boardClick { column = 1, row = 7 } model ))
                         )
                             |> Expect.equal
-                                ( ( Just (UseCommandAt Rally ( 6, 4 )), Just (UseCommandAt Rally ( 1, 7 )) )
+                                ( ( Just (UseCommandAt Rally { column = 6, row = 4 }), Just (UseCommandAt Rally { column = 1, row = 7 }) )
                                 , ( Nothing, Just (DeployToLane north) )
                                 )
         , Test.test "rallying pays its cost, hurries the units near the tile, and stops aiming" <|
@@ -1088,11 +1171,11 @@ rallyInTheHud =
 
                             after : Main.Model
                             after =
-                                before |> updates [ AimCommand Rally, UseCommandAt Rally ( 0, 7 ) ]
+                                before |> updates [ AimCommand Rally, UseCommandAt Rally { column = 0, row = 7 } ]
                         in
                         ( Maybe.map2 (\was now -> Game.budget was - Game.budget now) (gameOf before) (gameOf after)
                         , gameOf after |> Maybe.map (Game.units >> List.map (\unit -> unit.hurry /= Game.NotHurried))
-                        , boardClick ( 1, 7 ) after
+                        , boardClick { column = 1, row = 7 } after
                         )
                             |> Expect.equal ( Just 15, Just [ True ], Just (DeployToLane north) )
         , Test.test "after a rally the button counts down, disabled: ready in 5 s, then 3 s two seconds later (four footmen, so some are still on the field and the assault isn't stalled)" <|
@@ -1101,7 +1184,7 @@ rallyInTheHud =
                     \rallyLevel ->
                         playing rallyLevel
                             |> updates (List.repeat 4 (DeployToLane north) ++ [ StartAssault, FrameElapsed 50 ])
-                            |> updates [ AimCommand Rally, UseCommandAt Rally ( 0, 7 ) ]
+                            |> updates [ AimCommand Rally, UseCommandAt Rally { column = 0, row = 7 } ]
                             |> Expect.all
                                 [ rallyButton "Rally (ready in 5 s)" >> Query.has [ Selector.disabled True ]
                                 , withGame (Game.steps 120) >> rallyButton "Rally (ready in 3 s)" >> Query.has [ Selector.disabled True ]
@@ -1113,7 +1196,7 @@ rallyInTheHud =
                         playing rallyLevel
                             |> updates [ AimCommand Rally ]
                             |> Expect.all
-                                [ boardClick ( 1, 7 ) >> Expect.equal (Just (DeployToLane north))
+                                [ boardClick { column = 1, row = 7 } >> Expect.equal (Just (DeployToLane north))
                                 , viewHas [ Selector.text "Rally (cost 15)" ] [ Selector.text "Cancel rally" ]
                                 ]
         , Test.test "an aim that can no longer be used lapses: out of money, the board sends units again and the button reads Rally" <|
@@ -1128,7 +1211,7 @@ rallyInTheHud =
                                         { level = rallyLevel, seed = Game.seed game, budget = 14, keepHp = 100, units = [], waiting = [ { kind = Footman, lane = north } ], shots = [] }
                                 )
                             |> Expect.all
-                                [ boardClick ( 1, 7 ) >> Expect.equal (Just (DeployToLane north))
+                                [ boardClick { column = 1, row = 7 } >> Expect.equal (Just (DeployToLane north))
                                 , viewHas [ Selector.text "Rally (cost 15)" ] [ Selector.text "Cancel rally" ]
                                 ]
         , Test.test "while stalled, game time stands still whether or not the frame-time readout is shown: rally's countdown doesn't move (Phase 10 seed review)" <|
@@ -1141,7 +1224,7 @@ rallyInTheHud =
                             stalled : Main.Model
                             stalled =
                                 underWay rallyLevel
-                                    |> updates [ AimCommand Rally, UseCommandAt Rally ( 0, 7 ) ]
+                                    |> updates [ AimCommand Rally, UseCommandAt Rally { column = 0, row = 7 } ]
                                     |> untilStalled 400
 
                             untilStalled : Int -> Main.Model -> Main.Model
@@ -1192,7 +1275,7 @@ rallyInTheHud =
                                         aimedThenSpent
                         in
                         ( gameOf refunded |> Maybe.map (Game.canCommand Rally)
-                        , boardClick ( 1, 7 ) refunded
+                        , boardClick { column = 1, row = 7 } refunded
                         )
                             |> Expect.equal ( Just True, Just (DeployToLane north) )
         , Test.test "an aim lapses at the end of a wave and isn't there in the next (Phase 10 seed review)" <|
@@ -1205,7 +1288,7 @@ rallyInTheHud =
                             |> updates [ FrameElapsed 50 ]
                             |> Expect.all
                                 [ gameOf >> Maybe.map Game.status >> Expect.equal (Just Game.BetweenWaves)
-                                , updates [ DeployToLane north, StartAssault, FrameElapsed 50 ] >> boardClick ( 1, 7 ) >> Expect.equal (Just (DeployToLane north))
+                                , updates [ DeployToLane north, StartAssault, FrameElapsed 50 ] >> boardClick { column = 1, row = 7 } >> Expect.equal (Just (DeployToLane north))
                                 ]
         , Test.test "while aiming, the hovered tile shows rally's reach; not aiming, or hovering nothing, shows none" <|
             \_ ->
@@ -1216,11 +1299,11 @@ rallyInTheHud =
                             ring =
                                 sessionOf >> Maybe.andThen Main.aimRing
                         in
-                        ( underWay rallyLevel |> updates [ AimCommand Rally, PointAtTile (Just ( 6, 4 )) ] |> ring
-                        , underWay rallyLevel |> updates [ PointAtTile (Just ( 6, 4 )) ] |> ring
+                        ( underWay rallyLevel |> updates [ AimCommand Rally, PointAtTile (Just { column = 6, row = 4 }) ] |> ring
+                        , underWay rallyLevel |> updates [ PointAtTile (Just { column = 6, row = 4 }) ] |> ring
                         , underWay rallyLevel |> updates [ AimCommand Rally, PointAtTile Nothing ] |> ring
                         )
-                            |> Expect.equal ( Just { tile = ( 6, 4 ), radius = Length.meters 2.5 }, Nothing, Nothing )
+                            |> Expect.equal ( Just { tile = { column = 6, row = 4 }, radius = Length.meters 2.5 }, Nothing, Nothing )
         , Test.test "restarting stops aiming" <|
             \_ ->
                 Levels.build rallyLevelDefinition <|
@@ -1341,7 +1424,7 @@ rallyLevelDefinition =
 rallyWaveLevelDefinition : Level.Definition
 rallyWaveLevelDefinition =
     rallyLevelDefinition
-        |> (\definition -> { definition | name = "Rally Waves", waves = [ { budget = 60, towers = [] } ] })
+        |> (\definition -> { definition | name = "Rally Waves", waves = [ { budget = 60, reserve = [], towers = [] } ] })
 
 
 {-| Every fixture level here is accepted by `Level.fromDefinition`. Each
@@ -1351,7 +1434,7 @@ a rejected definition; this names the fixture on its own.
 fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
-        \_ -> Levels.accepted [ waveLevelDefinition, budgetOnlyWaveLevelDefinition, weakGateLevelDefinition, ramsOnlyDefinition, lookoutLevelDefinition, rallyLevelDefinition, rallyWaveLevelDefinition ]
+        \_ -> Levels.accepted [ waveLevelDefinition, reserveLevelDefinition, budgetOnlyWaveLevelDefinition, weakGateLevelDefinition, ramsOnlyDefinition, lookoutLevelDefinition, rallyLevelDefinition, rallyWaveLevelDefinition ]
 
 
 savingProgress : Test
@@ -1382,13 +1465,13 @@ savingProgress =
             Campaign.levels model.campaign |> List.take 3 |> List.map Tuple.second
     in
     Test.describe "saved progress (the owner's choice: localStorage through a port)"
-        [ Test.test "winning the open level saves the won levels' names" <|
+        [ Test.test "winning the open level saves its name and its result" <|
             \_ ->
                 campaign
                     |> aboutToWin first
                     |> effectOf (FrameElapsed 50)
-                    |> Expect.equal (SaveProgress [ "First" ])
-        , Test.test "winning a level already won saves nothing, since nothing changed" <|
+                    |> Expect.equal (SaveProgress { won = [ "First" ], bests = Dict.singleton "First" { budgetLeft = 0, survivors = 1 } })
+        , Test.test "winning a level already won, no better than before, saves nothing" <|
             \_ ->
                 campaign
                     |> aboutToWin first
@@ -1396,6 +1479,34 @@ savingProgress =
                     |> aboutToWin first
                     |> effectOf (FrameElapsed 50)
                     |> Expect.equal NoEffect
+        , Test.test "winning it better saves the better result, which the list then shows on its card" <|
+            \_ ->
+                campaign
+                    |> aboutToWin first
+                    |> updates [ FrameElapsed 50, ReturnToLevelSelect, ChooseLevel first ]
+                    |> withGame (nearlyWonWith 25 first)
+                    |> Main.updateWithEffect (FrameElapsed 50)
+                    |> Expect.all
+                        [ Tuple.second >> Expect.equal (SaveProgress { won = [ "First" ], bests = Dict.singleton "First" { budgetLeft = 25, survivors = 1 } })
+                        , Tuple.first >> updates [ ReturnToLevelSelect ] >> viewHas [ Selector.text "Best: 25 budget left, 1 survived" ] []
+                        ]
+        , Test.test "a level won before results were recorded shows no best" <|
+            \_ ->
+                Main.init (withSaved (SavedProgress.encode { won = [ "The Approach" ], bests = Dict.empty }))
+                    |> Tuple.first
+                    |> viewHas [ Selector.text "1 of 19 won" ] [ Selector.text "Best:" ]
+        , Test.test "the seed main.js passes seeds the first game; without one, or with a wrong shape, the seed is fixed" <|
+            \_ ->
+                [ [ ( "seed", Encode.int 7 ) ], [], [ ( "seed", Encode.null ) ] ]
+                    |> List.map
+                        (Encode.object
+                            >> Main.init
+                            >> Tuple.first
+                            >> updates [ ChooseLevel Level.approach ]
+                            >> gameOf
+                            >> Maybe.map Game.seed
+                        )
+                    |> Expect.equal (List.map (Random.initialSeed >> Just) [ 7, 2026, 2026 ])
         , Test.test "playing without winning saves nothing" <|
             \_ ->
                 campaign
@@ -1404,7 +1515,7 @@ savingProgress =
                     |> Expect.equal NoEffect
         , Test.test "the game starts with the progress main.js read from the browser" <|
             \_ ->
-                Main.init (withSaved (SavedProgress.encode [ "The Approach", "Two Roads" ]))
+                Main.init (withSaved (SavedProgress.encode { won = [ "The Approach", "Two Roads" ], bests = Dict.empty }))
                     |> Tuple.first
                     |> builtInStandings
                     |> Expect.equal [ Won, Won, Open ]
@@ -1427,7 +1538,7 @@ savingProgress =
                     |> updates [ FrameElapsed 50, ReturnToLevelSelect, AskToResetProgress ]
                     |> Main.updateWithEffect ResetProgress
                     |> Tuple.mapFirst standings
-                    |> Expect.equal ( [ Open, Locked, Locked ], SaveProgress [] )
+                    |> Expect.equal ( [ Open, Locked, Locked ], SaveProgress { won = [], bests = Dict.empty } )
         , Test.test "with nothing won, asking to reset does nothing: there is nothing to forget" <|
             \_ ->
                 campaign
@@ -1482,7 +1593,7 @@ levelList =
             Main.init
                 (Encode.object
                     [ ( "window", Encode.object [ ( "width", Encode.int 1280 ), ( "height", Encode.int 720 ) ] )
-                    , ( "savedProgress", SavedProgress.encode won )
+                    , ( "savedProgress", SavedProgress.encode { won = won, bests = Dict.empty } )
                     ]
                 )
                 |> Tuple.first
@@ -1519,8 +1630,15 @@ levelList =
             \_ ->
                 ( builtInWith [], builtInWith [ "The Approach", "Two Roads" ] )
                     |> Expect.all
-                        [ Tuple.first >> viewHas [ Selector.text "0 of 15 won" ] []
-                        , Tuple.second >> viewHas [ Selector.text "2 of 15 won" ] []
+                        [ Tuple.first >> viewHas [ Selector.text "0 of 19 won" ] []
+                        , Tuple.second >> viewHas [ Selector.text "2 of 19 won" ] []
+                        ]
+        , Test.test "saved wins that don't count yet, or that no level has, aren't in the won count" <|
+            \_ ->
+                ( builtInWith ("A Level Since Removed" :: allNames), builtInWith [ "Two Roads", "Kill Zone" ] )
+                    |> Expect.all
+                        [ Tuple.first >> viewHas [ Selector.text "19 of 19 won", Selector.text "Every level won" ] []
+                        , Tuple.second >> viewHas [ Selector.text "0 of 19 won" ] []
                         ]
         , Test.test "the next level is named with its briefing; locked levels' briefings are nowhere, not even as tooltips" <|
             \_ ->
@@ -1557,10 +1675,10 @@ levelList =
                         )
         , Test.test "once every level is won, the list says the campaign is won" <|
             \_ ->
-                ( builtInWith allNames, builtInWith (List.take 14 allNames) )
+                ( builtInWith allNames, builtInWith (List.take 18 allNames) )
                     |> Expect.all
                         [ Tuple.first >> viewHas [ Selector.text "Every level won" ] [ Selector.text "Next:" ]
-                        , Tuple.second >> viewHas [ Selector.text "Next: Reinforcements" ] [ Selector.text "Every level won" ]
+                        , Tuple.second >> viewHas [ Selector.text "Next: The Last Keep" ] [ Selector.text "Every level won" ]
                         ]
         , Test.test "winning the last level says the campaign is won instead of offering a next level" <|
             \_ ->

@@ -4,7 +4,11 @@ import { Elm } from "./src/Main.elm";
 // once (tools/browser/levels.mjs uses it). A production build passes null.
 const testLevel = import.meta.env.DEV ? new URLSearchParams(window.location.search).get("level") : null;
 
-// Saved progress (the won levels' names; src/SavedProgress.elm has the
+// A seed per visit, so first attempts don't all roll the same. A test level
+// gets none: the game then uses its fixed seed, and test runs repeat.
+const seed = testLevel === null ? Math.floor(Math.random() * 2 ** 31) : null;
+
+// Saved progress (the won levels' names and best results; src/SavedProgress.elm has the
 // format). localStorage can be missing or refuse access (private windows,
 // blocked site data), and what is stored can be anything, so every step
 // may fail: the game then starts with nothing won, and its own decoder
@@ -60,6 +64,7 @@ function startGame() {
       window: { width: window.innerWidth, height: window.innerHeight },
       pixelRatio: window.devicePixelRatio || 1,
       savedProgress: loadProgress(),
+      seed,
       // The frame-time button: shown on the dev server only (the owner's
       // choice; the F key works everywhere).
       devControls: import.meta.env.DEV,
@@ -67,7 +72,7 @@ function startGame() {
   });
 
   // The game's first port (hard rule 5; the owner approved it in Phase 9):
-  // it sends the progress whenever the won levels change.
+  // it sends the progress (won levels and best results) whenever it changes.
   app.ports.saveProgress.subscribe(saveProgress);
 
   // Rastro, the owner's observability tool, on the dev server only, and only

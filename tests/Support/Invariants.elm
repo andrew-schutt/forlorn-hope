@@ -27,6 +27,7 @@ import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Progress(..), Status(..))
 import Game.Board exposing (Tile)
 import Game.Command as Command exposing (Command)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Ticks as Ticks
 import Game.Tower as Tower
@@ -87,7 +88,7 @@ campaignFuzzer ticksPerWave level =
         -- Any tile on the board or one beyond its edge.
         tile : Fuzzer Tile
         tile =
-            Fuzz.pair (Fuzz.intRange -1 (Level.size level).columns) (Fuzz.intRange -1 (Level.size level).rows)
+            Fuzz.map2 Tile (Fuzz.intRange -1 (Level.size level).columns) (Fuzz.intRange -1 (Level.size level).rows)
 
         -- Every command, offered here or not, so refusals are tried too.
         use : Fuzzer ( Int, Command, Tile )
@@ -156,7 +157,7 @@ describe : Action -> String
 describe action =
     case action of
         Deploy kind lane ->
-            "deploy " ++ (Unit.stats kind).name ++ " on " ++ lane.name
+            "deploy " ++ (Unit.stats kind).name ++ " on " ++ Level.laneName lane
 
         Start ->
             "start"
@@ -168,9 +169,9 @@ describe action =
             "take back order " ++ String.fromInt place
 
         TakeBackNamed place kind lane ->
-            "take back " ++ (Unit.stats kind).name ++ " on " ++ lane.name ++ " at " ++ String.fromInt place
+            "take back " ++ (Unit.stats kind).name ++ " on " ++ Level.laneName lane ++ " at " ++ String.fromInt place
 
-        Use given ( column, row ) ->
+        Use given { column, row } ->
             (Command.stats given).name ++ " at (" ++ String.fromInt column ++ ", " ++ String.fromInt row ++ ")"
 
 
@@ -299,8 +300,8 @@ stateProblem level game =
     , ( "money was made: budget plus the cost of every unit on the field or waiting is more than the money of the waves begun"
       , Game.budget game + List.sum (List.map costOf ordered) <= moneyBegun game
       )
-    , ( "a unit's HP left 0 to its kind's maximum"
-      , List.all (\unit -> unit.hp >= 0 && unit.hp <= (Unit.stats unit.kind).maxHp) units
+    , ( "a unit's HP left 0 to its kind's maximum, or its maximum isn't its kind's"
+      , List.all (\unit -> Hp.left unit.hp >= 0 && Hp.left unit.hp <= (Unit.stats unit.kind).maxHp && Hp.most unit.hp == (Unit.stats unit.kind).maxHp) units
       )
     , ( "a unit the level doesn't offer is on the field or waiting"
       , List.all (\kind -> List.member kind (Level.units level)) ordered
@@ -336,18 +337,36 @@ stateProblem level game =
                 (\tower ->
                     case tower.condition of
                         Game.Standing { hp, cooldown } ->
-                            hp >= 1 && hp <= (Tower.stats tower.kind).maxHp && Ticks.toInt cooldown >= 0
+                            Hp.left hp >= 1 && Hp.most hp == (Tower.stats tower.kind).maxHp && Ticks.toInt cooldown >= 0
 
                         Game.Destroyed ->
                             True
                 )
       )
     , ( "a gate's HP left 1 to the HP the level gave it, or a gate stands where the level has none"
-      , Game.gates game |> List.all (\gate -> gate.hp >= 1 && gate.hp <= gate.maxHp && gateMaxHp gate == Just gate.maxHp)
+      , Game.gates game |> List.all (\gate -> Hp.left gate.hp >= 1 && Hp.left gate.hp <= Hp.most gate.hp && gateMaxHp gate == Just (Hp.most gate.hp))
       )
     , ( "the keep's HP left 0 to the level's", Game.keepHp game >= 0 && Game.keepHp game <= Level.keepHp level )
     , ( "more live bolts than the cap", List.length (Game.shots game) <= Game.maxShots )
     , ( "the wave left 1 to the level's count", Game.wave game >= 1 && Game.wave game <= Game.waveCount game )
+    , ( "two towers share an id, or two gates do"
+      , allDistinct (List.map .id (Game.towers game)) && allDistinct (List.map .id (Game.gates game))
+      )
+    , ( "a unit is sapping a tower the game doesn't have"
+      , units
+            |> List.all
+                (\unit ->
+                    case unit.action of
+                        Game.Sapping sap ->
+                            List.any (\tower -> tower.id == sap.tower) (Game.towers game)
+
+                        Game.Walking ->
+                            True
+
+                        Game.Attacking _ ->
+                            True
+                )
+      )
     ]
         |> List.filter (\( _, holds ) -> not holds)
         |> List.head
@@ -376,20 +395,79 @@ pairProblem before after =
                 )
       )
     , ( "a destroyed tower stood again, or a standing tower gained HP", List.all (towerHeld (Game.towers before)) (Game.towers after) )
+    , ( "a tower's id changed"
+      , Game.towers after
+            |> List.all (\later -> List.all (\earlier -> earlier.tile /= later.tile || earlier.id == later.id) (Game.towers before))
+      )
     , ( "a gate gained HP, or a broken gate stood again"
       , Game.gates after
             |> List.all
                 (\later ->
-                    List.any (\earlier -> earlier.tile == later.tile && earlier.hp >= later.hp) (Game.gates before)
+                    List.any (\earlier -> earlier.tile == later.tile && Hp.left earlier.hp >= Hp.left later.hp) (Game.gates before)
                 )
       )
     , ( "the keep healed", Game.keepHp after <= Game.keepHp before )
     , ( "the wave went back", Game.wave after >= Game.wave before )
+    , ( "a new wave's towers aren't the level's for that wave, with the reserve where the HUD said it was heading", Game.wave after == Game.wave before || newTowersFit before after )
     , ( "a finished game changed", not (isOver before) || after == before )
     ]
         |> List.filter (\( _, holds ) -> not holds)
         |> List.head
         |> Maybe.map Tuple.first
+
+
+{-| When a break begins, the towers that joined are the wave's own and its
+reserve on its tiles for the target the HUD showed on the tick before: one
+lane, or every lane. With no reserve, nothing was answered.
+-}
+newTowersFit : Game -> Game -> Bool
+newTowersFit before after =
+    let
+        joined : List Level.TowerSite
+        joined =
+            Game.towers after
+                |> List.drop (List.length (Game.towers before))
+                |> List.map (\tower -> { tile = tower.tile, kind = tower.kind })
+
+        sites : List String -> Level.ReserveTower -> List Level.TowerSite
+        sites roads tower =
+            List.filter (\( road, _ ) -> List.member road roads) tower.tiles
+                |> List.map (\( _, tile ) -> { tile = tile, kind = tower.kind })
+    in
+    case ( Game.comingWave after, Game.reserveAnswered after ) of
+        ( Just coming, Just target ) ->
+            let
+                roads : List String
+                roads =
+                    case target of
+                        Game.EveryLane ->
+                            List.map Level.laneName (Level.lanes (Game.level after))
+
+                        Game.Beside lane ->
+                            [ Level.laneName lane ]
+            in
+            not (List.isEmpty coming.reserve)
+                && (Game.reserveTarget before == Just target)
+                && (joined == coming.towers ++ List.concatMap (sites roads) coming.reserve)
+
+        ( Just coming, Nothing ) ->
+            List.isEmpty coming.reserve && joined == coming.towers
+
+        ( Nothing, _ ) ->
+            False
+
+
+{-| No two items are equal. (Ids can't be sorted or put in a set, so
+this compares each pair.)
+-}
+allDistinct : List a -> Bool
+allDistinct items =
+    case items of
+        first :: rest ->
+            not (List.member first rest) && allDistinct rest
+
+        [] ->
+            True
 
 
 towerHeld : List Game.Tower -> Game.Tower -> Bool
@@ -398,7 +476,7 @@ towerHeld earlierTowers later =
         ( { condition } :: _, Game.Standing now ) ->
             case condition of
                 Game.Standing earlier ->
-                    now.hp <= earlier.hp
+                    Hp.left now.hp <= Hp.left earlier.hp
 
                 Game.Destroyed ->
                     False
@@ -509,7 +587,7 @@ the final state isn't enough).
 -}
 unitHurt : Level -> Campaign -> Bool
 unitHurt =
-    seen (Game.units >> List.any (\unit -> unit.hp < (Unit.stats unit.kind).maxHp))
+    seen (Game.units >> List.any (\unit -> Hp.left unit.hp < (Unit.stats unit.kind).maxHp))
 
 
 {-| At some tick the keep, a gate or a tower has less HP than it started
@@ -522,7 +600,7 @@ defenceDamaged level campaign =
         towerHurt tower =
             case tower.condition of
                 Game.Standing { hp } ->
-                    hp < (Tower.stats tower.kind).maxHp
+                    not (Hp.isFull hp)
 
                 Game.Destroyed ->
                     True
@@ -532,7 +610,7 @@ defenceDamaged level campaign =
             (Game.keepHp game < Level.keepHp level)
                 || List.any towerHurt (Game.towers game)
                 || (List.length (Game.gates game) < List.length (Level.gates level))
-                || List.any (\gate -> gate.hp < gate.maxHp) (Game.gates game)
+                || List.any (\gate -> Hp.left gate.hp < Hp.most gate.hp) (Game.gates game)
         )
         level
         campaign

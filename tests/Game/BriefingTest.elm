@@ -35,7 +35,7 @@ suite =
                             let
                                 laneNames : List String
                                 laneNames =
-                                    List.map (.name >> String.toLower) (Level.lanes level)
+                                    List.map (Level.laneName >> String.toLower) (Level.lanes level)
                             in
                             case List.filter (\word -> List.member word [ "north", "south", "east", "west" ] && not (List.member word laneNames)) (words (Level.briefing level)) of
                                 [] ->
@@ -48,18 +48,28 @@ suite =
         , Test.test "The Gatehouse's briefing names both lanes as their buttons do" <|
             \_ ->
                 Level.lanes Level.gatehouse
-                    |> List.map (\lane -> ( lane.name, String.contains lane.name (Level.briefing Level.gatehouse) ))
+                    |> List.map (\lane -> ( Level.laneName lane, String.contains (Level.laneName lane) (Level.briefing Level.gatehouse) ))
                     |> Expect.equal [ ( "Open", True ), ( "Gated", True ) ]
         , Test.test "Reinforcements' briefing says what wave 2 brings: its budget, and how many towers" <|
             \_ ->
-                Level.laterWave 2 Level.reinforcements
+                Level.waveAfter Level.firstWave Level.reinforcements
                     |> Maybe.map
-                        (\wave ->
+                        (\( _, wave ) ->
                             ( String.contains (String.fromInt wave.budget) (Level.briefing Level.reinforcements)
                             , String.contains (numberWord (List.length wave.towers)) (Level.briefing Level.reinforcements)
                             )
                         )
                     |> Expect.equal (Just ( True, True ))
+        , Test.test "The Reserve's briefing says where the reserve goes, and what wave 2 adds to spend" <|
+            \_ ->
+                [ "reserve", "the road you used most", "200 more" ]
+                    |> List.filter (\phrase -> not (String.contains phrase (Level.briefing Level.theReserve)))
+                    |> Expect.equal []
+        , Test.test "The Last Keep's briefing names each road's defence, where the reserve goes, and what wave 2 adds to spend" <|
+            \_ ->
+                [ "gate West", "oil South", "lookout East", "reserve beside your busiest road", "200 more" ]
+                    |> List.filter (\phrase -> not (String.contains phrase (Level.briefing Level.lastKeep)))
+                    |> Expect.equal []
         ]
 
 

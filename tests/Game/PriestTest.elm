@@ -8,6 +8,7 @@ above their kind's maximum HP.
 
 import Expect
 import Game exposing (Game, UnitSetup)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (UnitKind(..))
@@ -29,7 +30,7 @@ suite =
                             \archerLevel ->
                                 [ quietLevel, archerLevel ]
                                     |> List.map (\level -> ( Level.units level, List.map .tile (Level.towers level) ))
-                                    |> Expect.equal [ ( Unit.all, [] ), ( Unit.all, [ ( 3, 6 ) ] ) ]
+                                    |> Expect.equal [ ( Unit.all, [] ), ( Unit.all, [ { column = 3, row = 6 } ] ) ]
         , Test.test "the starting numbers: cost 30, 50 HP, 1.2 m/s, 5 to the keep, heals within 1 m" <|
             \_ ->
                 let
@@ -205,7 +206,7 @@ quietLevelDefinition =
 -}
 archerLevelDefinition : Level.Definition
 archerLevelDefinition =
-    Level.keepTowers (\site -> site.tile == ( 3, 6 )) Level.level
+    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.level
         |> Level.definition
         |> offeringEveryUnit
 
@@ -233,9 +234,9 @@ south =
 laneNamed : String -> Lane
 laneNamed name =
     Level.lanes Level.level
-        |> List.filter (\lane -> lane.name == name)
+        |> List.filter (\lane -> Level.laneName lane == name)
         |> List.head
-        |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
+        |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 priestAt : Float -> UnitSetup
@@ -250,4 +251,4 @@ footmanAt meters hp =
 
 hps : Game -> List Int
 hps =
-    Game.units >> List.map .hp
+    Game.units >> List.map (.hp >> Hp.left)

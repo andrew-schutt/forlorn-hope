@@ -6,7 +6,9 @@ tool can still tune them.
 -}
 
 import Expect
+import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (Ability(..), UnitKind(..))
+import Length
 import Speed
 import Test exposing (Test)
 
@@ -40,6 +42,17 @@ suite =
                 \_ ->
                     (Unit.stats Shieldbearer).cost
                         |> Expect.lessThan (Unit.stats Ram).cost
+            ]
+        , Test.describe "the ram is a gate breaker (Phase 11): necessary at a gate, poor at the keep"
+            [ Test.test "per coin, it does more gate damage than any other unit" <|
+                \_ ->
+                    others Ram
+                        |> List.filter (\kind -> perCoin .gateDamage kind >= perCoin .gateDamage Ram)
+                        |> Expect.equal []
+            , Test.test "per coin, it does less keep damage than a footman, and less than half as much" <|
+                \_ ->
+                    (perCoin .keepDamage Ram * 2)
+                        |> Expect.lessThan (perCoin .keepDamage Footman)
             ]
         , Test.test "each kind's special ability is data on its stats: the shieldbearer taunts, the sapper saps, the catapult shells, the priest heals" <|
             \_ ->
@@ -76,6 +89,18 @@ suite =
                             String.isEmpty (String.trim description) || String.contains "\n" description
                         )
                     |> Expect.equal []
+        , Test.test "the war priest's description gives its real reach and healing" <|
+            \_ ->
+                case (Unit.stats Priest).ability of
+                    Heal heal ->
+                        [ "within " ++ String.fromFloat (Length.inMeters heal.range) ++ " m"
+                        , String.fromInt (heal.amount * 60 // Ticks.toInt heal.cooldownTicks) ++ " HP a second"
+                        ]
+                            |> List.filter (\words -> not (String.contains words (Unit.stats Priest).description))
+                            |> Expect.equal []
+
+                    _ ->
+                        Expect.fail "the war priest doesn't heal"
         ]
 
 
@@ -106,3 +131,8 @@ abilityName ability =
 
         Heal _ ->
             "heal"
+
+
+perCoin : (Unit.Stats -> Int) -> UnitKind -> Float
+perCoin field kind =
+    toFloat (field (Unit.stats kind)) / toFloat (Unit.stats kind).cost

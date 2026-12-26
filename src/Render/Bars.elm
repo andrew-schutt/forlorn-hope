@@ -16,8 +16,7 @@ bar.
 import Color
 import Game exposing (Game, TowerCondition(..))
 import Game.Board as Board
-import Game.Tower as Tower
-import Game.Unit as Unit
+import Game.Hp as Hp
 import Game.World exposing (WorldCoordinates)
 import Length exposing (Meters)
 import Point2d
@@ -49,10 +48,6 @@ player review saw tower bars float a tile above their towers.)
 bars : Game -> List Bar
 bars game =
     let
-        share : Int -> Int -> Float
-        share hp maxHp =
-            clamp 0 1 (toFloat hp / toFloat (max 1 maxHp))
-
         over : Board.Tile -> { x : Float, y : Float }
         over tile =
             Point2d.toMeters (Board.tileCenter tile)
@@ -60,16 +55,12 @@ bars game =
         unitBar : Game.Unit -> Maybe Bar
         unitBar unit =
             let
-                maxHp : Int
-                maxHp =
-                    (Unit.stats unit.kind).maxHp
-
                 at : { x : Float, y : Float }
                 at =
                     Point2d.toMeters (Game.unitPosition unit)
             in
-            if unit.hp < maxHp then
-                Just { center = Point3d.meters at.x at.y (Render.Units.height unit.kind + 0.12), width = 0.5, fraction = share unit.hp maxHp }
+            if not (Hp.isFull unit.hp) then
+                Just { center = Point3d.meters at.x at.y (Render.Units.height unit.kind + 0.12), width = 0.5, fraction = Hp.fraction unit.hp }
 
             else
                 Nothing
@@ -79,16 +70,12 @@ bars game =
             case tower.condition of
                 Standing { hp } ->
                     let
-                        maxHp : Int
-                        maxHp =
-                            (Tower.stats tower.kind).maxHp
-
                         at : { x : Float, y : Float }
                         at =
                             over tower.tile
                     in
-                    if hp < maxHp then
-                        Just { center = Point3d.meters at.x at.y (Render.Structures.fullHeight tower.kind + 0.15), width = 0.8, fraction = share hp maxHp }
+                    if not (Hp.isFull hp) then
+                        Just { center = Point3d.meters at.x at.y (Render.Structures.fullHeight tower.kind + 0.15), width = 0.8, fraction = Hp.fraction hp }
 
                     else
                         Nothing
@@ -103,8 +90,8 @@ bars game =
                 at =
                     over gate.tile
             in
-            if gate.hp < gate.maxHp then
-                Just { center = Point3d.meters at.x at.y (Render.Structures.gatePostHeight + 0.15), width = 0.8, fraction = share gate.hp gate.maxHp }
+            if not (Hp.isFull gate.hp) then
+                Just { center = Point3d.meters at.x at.y (Render.Structures.gatePostHeight + 0.15), width = 0.8, fraction = Hp.fraction gate.hp }
 
             else
                 Nothing

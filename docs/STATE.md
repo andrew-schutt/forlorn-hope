@@ -50,13 +50,14 @@ record: there is nothing to remember to reset.
 `main.js` passes Elm's start-up value ("flags", like a constructor
 argument; not a port), a JSON object:
 `{ testLevel, window: { width, height }, pixelRatio, savedProgress,
-devControls }` (`devControls` is true on the dev server only), read
+seed, devControls }` (`devControls` is true on the dev server only; `seed` is
+a random number per visit, `null` on a test level), read
 once from `window.innerWidth`/`innerHeight`, `window.devicePixelRatio` and
 `localStorage` (`savedProgress`: what was stored, or `null`).
 `Main.init` takes it as raw JSON and decodes each field on its own into a
 `Flags` record, private to `Main` (tests pass raw JSON) (Phase 9): a missing or malformed field falls back to
-its default (no test level, 1280 × 720, a ratio of 1, nothing won, no
-developer controls) and the
+its default (no test level, 1280 × 720, a ratio of 1, nothing won, the
+fixed seed 2026, no developer controls) and the
 others are kept, so a wrong shape starts the game instead of throwing. The
 campaign starts with the saved levels won (`Campaign.restore`). The app
 starts on the list of levels in that window. For test runs only, the dev
@@ -84,15 +85,16 @@ is its size times `Render.Layout.drawingScale pixelRatio` (the ratio, kept
 between 1 and 2). `pixelRatio` isn't updated after the start: moving the
 window to a screen with another ratio keeps the old sharpness until a
 reload. Tests' campaigns (`Main.startCampaign`) start in the smallest
-window the game supports, 1280 × 720, at 1×.
+desktop window, 1280 × 720, at 1× (phones are smaller and have a layout of
+their own).
 
 The frame-time readout stays at the top because it is the player's
 preference across levels: switched on in one level, it is still on in the
 next. It is drawn and fed with frames only while playing.
 
-Initial state: `Main.startCampaign Level.all (Random.initialSeed 2026)`.
+Initial state: `Main.startCampaign Level.all (Random.initialSeed seed)`.
 That is a new campaign over every built-in level with nothing won, the list
-of levels on screen (holding seed 2026), the frame-time readout hidden,
+of levels on screen (holding the seed from the flags), the frame-time readout hidden,
 and a 1280 × 720 window at 1× until `init` puts in the real one.
 (`startCampaign` is also how tests start campaigns of their own levels.)
 
@@ -102,8 +104,10 @@ unit selected, and nothing aimed.
 
 `Hud.Aim` (Phase 10) is `NotAiming | Aiming Command`. `Hud.aimed aim
 game` is the aim that counts right now: a command picked but no longer
-usable (no assault, too dear, cooling down) counts as `NotAiming`, so the
-board goes back to sending units without the aim having to be cleared.
+usable (no assault, no units on the field, too dear, cooling down) counts
+as `NotAiming`, so the board goes back to sending units. After every
+message `Main.dropLapsedAim` also clears it for good, so it can't come back
+by itself when the command is allowed again.
 
 `UnitChoice` (in `src/UnitChoice.elm`, Phase 9) is opaque: the level's
 units split around the selected one (those before it, it, those after
@@ -121,9 +125,13 @@ it.
   and open levels. `Campaign.recordWin level` only changes anything when
   `level` is the open one. `Campaign.start` keeps only the first copy of a
   level listed twice, since a second copy could never be won. Progress is
-  saved (Phase 9): `Campaign.wonNames` is what goes into `localStorage`,
-  `Campaign.restore names` rebuilds the wins from it, and `Campaign.reset`
-  forgets them. Inside, the campaign also keeps any saved names `restore`
+  saved (Phase 9): `Campaign.progress`, a `Progress`
+  `{ won : List String, bests : Dict String Best }`, is what goes into
+  `localStorage`, `Campaign.restore` rebuilds the campaign from it, and
+  `Campaign.reset` forgets it. A `Best` is `{ budgetLeft, survivors }`, each
+  the most in any victory on that level (Phase 11). `Campaign.recordBest`
+  notes a victory's; `Campaign.best level` is `Nothing` for a level not won,
+  or won before results were recorded. Inside, the campaign also keeps any saved names `restore`
   couldn't count yet (a won level after one that isn't won, as when a
   level is inserted mid-campaign, or a level this campaign lacks): they are
   saved again with the rest, so a save never loses a win, and they count as
@@ -138,7 +146,9 @@ it.
   the one stored in `ChoosingLevel` when choosing from the list, or the
   game's own when "Next level: …" is clicked after a victory. Leaving a
   level stores the game's random state in `ChoosingLevel`. So every game
-  rolls differently but is still deterministic from seed 2026.
+  in a visit
+  rolls differently, all following from the one seed in the flags (random
+  per visit; 2026 for tests and test levels).
 
 - `Clock` (in `Game.Clock`) is a `Speed` (`Normal | Double`) plus either
   `Running Float` or `Paused PauseReason` (`TabHidden | PlayerPaused`).
@@ -206,7 +216,13 @@ it.
   unit in range whose kind taunts (the shieldbearer) overrides the rule:
   the tower picks among taunting units only. `Everyone` ignores the
   taunt.
-- `Tile` is `( column, row )`, like `[number, number]`.
+- `Hp` (`Game.Hp`, Phase 11) is HP with its maximum: `Hp.left` and
+  `Hp.most` read it, `Hp.damage` stops at 0 and `Hp.heal` stops at the
+  maximum, so a unit's, tower's, gate's or the keep's HP can't leave
+  0 to its maximum. `Game.keepHp` still gives a plain number.
+- `Tile` is `{ column : Int, row : Int }`, like `{ column: number; row: number }`
+  (Phase 11; it was a bare pair, which could be swapped or mistaken for
+  any other pair of numbers).
 - `FrameReadout` (in `src/FrameReadout.elm`) is
   `ReadoutHidden | ReadoutShown (List Float)`. While shown, it keeps the last
   60 frame deltas (ms), newest first. Values that aren't a real frame time
@@ -235,13 +251,16 @@ lanes, units and keep HP from there, and the renderer draws it:
   towers); then the battle's. `Game.gates` likewise gives the level's
   gates at full HP before the first assault, and the standing ones after. They use
   elm-3d-scene's shared primitives, which cost nothing to build, though
-  each block is still its own draw call (about 25 for The Gatehouse).
+  each block is still its own draw call (by count, about 100 on The Last Keep with all three
+  roads answered, before any units).
 
 ## Saved progress and the port (Phase 9)
 
 Progress is kept in the browser's `localStorage` under
-`forlorn-hope.progress`, as `{"version":1,"won":[level names]}`
-(`src/SavedProgress.elm`). Names, not a count, so a save keeps meaning the
+`forlorn-hope.progress`, as `{"version":1,"won":[level names],"best":{level
+name: {"budgetLeft":0,"survivors":12}}}` (`src/SavedProgress.elm`). `best`
+may be missing (saves from before Phase 11), and a result that can't be read
+is left out without costing the win. Names, not a count, so a save keeps meaning the
 same levels if levels are added or reordered; `Campaign.restore` counts
 the levels won in order, ignoring unknown names. The page has **two
 ports**, both outgoing, both approved by the owner under hard rule 5:
@@ -251,10 +270,10 @@ through a port: saved progress comes in once, through the flags.
 
 `Main.update` returns `( Model, Cmd Msg )` as Elm requires, but is built
 on `Main.updateWithEffect : Msg -> Model -> ( Model, Effect )`, where
-`Effect` is `NoEffect | SaveProgress (List String)`. A `Cmd` can't be
+`Effect` is `NoEffect | SaveProgress Campaign.Progress`. A `Cmd` can't be
 looked inside, so tests check the `Effect`. After every message, if the
-won levels' names changed (a first win, or a reset), the effect is
-`SaveProgress` with the new names; otherwise `NoEffect`.
+progress changed (a first win, a better result, or a reset), the effect is
+`SaveProgress` with it; otherwise `NoEffect`.
 
 ## `Main.Msg`: what can happen
 
@@ -291,7 +310,8 @@ name, with no catch-all: adding a message is a compile error until both
 screens say what it does (Phase 9).
 
 **Winning a level.** After every message, if the level being played is
-won, `update` records the win in the campaign (`Campaign.recordWin`).
+won, `update` records the win and its result in the campaign
+(`Campaign.recordWin`, `Campaign.recordBest`).
 Recording a win twice changes nothing, so this is safe to repeat. Losing
 records nothing.
 
@@ -305,9 +325,12 @@ summary show a gold outline when focused from the keyboard
 **Board clicks.** `Main.boardClick session tile` decides (Phase 10): while
 a command is aimed (and still usable, `Hud.aimed`), a click on any tile
 becomes `UseCommandAt command tile`; otherwise a click on a lane tile
-becomes `DeployToLane lane` (`Level.laneAt` of the level being played). A
-click that does neither produces **no message at all**, because the event
-decoder fails on purpose.
+becomes `DeployToLane lane` (`Level.laneAt` of the level being played; none on a tile where two lanes
+cross, since the click could mean either). A
+click on the board that does neither becomes `PointAtTile tile`, so a tap on
+a touch screen describes the tower there, as hovering does with a mouse. A
+click off the board produces no message: the event decoder fails on
+purpose.
 
 **Mouse positions.** These are `offsetX`/`offsetY` from the canvas, in CSS
 pixels. The decoder `Main.tileUnderMouse` passes them to
@@ -377,17 +400,21 @@ type Game
         , budget : Int
         , seed : Random.Seed   -- the simulation's own random state
         , phase : Phase
-        , bought : List UnitKind -- every unit bought this game, dead or alive, every wave
+        , bought : List Order  -- every unit bought this game and its lane, dead or alive, every wave
         }
 
 type Phase                     -- internal, not exported
     = PlanningPhase (List Order)                 -- wave 1, before the first assault
-    | AssaultPhase Int Battle                    -- the wave number, from 1
-    | RegroupPhase Int (List Order) Defences     -- the break before wave N (2 or later)
-    | OverPhase Outcome Int Battle               -- the wave it ended in
+    | AssaultPhase WaveNumber Battle             -- the wave number, from 1
+    | RegroupPhase WaveNumber (List Order) Defences -- the break before wave N (2 or later)
+    | OverPhase Outcome WaveNumber Battle        -- the wave it ended in
 
 type alias Defences =          -- what carries over between waves
-    { towers : List Tower, gates : List Gate, keepHp : Int, nextUnitId : Int }
+    { towers : Dict Int Tower, gates : Dict Int Gate, keepHp : Hp, nextUnitId : Int
+    , struckKeep : Int                  -- units that reached the keep so far
+    , answered : Maybe ReserveTarget }  -- where the new wave's reserve went up, if it had one
+
+type ReserveTarget = EveryLane | Beside Lane
 ```
 
 - `level` is fixed for the whole game. Tests can run the same rules on a
@@ -398,13 +425,18 @@ type alias Defences =          -- what carries over between waves
   same seed and the same inputs always give the same game.
 - `budget` is how much the player can still spend. Each deploy pays the
   unit's cost up front. The starting budget comes from the level
-  (`Level.budget`, from 100 on The Approach to 250 on Out of Reach). On a
+  (`Level.budget`, from 100 on The Approach to 330 on Kill Zone). On a
   level with waves, each wave's budget is added at the break before it
-  (Reinforcements: 160, then 120 more, 280 in all).
+  (Reinforcements, The Reserve and The Last Keep; for example 180, then 200
+  more).
 - The wave number lives inside the phases that have one, so "planning,
   but wave 2" can't be written: planning is always wave 1. `Game.wave`
   reads it (1 while planning) and `Game.waveCount` says how many the
-  level has (1 + the level's `waves`).
+  level has (1 + the level's `waves`). A `Level.WaveNumber` (Phase 11)
+  can only come from `Level.firstWave` or `Level.waveAfter` (the next
+  wave's number and what it brings, or nothing after the last), so it
+  always names a wave the level has. `Level.waveNumber` turns it into a
+  number to show; `Game.comingWave` is the wave a break comes before.
 - `Phase` is a four-case union (a TS discriminated union with four
   variants):
   - `PlanningPhase orders`: before the attack. `orders` are units paid for
@@ -417,7 +449,9 @@ type alias Defences =          -- what carries over between waves
     waiting) and the level has another wave. `defences` is what carries
     over: towers (damage and rubble kept, every standing tower ready to
     fire, the new wave's towers added at full HP), gates still standing,
-    the keep's HP, and the next unit id. It has no field at all.
+    the keep's HP, the next unit id, how many units have reached the keep
+    (`struckKeep`), and where the new wave's reserve went up (`answered`).
+    It has no field at all.
     `orders` are the next wave's units, paid for. Nothing moves; ticks do
     nothing. `status` reads it as `BetweenWaves`, and `startAssault`
     turns it into `AssaultPhase` with `orders` waiting.
@@ -429,15 +463,19 @@ type alias Defences =          -- what carries over between waves
     "won but still running" can't be represented. The only way into it is
     a tick that decides the game is over.
 - `Order` is `{ kind : UnitKind, lane : Lane }`.
-- `Battle` (internal) is `{ units, waiting, nextUnitId, towers, gates, shots, keepHp, cooldowns }`.
+- `Battle` (internal) is `{ units, waiting, nextUnitId, towers, gates, shots, keepHp, struckKeep, cooldowns }`.
+  `struckKeep` counts the units that reached the keep, over every wave;
+  `Game.survivors` is that plus the units on the field.
   - `cooldowns : List ( Command, Ticks )` (Phase 10): the commands used
     this wave that aren't ready yet, with the ticks left. A command whose
     cooldown runs out leaves the list, so a listed one always has at least
     a tick left. Each wave starts with none.
-  - `gates : List Gate`: `Gate` is `{ tile, hp, maxHp }`, a gate still
-    standing. They come from the level's gates when the assault starts, at
-    full HP (`maxHp` is the level's number). A gate whose HP reaches 0 is
-    removed, so every gate in the list has 1 to `maxHp` HP.
+  - `gates : Dict Int Gate`: `Gate` is `{ id : GateId, tile, hp : Hp }`,
+    a gate still standing, in a map by id (Phase 11; like a
+    `Map<number, Gate>`). Gates are numbered from 1 in the level's order;
+    only the game makes a `GateId`. They come from the level's gates when the assault starts, at
+    full HP (the level's number is its `Hp.most`). A gate whose HP reaches
+    0 is removed, so every gate in the list has 1 HP or more.
   - `waiting` holds orders not yet on the field. Each tick, a waiting order
     enters if its lane is clear: the newest unit on that lane has walked at
     least `spawnSpacing` (0.75 m), and fewer than `maxUnitsOnField` (200)
@@ -449,14 +487,18 @@ type alias Defences =          -- what carries over between waves
     real game the first unit is 0 (`startAssault` starts the count at 0);
     the test fixture below numbers from 1. Ids only break ties (lowest
     wins), so nothing depends on where they start.
-  - `towers : List Tower`: `Tower` is `{ tile, kind : TowerKind, condition : TowerCondition }`.
+  - `towers : Dict Int Tower`: `Tower` is `{ id : TowerId, tile, kind : TowerKind, condition : TowerCondition }`,
+    in a map by id (Phase 11). Towers are numbered from 1 in the level's
+    order, and a later wave's new towers after every tower so far, so the
+    map's order is the level's order; a destroyed tower keeps its id.
+    `Game.towers` and `Game.gates` still give lists, in id order.
     In wave 1 they are created from the level's towers when the assault
     starts, all standing at full HP and ready; from wave 2 they come from
     the break's `Defences`.
 
     ```elm
     type TowerCondition
-        = Standing { hp : Int, cooldown : Ticks }
+        = Standing { hp : Hp, cooldown : Ticks }
         | Destroyed
     ```
 
@@ -475,12 +517,9 @@ type alias Defences =          -- what carries over between waves
     or gate it hit. Both are drawn the same way. The hit itself is instant. There
     are never more than `maxShots` (32); when a new one would exceed that,
     the oldest is dropped.
-  - `keepHp` starts at the level's keep HP (50 on The Approach, 120 on
-    the next four levels, 40 on Drawing Fire, 60 on the other Phase 4
-    levels, 80 on Heavy Bolts, 60 on Boiling Oil, 45 on Tar Road, 60 on
-    The Lookout, 60 on The Gauntlet, 120 on Reinforcements) and never goes
-    below 0. Between waves it carries over as it was.
-- `Unit` is `{ id, kind, lane, progress : Length, hp : Int, action : UnitAction, ability : AbilityState, hurry : Hurry }`.
+  - `keepHp` starts at the level's keep HP (`keepHp` in each level of
+    `Game.Level`, from 30 to 150) and never goes below 0. Between waves it carries over as it was.
+- `Unit` is `{ id, kind, lane, progress : Length, hp : Hp, action : UnitAction, ability : AbilityState, hurry : Hurry }`.
   `hurry` (Phase 10) is whether a rally has the unit walking faster:
 
   ```elm
@@ -520,12 +559,12 @@ type alias Defences =          -- what carries over between waves
   ```elm
   type UnitAction
       = Walking
-      | Attacking { gate : Tile, cooldown : Ticks }
-      | Sapping { tower : Tile, cooldown : Ticks }
+      | Attacking { gate : GateId, cooldown : Ticks }
+      | Sapping { tower : TowerId, cooldown : Ticks }
   ```
 
-  Like `{ kind: "walking" } | { kind: "attacking", gate: Tile, cooldown: number }
-  | { kind: "sapping", tower: Tile, cooldown: number }`.
+  Like `{ kind: "walking" } | { kind: "attacking", gate: GateId, cooldown: number }
+  | { kind: "sapping", tower: TowerId, cooldown: number }`.
   A walking unit that reaches the next standing gate on its lane stops at
   the gate tile's near edge (`Level.gateStop`: half a tile before its
   center) and attacks it. It hits for its kind's `gateDamage` whenever its
@@ -544,6 +583,8 @@ type alias Defences =          -- what carries over between waves
 | --- | --- |
 | `status` | `Planning`, `BetweenWaves`, `Assault Running` / `Assault Stalled`, or `Over Victory` / `Over Defeat`. A plain union with no game data inside (like `"planning" \| "betweenWaves" \| { assault: "running" \| "stalled" } \| { over: "victory" \| "defeat" }`), so nothing can be built from it. Before Phase 10, "stalled" was a separate true/false (`isStalled`) that `Main` combined with the status by hand |
 | `wave`, `waveCount` | the wave being planned or fought (from 1), and how many the level has |
+| `reserveTarget` | where the reserve would go if the next wave with one began now: `Beside lane` (the lane with the most units ordered this game, a tie going to the lane listed first) or `EveryLane` (fewer than `Level.fewestToRead`, 10, ordered in all). `Nothing` when no reserve is still to come. The HUD shows it live |
+| `reserveAnswered` | in a break only: where this wave's reserve went up |
 | `level`, `budget`, `seed` | the fields of the same name |
 | `keepHp` | the level's value before the first assault, the battle's afterwards (between waves too) |
 | `gates` | the standing gates: the level's at full HP before the first assault, then the battle's (between waves too) |
@@ -645,7 +686,7 @@ cooldowns down and one without it didn't. Otherwise each tick
 3. Sappers at a standing tower hit it the same way, for their tower damage
    (25, every 30 ticks). A tower at 0 HP is destroyed (`damageTowers`).
 4. A unit that reaches the end of its lane hits the keep for its
-   `keepDamage` (e.g. footman 10, ram 40) and leaves the field.
+   `keepDamage` (e.g. footman 10, ram 10) and leaves the field.
 5. Age the bolts and drop expired ones.
 6. Fire the catapults: each counts down the reload in its `Shells`
    ability state, and a ready one hits
@@ -701,21 +742,29 @@ keeps its units and lanes as a first one and the rest (Phase 9), so a
 level with no units or no lanes can't be written, and `Level.firstUnit`
 needs no fallback; `units` and `lanes` still give plain lists.
 
+A level's lanes are written as `LaneDefinition`s (plain data), and the
+level turns each into a `Lane` once (Phase 11): an opaque value holding
+its tiles, its path and its length, so a unit walking or a tower
+measuring reads them instead of working them out again. Units and orders
+carry a `Lane`; `Level.laneName lane` gives its name and
+`Level.laneDefinition lane` the data it was built from. Tests can build
+one outside a level with `Level.laneFrom`.
+
 ```elm
 type alias Definition =
     { name : String              -- shown to the player, e.g. "Two Roads"
     , briefing : String          -- one line on the level's threat, never naming a unit
     , units : List UnitKind      -- what the player may deploy, in HUD order
     , size : Board.Size          -- { columns : Int, rows : Int }
-    , lanes : List Lane          -- { name, start : Tile, legs : List ( Heading, Int ) }
+    , lanes : List LaneDefinition -- { name, start : Tile, legs : List ( Heading, Int ) }
     , keep : Keep                -- { southWest : Tile, northEast : Tile }
     , keepHp : Int
     , budget : Int               -- what the player starts with
     , towers : List TowerSite    -- { tile : Tile, kind : TowerKind }
     , gates : List GateSite      -- { tile : Tile, hp : Int }
     , tarPits : List Tile        -- lane tiles where units walk at half speed
-    , unitLimits : List ( UnitKind, Int ) -- most of a kind per game; unlisted kinds: budget only
-    , waves : List Wave          -- assaults after the first: { budget : Int, towers : List TowerSite }
+    , unitLimits : UnitLimits    -- { footman : Maybe Int, ram : Maybe Int, … }: most of a kind per game, Nothing = budget only; levels write { noLimits | ram = Just 4 }
+    , waves : List Wave          -- assaults after the first: { budget : Int, towers : List TowerSite, reserve : List ReserveTower }
     , commands : List Command    -- the commander's abilities offered here (Phase 10), in HUD order
     }
 ```
@@ -726,26 +775,35 @@ A valid level has:
   twice;
 - at least one lane, and no two lanes with the same name or a blank name;
 - everything on its own board (`size`);
-- lanes that start on the spawn edge (column 0), stay on the board, never
-  cross themselves or each other, never enter the keep, and end next to
-  it, with at least one leg and every leg at least one tile long;
+- lanes that start on any edge of the board (Phase 11; column 0 only,
+  before), stay on it, never cross themselves, never enter the keep, and
+  end next to it, with at least one leg and every leg at least one tile
+  long;
+- lanes that share a tile only where they cross at right angles, each
+  walking straight through (Phase 11; not where either starts, ends or
+  turns). Units on crossing lanes don't block each other;
 - a keep that covers at least one tile, all on the board;
 - keep HP of at least 1 and a budget of at least 0;
 - towers on the board, off every lane, off the keep, one per tile, counting
   every later wave's towers too (so a wave's tower never lands on an
   earlier tower's site, rubble or not);
+- each reserve tower with exactly one tile for every lane, by name
+  (`ReserveMissesLane`, `ReserveListsLaneTwice`, `ReserveForUnknownLane`),
+  and every one of those tiles as free as a tower's own, since any may be
+  used;
 - each later wave's budget at least 0 (`NegativeWaveBudget wave`, with the
   wave numbered from 2);
 - gates on lane tiles, at least two tiles from their lane's spawn (a unit
   stopped at a gate on the next tile would stand within the 0.75 m spawn
-  spacing and block that lane for good), one per tile, with at least 1 HP;
+  spacing and block that lane for good), never where two lanes cross, one
+  per tile, with at least 1 HP;
 - tar pits on lane tiles (a spawn tile is allowed), one per tile, never
   under a gate. A tar pit has no HP: nothing attacks it or destroys it;
-- unit limits only for units the level offers, each at least 1, one per
-  kind. `Level.unitLimit kind level` reads one.
+- unit limits only for units the level offers, each at least 1 (one per
+  kind by the record's type). `Level.unitLimit kind level` reads one.
 
 Each broken rule is reported as a `Problem`, naming the lane or tile, for
-example `TowerOnLane ( 4, 7 )` or `LaneDoesNotReachKeep "North"`. `Level.describeProblem` turns one into a sentence, such as "A tower
+example `TowerOnLane { column = 4, row = 7 }` or `LaneDoesNotReachKeep "North"`. `Level.describeProblem` turns one into a sentence, such as "A tower
 at (4, 7) stands on a lane."
 
 `Level.all` lists the built-in levels in campaign order: `Level.approach`
@@ -760,10 +818,25 @@ one per new defender: `Level.heavyBolts` ("Heavy Bolts", ballistas) and
 `Level.boilingOil` ("Boiling Oil", cauldrons), `Level.tarRoad` ("Tar
 Road", tar pits) and `Level.lookout` ("The Lookout", the lookout tower),
 then Phase 6's `Level.gauntlet` ("The Gauntlet", the war priest) and
-`Level.reinforcements` ("Reinforcements", the only level with two waves).
+`Level.reinforcements` ("Reinforcements", the first level with two waves),
+then Phase 11's exam levels, starting with `Level.crossroads`
+("Crossroads", the first whose roads cross and the first with a way in
+from the north) and `Level.theReserve` ("The Reserve", two waves, the
+first where the defender responds), `Level.watch` ("The Watch", a lookout
+on each road) and `Level.lastKeep` ("The Last Keep", two waves, a reserve
+and three roads).
 Built-in levels are written with the private constructor directly,
 not through `fromDefinition`; a test checks that every level in `Level.all`
 would pass it.
+
+**A reserve** (Phase 11) is a wave's towers whose place the player decides:
+`ReserveTower = { kind : TowerKind, tiles : List ( String, Tile ) }`, one
+tile per lane. When the wave before it ends, `Game` asks `readPlayer` which
+lane was used most and `Level.arriving lanes wave` gives the towers that
+join: the fixed ones, then the reserve on those lanes' tiles. An order
+taken back stops counting; one sent during the assault counts.
+`Level.waveSites wave` is every tile a wave may use, for the checks and for
+the camera, which keeps room for a reserve wherever it goes.
 
 `Level.chapters` groups the built-in levels by what they teach, in
 campaign order ("Learning the siege", "Your new troops", "Their new
@@ -772,11 +845,13 @@ chapter; the list of levels shows them that way (Phase 9). The list shows
 each level as a card with its number, standing ("Won", "Next" or
 "Locked") and a button named exactly as the level; the next level's
 briefing is shown above the grid, a won level's is its card's tooltip,
-and a locked level's isn't shown at all. It also says "N of M won", and
+and a locked level's isn't shown at all. It also says "N of M won" (counting levels that show as won, not saved
+names that don't count yet), and
 "Every level won" once they are.
 
 Reading a level: `definition`, `name`, `briefing`, `units`, `firstUnit`, `size`, `lanes`, `keep`, `keepHp`, `budget`, `gates`,
-`towers`, `tarPits`, `waves` (the assaults after the first), `unitLimit`, `keepTiles`, `laneAt`,
+`towers`, `tarPits`, `waves` (the assaults after the first), `waveAfter`,
+`laterWave` and `firstWaveOf` (wave numbers), `commands`, `unitLimit`, `keepTiles`, `laneAt`,
 and the HUD's lines `gateDescription` and `tarPitDescription`. Lane geometry: `laneTiles` (the tiles a lane
 covers, in walking order), `laneLength`, `pointOnLane` (the point a
 given distance along it), `gateStop` (where a unit on the lane stops

@@ -5,8 +5,9 @@ who wins. Not part of the test suite; `run.sh` copies this file into `tests/`
 for one run and removes it again. It plays games with `Support.Siege`, the
 same helper the par-army tests use.
 
-The report is delivered as the "failure" message of a single test, because
-that is the only way elm-test prints a computed string.
+The report is delivered as "failure" messages, because that is the only
+way elm-test prints a computed string: one test per level, so elm-test
+spreads the levels over the machine's cores.
 
 To check a new level, add it to `levels` with the armies worth trying.
 
@@ -43,6 +44,18 @@ waveLevels =
         r : Int -> UnitKind -> Army
         r n kind =
             List.repeat n ( kind, "Road" )
+
+        w : Int -> UnitKind -> Army
+        w n kind =
+            List.repeat n ( kind, "West" )
+
+        e : Int -> UnitKind -> Army
+        e n kind =
+            List.repeat n ( kind, "East" )
+
+        s : Int -> UnitKind -> Army
+        s n kind =
+            List.repeat n ( kind, "South" )
     in
     [ { name = "Reinforcements (wave 1 | wave 2)"
       , level = Level.reinforcements
@@ -62,12 +75,62 @@ waveLevels =
             , ( "3 shb 9 ftm | 2 shb 6 ftm", [ r 3 Shieldbearer ++ r 9 Footman, r 2 Shieldbearer ++ r 6 Footman ] )
             ]
       }
+    , { name = "The Reserve (wave 1 | wave 2, E and W the roads)"
+      , level = Level.theReserve
+      , armies =
+            [ ( "E 1 shb 13 ftm | W 2 ram 3 pri 5 ftm", [ e 1 Shieldbearer ++ e 13 Footman, w 2 Ram ++ w 3 Priest ++ w 5 Footman ] )
+            , ( "E 1 shb 13 ftm | E 2 ram 3 pri 5 ftm", [ e 1 Shieldbearer ++ e 13 Footman, e 2 Ram ++ e 3 Priest ++ e 5 Footman ] )
+            , ( "W 2 cat 8 ftm | E 1 ram 3 pri 6 ftm", [ w 2 Catapult ++ w 8 Footman, e 1 Ram ++ e 3 Priest ++ e 6 Footman ] )
+            , ( "W 2 cat 8 ftm | W 1 ram 3 pri 6 ftm", [ w 2 Catapult ++ w 8 Footman, w 1 Ram ++ w 3 Priest ++ w 6 Footman ] )
+            , ( "W 3 ram 8 ftm | E 3 pri 10 ftm", [ w 3 Ram ++ w 8 Footman, e 3 Priest ++ e 10 Footman ] )
+            , ( "E 8 sct W 2 cat 4 ftm | W 3 pri 11 ftm", [ e 8 Scout ++ w 2 Catapult ++ w 4 Footman, w 3 Priest ++ w 11 Footman ] )
+            , ( "E 10 sct | W 10 ftm 3 pri 8 ftm", [ e 10 Scout, w 10 Footman ++ w 3 Priest ++ w 8 Footman ] )
+            , ( "E 1 sct | W 2 cat 3 pri 18 ftm", [ e 1 Scout, w 2 Catapult ++ w 3 Priest ++ w 18 Footman ] )
+            ]
+      }
+    , { name = "The Last Keep (wave 1 | wave 2, E, W and S the roads)"
+      , level = Level.lastKeep
+      , armies =
+            [ ( "E 18 ftm | S 2 cat 2 sap 6 ftm", [ e 18 Footman, s 2 Catapult ++ s 2 Sapper ++ s 6 Footman ] )
+            , ( "E 18 ftm | E 2 cat 2 sap 6 ftm", [ e 18 Footman, e 2 Catapult ++ e 2 Sapper ++ e 6 Footman ] )
+            , ( "E 10 ftm | W 2 cat 16 ftm 1 ram", [ e 10 Footman, w 2 Catapult ++ w 16 Footman ++ w 1 Ram ] )
+            , ( "S 2 cat 9 ftm | E 12 ftm 4 shb", [ s 2 Catapult ++ s 9 Footman, e 12 Footman ++ e 4 Shieldbearer ] )
+            , ( "S 2 cat 9 ftm | S 12 ftm 4 shb", [ s 2 Catapult ++ s 9 Footman, s 12 Footman ++ s 4 Shieldbearer ] )
+            , ( "S 2 cat 9 ftm | S 6 pri 2 ftm", [ s 2 Catapult ++ s 9 Footman, s 6 Priest ++ s 2 Footman ] )
+            , ( "W 2 cat 14 sct | E 4 sap 12 ftm", [ w 2 Catapult ++ w 14 Scout, e 4 Sapper ++ e 12 Footman ] )
+            , ( "E 10 sct | S 4 sap 23 ftm", [ e 10 Scout, s 4 Sapper ++ s 23 Footman ] )
+            , ( "nothing | S 4 sap 28 ftm", [ [], s 4 Sapper ++ s 28 Footman ] )
+            ]
+      }
     ]
 
 
 levels : List LevelReport
 levels =
-    [ { name = "The Approach"
+    [ { name = "Crossroads"
+      , level = Level.crossroads
+      , armies =
+            [ ( "4 rams 4 shb 8 ftm, West", List.repeat 4 ( Ram, "West" ) ++ List.repeat 4 ( Shieldbearer, "West" ) ++ List.repeat 8 ( Footman, "West" ) )
+            , ( "4 rams 4 shb 8 ftm, North", List.repeat 4 ( Ram, "North" ) ++ List.repeat 4 ( Shieldbearer, "North" ) ++ List.repeat 8 ( Footman, "North" ) )
+            , ( "4 sap 16 ftm, North", List.repeat 4 ( Sapper, "North" ) ++ List.repeat 16 ( Footman, "North" ) )
+            , ( "4 sap 16 ftm, West", List.repeat 4 ( Sapper, "West" ) ++ List.repeat 16 ( Footman, "West" ) )
+            , ( "28 footmen, West", List.repeat 28 ( Footman, "West" ) )
+            , ( "28 footmen, North", List.repeat 28 ( Footman, "North" ) )
+            ]
+      }
+    , { name = "The Watch"
+      , level = Level.watch
+      , armies =
+            [ ( "6 sap 13 ftm, South", List.repeat 6 ( Sapper, "South" ) ++ List.repeat 13 ( Footman, "South" ) )
+            , ( "6 sap 13 ftm, East", List.repeat 6 ( Sapper, "East" ) ++ List.repeat 13 ( Footman, "East" ) )
+            , ( "2 cat 1 sap 8 shb, East", List.repeat 2 ( Catapult, "East" ) ++ List.repeat 1 ( Sapper, "East" ) ++ List.repeat 8 ( Shieldbearer, "East" ) )
+            , ( "2 cat 1 sap 8 shb, South", List.repeat 2 ( Catapult, "South" ) ++ List.repeat 1 ( Sapper, "South" ) ++ List.repeat 8 ( Shieldbearer, "South" ) )
+            , ( "2 cat 19 ftm, South", List.repeat 2 ( Catapult, "South" ) ++ List.repeat 19 ( Footman, "South" ) )
+            , ( "28 footmen, South", List.repeat 28 ( Footman, "South" ) )
+            , ( "28 footmen, East", List.repeat 28 ( Footman, "East" ) )
+            ]
+      }
+    , { name = "The Approach"
       , level = Level.approach
       , armies =
             [ ( "10 footmen", List.repeat 10 ( Footman, "Road" ) )
@@ -78,11 +141,14 @@ levels =
     , { name = "Two Roads"
       , level = Level.level
       , armies =
-            [ ( "20 footmen, split", List.concat (List.repeat 10 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
+            [ ( "24 footmen, North", List.repeat 24 ( Footman, "North" ) )
+            , ( "24 footmen, South", List.repeat 24 ( Footman, "South" ) )
+            , ( "24 footmen, split", List.concat (List.repeat 12 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
+            , ( "20 footmen, split", List.concat (List.repeat 10 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
             , ( "20 footmen, North", List.repeat 20 ( Footman, "North" ) )
             , ( "20 footmen, South", List.repeat 20 ( Footman, "South" ) )
-            , ( "4 rams (limit) + 8 ftm, North", List.repeat 4 ( Ram, "North" ) ++ List.repeat 8 ( Footman, "North" ) )
-            , ( "4 rams (limit) + 8 ftm, South", List.repeat 4 ( Ram, "South" ) ++ List.repeat 8 ( Footman, "South" ) )
+            , ( "4 rams + 8 ftm, North", List.repeat 4 ( Ram, "North" ) ++ List.repeat 8 ( Footman, "North" ) )
+            , ( "4 rams + 8 ftm, South", List.repeat 4 ( Ram, "South" ) ++ List.repeat 8 ( Footman, "South" ) )
             , ( "4 rams + 8 footmen, split", List.concat (List.repeat 2 [ ( Ram, "North" ), ( Ram, "South" ) ]) ++ List.concat (List.repeat 4 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
             , ( "4 rams alone, North", List.repeat 4 ( Ram, "North" ) )
             , ( "3 rams + 11 footmen, South", List.repeat 3 ( Ram, "South" ) ++ List.repeat 11 ( Footman, "South" ) )
@@ -96,16 +162,18 @@ levels =
             , ( "10 footmen, Long", List.repeat 10 ( Footman, "Long" ) )
             , ( "20 footmen, Short", List.repeat 20 ( Footman, "Short" ) )
             , ( "20 footmen, split", List.concat (List.repeat 10 [ ( Footman, "Long" ), ( Footman, "Short" ) ]) )
-            , ( "4 rams (limit) + 8 ftm, Long", List.repeat 4 ( Ram, "Long" ) ++ List.repeat 8 ( Footman, "Long" ) )
-            , ( "4 rams (limit) + 8 ftm, Short", List.repeat 4 ( Ram, "Short" ) ++ List.repeat 8 ( Footman, "Short" ) )
+            , ( "4 rams + 8 ftm, Long", List.repeat 4 ( Ram, "Long" ) ++ List.repeat 8 ( Footman, "Long" ) )
+            , ( "4 rams + 8 ftm, Short", List.repeat 4 ( Ram, "Short" ) ++ List.repeat 8 ( Footman, "Short" ) )
             , ( "4 rams alone, Long", List.repeat 4 ( Ram, "Long" ) )
             ]
       }
     , { name = "Kill Zone"
       , level = Level.killZone
       , armies =
-            [ ( "20 footmen (limit), split", List.concat (List.repeat 10 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
-            , ( "20 footmen (limit), North", List.repeat 20 ( Footman, "North" ) )
+            [ ( "5 rams + 18 ftm, North", List.repeat 5 ( Ram, "North" ) ++ List.repeat 18 ( Footman, "North" ) )
+            , ( "5 rams + 18 ftm, South", List.repeat 5 ( Ram, "South" ) ++ List.repeat 18 ( Footman, "South" ) )
+            , ( "18 footmen (limit), split", List.concat (List.repeat 10 [ ( Footman, "North" ), ( Footman, "South" ) ]) )
+            , ( "18 footmen (limit), North", List.repeat 20 ( Footman, "North" ) )
             , ( "9 ftm then 5 rams, North", List.repeat 9 ( Footman, "North" ) ++ List.repeat 5 ( Ram, "North" ) )
             , ( "5 rams (limit) + 9 ftm, South", List.repeat 5 ( Ram, "South" ) ++ List.repeat 9 ( Footman, "South" ) )
             , ( "5 rams (limit) + 9 ftm, North", List.repeat 5 ( Ram, "North" ) ++ List.repeat 9 ( Footman, "North" ) )
@@ -120,8 +188,8 @@ levels =
             [ ( "20 footmen, Gated", List.repeat 20 ( Footman, "Gated" ) )
             , ( "20 footmen, Open", List.repeat 20 ( Footman, "Open" ) )
             , ( "20 footmen, split", List.concat (List.repeat 10 [ ( Footman, "Gated" ), ( Footman, "Open" ) ]) )
-            , ( "4 rams (limit) + 8 ftm, Gated", List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 8 ( Footman, "Gated" ) )
-            , ( "4 rams (limit) + 8 ftm, Open", List.repeat 4 ( Ram, "Open" ) ++ List.repeat 8 ( Footman, "Open" ) )
+            , ( "4 rams + 8 ftm, Gated", List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 8 ( Footman, "Gated" ) )
+            , ( "4 rams + 8 ftm, Open", List.repeat 4 ( Ram, "Open" ) ++ List.repeat 8 ( Footman, "Open" ) )
             , ( "4 rams alone, Gated", List.repeat 4 ( Ram, "Gated" ) )
             , ( "2 rams + 14 footmen, Gated", List.repeat 2 ( Ram, "Gated" ) ++ List.repeat 14 ( Footman, "Gated" ) )
             , ( "14 footmen + 2 rams, Gated", List.repeat 14 ( Footman, "Gated" ) ++ List.repeat 2 ( Ram, "Gated" ) )
@@ -147,7 +215,8 @@ levels =
             , ( "3 rams/4 shields/7 footmen", List.repeat 3 ( Ram, "Gated" ) ++ List.repeat 4 ( Shieldbearer, "Gated" ) ++ List.repeat 7 ( Footman, "Gated" ) )
             , ( "ram, shield x3, 9 footmen", List.concat (List.repeat 3 [ ( Ram, "Gated" ), ( Shieldbearer, "Gated" ) ]) ++ List.repeat 9 ( Footman, "Gated" ) )
             , ( "4 shields/4 rams/4 footmen", List.repeat 4 ( Shieldbearer, "Gated" ) ++ List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 4 ( Footman, "Gated" ) )
-            , ( "4 rams alone (the limit)", List.repeat 4 ( Ram, "Gated" ) )
+            , ( "8 rams alone", List.repeat 8 ( Ram, "Gated" ) )
+            , ( "4 rams alone", List.repeat 4 ( Ram, "Gated" ) )
             , ( "4 rams + 8 footmen", List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 8 ( Footman, "Gated" ) )
             , ( "12 shieldbearers", List.repeat 12 ( Shieldbearer, "Gated" ) )
             , ( "24 footmen", List.repeat 24 ( Footman, "Gated" ) )
@@ -175,7 +244,7 @@ levels =
             , ( "4 catapults, 7 footmen", List.repeat 4 ( Catapult, "Road" ) ++ List.repeat 7 ( Footman, "Road" ) )
             , ( "5 catapults", List.repeat 5 ( Catapult, "Road" ) )
             , ( "3 catapults, shield, 9 ftm", List.repeat 3 ( Catapult, "Road" ) ++ [ ( Shieldbearer, "Road" ) ] ++ List.repeat 9 ( Footman, "Road" ) )
-            , ( "11 footmen, 3 catapults", List.repeat 11 ( Footman, "Road" ) ++ List.repeat 3 ( Catapult, "Road" ) )
+            , ( "9 ftm, shield, 3 catapults", List.repeat 9 ( Footman, "Road" ) ++ [ ( Shieldbearer, "Road" ) ] ++ List.repeat 3 ( Catapult, "Road" ) )
             , ( "4 sappers, then 15 footmen", List.repeat 4 ( Sapper, "Road" ) ++ List.repeat 15 ( Footman, "Road" ) )
             , ( "2 shields, then 21 footmen", List.repeat 2 ( Shieldbearer, "Road" ) ++ List.repeat 21 ( Footman, "Road" ) )
             , ( "12 footmen, then 26 scouts", List.repeat 12 ( Footman, "Road" ) ++ List.repeat 26 ( Scout, "Road" ) )
@@ -272,15 +341,23 @@ gauntlet leading pairs footmen =
 
 suite : Test
 suite =
-    Test.test "balance report" <|
-        \_ ->
-            (List.map (\report -> { name = report.name, level = report.level, armies = List.map (Tuple.mapSecond List.singleton) report.armies }) levels ++ waveLevels)
-                |> List.map reportLevel
-                -- One newline, not a blank line: run.sh prints up to the
-                -- first blank line.
-                |> String.join "\n"
-                |> (\text -> "BALANCE REPORT (seed 2026 result, then wins over seeds 1-50)\n" ++ text)
-                |> Expect.fail
+    let
+        everyLevel : List WaveLevelReport
+        everyLevel =
+            List.map (\report -> { name = report.name, level = report.level, armies = List.map (Tuple.mapSecond List.singleton) report.armies }) levels ++ waveLevels
+    in
+    Test.describe "balance report"
+        (List.indexedMap
+            (\index report ->
+                Test.test report.name <|
+                    \_ ->
+                        -- run.sh puts the levels in order by the first
+                        -- line, checks it has them all, and prints each up
+                        -- to its first blank line.
+                        Expect.fail ("BALANCE LEVEL " ++ String.fromInt (index + 1) ++ " OF " ++ String.fromInt (List.length everyLevel) ++ "\n" ++ reportLevel report)
+            )
+            everyLevel
+        )
 
 
 reportLevel : WaveLevelReport -> String

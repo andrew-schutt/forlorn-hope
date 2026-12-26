@@ -9,6 +9,7 @@ one helps nobody.
 import Expect exposing (Expectation)
 import Game exposing (Game, TowerCondition(..), UnitSetup)
 import Game.Board exposing (Tile)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (Role(..), TowerKind(..))
@@ -42,7 +43,7 @@ suite =
                     \fight ->
                         fight
                             |> Game.steps 200
-                            |> (\game -> ( Game.units game |> List.map .hp, Game.shots game ))
+                            |> (\game -> ( Game.units game |> List.map (.hp >> Hp.left), Game.shots game ))
                             |> Expect.equal ( [ 120, 120, 120 ], [] )
         , Test.test "an archer tower within its range waits 32 ticks after a shot instead of 40" <|
             \_ ->
@@ -157,7 +158,7 @@ spedUp =
             \_ ->
                 duel spreadOut [] <|
                     \game ->
-                        ( Game.spedUpBy near game, Game.spedUpBy ( 0, 0 ) game )
+                        ( Game.spedUpBy near game, Game.spedUpBy { column = 0, row = 0 } game )
                             |> Expect.equal ( [], [] )
         , Test.test "it agrees with the cooldown rule: an archer it lists waits 32, one it doesn't waits 40" <|
             \_ ->
@@ -173,7 +174,7 @@ spedUp =
                             let
                                 lookoutTile : Tile
                                 lookoutTile =
-                                    List.filter (\( _, kind ) -> kind == Lookout) towers |> List.head |> Maybe.map Tuple.first |> Maybe.withDefault ( 0, 0 )
+                                    List.filter (\( _, kind ) -> kind == Lookout) towers |> List.head |> Maybe.map Tuple.first |> Maybe.withDefault { column = 0, row = 0 }
                             in
                             ( battle towers [] |> Result.map (Game.spedUpBy lookoutTile >> List.map .tile), cooldownAfterFirstShot towers )
                         )
@@ -194,42 +195,42 @@ spedUp =
 -}
 shooter : Tile
 shooter =
-    ( 3, 6 )
+    { column = 3, row = 6 }
 
 
 {-| 1 m from the shooter, off every lane.
 -}
 near : Tile
 near =
-    ( 3, 5 )
+    { column = 3, row = 5 }
 
 
 {-| Also within 2 m of the shooter, off every lane.
 -}
 alsoNear : Tile
 alsoNear =
-    ( 4, 5 )
+    { column = 4, row = 5 }
 
 
 {-| Exactly 2 m from the shooter (two tiles straight), off every lane.
 -}
 twoAway : Tile
 twoAway =
-    ( 3, 4 )
+    { column = 3, row = 4 }
 
 
 {-| About 2.24 m from the shooter (one across, two along), off every lane.
 -}
 knightsMove : Tile
 knightsMove =
-    ( 4, 4 )
+    { column = 4, row = 4 }
 
 
 {-| 3 m from the shooter, off every lane.
 -}
 far : Tile
 far =
-    ( 3, 3 )
+    { column = 3, row = 3 }
 
 
 {-| A lookout at `far` (3, 3), with an archer 2 m away at `near`, a
@@ -288,7 +289,7 @@ assault fieldUnits level =
 
 north : Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
+    Level.lanes Level.level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 ramAt : Float -> UnitSetup
@@ -339,7 +340,7 @@ hitsOver ticks start =
 
                     hp : Game -> List Int
                     hp =
-                        Game.units >> List.map .hp
+                        Game.units >> List.map (.hp >> Hp.left)
                 in
                 if hp next /= hp current then
                     ( next, hits + 1 )

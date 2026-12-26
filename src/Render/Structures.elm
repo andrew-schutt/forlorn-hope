@@ -17,6 +17,7 @@ import Cylinder3d
 import Direction3d
 import Game exposing (TowerCondition(..))
 import Game.Board as Board exposing (Tile)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Keep, Level)
 import Game.Tower exposing (TowerKind(..))
 import Game.World exposing (WorldCoordinates)
@@ -49,7 +50,8 @@ entity level towers gates =
 
 {-| The high points of a level's keep, towers and gates as they stand at
 full HP: the top corners of a box around each, so the camera can keep
-them all in view. Every wave's towers are included, so the camera doesn't
+them all in view. Every wave's towers are included, wherever a reserve
+may go, so the camera doesn't
 move when reinforcements appear. Keep these in step with the drawing
 functions below.
 -}
@@ -73,10 +75,10 @@ tops level =
 
         keepTop : List (Point3d Meters WorldCoordinates)
         keepTop =
-            [ Point3d.meters (toFloat (Tuple.first southWest)) (toFloat (Tuple.second southWest)) keepHeight
-            , Point3d.meters (toFloat (Tuple.first northEast + 1)) (toFloat (Tuple.second southWest)) keepHeight
-            , Point3d.meters (toFloat (Tuple.first southWest)) (toFloat (Tuple.second northEast + 1)) keepHeight
-            , Point3d.meters (toFloat (Tuple.first northEast + 1)) (toFloat (Tuple.second northEast + 1)) keepHeight
+            [ Point3d.meters (toFloat southWest.column) (toFloat southWest.row) keepHeight
+            , Point3d.meters (toFloat (northEast.column + 1)) (toFloat southWest.row) keepHeight
+            , Point3d.meters (toFloat southWest.column) (toFloat (northEast.row + 1)) keepHeight
+            , Point3d.meters (toFloat (northEast.column + 1)) (toFloat (northEast.row + 1)) keepHeight
             ]
 
         siteTop : Level.TowerSite -> List (Point3d Meters WorldCoordinates)
@@ -98,7 +100,7 @@ tops level =
                 (fullHeight site.kind)
     in
     keepTop
-        ++ List.concatMap siteTop (Level.towers level ++ List.concatMap .towers (Level.waves level))
+        ++ List.concatMap siteTop (Level.towers level ++ List.concatMap Level.waveSites (Level.waves level))
         ++ List.concatMap (\site -> box (center site.tile) 0.5 gatePostHeight) (Level.gates level)
 
 
@@ -158,14 +160,14 @@ filling it. The barrier is 0.9 m tall at full HP and shrinks with damage
 (never below 0.15 m, so a battered gate is still visible).
 -}
 gate : Game.Gate -> Entity WorldCoordinates
-gate { tile, hp, maxHp } =
+gate { tile, hp } =
     let
         { x, y } =
             Point2d.toMeters (Board.tileCenter tile)
 
         height : Float
         height =
-            max 0.15 (0.9 * toFloat hp / toFloat (max 1 maxHp))
+            max 0.15 (0.9 * Hp.fraction hp)
 
         post : Float -> Float -> Entity WorldCoordinates
         post dx dy =
@@ -196,10 +198,10 @@ isRubble given =
 
 -}
 towerHealth : Game.Tower -> Float
-towerHealth { kind, condition } =
+towerHealth { condition } =
     case condition of
         Standing { hp } ->
-            toFloat hp / toFloat (max 1 (Game.Tower.stats kind).maxHp)
+            Hp.fraction hp
 
         Destroyed ->
             0
@@ -208,11 +210,21 @@ towerHealth { kind, condition } =
 keep : Keep -> Entity WorldCoordinates
 keep corners =
     let
-        ( west, south ) =
-            corners.southWest
+        west : Int
+        west =
+            corners.southWest.column
 
-        ( east, north ) =
-            corners.northEast
+        south : Int
+        south =
+            corners.southWest.row
+
+        east : Int
+        east =
+            corners.northEast.column
+
+        north : Int
+        north =
+            corners.northEast.row
 
         -- Outer edges of the keep's tile rectangle, in meters.
         x0 : Float

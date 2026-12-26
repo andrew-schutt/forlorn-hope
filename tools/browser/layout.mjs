@@ -19,6 +19,8 @@
 //   2. the side panel's content fits in it (nothing in the HUD needs a
 //      scroll either); in a phone- or tablet-sized window (smaller than
 //      1280 x 720) the HUD may scroll up and down, but not sideways;
+//      Checked with each unit selected in turn, since their descriptions
+//      differ in length;
 //   3. the canvas lies wholly inside the window;
 //   4. the canvas draws at the device's resolution: its drawing buffer is
 //      its CSS size times the pixel ratio (to within a pixel);
@@ -29,7 +31,10 @@
 //   6. the board fills the frame: that box is at least 90% of the canvas's
 //      width or 90% of its height, and its middle is within 3% of the
 //      canvas's middle, both ways (before Phase 8 the board filled 86% of
-//      the width and 63% of the height, 5% below the middle).
+//      the width and 63% of the height, 5% below the middle);
+//   7. in a window of at least 1280 x 720, "Start assault" is still wholly
+//      in view after ordering an army in several runs, which the HUD lists
+//      (Phase 11: Crossroads' queue pushed it off the bottom).
 //
 // It prints one line per level and size and exits 0 only if every check
 // passed (1 otherwise, 2 for bad usage). Needs `npm run dev` running and
@@ -107,6 +112,46 @@ const measure = `(() => {
   };
 })()`;
 
+// Wait until the page shows what a click did. Elm redraws on the next
+// animation frame, asked for before these two, so this holds however slow
+// frames are. (A fixed 60 ms was too short on GitHub's runners: the queue
+// read as empty, and each unit's text may have been measured too early.)
+const redrawn = `() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`;
+
+// Select each unit in turn, ending on the first again, and say with which
+// one the panel overflows most, and by how much.
+const everyUnit = `(async () => {
+  const redrawn = ${redrawn};
+  const panel = document.querySelector(".hud");
+  const buttons = () => [...panel.querySelectorAll("button")].filter((b) => /\\(cost \\d+/.test(b.textContent) && !b.textContent.startsWith("Rally"));
+  const units = buttons().map((b) => b.textContent.split(" (")[0]);
+  let worst = { unit: "none", over: 0 };
+  for (const unit of [...units, units[0]]) {
+    buttons().find((b) => b.textContent.startsWith(unit + " (")).click();
+    await redrawn();
+    const over = panel.scrollHeight - panel.clientHeight;
+    if (over > worst.over) worst = { unit, over };
+  }
+  return worst;
+})()`;
+
+// Order one of each unit in turn (four runs at least, if the budget lasts),
+// then say where the button that starts the assault is.
+const orderAndFindStart = `(async () => {
+  const redrawn = ${redrawn};
+  const buttons = () => [...document.querySelectorAll(".hud button")];
+  const units = buttons().filter((b) => /\\(cost \\d+/.test(b.textContent) && !b.textContent.startsWith("Rally")).map((b) => b.textContent.split(" (")[0]);
+  for (let i = 0; i < Math.max(4, units.length); i++) {
+    buttons().find((b) => b.textContent.startsWith(units[i % units.length] + " (")).click();
+    await redrawn();
+    const send = buttons().filter((b) => b.textContent.startsWith("Deploy to"));
+    send[i % send.length].click();
+    await redrawn();
+  }
+  const rect = buttons().find((b) => b.textContent === "Start assault").getBoundingClientRect();
+  return { runs: document.querySelectorAll(".hud .queue-run").length, top: rect.top, bottom: rect.bottom, height: innerHeight };
+})()`;
+
 // Decode a PNG screenshot of the canvas in the page and return the box, in
 // screenshot pixels, around every pixel that isn't the background colour.
 const contentBox = (base64) => `(async () => {
@@ -164,6 +209,11 @@ async function check(level, size, port) {
     } else if (m.panel.scrollWidth > m.panel.clientWidth + 1 || (m.panel.scrollHeight > m.panel.clientHeight + 1 && !phoneSized(m.window))) {
       failures.push(`the HUD doesn't fit its panel: ${m.panel.scrollWidth}x${m.panel.scrollHeight} of content in ${m.panel.clientWidth}x${m.panel.clientHeight}`);
     }
+    // The panel again with each unit selected (the first one again last).
+    if (!phoneSized(m.window)) {
+      const tallest = await browser.evaluate(everyUnit);
+      if (tallest.over > 1) failures.push(`the HUD doesn't fit its panel with ${tallest.unit} selected: ${tallest.over} px too tall`);
+    }
     const c = m.canvas;
     const inWindow = c.left >= 0 && c.top >= 0 && c.left + c.width <= m.window.width + 0.5 && c.top + c.height <= m.window.height + 0.5;
     if (!inWindow) {
@@ -214,6 +264,13 @@ async function check(level, size, port) {
         if (Math.abs(offX) > maxOffCentre || Math.abs(offY) > maxOffCentre) {
           failures.push(`the board is off-centre by ${Math.round(offX * 100)}% across and ${Math.round(offY * 100)}% down`);
         }
+      }
+    }
+    if (size.width >= 1280 && size.height >= 720) {
+      const start = await browser.evaluate(orderAndFindStart);
+      if (!start.runs) failures.push("ordering units queued nothing, so the check with a queue shows nothing");
+      if (start.top < 0 || start.bottom > start.height) {
+        failures.push(`with ${start.runs} runs queued, Start assault is out of view: ${Math.round(start.top)} to ${Math.round(start.bottom)} in a ${start.height} px window`);
       }
     }
   } catch (error) {

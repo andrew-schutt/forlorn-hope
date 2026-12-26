@@ -146,13 +146,17 @@ limit how many of a unit you may use, shown as "2 left" on its button),
 then send it
 to a lane with the "Deploy to …" buttons or by clicking a lane tile. When ready, press "Start assault". You
 can keep deploying during the assault. You win when the keep's HP reaches 0,
-and lose when you have nothing left on the field and can't afford another
+and the list of levels then shows your best result (budget left, units
+alive). You lose when you have nothing left on the field and can't afford another
 unit. During the assault, "Pause" stops the game and "Speed up (2×)" runs
 it twice as fast. Press F (or the button) for the frame-time readout. The
 HUD lists the level's defenders, and hovering a tower, gate or tar tile
 describes it; hovering a lookout outlines the towers it speeds up. Some
 levels come in waves: when a wave's field clears, the defender adds
-towers, you get more budget, and you start the next wave.
+towers, you get more budget, and you start the next wave. On The Reserve
+and The Last Keep, some of those towers go up beside the road you used
+most (or beside every road, if you sent fewer than 10 units); the HUD
+shows which as you give orders.
 
 The defenders: archer towers (tall, blue cap) shoot the nearest unit;
 ballistas (squat, red bow) reach further, shoot the unit with the most HP

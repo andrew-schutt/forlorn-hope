@@ -6,12 +6,16 @@
 # once, lets the running dev server reload,
 # runs the stress scenario, and always restores src/ from git afterwards.
 #
-# usage: tools/browser/stress.sh [out.png] [priests]
+# usage: tools/browser/stress.sh [out.png] [priests|last-keep]
 #        GL=--use-angle=metal tools/browser/stress.sh   # GPU instead of software
 #
 # With "priests", it plays 200 war priests on The Gauntlet instead (budget
 # 7000, one archer left so the heal step has hurt units to heal), the case
 # that once took frames to 39 ms.
+#
+# With "last-keep", it plays 200 rams on The Last Keep with every tower it
+# can ever have (23) standing from the start, and rallies all of them: the
+# most the game draws.
 #
 # SPEED=2 runs the assault at 2× speed (twice the simulation work a frame).
 #
@@ -24,8 +28,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 out=${1:-stress.png}
 mode=${2:-units}
-if [ "$mode" != units ] && [ "$mode" != priests ]; then
-  echo "the second argument must be \"priests\" or nothing" >&2
+if [ "$mode" != units ] && [ "$mode" != priests ] && [ "$mode" != last-keep ]; then
+  echo "the second argument must be \"priests\", \"last-keep\" or nothing" >&2
   exit 2
 fi
 
@@ -38,7 +42,7 @@ if ! curl -s -o /dev/null http://localhost:5173/; then
   exit 1
 fi
 
-trap 'git checkout -- src/Game.elm src/Main.elm; echo "src/ restored."' EXIT
+trap 'git checkout -- src/Game.elm src/Main.elm src/Game/Command.elm; echo "src/ restored."' EXIT
 
 MODE="$mode" python3 - <<'PY'
 import os
@@ -50,7 +54,16 @@ import re
 campaign = {
     "units": "startCampaign [ Level.withBudget 5000 (Level.keepTowers (always False) Level.level) ] ",
     "priests": "startCampaign [ Level.definition Level.gauntlet |> (\\definition -> Level.fromDefinition { definition | budget = 7000, keepHp = 1000000, towers = List.take 1 definition.towers }) |> Result.withDefault Level.gauntlet ] ",
+    "last-keep": "startCampaign [ Level.definition Level.lastKeep |> (\\definition -> Level.fromDefinition { definition | budget = 7000, keepHp = 1000000, waves = [], towers = definition.towers ++ List.concatMap Level.waveSites definition.waves }) |> Result.withDefault Level.lastKeep ] ",
 }[os.environ["MODE"]]
+if os.environ["MODE"] == "last-keep":
+    # A rally that reaches the whole board, so every unit is hurried.
+    p = "src/Game/Command.elm"
+    s = open(p).read()
+    s, n = re.subn(r"Length\.meters 2\.5", "Length.meters 100", s)
+    open(p, "w").write(s)
+    if n != 1:
+        raise SystemExit(f"the rally edit did not apply cleanly: {n}")
 p = "src/Game.elm"
 s = open(p).read()
 s, n2 = re.subn(r"Length\.meters 0\.75", "Length.meters 0.05", s)
@@ -76,6 +89,8 @@ speed=${SPEED:-1}
 if [ "$mode" = priests ]; then
   # Priests walk slower: 12 s of game time puts nearly all 200 on the field.
   report=$(SPEED=$speed node tools/browser/drive.mjs tools/browser/scenarios/stress-priests.js $((12000 / speed)) "$out")
+elif [ "$mode" = last-keep ]; then
+  report=$(SPEED=$speed node tools/browser/drive.mjs tools/browser/scenarios/stress-last-keep.js $((2400 / speed)) "$out")
 else
   # 4 s of game time: units have spread out and 60 frames have been sampled.
   report=$(SPEED=$speed node tools/browser/drive.mjs tools/browser/scenarios/stress.js $((4000 / speed)) "$out")

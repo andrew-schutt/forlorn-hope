@@ -6,6 +6,7 @@ module Game exposing
     , Order
     , Outcome(..)
     , Progress(..)
+    , ReserveTarget(..)
     , Setup
     , Shot
     , Status(..)
@@ -19,6 +20,7 @@ module Game exposing
     , canAfford
     , canCommand
     , canDeploy
+    , comingWave
     , command
     , commandCooldown
     , deploy
@@ -29,6 +31,8 @@ module Game exposing
     , maxShots
     , maxUnitsOnField
     , remaining
+    , reserveAnswered
+    , reserveTarget
     , restart
     , seed
     , setTowerHp
@@ -39,6 +43,7 @@ module Game exposing
     , startAssault
     , status
     , steps
+    , survivors
     , takeBack
     , towers
     , unitPosition
@@ -52,11 +57,13 @@ module Game exposing
 time by `step`. Nothing here knows about rendering or the browser.
 -}
 
+import Dict exposing (Dict)
 import Duration exposing (Duration)
 import Game.Board as Board exposing (Tile)
 import Game.Clock as Clock
 import Game.Command as Command exposing (Command)
-import Game.Level as Level exposing (Lane, Level)
+import Game.Hp as Hp exposing (Hp)
+import Game.Level as Level exposing (Lane, Level, WaveNumber)
 import Game.Ticks as Ticks exposing (Ticks)
 import Game.Tower as Tower exposing (TowerKind)
 import Game.Unit as Unit exposing (UnitKind)
@@ -74,9 +81,11 @@ module can build a state the rules can't reach.
 
 `level` is fixed for the whole game. `seed` is the simulation's own random
 state; it is stepped explicitly, so the same seed and the same inputs always
-give the same game. `bought` is the kind of every unit bought this game, in
-order, including units since killed or gone into the keep; it is what the
-level's unit limits count (`remaining`), across every wave.
+give the same game. `bought` is every unit bought this game with the lane
+it was sent to, in order, including units since killed or gone into the
+keep (an order taken back leaves it). It is what the level's unit limits
+count (`remaining`), across every wave, and what the defender's reserve
+goes by (`readPlayer`).
 
 -}
 type Game
@@ -85,7 +94,7 @@ type Game
         , budget : Int
         , seed : Random.Seed
         , phase : Phase
-        , bought : List UnitKind
+        , bought : List Order
         }
 
 
@@ -109,20 +118,31 @@ wave 2" can't be written: planning is always wave 1.
 -}
 type Phase
     = PlanningPhase (List Order)
-    | AssaultPhase Int Battle
-    | RegroupPhase Int (List Order) Defences
-    | OverPhase Outcome Int Battle
+    | AssaultPhase WaveNumber Battle
+    | RegroupPhase WaveNumber (List Order) Defences
+    | OverPhase Outcome WaveNumber Battle
 
 
 {-| What carries over from one wave to the next. There is no field here:
-during a break nothing is on it, waiting or in the air.
+during a break nothing is on it, waiting or in the air. `answered` is
+where the new wave's reserve went up, if it had one; it is kept because
+orders for the new wave can change which lane is busiest.
 -}
 type alias Defences =
-    { towers : List Tower
-    , gates : List Gate
-    , keepHp : Int
+    { towers : Dict Int Tower
+    , gates : Dict Int Gate
+    , keepHp : Hp
     , nextUnitId : Int
+    , struckKeep : Int
+    , answered : Maybe ReserveTarget
     }
+
+
+{-| Where a wave's reserve goes: beside one lane, or beside every lane.
+-}
+type ReserveTarget
+    = EveryLane
+    | Beside Lane
 
 
 {-| The phase as other modules see it: which stage the game is in, with no
@@ -167,45 +187,83 @@ type alias Order =
 
 {-| The field during a wave. `cooldowns` are the commands used this wave
 that can't be used again yet, each with the ticks left (never zero: a
-command whose cooldown runs out leaves the list).
+command whose cooldown runs out leaves the list). `struckKeep` counts the
+units that reached the keep, in this wave and those before it (they leave
+the field, but no tower killed them; see `survivors`).
 -}
 type alias Battle =
     { units : List Unit
     , waiting : List Order
     , nextUnitId : Int
-    , towers : List Tower
-    , gates : List Gate
+    , towers : Dict Int Tower
+    , gates : Dict Int Gate
     , shots : List Shot
-    , keepHp : Int
+    , keepHp : Hp
+    , struckKeep : Int
     , cooldowns : List ( Command, Ticks )
     }
 
 
-{-| A gate still standing, with its HP (1 up to `maxHp`, the HP the level
-gave it). A gate whose HP reaches 0 is removed from the battle.
+{-| A gate still standing, with its HP (up to the HP the level gave it,
+`Hp.most`). A gate whose HP reaches 0 is removed from the battle.
 -}
 type alias Gate =
-    { tile : Tile
-    , hp : Int
-    , maxHp : Int
+    { id : GateId
+    , tile : Tile
+    , hp : Hp
     }
 
 
 {-| A defender's tower during the assault.
 -}
 type alias Tower =
-    { tile : Tile
+    { id : TowerId
+    , tile : Tile
     , kind : TowerKind
     , condition : TowerCondition
     }
 
 
-{-| A standing tower has HP (1 up to its kind's `maxHp`) and a `cooldown`,
+{-| Which tower: numbered in the level's order from 1, and a later wave's
+towers after them. Only the game makes one, so a unit sapping a tower
+holds the id of a tower the game made. The battle keeps towers in a map
+by id, and a destroyed tower keeps its id.
+-}
+type TowerId
+    = TowerId Int
+
+
+{-| Which gate: numbered in the level's order from 1. A gate that falls
+leaves the battle, and its id with it.
+-}
+type GateId
+    = GateId Int
+
+
+towerKey : TowerId -> Int
+towerKey (TowerId key) =
+    key
+
+
+gateKey : GateId -> Int
+gateKey (GateId key) =
+    key
+
+
+{-| Towers in a map by id. Its values come out in id order, which is the
+level's order.
+-}
+towerMap : List Tower -> Dict Int Tower
+towerMap list =
+    Dict.fromList (List.map (\tower -> ( towerKey tower.id, tower )) list)
+
+
+{-| A standing tower has HP (up to its kind's `maxHp`) and a `cooldown`,
 the ticks until it may fire again (0 = ready). A destroyed tower is rubble:
 it has neither, so it can't fire and can't have HP below zero.
 -}
 type TowerCondition
-    = Standing { hp : Int, cooldown : Ticks }
+    = Standing { hp : Hp, cooldown : Ticks }
     | Destroyed
 
 
@@ -229,7 +287,7 @@ type alias Unit =
     , kind : UnitKind
     , lane : Lane
     , progress : Length
-    , hp : Int
+    , hp : Hp
     , action : UnitAction
     , ability : AbilityState
     , hurry : Hurry
@@ -280,8 +338,8 @@ type AbilityState
 -}
 type UnitAction
     = Walking
-    | Attacking { gate : Tile, cooldown : Ticks }
-    | Sapping { tower : Tile, cooldown : Ticks }
+    | Attacking { gate : GateId, cooldown : Ticks }
+    | Sapping { tower : TowerId, cooldown : Ticks }
 
 
 {-| How far the last unit on a lane must have walked before the next one
@@ -353,11 +411,11 @@ status (Game game) =
             Over outcome
 
 
-progress : Int -> Battle -> Level -> Progress
+progress : WaveNumber -> Battle -> Level -> Progress
 progress current battle givenLevel =
     -- Before the last wave, an empty field isn't stuck: the next tick
     -- begins the break.
-    if List.isEmpty battle.units && List.isEmpty battle.waiting && List.isEmpty battle.shots && current > List.length (Level.waves givenLevel) then
+    if List.isEmpty battle.units && List.isEmpty battle.waiting && List.isEmpty battle.shots && Level.isLastWave current givenLevel then
         Stalled
 
     else
@@ -373,9 +431,14 @@ level (Game game) =
 -}
 wave : Game -> Int
 wave (Game game) =
-    case game.phase of
+    Level.waveNumber (currentWave game.phase)
+
+
+currentWave : Phase -> WaveNumber
+currentWave phase =
+    case phase of
         PlanningPhase _ ->
-            1
+            Level.firstWave
 
         AssaultPhase current _ ->
             current
@@ -385,6 +448,110 @@ wave (Game game) =
 
         OverPhase _ current _ ->
             current
+
+
+{-| Between waves, the wave about to start: its budget is already added
+and its towers already stand. Nothing at any other time.
+-}
+comingWave : Game -> Maybe Level.Wave
+comingWave (Game game) =
+    case game.phase of
+        RegroupPhase next _ _ ->
+            Level.laterWave next game.level
+
+        PlanningPhase _ ->
+            Nothing
+
+        AssaultPhase _ _ ->
+            Nothing
+
+        OverPhase _ _ _ ->
+            Nothing
+
+
+{-| Between waves, where the new wave's reserve has just gone up. Nothing
+if the wave had no reserve, or at any other time.
+-}
+reserveAnswered : Game -> Maybe ReserveTarget
+reserveAnswered (Game game) =
+    case game.phase of
+        RegroupPhase _ _ defences ->
+            defences.answered
+
+        PlanningPhase _ ->
+            Nothing
+
+        AssaultPhase _ _ ->
+            Nothing
+
+        OverPhase _ _ _ ->
+            Nothing
+
+
+{-| Where the reserve would go if the next wave with one began now
+(`readPlayer`). Nothing once no wave with a reserve is still to come, and
+after the end. The HUD shows it, so the player can see the defender's mind
+change as they send units, and trick it.
+-}
+reserveTarget : Game -> Maybe ReserveTarget
+reserveTarget (Game game) =
+    let
+        reserveToCome : WaveNumber -> Bool
+        reserveToCome current =
+            case Level.waveAfter current game.level of
+                Just ( next, coming ) ->
+                    not (List.isEmpty coming.reserve) || reserveToCome next
+
+                Nothing ->
+                    False
+
+        targetFrom : WaveNumber -> Maybe ReserveTarget
+        targetFrom current =
+            if reserveToCome current then
+                Just (readPlayer game.level game.bought)
+
+            else
+                Nothing
+    in
+    case game.phase of
+        PlanningPhase _ ->
+            targetFrom Level.firstWave
+
+        AssaultPhase current _ ->
+            targetFrom current
+
+        RegroupPhase next _ _ ->
+            targetFrom next
+
+        OverPhase _ _ _ ->
+            Nothing
+
+
+{-| What the defender makes of the units sent this game: the lane most
+went down, each unit counting once whatever it cost, a tie going to the
+lane the level lists first. With fewer than `Level.fewestToRead` sent in
+all, it can't tell, and covers every lane.
+-}
+readPlayer : Level -> List Order -> ReserveTarget
+readPlayer givenLevel orders =
+    let
+        sentDown : Lane -> Int
+        sentDown lane =
+            List.length (List.filter (\order -> Level.laneName order.lane == Level.laneName lane) orders)
+
+        busier : Lane -> Lane -> Lane
+        busier lane busiest =
+            if sentDown lane > sentDown busiest then
+                lane
+
+            else
+                busiest
+    in
+    if List.length orders < Level.fewestToRead then
+        EveryLane
+
+    else
+        Beside (List.foldl busier (Level.firstLane givenLevel) (Level.lanes givenLevel))
 
 
 {-| How many waves the level has: 1 for a single assault.
@@ -419,13 +586,13 @@ keepHp (Game game) =
             Level.keepHp game.level
 
         RegroupPhase _ _ defences ->
-            defences.keepHp
+            Hp.left defences.keepHp
 
         AssaultPhase _ battle ->
-            battle.keepHp
+            Hp.left battle.keepHp
 
         OverPhase _ _ battle ->
-            battle.keepHp
+            Hp.left battle.keepHp
 
 
 {-| Units on the field. None while planning.
@@ -433,6 +600,27 @@ keepHp (Game game) =
 units : Game -> List Unit
 units =
     battleField .units
+
+
+{-| How many units, over every wave so far, entered the field and weren't
+killed: those that struck the keep (they leave the field, but no tower
+killed them) and those on the field now. Units still waiting to enter
+don't count: they risked nothing.
+-}
+survivors : Game -> Int
+survivors (Game game) =
+    case game.phase of
+        PlanningPhase _ ->
+            0
+
+        RegroupPhase _ _ defences ->
+            defences.struckKeep
+
+        AssaultPhase _ battle ->
+            battle.struckKeep + List.length battle.units
+
+        OverPhase _ _ battle ->
+            battle.struckKeep + List.length battle.units
 
 
 {-| Orders paid for but not yet on the field: everything ordered while
@@ -462,16 +650,16 @@ towers : Game -> List Tower
 towers (Game game) =
     case game.phase of
         PlanningPhase _ ->
-            readyTowers game.level
+            Dict.values (readyTowers game.level)
 
         RegroupPhase _ _ defences ->
-            defences.towers
+            Dict.values defences.towers
 
         AssaultPhase _ battle ->
-            battle.towers
+            Dict.values battle.towers
 
         OverPhase _ _ battle ->
-            battle.towers
+            Dict.values battle.towers
 
 
 {-| The gates still standing: the level's gates at full HP while planning,
@@ -481,16 +669,16 @@ gates : Game -> List Gate
 gates (Game game) =
     case game.phase of
         PlanningPhase _ ->
-            levelGates game.level
+            Dict.values (levelGates game.level)
 
         RegroupPhase _ _ defences ->
-            defences.gates
+            Dict.values defences.gates
 
         AssaultPhase _ battle ->
-            battle.gates
+            Dict.values battle.gates
 
         OverPhase _ _ battle ->
-            battle.gates
+            Dict.values battle.gates
 
 
 {-| Live bolts. None while planning. After the end, the bolts of the last
@@ -558,7 +746,7 @@ the level doesn't limit the kind.
 remaining : UnitKind -> Game -> Maybe Int
 remaining kind (Game game) =
     Level.unitLimit kind game.level
-        |> Maybe.map (\most -> max 0 (most - List.length (List.filter ((==) kind) game.bought)))
+        |> Maybe.map (\most -> max 0 (most - List.length (List.filter (\order -> order.kind == kind) game.bought)))
 
 
 {-| Pay for a unit and send it to a lane. Does nothing if the level doesn't
@@ -579,13 +767,13 @@ deploy kind lane (Game game) =
         in
         case game.phase of
             PlanningPhase orders ->
-                Game { game | budget = paid, phase = PlanningPhase (orders ++ [ order ]), bought = game.bought ++ [ kind ] }
+                Game { game | budget = paid, phase = PlanningPhase (orders ++ [ order ]), bought = game.bought ++ [ order ] }
 
             RegroupPhase next orders defences ->
-                Game { game | budget = paid, phase = RegroupPhase next (orders ++ [ order ]) defences, bought = game.bought ++ [ kind ] }
+                Game { game | budget = paid, phase = RegroupPhase next (orders ++ [ order ]) defences, bought = game.bought ++ [ order ] }
 
             AssaultPhase current battle ->
-                Game { game | budget = paid, phase = AssaultPhase current { battle | waiting = battle.waiting ++ [ order ] }, bought = game.bought ++ [ kind ] }
+                Game { game | budget = paid, phase = AssaultPhase current { battle | waiting = battle.waiting ++ [ order ] }, bought = game.bought ++ [ order ] }
 
             OverPhase _ _ _ ->
                 Game game
@@ -716,7 +904,7 @@ takeBack place named (Game game) =
                 { game
                     | budget = game.budget + (Unit.stats named.kind).cost
                     , phase = phase
-                    , bought = removeLast named.kind game.bought
+                    , bought = removeLast named game.bought
                 }
     in
     case game.phase of
@@ -767,14 +955,15 @@ startAssault (Game game) =
             Game
                 { game
                     | phase =
-                        AssaultPhase 1
+                        AssaultPhase Level.firstWave
                             { units = []
                             , waiting = orders
                             , nextUnitId = 0
                             , towers = readyTowers game.level
                             , gates = levelGates game.level
                             , shots = []
-                            , keepHp = Level.keepHp game.level
+                            , keepHp = Hp.full (Level.keepHp game.level)
+                            , struckKeep = 0
                             , cooldowns = []
                             }
                 }
@@ -791,6 +980,7 @@ startAssault (Game game) =
                             , gates = defences.gates
                             , shots = []
                             , keepHp = defences.keepHp
+                            , struckKeep = defences.struckKeep
                             , cooldowns = []
                             }
                 }
@@ -802,19 +992,31 @@ startAssault (Game game) =
             Game game
 
 
-levelGates : Level -> List Gate
+levelGates : Level -> Dict Int Gate
 levelGates givenLevel =
-    List.map (\site -> { tile = site.tile, hp = site.hp, maxHp = site.hp }) (Level.gates givenLevel)
+    Level.gates givenLevel
+        |> List.indexedMap (\index site -> ( index + 1, { id = GateId (index + 1), tile = site.tile, hp = Hp.full site.hp } ))
+        |> Dict.fromList
 
 
-readyTowers : Level -> List Tower
+readyTowers : Level -> Dict Int Tower
 readyTowers givenLevel =
-    List.map readyTower (Level.towers givenLevel)
+    readyTowersFrom 1 (Level.towers givenLevel)
 
 
-readyTower : Level.TowerSite -> Tower
-readyTower site =
-    { tile = site.tile, kind = site.kind, condition = Standing { hp = (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } }
+{-| The towers at these sites, standing at full HP and ready, numbered
+from `firstId` in the sites' order.
+-}
+readyTowersFrom : Int -> List Level.TowerSite -> Dict Int Tower
+readyTowersFrom firstId sites =
+    sites
+        |> List.indexedMap (\index site -> readyTower (TowerId (firstId + index)) site)
+        |> towerMap
+
+
+readyTower : TowerId -> Level.TowerSite -> Tower
+readyTower id site =
+    { id = id, tile = site.tile, kind = site.kind, condition = Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } }
 
 
 {-| Advance the simulation by one fixed tick (`Game.Clock.tickMs`).
@@ -866,18 +1068,18 @@ step (Game game) =
                                     , phase = decidePhase (List.any (\kind -> canDeploy kind (Game game)) (Level.units game.level)) current next
                                 }
                     in
-                    if next.keepHp <= 0 then
+                    if Hp.isEmpty next.keepHp then
                         Game { game | seed = nextSeed, phase = OverPhase Victory current next }
 
                     else
-                        case Level.laterWave (current + 1) game.level of
-                            Just nextWave ->
+                        case Level.waveAfter current game.level of
+                            Just ( number, nextWave ) ->
                                 if fieldIsClear then
                                     Game
                                         { game
                                             | seed = nextSeed
                                             , budget = game.budget + nextWave.budget
-                                            , phase = RegroupPhase (current + 1) [] (regroup nextWave next)
+                                            , phase = RegroupPhase number [] (regroup game.level (readPlayer game.level game.bought) nextWave next)
                                         }
 
                                 else
@@ -895,12 +1097,22 @@ step (Game game) =
 
 {-| What carries over into the break before the next wave: every standing
 tower keeps its HP and is ready to fire, rubble stays rubble, and the
-wave's new towers join, standing at full HP and ready; the gates still
-standing, and the keep's HP. Nothing on the field carries over.
+wave's new towers join, standing at full HP and ready, its reserve where
+`target` says; the gates still standing, and the keep's HP. Nothing
+on the field carries over.
 -}
-regroup : Level.Wave -> Battle -> Defences
-regroup nextWave battle =
+regroup : Level -> ReserveTarget -> Level.Wave -> Battle -> Defences
+regroup givenLevel target nextWave battle =
     let
+        answeredLanes : List Lane
+        answeredLanes =
+            case target of
+                EveryLane ->
+                    Level.lanes givenLevel
+
+                Beside lane ->
+                    [ lane ]
+
         ready : Tower -> Tower
         ready tower =
             case tower.condition of
@@ -910,10 +1122,21 @@ regroup nextWave battle =
                 Destroyed ->
                     tower
     in
-    { towers = List.map ready battle.towers ++ List.map readyTower nextWave.towers
+    { towers =
+        Dict.union
+            (Dict.map (\_ tower -> ready tower) battle.towers)
+            -- The new wave's towers are numbered after every tower so far.
+            (readyTowersFrom (1 + Maybe.withDefault 0 (List.maximum (Dict.keys battle.towers))) (Level.arriving answeredLanes nextWave))
     , gates = battle.gates
     , keepHp = battle.keepHp
     , nextUnitId = battle.nextUnitId
+    , struckKeep = battle.struckKeep
+    , answered =
+        if List.isEmpty nextWave.reserve then
+            Nothing
+
+        else
+            Just target
     }
 
 
@@ -1046,7 +1269,7 @@ assaultUnderWay given =
                         , kind = unit.kind
                         , lane = unit.lane
                         , progress = unit.progress |> Quantity.clamp Quantity.zero (furthestAllowed unit.lane)
-                        , hp = clamp 1 (Unit.stats unit.kind).maxHp unit.hp
+                        , hp = Hp.upTo (Unit.stats unit.kind).maxHp (max 1 unit.hp)
                         , action = Walking
                         , ability = abilityStateOf unit.kind
                         , hurry = NotHurried
@@ -1058,7 +1281,7 @@ assaultUnderWay given =
         , budget = clamp 0 (Level.budget given.level) given.budget
         , seed = given.seed
         , phase =
-            AssaultPhase 1
+            AssaultPhase Level.firstWave
                 { units = fieldUnits
                 , waiting = keptWaiting
                 , nextUnitId = List.length fieldUnits + 1
@@ -1067,10 +1290,11 @@ assaultUnderWay given =
                 , shots =
                     List.drop (List.length given.shots - maxShots) given.shots
                         |> List.map (\shot -> { shot | ticksLeft = Ticks.fromInt (clamp 1 (Ticks.toInt shotLifetimeTicks) (Ticks.toInt shot.ticksLeft)) })
-                , keepHp = clamp 1 (Level.keepHp given.level) given.keepHp
+                , keepHp = Hp.upTo (Level.keepHp given.level) (max 1 given.keepHp)
+                , struckKeep = 0
                 , cooldowns = []
                 }
-        , bought = List.map .kind keptUnits ++ List.map .kind keptWaiting
+        , bought = List.map (\{ kind, lane } -> { kind = kind, lane = lane }) keptUnits ++ keptWaiting
         }
 
 
@@ -1099,9 +1323,9 @@ setTowerHp tile hp (Game game) =
 
             else
                 let
-                    clamped : Int
+                    clamped : Hp
                     clamped =
-                        min hp (Tower.stats tower.kind).maxHp
+                        Hp.upTo (Tower.stats tower.kind).maxHp hp
                 in
                 case tower.condition of
                     Standing standing ->
@@ -1112,7 +1336,7 @@ setTowerHp tile hp (Game game) =
     in
     case game.phase of
         AssaultPhase current battle ->
-            Game { game | phase = AssaultPhase current { battle | towers = List.map setOn battle.towers } }
+            Game { game | phase = AssaultPhase current { battle | towers = Dict.map (\_ tower -> setOn tower) battle.towers } }
 
         PlanningPhase _ ->
             Game game
@@ -1181,14 +1405,14 @@ moveUnit : List Tile -> Battle -> Unit -> Unit
 moveUnit tarPits battle unit =
     case unit.action of
         Attacking attack ->
-            if List.any (\gate -> gate.tile == attack.gate) battle.gates then
+            if Dict.member (gateKey attack.gate) battle.gates then
                 unit
 
             else
                 walk tarPits battle { unit | action = Walking }
 
         Sapping sap ->
-            if isStandingAt sap.tower battle.towers then
+            if isStanding sap.tower battle.towers then
                 unit
 
             else
@@ -1198,9 +1422,14 @@ moveUnit tarPits battle unit =
             walk tarPits battle unit
 
 
-isStandingAt : Tile -> List Tower -> Bool
-isStandingAt tile towerList =
-    List.any (\tower -> tower.tile == tile && tower.condition /= Destroyed) towerList
+isStanding : TowerId -> Dict Int Tower -> Bool
+isStanding id towerById =
+    case Dict.get (towerKey id) towerById of
+        Just tower ->
+            tower.condition /= Destroyed
+
+        Nothing ->
+            False
 
 
 {-| One tick's walk: the kind's speed for one tick, made faster by a
@@ -1267,15 +1496,15 @@ nextStop battle unit =
     let
         gateStops : List ( UnitAction, Length )
         gateStops =
-            battle.gates
-                |> List.filterMap (\gate -> Level.gateStop unit.lane gate.tile |> Maybe.map (\stop -> ( Attacking { gate = gate.tile, cooldown = Ticks.zero }, stop )))
+            Dict.values battle.gates
+                |> List.filterMap (\gate -> Level.gateStop unit.lane gate.tile |> Maybe.map (\stop -> ( Attacking { gate = gate.id, cooldown = Ticks.zero }, stop )))
 
         towerStops : List ( UnitAction, Length )
         towerStops =
             if Unit.saps unit.kind then
-                battle.towers
+                Dict.values battle.towers
                     |> List.filter (\tower -> tower.condition /= Destroyed)
-                    |> List.filterMap (\tower -> Level.sapStop unit.lane tower.tile |> Maybe.map (\stop -> ( Sapping { tower = tower.tile, cooldown = Ticks.zero }, stop )))
+                    |> List.filterMap (\tower -> Level.sapStop unit.lane tower.tile |> Maybe.map (\stop -> ( Sapping { tower = tower.id, cooldown = Ticks.zero }, stop )))
 
             else
                 []
@@ -1298,7 +1527,7 @@ attackGates battle =
                 (\unit ( done, dealt ) ->
                     case unit.action of
                         Attacking attack ->
-                            if List.any (\gate -> gate.tile == attack.gate) battle.gates then
+                            if Dict.member (gateKey attack.gate) battle.gates then
                                 let
                                     cooldown : Ticks
                                     cooldown =
@@ -1327,19 +1556,19 @@ attackGates battle =
     { battle | units = attackers, gates = damageGates hits battle.gates }
 
 
-{-| Deal damage to gates: each `( tile, damage )` hits the gate at that
-tile. A gate whose HP reaches 0 falls and is removed.
+{-| Deal damage to gates: each `( gate, damage )` hits that gate. A gate
+whose HP reaches 0 falls and is removed.
 -}
-damageGates : List ( Tile, Int ) -> List Gate -> List Gate
+damageGates : List ( GateId, Int ) -> Dict Int Gate -> Dict Int Gate
 damageGates hits standing =
     let
-        damageTo : Tile -> Int
-        damageTo tile =
-            hits |> List.filter (\( hitTile, _ ) -> hitTile == tile) |> List.map Tuple.second |> List.sum
+        damageTo : GateId -> Int
+        damageTo id =
+            hits |> List.filter (\( hit, _ ) -> hit == id) |> List.map Tuple.second |> List.sum
     in
     standing
-        |> List.map (\gate -> { gate | hp = max 0 (gate.hp - max 0 (damageTo gate.tile)) })
-        |> List.filter (\gate -> gate.hp > 0)
+        |> Dict.map (\_ gate -> { gate | hp = Hp.damage (damageTo gate.id) gate.hp })
+        |> Dict.filter (\_ gate -> not (Hp.isEmpty gate.hp))
 
 
 {-| Every sapper at a standing tower counts down its cooldown and, when
@@ -1354,7 +1583,7 @@ sapTowers battle =
                 (\unit ( done, dealt ) ->
                     case unit.action of
                         Sapping sap ->
-                            if isStandingAt sap.tower battle.towers then
+                            if isStanding sap.tower battle.towers then
                                 let
                                     cooldown : Ticks
                                     cooldown =
@@ -1386,8 +1615,8 @@ sapTowers battle =
 {-| What a catapult's shot can hit.
 -}
 type SiegeTarget
-    = TowerAt Tile
-    | GateAt Tile
+    = TowerAt TowerId
+    | GateAt GateId
 
 
 {-| One catapult shell landing: what it hits, for how much, and where the
@@ -1445,26 +1674,26 @@ fireCatapults battle =
                 ( [], [] )
                 battle.units
 
-        towerHits : List ( Tile, Int )
+        towerHits : List ( TowerId, Int )
         towerHits =
             List.filterMap
                 (\hit ->
                     case hit.target of
-                        TowerAt tile ->
-                            Just ( tile, hit.damage )
+                        TowerAt id ->
+                            Just ( id, hit.damage )
 
                         GateAt _ ->
                             Nothing
                 )
                 hits
 
-        gateHits : List ( Tile, Int )
+        gateHits : List ( GateId, Int )
         gateHits =
             List.filterMap
                 (\hit ->
                     case hit.target of
-                        GateAt tile ->
-                            Just ( tile, hit.damage )
+                        GateAt id ->
+                            Just ( id, hit.damage )
 
                         TowerAt _ ->
                             Nothing
@@ -1494,7 +1723,7 @@ siegeTarget range battle unit =
         from =
             unitPosition unit
 
-        candidate : Int -> SiegeTarget -> Tile -> Maybe ( ( Float, Int, Tile ), ( SiegeTarget, Point2d Meters WorldCoordinates ) )
+        candidate : Int -> SiegeTarget -> Tile -> Maybe ( ( Float, Int, ( Int, Int ) ), ( SiegeTarget, Point2d Meters WorldCoordinates ) )
         candidate order target tile =
             let
                 point : Point2d Meters WorldCoordinates
@@ -1506,42 +1735,43 @@ siegeTarget range battle unit =
                     Point2d.distanceFrom from point
             in
             if distance |> Quantity.lessThanOrEqualTo range then
-                Just ( ( Length.inMeters distance, order, tile ), ( target, point ) )
+                -- Ties go to the lower column, then the lower row.
+                Just ( ( Length.inMeters distance, order, ( tile.column, tile.row ) ), ( target, point ) )
 
             else
                 Nothing
     in
-    (List.filterMap (\tower -> candidate 0 (TowerAt tower.tile) tower.tile) (List.filter (\tower -> tower.condition /= Destroyed) battle.towers)
-        ++ List.filterMap (\gate -> candidate 1 (GateAt gate.tile) gate.tile) battle.gates
+    (List.filterMap (\tower -> candidate 0 (TowerAt tower.id) tower.tile) (List.filter (\tower -> tower.condition /= Destroyed) (Dict.values battle.towers))
+        ++ List.filterMap (\gate -> candidate 1 (GateAt gate.id) gate.tile) (Dict.values battle.gates)
     )
         |> List.sortBy Tuple.first
         |> List.head
         |> Maybe.map Tuple.second
 
 
-{-| Deal damage to towers: each `( tile, damage )` hits the tower at that
-tile. A standing tower whose HP reaches 0 is destroyed. A destroyed tower
+{-| Deal damage to towers: each `( tower, damage )` hits that tower. A
+standing tower whose HP reaches 0 is destroyed. A destroyed tower
 stays destroyed: this is the only way the game's rules change a tower's
 HP, and it can only lower it. (The test fixture `setTowerHp` is not used
 in play.)
 -}
-damageTowers : List ( Tile, Int ) -> List Tower -> List Tower
-damageTowers hits towerList =
+damageTowers : List ( TowerId, Int ) -> Dict Int Tower -> Dict Int Tower
+damageTowers hits towerById =
     let
-        damageTo : Tile -> Int
-        damageTo tile =
-            hits |> List.filter (\( hitTile, _ ) -> hitTile == tile) |> List.map Tuple.second |> List.sum
+        damageTo : TowerId -> Int
+        damageTo id =
+            hits |> List.filter (\( hit, _ ) -> hit == id) |> List.map Tuple.second |> List.sum
     in
-    List.map
-        (\tower ->
+    Dict.map
+        (\_ tower ->
             case tower.condition of
                 Standing standing ->
                     let
-                        hp : Int
+                        hp : Hp
                         hp =
-                            standing.hp - max 0 (damageTo tower.tile)
+                            Hp.damage (damageTo tower.id) standing.hp
                     in
-                    if hp <= 0 then
+                    if Hp.isEmpty hp then
                         { tower | condition = Destroyed }
 
                     else
@@ -1550,7 +1780,7 @@ damageTowers hits towerList =
                 Destroyed ->
                     tower
         )
-        towerList
+        towerById
 
 
 {-| Let waiting orders onto the field, in order, at most one per lane per
@@ -1596,18 +1826,18 @@ healUnits : Battle -> Battle
 healUnits battle =
     let
         -- Each unit's position, worked out once: finding a point on a lane
-        -- rebuilds the lane's path, too slow to repeat for every pair.
+        -- walks along it, too slow to repeat for every pair.
         located : List ( Unit, Point2d Meters WorldCoordinates )
         located =
             List.map (\unit -> ( unit, unitPosition unit )) battle.units
 
         reaches : ( Unit, Point2d Meters WorldCoordinates ) -> Unit.Healing -> ( Unit, Point2d Meters WorldCoordinates ) -> Bool
         reaches ( healer, healerAt ) heal ( other, otherAt ) =
-            other.id /= healer.id && other.hp > 0 && (Point2d.distanceFrom healerAt otherAt |> Quantity.lessThanOrEqualTo heal.range)
+            other.id /= healer.id && not (Hp.isEmpty other.hp) && (Point2d.distanceFrom healerAt otherAt |> Quantity.lessThanOrEqualTo heal.range)
 
         isHurt : Unit -> Bool
         isHurt unit =
-            unit.hp < (Unit.stats unit.kind).maxHp
+            not (Hp.isFull unit.hp)
 
         ( countedBackwards, heals ) =
             List.foldl
@@ -1655,7 +1885,7 @@ healUnits battle =
                 unit
 
             else
-                { unit | hp = min (Unit.stats unit.kind).maxHp (unit.hp + gained) }
+                { unit | hp = Hp.heal gained unit.hp }
     in
     { battle | units = List.reverse (List.map healed countedBackwards) }
 
@@ -1666,7 +1896,7 @@ newUnit id order =
     , kind = order.kind
     , lane = order.lane
     , progress = Quantity.zero
-    , hp = (Unit.stats order.kind).maxHp
+    , hp = Hp.full (Unit.stats order.kind).maxHp
     , action = Walking
     , ability = abilityStateOf order.kind
     , hurry = NotHurried
@@ -1711,7 +1941,7 @@ unitsReachKeep battle =
         damage =
             arrived |> List.map (\unit -> (Unit.stats unit.kind).keepDamage) |> List.sum
     in
-    { battle | units = walking, keepHp = max 0 (battle.keepHp - damage) }
+    { battle | units = walking, keepHp = Hp.damage damage battle.keepHp, struckKeep = battle.struckKeep + List.length arrived }
 
 
 {-| Victory when the keep has no HP left. Defeat when nothing is left to
@@ -1719,9 +1949,9 @@ fight with: no units on the field, none waiting, and no unit the player may
 still buy (`canBuyMore`: every unit the level offers is too dear or at its
 limit).
 -}
-decidePhase : Bool -> Int -> Battle -> Phase
+decidePhase : Bool -> WaveNumber -> Battle -> Phase
 decidePhase canBuyMore current battle =
-    if battle.keepHp <= 0 then
+    if Hp.isEmpty battle.keepHp then
         OverPhase Victory current battle
 
     else if List.isEmpty battle.units && List.isEmpty battle.waiting && not canBuyMore then
@@ -1754,8 +1984,9 @@ lookout) do nothing here.
 -}
 fireTowers : Random.Seed -> Battle -> ( Battle, Random.Seed )
 fireTowers startSeed battle =
-    List.foldl
-        (\tower ( current, currentSeed, handled ) ->
+    -- Dict.foldl goes in key order: the towers' ids, the level's order.
+    Dict.foldl
+        (\_ tower ( current, currentSeed, handled ) ->
             case tower.condition of
                 Destroyed ->
                     ( current, currentSeed, handled ++ [ tower ] )
@@ -1801,7 +2032,7 @@ fireTowers startSeed battle =
                                         , shots = addShot { from = Board.tileCenter tower.tile, to = unitPosition first, ticksLeft = shotLifetimeTicks } current.shots
                                       }
                                     , nextSeed
-                                    , handled ++ [ { tower | condition = Standing { standing | cooldown = cooldownAfterShot battle.towers tower shooting.cooldownTicks } } ]
+                                    , handled ++ [ { tower | condition = Standing { standing | cooldown = cooldownAfterShot (Dict.values battle.towers) tower shooting.cooldownTicks } } ]
                                     )
 
                                 [] ->
@@ -1809,7 +2040,7 @@ fireTowers startSeed battle =
         )
         ( battle, startSeed, [] )
         battle.towers
-        |> (\( fired, nextSeed, readied ) -> ( { fired | towers = readied }, nextSeed ))
+        |> (\( fired, nextSeed, readied ) -> ( { fired | towers = towerMap readied }, nextSeed ))
 
 
 {-| What one tower hit does to its target (see `Tower.Damage`). Only a
@@ -1858,7 +2089,7 @@ chooseTargets tower targeting candidates =
 
         Tower.MostHp ->
             choices
-                |> List.sortBy (\unit -> ( negate unit.hp, Length.inMeters (distanceFromTower tower unit), unit.id ))
+                |> List.sortBy (\unit -> ( negate (Hp.left unit.hp), Length.inMeters (distanceFromTower tower unit), unit.id ))
                 |> List.take 1
 
         Tower.Everyone ->
@@ -1931,7 +2162,7 @@ spedUpBy tile game =
 
 isInRange : Tower -> Unit -> Bool
 isInRange tower unit =
-    unit.hp > 0 && (distanceFromTower tower unit |> Quantity.lessThanOrEqualTo (Tower.stats tower.kind).range)
+    not (Hp.isEmpty unit.hp) && (distanceFromTower tower unit |> Quantity.lessThanOrEqualTo (Tower.stats tower.kind).range)
 
 
 distanceFromTower : Tower -> Unit -> Length
@@ -1949,7 +2180,7 @@ nearestTo tower candidates =
 damageIf : Int -> Int -> Unit -> Unit
 damageIf id damage unit =
     if unit.id == id then
-        { unit | hp = max 0 (unit.hp - damage) }
+        { unit | hp = Hp.damage damage unit.hp }
 
     else
         unit
@@ -1962,4 +2193,4 @@ addShot shot live =
 
 removeDead : Battle -> Battle
 removeDead battle =
-    { battle | units = List.filter (\unit -> unit.hp > 0) battle.units }
+    { battle | units = List.filter (\unit -> not (Hp.isEmpty unit.hp)) battle.units }

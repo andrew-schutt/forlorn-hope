@@ -66,7 +66,7 @@ offering every unit, with money for one of each.
 quietLevelDefinition : Level.Definition
 quietLevelDefinition =
     Level.definition Level.level
-        |> (\definition -> { definition | towers = [], gates = [], units = Unit.all, budget = 1000, unitLimits = [] })
+        |> (\definition -> { definition | towers = [], gates = [], units = Unit.all, budget = 1000, unitLimits = Level.noLimits })
 
 
 onTheField : Level -> Game
@@ -88,7 +88,7 @@ level doesn't have, where nothing can be sent) would show up as no units.
 firstLane : Level -> Level.Lane
 firstLane level =
     List.head (Level.lanes level)
-        |> Maybe.withDefault { name = "Nowhere", start = ( 0, 0 ), legs = [] }
+        |> Maybe.withDefault (Level.laneFrom { name = "Nowhere", start = { column = 0, row = 0 }, legs = [] })
 
 
 {-| Step until every order has entered the field (at most 2 000 ticks).

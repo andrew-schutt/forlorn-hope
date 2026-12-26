@@ -39,7 +39,7 @@ suite =
                 Levels.build rallyLevelDefinition <|
                     \rallyLevel ->
                         battle rallyLevel [ footmanAt 2 ]
-                            |> Game.command Rally ( 2, 7 )
+                            |> Game.command Rally { column = 2, row = 7 }
                             |> walkedIn 1
                             |> Expect.equal [ about (1.5 * metersPerTick Footman) ]
         , Test.test "the rally lasts its duration exactly, then the unit walks at its usual speed" <|
@@ -50,7 +50,7 @@ suite =
                             rallied : Game
                             rallied =
                                 battle rallyLevel [ footmanAt 0.5 ]
-                                    |> Game.command Rally ( 0, 7 )
+                                    |> Game.command Rally { column = 0, row = 7 }
                         in
                         ( walkedIn duration rallied
                         , rallied |> Game.steps duration |> walkedIn 1
@@ -64,7 +64,7 @@ suite =
                 Levels.build rallyLevelDefinition <|
                     \rallyLevel ->
                         battle rallyLevel [ footmanAt 0, footmanAt 4.4, footmanAt 4.6, { kind = Footman, lane = south, progress = Length.meters 2, hp = 30 } ]
-                            |> Game.command Rally ( 2, 7 )
+                            |> Game.command Rally { column = 2, row = 7 }
                             |> Game.units
                             |> List.map (\unit -> unit.hurry /= NotHurried)
                             |> Expect.equal [ True, True, False, False ]
@@ -75,7 +75,7 @@ suite =
                         -- (1, 2) is 1 m from the South footman at (1, 1), and
                         -- 5 m from the North one at (1, 7).
                         battle rallyLevel [ footmanAt 1, { kind = Footman, lane = south, progress = Length.meters 1, hp = 30 } ]
-                            |> Game.command Rally ( 1, 2 )
+                            |> Game.command Rally { column = 1, row = 2 }
                             |> Game.units
                             |> List.map (\unit -> unit.hurry /= NotHurried)
                             |> Expect.equal [ False, True ]
@@ -84,7 +84,7 @@ suite =
                 Levels.build rallyLevelDefinition <|
                     \rallyLevel ->
                         battle rallyLevel [ footmanAt 2 ]
-                            |> Game.command Rally ( 2, 7 )
+                            |> Game.command Rally { column = 2, row = 7 }
                             |> Game.budget
                             |> Expect.equal (Level.budget rallyLevel - 15)
         , Test.test "it costs the same with nobody in reach" <|
@@ -92,7 +92,7 @@ suite =
                 Levels.build rallyLevelDefinition <|
                     \rallyLevel ->
                         battle rallyLevel [ footmanAt 2 ]
-                            |> Game.command Rally ( 12, 4 )
+                            |> Game.command Rally { column = 12, row = 4 }
                             |> Game.budget
                             |> Expect.equal (Level.budget rallyLevel - 15)
         , Test.test "after a rally it waits out its cooldown: refused for 299 ticks, ready at 300" <|
@@ -103,11 +103,11 @@ suite =
                             used : Game
                             used =
                                 battle rallyLevel [ footmanAt 0.2 ]
-                                    |> Game.command Rally ( 0, 7 )
+                                    |> Game.command Rally { column = 0, row = 7 }
                         in
                         ( ( Game.canCommand Rally used, Game.canCommand Rally (Game.steps 299 used), Game.canCommand Rally (Game.steps 300 used) )
-                        , ( Game.steps 299 used |> Game.command Rally ( 5, 7 ) |> Game.budget
-                          , Game.steps 300 used |> Game.command Rally ( 5, 7 ) |> Game.budget
+                        , ( Game.steps 299 used |> Game.command Rally { column = 5, row = 7 } |> Game.budget
+                          , Game.steps 300 used |> Game.command Rally { column = 5, row = 7 } |> Game.budget
                           )
                         )
                             |> Expect.equal
@@ -123,7 +123,7 @@ suite =
                             fresh =
                                 battle rallyLevel [ footmanAt 2 ]
                         in
-                        [ fresh, Game.command Rally ( 2, 7 ) fresh, Game.command Rally ( 2, 7 ) fresh |> Game.steps 100 ]
+                        [ fresh, Game.command Rally { column = 2, row = 7 } fresh, Game.command Rally { column = 2, row = 7 } fresh |> Game.steps 100 ]
                             |> List.map (Game.commandCooldown Rally >> Ticks.toInt)
                             |> Expect.equal [ 0, 300, 200 ]
         , Test.test "a rally is a moment, not a place: a unit that walks into the area afterwards isn't hurried" <|
@@ -131,7 +131,7 @@ suite =
                 Levels.build rallyLevelDefinition <|
                     \rallyLevel ->
                         battle rallyLevel [ footmanAt 2, footmanAt 0 ]
-                            |> Game.command Rally ( 3, 7 )
+                            |> Game.command Rally { column = 3, row = 7 }
                             |> Game.steps 60
                             |> Game.units
                             |> List.map .hurry
@@ -141,7 +141,7 @@ suite =
                 Levels.build tarLevelDefinition <|
                     \tarLevel ->
                         battle tarLevel [ footmanAt 2 ]
-                            |> Game.command Rally ( 2, 7 )
+                            |> Game.command Rally { column = 2, row = 7 }
                             |> walkedIn 1
                             |> Expect.equal [ about (0.75 * metersPerTick Footman) ]
         , Test.test "a rallied unit still stops at a gate" <|
@@ -149,11 +149,11 @@ suite =
                 Levels.build gateLevelDefinition <|
                     \gateLevel ->
                         battle gateLevel [ footmanAt 2 ]
-                            |> Game.command Rally ( 2, 7 )
+                            |> Game.command Rally { column = 2, row = 7 }
                             |> Game.steps 60
                             |> Game.units
                             |> List.map (\unit -> ( Just unit.progress, unit.action == Game.Walking ))
-                            |> Expect.equal [ ( Level.gateStop north ( 4, 7 ), False ) ]
+                            |> Expect.equal [ ( Level.gateStop north { column = 4, row = 7 }, False ) ]
         , Test.test "nothing happens on a level that doesn't offer rally" <|
             \_ ->
                 Levels.build plainLevelDefinition <|
@@ -163,7 +163,7 @@ suite =
                             fresh =
                                 battle plainLevel [ footmanAt 2 ]
                         in
-                        ( Game.canCommand Rally fresh, Game.command Rally ( 2, 7 ) fresh == fresh )
+                        ( Game.canCommand Rally fresh, Game.command Rally { column = 2, row = 7 } fresh == fresh )
                             |> Expect.equal ( False, True )
         , Test.test "nothing happens without the money for it" <|
             \_ ->
@@ -175,7 +175,7 @@ suite =
                                 Game.assaultUnderWay
                                     { level = rallyLevel, seed = Random.initialSeed 1, budget = 14, keepHp = 100, units = [ footmanAt 2 ], waiting = [], shots = [] }
                         in
-                        ( Game.canCommand Rally poor, Game.command Rally ( 2, 7 ) poor == poor )
+                        ( Game.canCommand Rally poor, Game.command Rally { column = 2, row = 7 } poor == poor )
                             |> Expect.equal ( False, True )
         , Test.test "nothing happens with no units on the field, even with units still waiting to enter (the Phase 10 player review paid 15 to rally an empty field)" <|
             \_ ->
@@ -192,7 +192,7 @@ suite =
                                             Game.assaultUnderWay
                                                 { level = rallyLevel, seed = Random.initialSeed 1, budget = 100, keepHp = 100, units = [], waiting = waiting, shots = [] }
                                     in
-                                    ( Game.canCommand Rally empty, Game.command Rally ( 2, 7 ) empty == empty )
+                                    ( Game.canCommand Rally empty, Game.command Rally { column = 2, row = 7 } empty == empty )
                                 )
                             |> Expect.equal [ ( False, True ), ( False, True ) ]
         , Test.test "while the assault is stalled, time stands still: its cooldown and everything else wait for the player (Phase 10 seed review)" <|
@@ -206,7 +206,7 @@ suite =
                             stalled =
                                 Game.assaultUnderWay
                                     { level = rallyLevel, seed = Random.initialSeed 1, budget = 100, keepHp = 100, units = [ footmanAt (Length.inMeters (Level.laneLength north) - 0.01) ], waiting = [], shots = [] }
-                                    |> Game.command Rally ( 2, 7 )
+                                    |> Game.command Rally { column = 2, row = 7 }
                                     |> Game.steps 1
                         in
                         ( ( Game.status stalled, Ticks.toInt (Game.commandCooldown Rally stalled) )
@@ -235,7 +235,7 @@ suite =
                                             |> Game.steps 1
                                 in
                                 [ planning, betweenWaves, over ]
-                                    |> List.map (\game -> ( Game.status game, Game.canCommand Rally game, Game.command Rally ( 2, 7 ) game == game ))
+                                    |> List.map (\game -> ( Game.status game, Game.canCommand Rally game, Game.command Rally { column = 2, row = 7 } game == game ))
                                     |> Expect.equal
                                         [ ( Game.Planning, False, True )
                                         , ( Game.BetweenWaves, False, True )
@@ -326,19 +326,19 @@ plainLevelDefinition =
 
 tarLevelDefinition : Level.Definition
 tarLevelDefinition =
-    rallyLevelDefinition |> (\definition -> { definition | name = "Tar Roads", tarPits = [ ( 2, 7 ) ] })
+    rallyLevelDefinition |> (\definition -> { definition | name = "Tar Roads", tarPits = [ { column = 2, row = 7 } ] })
 
 
 {-| A gate 1 m ahead of a footman at 2 m on North.
 -}
 gateLevelDefinition : Level.Definition
 gateLevelDefinition =
-    rallyLevelDefinition |> (\definition -> { definition | name = "Gate Roads", gates = [ { tile = ( 4, 7 ), hp = 500 } ] })
+    rallyLevelDefinition |> (\definition -> { definition | name = "Gate Roads", gates = [ { tile = { column = 4, row = 7 }, hp = 500 } ] })
 
 
 waveLevelDefinition : Level.Definition
 waveLevelDefinition =
-    rallyLevelDefinition |> (\definition -> { definition | name = "Wave Roads", waves = [ { budget = 50, towers = [] } ] })
+    rallyLevelDefinition |> (\definition -> { definition | name = "Wave Roads", waves = [ { budget = 50, reserve = [], towers = [] } ] })
 
 
 battle : Level -> List UnitSetup -> Game
@@ -367,9 +367,9 @@ south =
 laneNamed : String -> Lane
 laneNamed name =
     Level.lanes Level.level
-        |> List.filter (\lane -> lane.name == name)
+        |> List.filter (\lane -> Level.laneName lane == name)
         |> List.head
-        |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
+        |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 footmanAt : Float -> UnitSetup
@@ -421,4 +421,4 @@ rallyFuzzer =
                 (Fuzz.floatRange 0 (Length.inMeters (Level.laneLength north) - 0.5))
             )
         )
-        (Fuzz.pair (Fuzz.pair (Fuzz.intRange -1 15) (Fuzz.intRange -1 9)) (Fuzz.intRange 0 400))
+        (Fuzz.pair (Fuzz.map2 Tile (Fuzz.intRange -1 15) (Fuzz.intRange -1 9)) (Fuzz.intRange 0 400))

@@ -8,7 +8,7 @@ everything; a cap only stops buying more of that kind.
 
 import Expect
 import Game exposing (Game, Outcome(..), Progress(..), Status(..))
-import Game.Level as Level exposing (Lane, Level)
+import Game.Level as Level exposing (Lane, Level, noLimits)
 import Game.Unit exposing (UnitKind(..))
 import Random
 import Support.Levels as Levels
@@ -97,7 +97,7 @@ suite =
             \_ ->
                 Levels.build limitedDefinition <|
                     \limited ->
-                        -- Budget 200: after 1 footman and 2 rams, 130 is left, but
+                        -- Budget 240: after 1 footman and 2 rams, 170 is left, but
                         -- nothing more may be bought. The three die to the towers.
                         fresh limited
                             |> Game.deploy Footman (north limited)
@@ -106,7 +106,7 @@ suite =
                             |> Game.startAssault
                             |> Game.steps 6000
                             |> (\game -> ( Game.status game, Game.budget game ))
-                            |> Expect.equal ( Over Defeat, 130 )
+                            |> Expect.equal ( Over Defeat, 170 )
         , Test.test "with money left and a unit still under its limit, an empty field is a stall, not a defeat" <|
             \_ ->
                 Levels.build limitedDefinition <|
@@ -129,7 +129,7 @@ suite =
 limitedDefinition : Level.Definition
 limitedDefinition =
     Level.definition Level.level
-        |> (\definition -> { definition | units = [ Footman, Ram ], unitLimits = [ ( Ram, 2 ), ( Footman, 1 ) ] })
+        |> (\definition -> { definition | units = [ Footman, Ram ], unitLimits = { noLimits | ram = Just 2, footman = Just 1 } })
 
 
 fresh : Level -> Game
@@ -139,7 +139,7 @@ fresh limited =
 
 north : Level -> Lane
 north limited =
-    Level.lanes limited |> List.head |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
+    Level.lanes limited |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 {-| Every fixture level here is accepted by `Level.fromDefinition`. Each

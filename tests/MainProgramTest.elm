@@ -4,7 +4,7 @@ import Browser.Events exposing (Visibility(..))
 import Expect
 import Game exposing (Game, Outcome(..))
 import Game.Board as Board exposing (Tile)
-import Game.Level as Level
+import Game.Level as Level exposing (noLimits)
 import Game.Unit exposing (UnitKind(..))
 import Html.Attributes
 import Json.Encode as Encode
@@ -38,7 +38,7 @@ suite =
                         [ Selector.text "Forlorn Hope"
                         , Selector.text "Two Roads"
                         , Selector.text "Two lanes, six towers. Choose where to strike."
-                        , Selector.text "Budget: 200"
+                        , Selector.text "Budget: 240"
                         , Selector.class "board"
                         ]
         , levelSelect
@@ -64,7 +64,7 @@ levelSelect =
             \_ ->
                 onCampaign threeLevels identity
                     |> ProgramTest.clickButton "First"
-                    |> ProgramTest.expectViewHas [ Selector.tag "h2", Selector.text "First", Selector.text "Budget: 200", Selector.class "board" ]
+                    |> ProgramTest.expectViewHas [ Selector.tag "h2", Selector.text "First", Selector.text "Budget: 240", Selector.class "board" ]
         , Test.test "Back to levels leaves the level and shows the list again" <|
             \_ ->
                 onCampaign threeLevels identity
@@ -110,7 +110,7 @@ levelSelect =
             \_ ->
                 onCampaign threeLevels (winLevel first)
                     |> ProgramTest.clickButton "Next level: Second"
-                    |> ProgramTest.expectViewHas [ Selector.tag "h2", Selector.text "Second", Selector.text "Budget: 200", Selector.text "Start assault" ]
+                    |> ProgramTest.expectViewHas [ Selector.tag "h2", Selector.text "Second", Selector.text "Budget: 240", Selector.text "Start assault" ]
         , Test.test "a level with gates shows each gate's HP; a level without gates shows none" <|
             \_ ->
                 Levels.build gatedLevelDefinition <|
@@ -142,7 +142,7 @@ levelSelect =
                                             , waiting = []
                                             , shots = []
                                             }
-                                            -- The level's 4 rams (its limit) hit the
+                                            -- The 4 rams hit the
                                             -- 300 HP gate for 30 each at ticks 1, 61
                                             -- and 121: 360 in all.
                                             |> Game.steps 125
@@ -163,35 +163,34 @@ hudFlows =
             \_ ->
                 start
                     |> ProgramTest.clickButton "Deploy to North lane"
-                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 190", Selector.text "1 ordered" ]
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 230", Selector.text "1 ordered" ]
         , Test.test "picking the ram first makes the deploy button send a ram (cost 30)" <|
             \_ ->
                 start
-                    |> ProgramTest.clickButton "Ram (cost 30, 4 left)"
+                    |> ProgramTest.clickButton "Ram (cost 30)"
                     |> ProgramTest.clickButton "Deploy to South lane"
-                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 170" ]
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 210" ]
         , Test.test "the HUD says what the selected unit does, and changes when another is picked" <|
             \_ ->
                 start
                     |> ProgramTest.ensureViewHas [ Selector.text (Game.Unit.stats Footman).description ]
-                    |> ProgramTest.clickButton "Ram (cost 30, 4 left)"
+                    |> ProgramTest.clickButton "Ram (cost 30)"
                     |> ProgramTest.ensureViewHasNot [ Selector.text (Game.Unit.stats Footman).description ]
                     |> ProgramTest.expectViewHas [ Selector.text (Game.Unit.stats Ram).description ]
         , Test.test "the selected unit button is marked as pressed" <|
             \_ ->
                 start
-                    |> ProgramTest.clickButton "Ram (cost 30, 4 left)"
+                    |> ProgramTest.clickButton "Ram (cost 30)"
                     |> ProgramTest.expectView
                         (Query.find [ Selector.tag "button", Selector.attribute (Html.Attributes.attribute "aria-pressed" "true") ]
-                            >> Query.has [ Selector.text "Ram (cost 30, 4 left)" ]
+                            >> Query.has [ Selector.text "Ram (cost 30)" ]
                         )
         , Test.test "deploy buttons are disabled once the selected unit is unaffordable" <|
             \_ ->
-                -- Footmen: Two Roads doesn't limit them, so only the money
-                -- (200, 20 footmen) can disable the button. (Rams would hit
-                -- their limit of 4 first.)
+                -- Two Roads has no unit limits, so only the money (240, 24
+                -- footmen) can disable the button.
                 start
-                    |> clickTimes 20 "Deploy to North lane"
+                    |> clickTimes 24 "Deploy to North lane"
                     |> ProgramTest.ensureViewHas [ Selector.text "Budget: 0" ]
                     |> ProgramTest.expectView
                         (Query.find [ Selector.tag "button", Selector.containing [ Selector.text "Deploy to North lane" ] ]
@@ -213,7 +212,7 @@ hudFlows =
                         onCampaign [ ramLimited ] (Main.update (ChooseLevel ramLimited) >> Tuple.first)
                             |> ProgramTest.clickButton "Ram (cost 30, 2 left)"
                             |> clickTimes 2 "Deploy to North lane"
-                            |> ProgramTest.ensureViewHas [ Selector.text "Budget: 140", Selector.text "Ram (cost 30, 0 left)" ]
+                            |> ProgramTest.ensureViewHas [ Selector.text "Budget: 180", Selector.text "Ram (cost 30, 0 left)" ]
                             |> ProgramTest.expectView
                                 (Query.find [ Selector.tag "button", Selector.containing [ Selector.text "Deploy to North lane" ] ]
                                     >> Query.has [ Selector.disabled True ]
@@ -255,12 +254,12 @@ hudFlows =
                     |> ProgramTest.clickButton "Deploy to North lane"
                     |> ProgramTest.clickButton "Start assault"
                     |> ProgramTest.clickButton "Restart"
-                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 200", Selector.text "Start assault", Selector.text "0 ordered" ]
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 240", Selector.text "Start assault", Selector.text "0 ordered" ]
         , Test.test "Restart is offered after a defeat" <|
             \_ ->
                 startWith (withGame (endedIn Defeat))
                     |> ProgramTest.clickButton "Restart"
-                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 200", Selector.text "Start assault" ]
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 240", Selector.text "Start assault" ]
         , Test.test "the frame-time button is a developer control: not shown in the hosted game" <|
             \_ ->
                 start
@@ -328,8 +327,8 @@ mouseOverBoard =
         [ Test.test "moving the mouse onto a tile's center hovers that tile" <|
             \_ ->
                 start
-                    |> mouseOnBoard "mousemove" (onScreen Render.Layout.smallestWindow ( 7, 4 )).x (onScreen Render.Layout.smallestWindow ( 7, 4 )).y
-                    |> ProgramTest.expectModel (hoveredTile >> Expect.equal (Just (Just ( 7, 4 ))))
+                    |> mouseOnBoard "mousemove" (onScreen Render.Layout.smallestWindow { column = 7, row = 4 }).x (onScreen Render.Layout.smallestWindow { column = 7, row = 4 }).y
+                    |> ProgramTest.expectModel (hoveredTile >> Expect.equal (Just (Just { column = 7, row = 4 })))
         , Test.test "moving the mouse over empty space hovers nothing" <|
             \_ ->
                 start
@@ -345,8 +344,8 @@ mouseOverBoard =
         , Test.test "clicking a South lane tile deploys the selected unit to the South lane" <|
             \_ ->
                 start
-                    |> clickTile Render.Layout.smallestWindow ( 7, 3 )
-                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 190", Selector.text "1 ordered" ]
+                    |> clickTile Render.Layout.smallestWindow { column = 7, row = 3 }
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 230", Selector.text "1 ordered" ]
         , Test.test "after the window grows, the mouse picks tiles on the bigger canvas: the corner tiles are where the new camera draws them" <|
             \_ ->
                 let
@@ -359,23 +358,23 @@ mouseOverBoard =
                     -- the new size would pick other tiles.
                     moved : Bool
                     moved =
-                        onScreen big ( 0, 0 ) /= onScreen Render.Layout.smallestWindow ( 0, 0 )
+                        onScreen big { column = 0, row = 0 } /= onScreen Render.Layout.smallestWindow { column = 0, row = 0 }
                 in
                 start
                     |> ProgramTest.update (WindowResized big.width big.height)
-                    |> mouseOnBoard "mousemove" (onScreen big ( 0, 0 )).x (onScreen big ( 0, 0 )).y
-                    |> ProgramTest.expectModel (hoveredTile >> (\tile -> ( moved, tile )) >> Expect.equal ( True, Just (Just ( 0, 0 )) ))
+                    |> mouseOnBoard "mousemove" (onScreen big { column = 0, row = 0 }).x (onScreen big { column = 0, row = 0 }).y
+                    |> ProgramTest.expectModel (hoveredTile >> (\tile -> ( moved, tile )) >> Expect.equal ( True, Just (Just { column = 0, row = 0 }) ))
         , Test.test "after the window grows, clicking a South lane tile still deploys there" <|
             \_ ->
                 start
                     |> ProgramTest.update (WindowResized 1920 1080)
-                    |> clickTile { width = 1920, height = 1080 } ( 10, 3 )
-                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 190", Selector.text "1 ordered" ]
+                    |> clickTile { width = 1920, height = 1080 } { column = 10, row = 3 }
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 230", Selector.text "1 ordered" ]
         , Test.test "tapping a tower (a click with no mouse move first, as on a touch screen) points at it, so its description and range ring show" <|
             \_ ->
                 start
-                    |> clickTile Render.Layout.smallestWindow ( 7, 4 )
-                    |> ProgramTest.expectModel (hoveredTile >> Expect.equal (Just (Just ( 7, 4 ))))
+                    |> clickTile Render.Layout.smallestWindow { column = 7, row = 4 }
+                    |> ProgramTest.expectModel (hoveredTile >> Expect.equal (Just (Just { column = 7, row = 4 })))
         , Test.test "tapping a tower shows the same text as hovering it" <|
             \_ ->
                 let
@@ -384,29 +383,29 @@ mouseOverBoard =
                         ProgramTest.expectView (Query.find [ Selector.class "hover-line" ] >> Query.has [ Selector.class "hover-info" ])
                 in
                 start
-                    |> clickTile Render.Layout.smallestWindow ( 7, 4 )
+                    |> clickTile Render.Layout.smallestWindow { column = 7, row = 4 }
                     |> hoverLine
         , Test.test "tapping a grass tile after a tower stops pointing at the tower, and orders nothing" <|
             \_ ->
                 start
-                    |> clickTile Render.Layout.smallestWindow ( 7, 4 )
-                    |> clickTile Render.Layout.smallestWindow ( 0, 0 )
+                    |> clickTile Render.Layout.smallestWindow { column = 7, row = 4 }
+                    |> clickTile Render.Layout.smallestWindow { column = 0, row = 0 }
                     |> Expect.all
-                        [ ProgramTest.expectModel (hoveredTile >> Expect.equal (Just (Just ( 0, 0 ))))
-                        , ProgramTest.expectViewHas [ Selector.text "Budget: 200" ]
+                        [ ProgramTest.expectModel (hoveredTile >> Expect.equal (Just (Just { column = 0, row = 0 })))
+                        , ProgramTest.expectViewHas [ Selector.text "Budget: 240" ]
                         ]
         , Test.test "on a phone held upright (390 x 844, board on top), tapping a South lane tile deploys there" <|
             \_ ->
                 start
                     |> ProgramTest.update (WindowResized 390 844)
-                    |> clickTile { width = 390, height = 844 } ( 7, 3 )
-                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 190", Selector.text "1 ordered" ]
+                    |> clickTile { width = 390, height = 844 } { column = 7, row = 3 }
+                    |> ProgramTest.expectViewHas [ Selector.text "Budget: 230", Selector.text "1 ordered" ]
         , Test.test "on a phone held upright, tapping a tower points at it" <|
             \_ ->
                 start
                     |> ProgramTest.update (WindowResized 390 844)
-                    |> clickTile { width = 390, height = 844 } ( 7, 4 )
-                    |> ProgramTest.expectModel (hoveredTile >> Expect.equal (Just (Just ( 7, 4 ))))
+                    |> clickTile { width = 390, height = 844 } { column = 7, row = 4 }
+                    |> ProgramTest.expectModel (hoveredTile >> Expect.equal (Just (Just { column = 7, row = 4 })))
         ]
 
 
@@ -423,8 +422,8 @@ start =
     startWith identity
 
 
-{-| Start the app already playing today's level, Two Roads as it ships
-(with its limit of 4 rams), after applying some change to that model.
+{-| Start the app already playing today's level, Two Roads as it ships,
+after applying some change to that model.
 -}
 startWith : (Main.Model -> Main.Model) -> Program
 startWith prepare =
@@ -516,7 +515,7 @@ gatedLevelDefinition =
         base =
             Level.definition Level.level
     in
-    { base | name = "Gated", gates = [ { tile = ( 4, 7 ), hp = 300 } ] }
+    { base | name = "Gated", gates = [ { tile = { column = 4, row = 7 }, hp = 300 } ] }
 
 
 {-| Today's level with at most 2 rams. Falls back to the plain level if
@@ -529,12 +528,12 @@ ramLimitedDefinition =
         base =
             Level.definition Level.level
     in
-    { base | name = "Limited", unitLimits = [ ( Ram, 2 ) ] }
+    { base | name = "Limited", unitLimits = { noLimits | ram = Just 2 } }
 
 
 gatedLane : Level.Lane
 gatedLane =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
+    Level.lanes Level.level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
 
 
 {-| The button for a level on the list, and whether it is disabled.

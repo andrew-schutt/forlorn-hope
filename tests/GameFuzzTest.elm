@@ -12,6 +12,7 @@ import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Status(..), Unit)
 import Game.Board exposing (Tile)
 import Game.Command as Command exposing (Command)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Tower
 import Game.Unit as Unit exposing (UnitKind)
@@ -37,7 +38,7 @@ invariants fuzzLevel =
         [ Test.test "the fuzzed level offers every unit and every command, and has its two tar pits" <|
             \_ ->
                 ( Level.units fuzzLevel, Level.commands fuzzLevel, Level.tarPits fuzzLevel )
-                    |> Expect.equal ( Unit.all, Command.all, [ ( 4, 7 ), ( 5, 2 ) ] )
+                    |> Expect.equal ( Unit.all, Command.all, [ { column = 4, row = 7 }, { column = 5, row = 2 } ] )
         , Test.fuzz actionsFuzzer "the budget never goes negative" <|
             \actions ->
                 history fuzzLevel actions
@@ -47,13 +48,13 @@ invariants fuzzLevel =
             \actions ->
                 history fuzzLevel actions
                     |> List.concatMap units
-                    |> List.all (\unit -> unit.hp >= 0)
+                    |> List.all (\unit -> Hp.left unit.hp >= 0)
                     |> Expect.equal True
         , Test.fuzz actionsFuzzer "unit health never goes above its kind's maximum (the priest's heal is capped)" <|
             \actions ->
                 history fuzzLevel actions
                     |> List.concatMap units
-                    |> List.filter (\unit -> unit.hp > (Unit.stats unit.kind).maxHp)
+                    |> List.filter (\unit -> Hp.left unit.hp > (Unit.stats unit.kind).maxHp)
                     |> Expect.equal []
         , Test.fuzz actionsFuzzer "a unit's progress along its lane never decreases" <|
             \actions ->
@@ -75,7 +76,7 @@ invariants fuzzLevel =
                 campaignHistory campaign
                     |> Expect.all
                         [ List.map Game.keepHp >> List.all (\hp -> hp >= 0) >> Expect.equal True >> Expect.onFail "keep HP went negative"
-                        , List.all (\game -> Game.budget game >= 0 && List.all (\unit -> unit.hp >= 0) (units game)) >> Expect.equal True >> Expect.onFail "budget or unit HP went negative"
+                        , List.all (\game -> Game.budget game >= 0 && List.all (\unit -> Hp.left unit.hp >= 0) (units game)) >> Expect.equal True >> Expect.onFail "budget or unit HP went negative"
                         , List.map isOver
                             >> List.foldl (\over ( seenOver, ok ) -> ( seenOver || over, ok && (over || not seenOver) )) ( False, True )
                             >> Tuple.second
@@ -131,7 +132,7 @@ waveInvariants waveFuzzLevel =
         [ Test.test "the fuzzed wave level has three waves, offers every unit and keeps its tar" <|
             \_ ->
                 ( List.length (Level.waves waveFuzzLevel), Level.units waveFuzzLevel, Level.tarPits waveFuzzLevel )
-                    |> Expect.equal ( 2, Unit.all, [ ( 4, 7 ), ( 5, 2 ) ] )
+                    |> Expect.equal ( 2, Unit.all, [ { column = 4, row = 7 }, { column = 5, row = 2 } ] )
         , check "the budget, keep HP and unit HP never go negative, and unit HP never goes above its kind's maximum" <|
             List.all
                 (\game ->
@@ -139,7 +140,7 @@ waveInvariants waveFuzzLevel =
                         >= 0
                         && Game.keepHp game
                         >= 0
-                        && List.all (\unit -> unit.hp >= 0 && unit.hp <= (Unit.stats unit.kind).maxHp) (units game)
+                        && List.all (\unit -> Hp.left unit.hp >= 0 && Hp.left unit.hp <= (Unit.stats unit.kind).maxHp) (units game)
                 )
                 >> Expect.equal True
         , check "the wave is always from 1 to the level's count, and never goes back" <|
@@ -154,7 +155,7 @@ waveInvariants waveFuzzLevel =
                     (\game ->
                         List.isEmpty (units game)
                             && List.isEmpty (Game.shots game)
-                            && (List.map .tile (Game.towers game) == List.map .tile (sitesBegun game))
+                            && (List.map .tile (Game.towers game) == List.map .tile (sitesBegun game) ++ reserveTiles game)
                     )
                 >> Expect.equal True
         , check "a destroyed tower never stands again and a standing tower never gains HP, across the breaks too" <|
@@ -192,8 +193,9 @@ waveInvariants waveFuzzLevel =
 
 
 {-| The fuzzed level with two more waves: a ballista at (1, 4) and an
-archer at (12, 4) with 80 more budget, then an archer at (13, 7) with 40
-more. All three tiles are off both lanes.
+archer at (12, 4) with 80 more budget, then an archer at (13, 7) and a
+reserve archer beside the road used most with 40 more. All the tiles are
+off both lanes.
 -}
 waveFuzzLevelDefinition : Level.Definition
 waveFuzzLevelDefinition =
@@ -201,8 +203,8 @@ waveFuzzLevelDefinition =
         |> (\definition ->
                 { definition
                     | waves =
-                        [ { budget = 80, towers = [ { tile = ( 1, 4 ), kind = Game.Tower.Ballista }, { tile = ( 12, 4 ), kind = Game.Tower.Archer } ] }
-                        , { budget = 40, towers = [ { tile = ( 13, 7 ), kind = Game.Tower.Archer } ] }
+                        [ { budget = 80, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Game.Tower.Ballista }, { tile = { column = 12, row = 4 }, kind = Game.Tower.Archer } ] }
+                        , { budget = 40, reserve = [ { kind = Game.Tower.Archer, tiles = [ ( "North", { column = 9, row = 7 } ), ( "South", { column = 7, row = 2 } ) ] } ], towers = [ { tile = { column = 13, row = 7 }, kind = Game.Tower.Archer } ] }
                         ]
                 }
            )
@@ -214,6 +216,34 @@ moneyBegun : Game -> Int
 moneyBegun game =
     Level.budget (Game.level game)
         + List.sum (List.map .budget (List.take (Game.wave game - 1) (Level.waves (Game.level game))))
+
+
+{-| During the break before a wave with a reserve: the tiles its towers
+went up on, beside the road or roads the game says it answered. (Whether
+that is the right road is `Support.Invariants`' and `ReserveTest`'s to
+check.)
+-}
+reserveTiles : Game -> List Tile
+reserveTiles game =
+    let
+        answers : String -> Bool
+        answers road =
+            case Game.reserveAnswered game of
+                Just Game.EveryLane ->
+                    True
+
+                Just (Game.Beside lane) ->
+                    Level.laneName lane == road
+
+                Nothing ->
+                    False
+    in
+    Game.comingWave game
+        |> Maybe.map .reserve
+        |> Maybe.withDefault []
+        |> List.concatMap .tiles
+        |> List.filter (Tuple.first >> answers)
+        |> List.map Tuple.second
 
 
 {-| The tower sites of the first wave and every later wave begun so far,
@@ -384,7 +414,7 @@ actionFuzzer =
         [ Fuzz.map2 Deploy (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.level))
         , Fuzz.constant Start
         , Fuzz.map Tick (Fuzz.intRange 0 300)
-        , Fuzz.map2 Use (Fuzz.oneOfValues Command.all) (Fuzz.pair (Fuzz.intRange -1 15) (Fuzz.intRange -1 9))
+        , Fuzz.map2 Use (Fuzz.oneOfValues Command.all) (Fuzz.map2 Tile (Fuzz.intRange -1 15) (Fuzz.intRange -1 9))
         , Fuzz.map TakeBack (Fuzz.intRange -1 20)
         , Fuzz.map3 TakeBackNamed (Fuzz.intRange -1 20) (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.level))
         ]
@@ -457,7 +487,7 @@ towersNeverRecover before after =
                     ( { condition } :: _, Game.Standing now ) ->
                         case condition of
                             Game.Standing earlier ->
-                                now.hp <= earlier.hp
+                                Hp.left now.hp <= Hp.left earlier.hp
 
                             Game.Destroyed ->
                                 False
@@ -500,12 +530,17 @@ isOver game =
 so random orders are never refused for their kind and every unit's rules
 are fuzzed, with a tar pit on each lane (North at (4, 7), within the first
 tower's range; South at (5, 2), on its first corner) so the invariants
-cover slowed units too.
+cover slowed units too. Its keep has 80 HP, not Two Roads' 120 (Phase 11:
+with rams hitting it for 10, random armies never took the 120 HP keep,
+and the endings test needs victories). At 80 about a third of random
+games end in victory and three fifths in defeat, the old mix; at 50,
+defeats fell to about 20%, on the test's floor, and elm-test played
+games for over an hour to decide.
 -}
 fuzzLevelDefinition : Level.Definition
 fuzzLevelDefinition =
     Level.definition Level.level
-        |> (\definition -> { definition | units = Unit.all, tarPits = [ ( 4, 7 ), ( 5, 2 ) ], commands = Command.all })
+        |> (\definition -> { definition | units = Unit.all, tarPits = [ { column = 4, row = 7 }, { column = 5, row = 2 } ], commands = Command.all, keepHp = 80 })
 
 
 units : Game -> List Unit

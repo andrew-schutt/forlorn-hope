@@ -11,7 +11,7 @@
 //   1. loads the list of levels with The Approach saved as won, and checks
 //      it shows every level with The Approach won;
 //   2. picks Two Roads from the list (the open level, so its win counts)
-//      and plays it with its par army (4 rams, 8 footmen, North lane) at
+//      and plays it with its par army (par-armies.json) at
 //      normal speed with the frame-time readout on, recording the readout
 //      mid-assault;
 //   3. waits for the victory and checks both wins are in localStorage.
@@ -20,8 +20,10 @@
 // canvas's pixels back from script shows nothing.
 // Prints a line per check plus the frame-time readout, saves screenshots
 // to DIR if given, and exits 1 if any check failed.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+
+const parArmies = JSON.parse(readFileSync(new URL("./par-armies.json", import.meta.url), "utf8"));
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -73,7 +75,7 @@ try {
   await go(url);
   const names = await run(`return [...document.querySelectorAll("li.level button")].map((b) => b.textContent.trim());`);
   const won = await run(`return [...document.querySelectorAll("li.level.won button")].map((b) => b.textContent.trim());`);
-  check("the list shows every level, with the saved win", names.length === 15 && JSON.stringify(won) === '["The Approach"]', `${names.length} levels, won ${JSON.stringify(won)}`);
+  check("the list shows every level, with the saved win", names.length === parArmies.length && JSON.stringify(won) === '["The Approach"]', `${names.length} levels, won ${JSON.stringify(won)}`);
   await shot("list");
 
   await click("Two Roads");
@@ -84,12 +86,14 @@ try {
     await click(label);
     await sleep(120);
   };
-  await press("Ram (");
-  for (let i = 0; i < 4; i++) await press("Deploy to North lane");
-  await press("Footman (");
-  for (let i = 0; i < 8; i++) await press("Deploy to North lane");
+  let units = 0;
+  for (const [unit, lane, count] of parArmies.find((level) => level.name === "Two Roads").orders) {
+    await press(`${unit} (`);
+    for (let i = 0; i < count; i++) await press(`Deploy to ${lane} lane`);
+    units += count;
+  }
   const ordered = await run(`return document.querySelector(".hud")?.innerText.match(/(\\d+) ordered/)?.[1] || "?";`);
-  check("the par army is ordered (12 units)", ordered === "12", `${ordered} ordered`);
+  check(`the par army is ordered (${units} units)`, ordered === String(units), `${ordered} ordered`);
   await press("Show frame time (F)");
   await click("Start assault");
   await sleep(8000);
@@ -109,7 +113,7 @@ try {
   const status = await run(`return document.querySelector(".status")?.textContent.trim() || "";`);
   if (resumed) console.log(`     the tab was hidden and the game paused ${resumed} time(s); resumed`);
   check("Two Roads is won", status.startsWith("Victory"), status);
-  check("both wins are saved", saved === JSON.stringify({ version: 1, won: ["The Approach", "Two Roads"] }), saved || "nothing saved");
+  check("both wins are saved", JSON.stringify(JSON.parse(saved || "{}").won) === '["The Approach","Two Roads"]', saved || "nothing saved");
   await shot("victory");
 } finally {
   await call("DELETE", `/session/${id}`).catch(() => {});

@@ -11,7 +11,9 @@ defeat needs the last wave spent.
 
 import Expect
 import Game exposing (Game, Outcome(..), Progress(..), Status(..), TowerCondition(..))
-import Game.Level as Level exposing (Lane, Level)
+import Game.Board exposing (Tile)
+import Game.Hp as Hp
+import Game.Level as Level exposing (Lane, Level, noLimits)
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
@@ -27,13 +29,24 @@ suite : Test
 suite =
     Test.describe "waves"
         [ Test.describe "wave facts from the level (one source for the game and the HUD)"
-            [ Test.test "laterWave: wave 1 is the first assault, not a later wave; wave 2 is the first later wave; past the last there is none" <|
+            [ Test.test "wave numbers: the first assault is wave 1 and brings no later wave; the wave after it is wave 2, the first later wave; after the last there is none" <|
                 \_ ->
                     Levels.build waveLevelDefinition <|
                         \waveLevel ->
-                            [ 1, 2, 3 ]
-                                |> List.map (\number -> Level.laterWave number waveLevel |> Maybe.map .budget)
-                                |> Expect.equal [ Nothing, Just 60, Nothing ]
+                            let
+                                second : Maybe ( Level.WaveNumber, Level.Wave )
+                                second =
+                                    Level.waveAfter Level.firstWave waveLevel
+                            in
+                            ( ( Level.waveNumber Level.firstWave, Level.laterWave Level.firstWave waveLevel, Level.isLastWave Level.firstWave waveLevel )
+                            , second |> Maybe.map (\( number, coming ) -> ( Level.waveNumber number, coming.budget, Level.laterWave number waveLevel |> Maybe.map .budget ))
+                            , second |> Maybe.map (\( number, _ ) -> ( Level.waveAfter number waveLevel, Level.isLastWave number waveLevel ))
+                            )
+                                |> Expect.equal
+                                    ( ( 1, Nothing, False )
+                                    , Just ( 2, 60, Just 60 )
+                                    , Just ( Nothing, True )
+                                    )
             , Test.test "firstWaveOf: archers stand from wave 1, the ballista only from wave 2, a kind the level lacks never" <|
                 \_ ->
                     Levels.build waveLevelDefinition <|
@@ -43,15 +56,15 @@ suite =
                                 |> Expect.equal [ Just 1, Just 2, Nothing ]
             , Test.test "a single-assault level has no later wave" <|
                 \_ ->
-                    Level.laterWave 2 Level.level
-                        |> Expect.equal Nothing
+                    ( Level.waveAfter Level.firstWave Level.level, Level.isLastWave Level.firstWave Level.level )
+                        |> Expect.equal ( Nothing, True )
             ]
         , Test.test "the test level has two waves, the second adding a ballista at (1, 4) and 60 budget" <|
             \_ ->
                 Levels.build waveLevelDefinition <|
                     \waveLevel ->
                         ( Level.name waveLevel, Level.waves waveLevel )
-                            |> Expect.equal ( "Two Waves", [ { budget = 60, towers = [ { tile = newTowerTile, kind = Ballista } ] } ] )
+                            |> Expect.equal ( "Two Waves", [ { budget = 60, reserve = [], towers = [ { tile = newTowerTile, kind = Ballista } ] } ] )
         , Test.test "a level without waves is wave 1 of 1 throughout" <|
             \_ ->
                 ( Game.wave (Game.init Level.level seed), Game.waveCount (Game.init Level.level seed) )
@@ -104,32 +117,32 @@ suite =
                             |> Expect.equal (Level.budget waveLevel - 20 + 60)
         , Test.test "the tiles the next test damages, (3, 6) and (7, 4), hold first-wave towers" <|
             \_ ->
-                List.filter (\tile -> List.member tile firstWaveTiles) [ ( 3, 6 ), ( 7, 4 ) ]
-                    |> Expect.equal [ ( 3, 6 ), ( 7, 4 ) ]
+                List.filter (\tile -> List.member tile firstWaveTiles) [ { column = 3, row = 6 }, { column = 7, row = 4 } ]
+                    |> Expect.equal [ { column = 3, row = 6 }, { column = 7, row = 4 } ]
         , Test.test "at the break, the new tower stands at full HP and ready, and the first wave's towers keep their damage and rubble" <|
             \_ ->
                 Levels.build waveLevelDefinition <|
                     \waveLevel ->
                         started waveLevel []
-                            |> Game.setTowerHp ( 3, 6 ) 40
-                            |> Game.setTowerHp ( 7, 4 ) 0
+                            |> Game.setTowerHp { column = 3, row = 6 } 40
+                            |> Game.setTowerHp { column = 7, row = 4 } 0
                             |> Game.steps 1
                             |> Game.towers
                             |> List.map (\tower -> ( tower.tile, tower.condition ))
                             |> Expect.equal
                                 (List.map
                                     (\tile ->
-                                        if tile == ( 3, 6 ) then
-                                            ( tile, Standing { hp = 40, cooldown = Ticks.zero } )
+                                        if tile == { column = 3, row = 6 } then
+                                            ( tile, Standing { hp = Hp.upTo (Tower.stats Archer).maxHp 40, cooldown = Ticks.zero } )
 
-                                        else if tile == ( 7, 4 ) then
+                                        else if tile == { column = 7, row = 4 } then
                                             ( tile, Destroyed )
 
                                         else
-                                            ( tile, Standing { hp = 100, cooldown = Ticks.zero } )
+                                            ( tile, Standing { hp = Hp.full (Tower.stats Archer).maxHp, cooldown = Ticks.zero } )
                                     )
                                     firstWaveTiles
-                                    ++ [ ( newTowerTile, Standing { hp = (Tower.stats Ballista).maxHp, cooldown = Ticks.zero } ) ]
+                                    ++ [ ( newTowerTile, Standing { hp = Hp.full (Tower.stats Ballista).maxHp, cooldown = Ticks.zero } ) ]
                                 )
         , Test.test "at the break, every standing tower is ready to fire again" <|
             \_ ->
@@ -202,7 +215,7 @@ suite =
                         let
                             atBreak : Game
                             atBreak =
-                                started waveLevel [] |> Game.setTowerHp ( 3, 6 ) 40 |> Game.steps 1
+                                started waveLevel [] |> Game.setTowerHp { column = 3, row = 6 } 40 |> Game.steps 1
                         in
                         atBreak
                             |> deployNamed Footman "South"
@@ -314,12 +327,12 @@ seed =
     Random.initialSeed 5
 
 
-newTowerTile : ( Int, Int )
+newTowerTile : Tile
 newTowerTile =
-    ( 1, 4 )
+    { column = 1, row = 4 }
 
 
-firstWaveTiles : List ( Int, Int )
+firstWaveTiles : List Tile
 firstWaveTiles =
     List.map .tile (Level.towers Level.level)
 
@@ -334,7 +347,7 @@ waveLevelDefinition =
 
 limitedWaveLevelDefinition : Level.Definition
 limitedWaveLevelDefinition =
-    withWaves (\definition -> { definition | unitLimits = [ ( Ram, 3 ) ] })
+    withWaves (\definition -> { definition | unitLimits = { noLimits | ram = Just 3 } })
 
 
 {-| The wave level with a 2 HP gate on the North lane: one footman's hit
@@ -342,7 +355,7 @@ breaks it.
 -}
 gatedWaveLevelDefinition : Level.Definition
 gatedWaveLevelDefinition =
-    withWaves (\definition -> { definition | gates = [ { tile = ( 4, 7 ), hp = 2 } ] })
+    withWaves (\definition -> { definition | gates = [ { tile = { column = 4, row = 7 }, hp = 2 } ] })
 
 
 withWaves : (Level.Definition -> Level.Definition) -> Level.Definition
@@ -351,8 +364,8 @@ withWaves change =
         |> (\definition ->
                 { definition
                     | name = "Two Waves"
-                    , unitLimits = []
-                    , waves = [ { budget = 60, towers = [ { tile = newTowerTile, kind = Ballista } ] } ]
+                    , unitLimits = noLimits
+                    , waves = [ { budget = 60, reserve = [], towers = [ { tile = newTowerTile, kind = Ballista } ] } ]
                 }
            )
         |> change
@@ -378,9 +391,9 @@ north =
 laneNamed : String -> Lane
 laneNamed name =
     Level.lanes Level.level
-        |> List.filter (\lane -> lane.name == name)
+        |> List.filter (\lane -> Level.laneName lane == name)
         |> List.head
-        |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
+        |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 deployNamed : UnitKind -> String -> Game -> Game
@@ -394,12 +407,13 @@ started waveLevel orders =
         |> Game.startAssault
 
 
-{-| Buy footmen down North until nothing more is affordable.
+{-| Buy footmen down South, the road more towers watch (Phase 11), until
+nothing more is affordable.
 -}
 spendAll : Game -> Game
 spendAll game =
     if Game.canAfford Footman game then
-        spendAll (deployNamed Footman "North" game)
+        spendAll (deployNamed Footman "South" game)
 
     else
         game

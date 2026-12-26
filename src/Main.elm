@@ -4,6 +4,7 @@ import Angle
 import Browser
 import Browser.Events exposing (Visibility(..))
 import Color
+import Dict
 import Direction3d
 import FrameReadout exposing (FrameReadout)
 import Game exposing (Game, Outcome(..), Progress(..), Status(..))
@@ -88,16 +89,16 @@ type alias LevelList =
 
 
 {-| What the page is asked to do outside the app after a message. Saved
-progress is the only one: whenever the won levels change (a first win, or
-a reset), their names go to `main.js` through the `saveProgress` port to
+progress is the only one: whenever it changes (a first win, a better
+result, or a reset), it goes to `main.js` through the `saveProgress` port to
 be kept in `localStorage`. A value, not a `Cmd`, so tests can see it.
 -}
 type Effect
     = NoEffect
-    | SaveProgress (List String)
+    | SaveProgress Campaign.Progress
 
 
-{-| The page's one port (the owner approved it under hard rule 5, Phase 9):
+{-| The page's first port (the owner approved it under hard rule 5, Phase 9):
 `main.js` stores what it is given in `localStorage`.
 -}
 port saveProgress : Encode.Value -> Cmd msg
@@ -140,8 +141,9 @@ type Msg
 
 
 {-| What `main.js` passes at the start: the window's inner size and the
-screen's pixel ratio, the progress it read from `localStorage` (the won
-levels' names; nothing won if there was none or it can't be read), and,
+screen's pixel ratio, the progress it read from `localStorage` (nothing
+won if there was none or it can't be read), a random number to seed the
+game with, and,
 for test runs only, the page's `?level=` name (`null`, so `Nothing`, in a
 production build).
 -}
@@ -149,7 +151,8 @@ type alias Flags =
     { testLevel : Maybe String
     , window : Window
     , pixelRatio : Float
-    , savedProgress : List String
+    , savedProgress : Campaign.Progress
+    , seed : Int
     , devControls : Bool
     }
 
@@ -161,7 +164,7 @@ from `main.js` starts the game anyway instead of throwing at start-up.
 -}
 flagsDecoder : Decoder Flags
 flagsDecoder =
-    Decode.map5 Flags
+    Decode.map6 Flags
         (withDefault defaultFlags.testLevel (Decode.field "testLevel" (Decode.nullable Decode.string)))
         (withDefault defaultFlags.window
             (Decode.field "window"
@@ -173,16 +176,18 @@ flagsDecoder =
         )
         (withDefault defaultFlags.pixelRatio (Decode.field "pixelRatio" Decode.float))
         (withDefault defaultFlags.savedProgress (Decode.field "savedProgress" SavedProgress.decoder))
+        (withDefault defaultFlags.seed (Decode.field "seed" Decode.int))
         (withDefault defaultFlags.devControls (Decode.field "devControls" Decode.bool))
 
 
 {-| What a flag is when `main.js` leaves it out or passes the wrong shape:
 no test level, the smallest window the game supports, a pixel ratio of 1,
-nothing won, and no developer controls (as in the hosted game).
+nothing won, a fixed seed (test runs leave it out, so they repeat), and no
+developer controls (as in the hosted game).
 -}
 defaultFlags : Flags
 defaultFlags =
-    { testLevel = Nothing, window = Layout.smallestWindow, pixelRatio = 1, savedProgress = [], devControls = False }
+    { testLevel = Nothing, window = Layout.smallestWindow, pixelRatio = 1, savedProgress = { won = [], bests = Dict.empty }, seed = 2026, devControls = False }
 
 
 withDefault : a -> Decoder a -> Decoder a
@@ -204,7 +209,7 @@ init json =
 
         seed : Random.Seed
         seed =
-            Random.initialSeed 2026
+            Random.initialSeed flags.seed
 
         campaignStart : Model
         campaignStart =
@@ -272,7 +277,7 @@ update msg model =
 
 
 {-| `update`, with what it asks of the page as a value tests can check.
-Progress is saved whenever the won levels change, and only then.
+Progress is saved whenever it changes, and only then.
 -}
 updateWithEffect : Msg -> Model -> ( Model, Effect )
 updateWithEffect msg model =
@@ -281,12 +286,12 @@ updateWithEffect msg model =
         updated =
             recordVictory (updateModel msg model)
 
-        won : List String
-        won =
-            Campaign.wonNames updated.campaign
+        progress : Campaign.Progress
+        progress =
+            Campaign.progress updated.campaign
     in
-    if won /= Campaign.wonNames model.campaign then
-        ( updated, SaveProgress won )
+    if progress /= Campaign.progress model.campaign then
+        ( updated, SaveProgress progress )
 
     else
         ( updated, NoEffect )
@@ -298,12 +303,12 @@ perform effect =
         NoEffect ->
             Cmd.none
 
-        SaveProgress won ->
-            saveProgress (SavedProgress.encode won)
+        SaveProgress progress ->
+            saveProgress (SavedProgress.encode progress)
 
 
-{-| If the level being played has just been won, note it in the campaign.
-Recording a win twice changes nothing, so this can run after every message.
+{-| If the level being played has just been won, note it in the campaign,
+and how well it went. Recording a victory twice changes nothing, so this can run after every message.
 -}
 recordVictory : Model -> Model
 recordVictory model =
@@ -311,7 +316,13 @@ recordVictory model =
         Playing session ->
             case Game.status (gameOf session) of
                 Over Victory ->
-                    { model | campaign = Campaign.recordWin (Game.level (gameOf session)) model.campaign }
+                    { model
+                        | campaign =
+                            model.campaign
+                                |> Campaign.recordWin (Game.level (gameOf session))
+                                |> Campaign.recordBest (Game.level (gameOf session))
+                                    { budgetLeft = Game.budget (gameOf session), survivors = Game.survivors (gameOf session) }
+                    }
 
                 Over Defeat ->
                     model
@@ -709,11 +720,11 @@ playerAction msg session after =
             onLevel "unit.selected" [ ( "unit", Text (Unit.stats kind).name ) ]
 
         DeployToLane lane ->
-            onLevel "unit.ordered" [ ( "unit", Text (Unit.stats (UnitChoice.selected session.unitChoice)).name ), ( "lane", Text lane.name ), paidFor ]
+            onLevel "unit.ordered" [ ( "unit", Text (Unit.stats (UnitChoice.selected session.unitChoice)).name ), ( "lane", Text (Level.laneName lane) ), paidFor ]
 
         TakeBackOrder _ order ->
             if Game.budget afterGame > Game.budget game then
-                onLevel "order.taken_back" [ ( "unit", Text (Unit.stats order.kind).name ), ( "lane", Text order.lane.name ) ]
+                onLevel "order.taken_back" [ ( "unit", Text (Unit.stats order.kind).name ), ( "lane", Text (Level.laneName order.lane) ) ]
 
             else
                 []
@@ -754,7 +765,7 @@ playerAction msg session after =
                 []
 
         UseCommandAt command tile ->
-            onLevel "command.used" [ ( "command", Text (Command.stats command).name ), ( "column", Whole (Tuple.first tile) ), ( "row", Whole (Tuple.second tile) ), paidFor ]
+            onLevel "command.used" [ ( "command", Text (Command.stats command).name ), ( "column", Whole tile.column ), ( "row", Whole tile.row ), paidFor ]
 
         ToggleFrameTimeReadout ->
             []

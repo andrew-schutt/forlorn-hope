@@ -8,6 +8,7 @@ Otherwise towers shoot the nearest unit in range, as before.
 import Expect
 import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Unit, UnitSetup)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
@@ -26,7 +27,7 @@ suite =
                 Levels.build oneTowerDefinition <|
                     \oneTower ->
                         ( Level.units oneTower, List.map .tile (Level.towers oneTower) )
-                            |> Expect.equal ( [ Footman, Ram, Shieldbearer ], [ ( 3, 6 ) ] )
+                            |> Expect.equal ( [ Footman, Ram, Shieldbearer ], [ { column = 3, row = 6 } ] )
         , Test.test "a tower shoots a shieldbearer in range even when a footman is nearer" <|
             \_ ->
                 Levels.build oneTowerDefinition <|
@@ -96,7 +97,7 @@ leg, offering footmen, rams and shieldbearers.
 -}
 oneTowerDefinition : Level.Definition
 oneTowerDefinition =
-    Level.keepTowers (\site -> site.tile == ( 3, 6 )) Level.level
+    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.level
         |> Level.definition
         |> (\definition -> { definition | units = [ Footman, Ram, Shieldbearer ] })
 
@@ -116,7 +117,7 @@ duel oneTower fieldUnits =
 
 north : Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
+    Level.lanes Level.level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 at : UnitKind -> Float -> UnitSetup
@@ -128,7 +129,7 @@ at kind meters =
 -}
 hit : Game -> List ( UnitKind, Bool )
 hit game =
-    Game.units game |> List.map (\unit -> ( unit.kind, unit.hp < (Unit.stats unit.kind).maxHp ))
+    Game.units game |> List.map (\unit -> ( unit.kind, Hp.left unit.hp < (Unit.stats unit.kind).maxHp ))
 
 
 {-| The kinds of the units that lost HP (or died) between two states.
@@ -140,7 +141,7 @@ hitKinds before after =
             (\unit ->
                 case List.filter (\later -> later.id == unit.id) (Game.units after) of
                     later :: _ ->
-                        later.hp < unit.hp
+                        Hp.left later.hp < Hp.left unit.hp
 
                     [] ->
                         True

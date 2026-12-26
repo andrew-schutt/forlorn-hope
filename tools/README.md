@@ -20,11 +20,12 @@ tools/balance/run.sh
 ```
 
 Plays fixed armies on each level listed in `BalanceReport.elm` (all
-fifteen levels, 132 armies; a level with waves is listed in `waveLevels`,
+nineteen levels, 169 armies; a level with waves is listed in `waveLevels`,
 one army per wave) with the numbers currently in `src/`. For each army it
 prints the result with seed 2026 (the game's seed) and how many of seeds
 1–50 it wins. "waiting" means every unit bought is gone but budget is left,
-so the real game would wait for more orders. Takes about 2 minutes. To check a new level, add it to the
+so the real game would wait for more orders. Takes about a minute (a test
+per level, spread over the cores). To check a new level, add it to the
 `levels` list with the armies worth trying.
 
 It plays games with `tests/Support/Siege.elm`, the same helper the
@@ -38,6 +39,25 @@ How it works: elm-test only prints computed text when a test fails, so the
 report is a single test that always "fails" with the table as its message.
 The script copies `BalanceReport.elm` into `tests/` for one run and removes it
 afterwards.
+
+## Army search
+
+```sh
+tools/balance/search.sh                    # every level, 80 armies each
+tools/balance/search.sh "Kill Zone" 200    # one level, 200 armies
+```
+
+Plays random armies on each level (Phase 11) and prints, per level: how
+many different armies it tried and how many won at least 4 of seeds 1–5,
+the cheapest such winner, the best five played again on seeds 1–20, and
+any army of a single kind that won. It finds cheap or one-sided wins
+(like ram spam) before a player does, and par armies for a changed level.
+Each army keeps to the level's budget and unit limits: one to three of
+the kinds the level offers, bought in groups, all on one lane or each
+group on a lane of its own; a level with waves gets one army per wave.
+Armies are drawn from a fixed seed, so a run repeats. No commands are
+used. About 3 minutes for every level. `tools/check.sh` compiles it but
+doesn't run it; run it by hand after changing a level or a unit.
 
 ## Long fuzz run
 
@@ -101,8 +121,7 @@ printed "hud" is the whole page's text.
 
 - `scenarios/victory.js`: plays the campaign from the start. It wins The
   Approach with 10 footmen, follows "Next level: Two Roads", and plays its
-  known winning army (4 rams, the level's limit, and 8 footmen on the
-  North lane). Wait about
+  known winning army (`par-armies.json`). Wait about
   75 s; the HUD then shows Two Roads won and offers "Next level: The Long
   Way".
 - `scenarios/campaign.js`: plays the whole campaign from the start, each
@@ -113,6 +132,8 @@ printed "hud" is the whole page's text.
 - `scenarios/stress.js`: orders 200 units. Use it through `stress.sh`.
 - `scenarios/stress-priests.js`: orders 200 war priests. Use it through
   `stress.sh ... priests`.
+- `scenarios/stress-last-keep.js`: orders 200 rams on The Last Keep and
+  rallies them all. Use it through `stress.sh ... last-keep`.
 
 ### Play every level at once: `levels.mjs`
 
@@ -129,7 +150,7 @@ nothing: the campaign doesn't record a win on a level it hasn't opened,
 so the next one stays locked. That's expected, not a bug. The army is
 clicked in through the HUD's buttons, the frame-time readout is turned on,
 and the assault runs until the HUD says victory, defeat or stalled, or a
-timeout. All fifteen levels take about 50 s four at a time with `--speed 2` (the campaign
+timeout. All nineteen levels take about a minute four at a time with `--speed 2` (the campaign
 scenario takes about four minutes).
 
 Options: `--levels "Two Roads,Tar Road"` (default: every level),
@@ -167,6 +188,13 @@ Each level's par army, in campaign order: `[{ "name": "<level>",
 are the armies `tests/Game/ParArmyTest.elm` says should win; when a level
 is added or a par army changes, change both.
 
+Every browser script also takes `FONT=Verdana`, which draws the page in that
+font, and `FRAME_DELAY=1500`, which holds each animation frame back that many
+ms. They stand in for GitHub's Linux runners, whose font is wider than a
+Mac's and whose graphics are slow. Both found failures here that only CI had
+shown (2026-12-26). Run `layout.mjs` and `progress.mjs` with `FONT=Verdana`
+after changing the HUD's or the list's text or CSS.
+
 ### Does saved progress work? `progress.mjs`
 
 ```sh
@@ -177,9 +205,11 @@ Checks saved progress in the real page (Phase 9): `main.js`, the
 `saveProgress` port and `localStorage` together, which elm-test can't
 see. In one fresh Chrome profile it reloads the page with nothing stored,
 with something unreadable stored, and with The Approach stored as won;
-wins Two Roads through the HUD and checks both names are stored and still
-shown after a reload; then resets progress and checks nothing is stored
-as won. Prints a line per step and exits 1 if any failed. CI runs it for
+wins Two Roads through the HUD and checks both names and its best result
+are stored and still shown after a reload; resets progress and checks
+nothing is stored as won; then checks that with 1 to all levels won, each
+showing a result, the list fits a 1280 x 720 window (`SHOT=file.png` saves
+a picture). Prints a line per step and exits 1 if any failed. CI runs it for
 pull requests into `main`. It passed on the dev server and on a
 production build (`vite preview`) when it was written.
 
@@ -293,6 +323,10 @@ Since Phase 8 the canvas draws at the screen's pixel ratio, so also run
 it on a high-DPI window: `WINDOW=1440x900@2` (any `WxH@ratio`; passed to
 `drive.mjs`). On an Apple M4 in Phase 8 both footmen at 1440×900@2 and
 priests at 1920×1080@2 averaged 16.7 ms.
+
+With `last-keep` as the second argument it measures the most the game draws
+(Phase 11): The Last Keep with all 23 towers it can ever have standing, and
+200 rams, every one rallied.
 
 ```sh
 GL=--use-angle=metal tools/browser/stress.sh stress.png priests

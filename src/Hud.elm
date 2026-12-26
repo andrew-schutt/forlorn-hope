@@ -13,6 +13,7 @@ import Game.Board exposing (Tile)
 import Game.Campaign as Campaign exposing (Campaign)
 import Game.Clock as Clock exposing (Clock)
 import Game.Command as Command exposing (Command)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Ticks as Ticks
 import Game.Tower as Tower
@@ -21,6 +22,7 @@ import Html exposing (Html)
 import Html.Attributes
 import Html.Events
 import Render.Layout as Layout
+import Speed
 import UnitChoice exposing (UnitChoice)
 
 
@@ -71,7 +73,7 @@ type Aim
 
 
 {-| The aim that counts right now: a command picked but not usable (no
-assault, too dear, or cooling down) counts as not aiming, so the board
+assault, no units on the field, too dear, or cooling down) counts as not aiming, so the board
 goes back to sending units.
 -}
 aimed : Aim -> Game -> Aim
@@ -129,6 +131,12 @@ view messages context =
 
               else
                 Html.text ""
+            , case Game.reserveTarget game of
+                Just target ->
+                    Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Reserve heads for: " ++ targetName target) ]
+
+                Nothing ->
+                    Html.text ""
             , viewGates game
             , case Game.status game of
                 Planning ->
@@ -150,10 +158,12 @@ view messages context =
                 (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton messages (UnitChoice.selected context.unitChoice) game) (Level.lanes (Game.level game)))
             ]
         , viewQueue messages game
-        , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (Unit.stats (UnitChoice.selected context.unitChoice)).description ]
+        , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (unitText (UnitChoice.selected context.unitChoice)) ]
         , viewCommands messages context
         , viewDefenders (Game.level game)
-        , Html.div [ Html.Attributes.class "row" ]
+        , -- Kept in view at the panel's bottom when the panel has to
+          -- scroll (style.css), so a long queue can't hide Start assault.
+          Html.div [ Html.Attributes.class "row controls" ]
             [ case Game.status game of
                 Planning ->
                     Html.button [ Html.Attributes.class "primary", Html.Events.onClick messages.startAssault ] [ Html.text "Start assault" ]
@@ -236,6 +246,25 @@ view messages context =
                     Html.text ""
             ]
         ]
+
+
+{-| What a unit does, then its numbers, from its stats.
+-}
+unitText : UnitKind -> String
+unitText kind =
+    let
+        stats : Unit.Stats
+        stats =
+            Unit.stats kind
+    in
+    stats.description
+        ++ " "
+        ++ String.fromInt stats.maxHp
+        ++ " HP, speed "
+        ++ String.fromFloat (Speed.inMetersPerSecond stats.speed)
+        ++ ", hits the keep for "
+        ++ String.fromInt stats.keepDamage
+        ++ "."
 
 
 {-| The orders not yet on the field, in order: each run of the same unit
@@ -322,7 +351,7 @@ viewRun messages namingLanes run =
                 ++ " × "
                 ++ name
                 ++ (if namingLanes then
-                        " → " ++ run.order.lane.name
+                        " → " ++ Level.laneName run.order.lane
 
                     else
                         ""
@@ -334,7 +363,7 @@ viewRun messages namingLanes run =
                 ("Take back one "
                     ++ name
                     ++ (if namingLanes then
-                            " from " ++ run.order.lane.name
+                            " from " ++ Level.laneName run.order.lane
 
                         else
                             ""
@@ -455,7 +484,7 @@ runningStatusText clock game =
                 -- only budget).
                 newTowers : Bool
                 newTowers =
-                    Level.laterWave next (Game.level game)
+                    Game.comingWave game
                         |> Maybe.map (\coming -> not (List.isEmpty coming.towers))
                         |> Maybe.withDefault False
             in
@@ -468,6 +497,13 @@ runningStatusText clock game =
                     else
                         ""
                    )
+                ++ (case Game.reserveAnswered game of
+                        Just target ->
+                            ". The reserve went up beside " ++ targetName target
+
+                        Nothing ->
+                            ""
+                   )
                 ++ ". Send units for wave "
                 ++ String.fromInt next
                 ++ ", then start it."
@@ -478,19 +514,47 @@ runningStatusText clock game =
         Assault Running ->
             case Clock.speed clock of
                 Clock.Normal ->
-                    "Assault in progress."
+                    "Assault in progress." ++ waveRule game
 
                 Clock.Double ->
-                    "Assault in progress (2× speed)."
+                    "Assault in progress (2× speed)." ++ waveRule game
 
         Over Victory ->
-            "Victory! The keep has fallen."
+            "Victory! The keep has fallen. "
+                ++ String.fromInt (Game.budget game)
+                ++ " budget left, "
+                ++ countOf (Game.survivors game) "unit" "units"
+                ++ " survived."
 
         Over Defeat ->
             "Defeat: the assault is spent and the keep still stands."
 
 
-{-| A line for each kind of tower on the level, then gates and tar if it
+{-| While a wave with another after it runs: what ends it. In the last wave
+an empty field waits for more units instead, so there is nothing to say.
+-}
+waveRule : Game -> String
+waveRule game =
+    if Game.wave game < Game.waveCount game then
+        " This wave ends when none of your units are left; unspent budget carries over."
+
+    else
+        ""
+
+
+{-| Where the reserve goes, in words: a road's name, or "every road".
+-}
+targetName : Game.ReserveTarget -> String
+targetName target =
+    case target of
+        Game.EveryLane ->
+            "every road"
+
+        Game.Beside lane ->
+            Level.laneName lane
+
+
+{-| A line for each kind of tower on the level, then a reserve, gates and tar if it
 has any, saying what each does.
 -}
 viewDefenders : Level -> Html msg
@@ -521,6 +585,12 @@ viewDefenders level =
         [ Html.span [] [ Html.text "Defenders:" ]
         , Html.ul []
             (List.filterMap towerLine Tower.all
+                ++ (if List.all (.reserve >> List.isEmpty) (Level.waves level) then
+                        []
+
+                    else
+                        [ line "Reserve" Level.reserveDescription ]
+                   )
                 ++ (if List.isEmpty (Level.gates level) then
                         []
 
@@ -560,7 +630,7 @@ hoverText game tile =
                     Game.Standing standing ->
                         stats.name
                             ++ " ("
-                            ++ String.fromInt standing.hp
+                            ++ String.fromInt (Hp.left standing.hp)
                             ++ "/"
                             ++ String.fromInt stats.maxHp
                             ++ " HP): "
@@ -580,7 +650,7 @@ hoverText game tile =
             if List.any (\site -> site.tile == tile) (Level.gates level) then
                 case List.filter (\gate -> gate.tile == tile) (Game.gates game) of
                     gate :: _ ->
-                        Just ("Gate (" ++ String.fromInt gate.hp ++ "/" ++ String.fromInt gate.maxHp ++ " HP): " ++ Level.gateDescription)
+                        Just ("Gate (" ++ String.fromInt (Hp.left gate.hp) ++ "/" ++ String.fromInt (Hp.most gate.hp) ++ " HP): " ++ Level.gateDescription)
 
                     [] ->
                         Just "Gate: broken."
@@ -618,7 +688,7 @@ viewGates game =
                     standing ->
                         "Gates: "
                             ++ String.join ", "
-                                (List.map (\gate -> String.fromInt gate.hp ++ " / " ++ String.fromInt gate.maxHp ++ " HP") standing)
+                                (List.map (\gate -> String.fromInt (Hp.left gate.hp) ++ " / " ++ String.fromInt (Hp.most gate.hp) ++ " HP") standing)
                 )
             ]
 
@@ -673,7 +743,7 @@ deployButton messages selected game lane =
         [ Html.Events.onClick (messages.deployToLane lane)
         , Html.Attributes.disabled (not (Game.canDeploy selected game))
         ]
-        [ Html.text ("Deploy to " ++ lane.name ++ " lane") ]
+        [ Html.text ("Deploy to " ++ Level.laneName lane ++ " lane") ]
 
 
 {-| Whether the assault is running: the only time anything moves, so the

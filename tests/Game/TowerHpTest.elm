@@ -8,6 +8,8 @@ fixture `Game.setTowerHp`; sappers damaging towers in play is tested in
 import Expect
 import Fuzz
 import Game exposing (Game, TowerCondition(..), UnitSetup)
+import Game.Board exposing (Tile)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
@@ -31,14 +33,14 @@ suite =
                     |> Game.startAssault
                     |> Game.towers
                     |> List.map .condition
-                    |> Expect.equal (List.map (\site -> Standing { hp = (Tower.stats site.kind).maxHp, cooldown = Ticks.zero }) (Level.towers Level.level))
+                    |> Expect.equal (List.map (\site -> Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero }) (Level.towers Level.level))
         , Test.test "a destroyed tower never fires" <|
             \_ ->
                 duel [ ramAt 3 ]
                     |> Game.setTowerHp towerTile 0
                     |> Game.steps 200
                     |> Expect.all
-                        [ Game.units >> List.map .hp >> Expect.equal [ (Unit.stats Ram).maxHp ]
+                        [ Game.units >> List.map (.hp >> Hp.left) >> Expect.equal [ (Unit.stats Ram).maxHp ]
                         , Game.shots >> Expect.equal []
                         ]
         , Test.test "a damaged tower that still stands keeps firing" <|
@@ -47,7 +49,7 @@ suite =
                     |> Game.setTowerHp towerTile 1
                     |> Game.steps 1
                     |> Game.units
-                    |> List.map (\unit -> unit.hp < (Unit.stats Ram).maxHp)
+                    |> List.map (\unit -> Hp.left unit.hp < (Unit.stats Ram).maxHp)
                     |> Expect.equal [ True ]
         , Test.test "HP of 0 or less means destroyed; HP above the maximum is kept at the maximum" <|
             \_ ->
@@ -56,8 +58,8 @@ suite =
                     |> Expect.equal
                         [ Just Destroyed
                         , Just Destroyed
-                        , Just (Standing { hp = 1, cooldown = Ticks.zero })
-                        , Just (Standing { hp = archer.maxHp, cooldown = Ticks.zero })
+                        , Just (Standing { hp = Hp.upTo archer.maxHp 1, cooldown = Ticks.zero })
+                        , Just (Standing { hp = Hp.full archer.maxHp, cooldown = Ticks.zero })
                         ]
         , Test.test "setting HP while planning changes nothing (there are no towers on the field yet)" <|
             \_ ->
@@ -86,12 +88,12 @@ suite =
                 in
                 case conditionAt towerTile after of
                     Just (Standing standing) ->
-                        (standing.hp >= 1 && standing.hp <= archer.maxHp)
+                        (Hp.left standing.hp >= 1 && Hp.left standing.hp <= archer.maxHp)
                             |> Expect.equal True
 
                     Just Destroyed ->
                         Game.units after
-                            |> List.map .hp
+                            |> List.map (.hp >> Hp.left)
                             |> Expect.equal [ (Unit.stats Ram).maxHp, (Unit.stats Footman).maxHp ]
 
                     Nothing ->
@@ -103,9 +105,9 @@ suite =
 -- HELPERS
 
 
-towerTile : ( Int, Int )
+towerTile : Tile
 towerTile =
-    ( 3, 6 )
+    { column = 3, row = 6 }
 
 
 {-| A level with a single tower at (3, 6), next to the North lane's first leg.
@@ -133,7 +135,7 @@ duel fieldUnits =
         }
 
 
-conditionAt : ( Int, Int ) -> Game -> Maybe TowerCondition
+conditionAt : Tile -> Game -> Maybe TowerCondition
 conditionAt tile game =
     Game.towers game
         |> List.filter (\tower -> tower.tile == tile)
@@ -154,6 +156,6 @@ ramAt meters =
 north : Lane
 north =
     Level.lanes Level.level
-        |> List.filter (\lane -> lane.name == "North")
+        |> List.filter (\lane -> Level.laneName lane == "North")
         |> List.head
-        |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
+        |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })

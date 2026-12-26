@@ -11,16 +11,23 @@ entry says what was chosen for now and why.
   makes picking easy to test. No other reason. There is no upper limit on
   board size yet; a very large board would be slow to build and too small
   on screen to play.
-- **Fifteen built-in levels** (`Game.Level.all`), in campaign order: The
+- **Nineteen built-in levels** (`Game.Level.all`), in campaign order: The
   Approach, Two Roads, The Long Way, Kill Zone, The Gatehouse, Drawing
   Fire, Shield Wall, Sappers' Road, Out of Reach, Heavy Bolts, Boiling
-  Oil, Tar Road, The Lookout, The Gauntlet and Reinforcements (the only
-  one with two waves). Each has its lanes
+  Oil, Tar Road, The Lookout, The Gauntlet, Reinforcements (two
+  waves), Crossroads, The Reserve (two waves, and a defender that
+  responds), The Watch and The Last Keep (two waves, a reserve, three
+  roads). All but the last four have their lanes
   starting on the west edge (red spawn tiles) and a keep covering a 1 × 3
-  rectangle on the east edge. Layouts were sketched by hand and then tuned
+  rectangle on the east edge; Crossroads has a road in from the north and
+  its keep two tiles in from the east edge; The Reserve has its keep in the
+  middle and a road from each side; The Watch has its keep on the north
+  side, with roads from the south and east; The Last Keep has roads from
+  the west, south and east. Layouts were sketched by hand and then tuned
   with the balance tool (see "Balance" below). Open: level loading, more
   lanes, lanes that merge or branch.
-- **Lanes never share tiles.** This keeps "click a lane tile to deploy there"
+- **Lanes share tiles only where they cross** (Phase 11), and a click on a
+  crossing sends nobody. This keeps "click a lane tile to deploy there"
   unambiguous. Merging lanes would need another way to choose a lane.
 - **The canvas fills the window beside the HUD panel** (Phase 8), and
   the camera is fitted to it; the player still can't move the camera.
@@ -73,6 +80,30 @@ entry says what was chosen for now and why.
   Restart. Only wins are saved, so nothing is lost but the game in
   progress.
 
+## Army search results (Phase 11)
+
+`tools/balance/search.sh` plays random armies on every level
+(`tools/README.md`). The first run, on 2026-12-19, before the ram
+change (80 armies drawn per level; each "won" army won at least 4 of
+seeds 1–5 and all 20 of seeds 1–20):
+
+- **An army of a single kind wins** on six levels: The Approach (10
+  footmen; it is the first level), **The Long Way (20 footmen)**,
+  **Heavy Bolts (20 footmen, or 40 scouts)**, **Out of Reach (5
+  catapults)**, **Tar Road (4 catapults)** and **The Lookout (4
+  catapults)**. This is the owner's playtest finding (early levels fall
+  to spam) in numbers. Phase 12 ("the campaign re-tuned") is where the
+  levels are changed so that no single kind wins; Phase 11's ram change
+  may move some of these.
+- **Every other level needs a mix**: Two Roads, Kill Zone and The
+  Gatehouse only fall to rams with footmen, Drawing Fire to footmen with
+  scouts, Shield Wall and Boiling Oil to rams with company, Sappers' Road
+  to sappers with company, The Gauntlet only to shieldbearers, war
+  priests and footmen (19 of 20), and Reinforcements to catapults in
+  wave 1 then a mix in wave 2.
+- **Catapults are strong wherever they are offered**: they win alone on
+  three levels and take part in most winners on the others.
+
 ## Player and units
 
 - **Budget: 200 (set per level), paid when a unit is ordered.** There is no refund, income,
@@ -82,7 +113,7 @@ entry says what was chosen for now and why.
   | Unit | Cost | HP | Speed | Keep damage | Gate damage | Special |
   | --- | --- | --- | --- | --- | --- | --- |
   | Footman | 10 | 30 | 1.6 m/s | 10 | 2 per second | |
-  | Ram | 30 | 120 | 0.8 m/s | 40 | 30 per second | |
+  | Ram | 30 | 120 | 0.8 m/s | 10 (40 before Phase 11) | 30 per second | Breaks gates; little use at the keep |
   | Scout | 5 | 15 | 2.4 m/s | 3 | 1 per second | |
   | Shieldbearer | 20 | 70 | 1.2 m/s | 10 | 3 per second | Towers in range must shoot it first |
   | Sapper | 25 | 60 | 1.4 m/s | 5 | 2 per second | Saps the first tower beside its lane: 25 twice a second (50 per second) |
@@ -165,9 +196,6 @@ entry says what was chosen for now and why.
   tower height to unit height, so a catapult's shell starts 1.5 m above
   the catapult and lands at the tower's foot. A `Shot` that says who
   fired would let the renderer draw an arc. Low priority.
-- **The seed is fixed at 2026**, so every game rolls the same way when
-  played the same way. A random seed per game would need a seed from JS
-  (flags) or a `Random.generate` command in `Main`.
 - **Towers have HP (archer tower: 100) and can be destroyed** by sappers
   and catapults (Phase 4), through `Game.damageTowers`. A damaged tower
   is drawn shorter; a destroyed one never fires and is drawn as rubble.
@@ -188,65 +216,57 @@ entry says what was chosen for now and why.
   seeds:
   - *The Approach* (footmen only, budget 100, keep 50, two towers): 10
     footmen win 50; 7 win 35; 5 win none.
-  - *Two Roads* (budget 200, keep 120, six towers; at most 4 rams): 4
-    rams plus 8 footmen on one lane win on either lane (50). The same army
-    split, footmen-only armies and 4 rams alone never win. 3 rams plus 11
-    footmen is a coin flip on the North lane (22) and almost never wins on
-    the South lane (1).
+  - *Two Roads* (budget 240, keep 120; two towers watch only the North
+    road, four the South): 24 footmen win on North, and lose on South or
+    split. 20 footmen on North win 24; 3 rams plus 11 footmen there 9;
+    4 rams plus 8 footmen none on either road.
   - *The Long Way* (budget 200, keep 120; five towers on the Short lane,
-    two on the Long; at most 4 rams): 20 footmen or 4 rams plus 8 footmen
-    on the Long lane win 50. The same armies on the Short lane, or split,
-    never win; nor do 10 footmen, or 4 rams alone, on the Long lane.
-  - *Kill Zone* (budget 240, keep 120; both lanes between two rows of
-    three towers, level with each other since the Phase 7 retune; at most
-    5 rams and 20 footmen): 5 rams then 9 footmen win 50 on either lane;
-    4 rams then 12 footmen 40 on North, 44 on South. Footmen first, rams
-    on one lane and footmen on the other, rams alone, armies split across
-    both lanes, and footman swarms never win. (Before the retune the par
-    army won only 16 of 50 on North.)
-  - *The Gatehouse* (budget 200, keep 120; a 500 HP gate on the Gated
-    lane covered by two towers, (6, 4) and (8, 2), a third at (10, 4)
-    over the stretch after it and the Open lane, and five along the Open
-    lane; at most 4 rams): 4 rams plus 8 footmen on the Gated lane win 50;
-    4 rams alone never win. Footman-only
-    armies never break the gate (a test checks it holds against 20) and
-    never win. Mixed armies with only 1 or 2 rams win none: the rams
-    break the gate but too little reaches the keep. Before the Phase 3
-    review the gate had one tower, and 20 footmen broke it every time,
-    which contradicted the level's briefing; the tower at (6, 4) was
-    added to fix that.
+    two on the Long): 20 footmen on the Long lane win 50. On the Short
+    lane, or split, they never win; nor do 4 rams plus 8 footmen anywhere,
+    or 10 footmen on the Long lane.
+  - *Kill Zone* (budget 330, keep 90; both lanes between two rows of three
+    towers; at most 5 rams and 18 footmen): 5 rams then 18 footmen win on
+    either lane. Footmen first, rams alone (up to the limit), one ram
+    fewer, and armies split across both lanes lose.
+  - *The Gatehouse* (budget 200, keep 60; a 500 HP gate on the Gated lane
+    covered by two towers, a third over the stretch after it, and five
+    along the Open lane): 4 rams plus 8 footmen, or 2 plus 14, on the
+    Gated lane win 50; 1 ram plus 17 footmen win 1. The rams must go
+    first. Rams alone and footmen alone never win (a test checks the gate
+    holds against 20). Before the Phase 3 review the gate had one tower,
+    and 20 footmen broke it, against the level's briefing.
   - *Drawing Fire* (footmen and scouts, budget 150, keep 40; one road,
     four towers bunched near the keep): 10 footmen then 10 scouts win
     50; 8 footmen then 14 scouts 45; 12 footmen then 6 scouts 10. The
     same 20 units with the scouts first, scouts and footmen alternating,
     15 footmen, or 30 scouts win none.
-  - *Shield Wall* (footmen, rams and shieldbearers, budget 240, keep 60;
+  - *Shield Wall* (footmen, rams and shieldbearers, budget 240, keep 40;
     a 500 HP gate under four towers): rams followed by shieldbearers win
-    50 in every mix tried (4/4/4 with footmen, 3/4/7, 5/3/3, and ram and
-    shieldbearer alternating with 9 footmen behind). The same
-    units with the shieldbearers first, 12 shieldbearers, 24 footmen, or 4
-    rams alone (the limit) win none. Before the ram limit, 8 rams also
-    won 50.
+    50 in every mix tried. The same units with the shieldbearers first, 12
+    shieldbearers, 24 footmen, or 8 rams alone win none. The army search
+    also found wins without shieldbearers (4 rams then 12 footmen).
   - *Sappers' Road* (footmen, scouts, shieldbearers and sappers, budget
     200, keep 60; six towers beside one road): 3, 4 or 5 sappers followed
     by footmen win 50, also with a shieldbearer in front. 10 footmen then
     4 sappers, 8 sappers, 2 shieldbearers then 16 footmen, 10 footmen then
     20 scouts, and 20 footmen win none.
   - *Out of Reach* (footmen, scouts, shieldbearers, sappers and
-    catapults, budget 250, keep 60; three pairs of towers two tiles back
-    from one road): 2, 3, 4 or 5 catapults sent first win 50, with or
-    without footmen and a shieldbearer behind. 11 footmen then 3
-    catapults, 4 sappers then 15 footmen, 2 shieldbearers then 21
+    catapults, budget 250, keep 110 since 2026-12-26; three pairs of towers
+    two tiles back from one road): 3 catapults, a shieldbearer, then 9
+    footmen win 50. All sent at once, 3 catapults then 11 footmen win 17, 2
+    then 16 footmen 20, 4 then 7 footmen 3; given a few seconds' start,
+    those catapults win too (DECISIONS). 5 catapults, 9 footmen then a
+    shieldbearer and 3 catapults, 4 sappers then 15 footmen, 2 shieldbearers then 21
     footmen, 12 footmen then 26 scouts, and 25 footmen win none.
-  - *Heavy Bolts* (every unit, budget 200, keep 80; two pairs of
+  - *Heavy Bolts* (every unit, budget 200, keep 70; two pairs of
     ballistas two tiles back from one road): 20 or 16 footmen, 40
     scouts, 2 rams then 14 footmen, and 2 catapults with 11 footmen win
     50. 4 rams then 8 footmen, 6 rams then 2 footmen, 10 shieldbearers,
     3 catapults with 6 footmen, and 8 sappers win none.
   - *Boiling Oil* (footmen, rams, scouts, shieldbearers, budget 240, keep
-    60; a 300 HP gate with four cauldrons around it; at most 4 rams): 4
+    30; a 300 HP gate with four cauldrons around it; at most 4 rams): 4
     rams then 6 shieldbearers, and 4 rams, 4 shieldbearers, 4 footmen win
-    50. 4 rams alone never win. 4 rams then 12 footmen, 3
+    50. 4 rams alone never win; 8 would, hence the limit. 4 rams then 12 footmen, 3
     rams then 15 footmen, 3 rams, 5 shieldbearers, 5 footmen, 24
     footmen, 48 scouts and 12 shieldbearers win none.
   - *Tar Road* (footmen, scouts, shieldbearers, sappers, catapults,
@@ -280,14 +300,38 @@ entry says what was chosen for now and why.
     2 footmen none. Everything in wave 1 wins none; everything held for
     wave 2 wins 23 or 4; footmen in both waves, and shieldbearers and
     footmen in both, win none.
+  - *Crossroads* (every unit, budget 280, keep 100, at most 2
+    catapults; two roads that cross). Army search, 194 random armies: 20
+    won on 3 of 3 seeds, on both roads, in many different mixes, and none
+    of a single kind. The cheapest cost 270.
+  - *The Reserve* (every unit; two waves: budget 170 then 200 more, keep
+    140; at most 18 footmen, 10 scouts and 3 priests; two roads, West with
+    a gate, East with tar). Of 50: a shieldbearer and 13 footmen East,
+    then 2 rams, 3 priests and 5 footmen West win 50, and East again none.
+    2 catapults and 8 footmen West, then a ram, 3 priests and 6 footmen
+    East win 50, and West again none. 8 scouts East while 2 catapults and 4
+    footmen go West, then 3 priests and 11 footmen West win 50. One scout
+    East, then everything West wins none. Army search, about 1,800 plans:
+    winners turning both ways and after feints, in many mixes; none sending
+    everything down one road twice. Open: a whole wave of 10 scouts as a decoy
+    (50 of the 170) is a strong plan; judge by playing whether it feels
+    like a trick or a loophole.
+  - *The Watch* (every unit, budget 280, keep 110, at most 2 catapults; a
+    South road and an East road, a lookout beside each). Of 50: 6 sappers
+    and 13 footmen win 50 South and none East; 2 catapults, a sapper and 8
+    shieldbearers win 50 East and 23 South. 28 footmen win none on either.
+    2 catapults and 19 footmen South win 18, or all with no lookouts.
+  - *The Last Keep* (every unit; two waves: budget 180 then 200 more, keep
+    150, at most 2 catapults; three roads and a reserve). Of 50: 18
+    footmen East, then 2 catapults, 2 sappers and 6 footmen South win 50,
+    and East again none. Army search, about 3,500 plans: winners in five
+    of the six ways of turning (South then West found none), none down
+    West twice, and one army each down South twice and East twice (2
+    catapults and 9 footmen, then 6 priests and 2 footmen South, win 50).
+    A first wave of 10 scouts as a decoy works here too.
   With towers at 8–12 damage every 0.67 s. On Two Roads, weaker towers
   let every army win and stronger towers made every army lose. Real
   balance is open.
-
-- **Two Roads now teaches "pick one lane and commit"** rather than "North
-  is the right lane": with rams capped at 4, its winning army (4 rams, 8
-  footmen) wins down either lane and loses split. Making one lane clearly
-  better would mean moving its towers. Worth judging by playing.
 
 ## HUD and controls
 
@@ -366,12 +410,17 @@ entry says what was chosen for now and why.
   19 ms worst. After the catapult, 96 catapults each choosing a target
   every tick: the same. Still not needed. After Phase 5 (tar lookups
   every tick on tar levels, cauldron pours, the lookout scan): 16.7 ms
-  average, 19 ms worst. Still not needed.*
+  average, 19 ms worst. Still not needed.* **Done in Phase 11's
+  groundwork:** a level builds each lane once (`Level.laneFrom`), holding
+  its tiles, path and length, and units and orders carry that.
 - **Lanes are identified by their whole record** (`{ name, start, legs }`).
   `DeployToLane`, orders and units each carry a copy, and `Game.deploy`
   checks it with `List.member`. Lane names are now unique (the level
   rules), so a name would be a safe key. Revisit together with
-  precomputing lane paths, which needs the same change.
+  precomputing lane paths, which needs the same change. *Phase 11: lanes
+  are now built once by the level and carried whole (tiles and path
+  included); `Game.deploy` still checks them with `List.member`, which
+  compares the whole value. Still fine at two or three lanes a level.*
 - **Some list building is quadratic** (appending one item at a time in
   `deploy`, `spawnWaiting`, `fireTowers`, and the duplicate check in level
   validation). Harmless at today's sizes; the field is capped at 200 units.
@@ -444,6 +493,52 @@ there. Record the results here.
     field per waiting order each tick (7.7). Time a siege game when the
     tick's list-building is next touched.
 
+## From the Phase 11 reviews
+
+`docs/reviews/2026-12-25-phase11-campaign-depth.md` (no High findings) and
+`-player.md` (won 18 of 19 from the screen only; lost The Gauntlet four
+times, and opened 15–19 with the dev-only address). Fixed:
+
+- STATE.md's stale lines; the won count could pass the number of levels;
+  the wave fuzz levels have a reserve; The Watch's one-kind test tries a
+  split; `touch.mjs` also plays Crossroads and The Last Keep.
+- The HUD says what ends a wave and that budget carries over, gives each
+  unit's HP, speed and keep damage, says how far and how much a priest
+  heals, and shows the result at a victory. "Alive" is now "survived", and
+  "How to play" explains waves and best results. `layout.mjs` checks the
+  panel with every unit selected.
+
+Open, for the owner:
+
+- **The Gauntlet locks five levels** behind the hardest one for this
+  player. Its text now gives the priest's reach, which is the lesson.
+  *Answered 2026-12-26: the next level never opens after losses; you must
+  win to advance.*
+- **Breakers first, wait, then footmen** won five single-assault levels
+  first try, each down one road. Nothing there makes waiting cost anything.
+  The owner (2026-12-26): waiting is the strategy, but they want to hear what
+  it could cost. Still open.
+- **Catapults alone won Out of Reach** with 70 of 250 left. *Fixed
+  2026-12-26: its keep went from 60 to 110 HP (DECISIONS, Phase 11).*
+- **The player never needed Rally.**
+- **Pointing at a tower's top does nothing**, because picking looks for the
+  ground tile under the mouse. Only the tower's base works.
+- **"Budget left"** doesn't count units still queued at the victory, and a
+  win in wave 1 never gets wave 2's money. Matters once renown pays from it
+  (Phase 12).
+- **Rings and towers overlap** in the last levels' second wave, and
+  **winning looks flat** (Phase 13, Juice).
+
+Not changed, with reasons:
+
+- *Reserve tiles keyed by road name; ids kept both as key and value; best
+  results beside the wins:* each is guarded and tested, and changing them
+  now buys no behaviour.
+- *Two tests expect exactly 20 and 0 wins:* their seeds are fixed, so they
+  can't fail by chance, and loosening a test needs the owner's say.
+- *An older tab drops saved best results:* only results, never wins, and
+  only until that tab is reloaded.
+
 ## From the Phase 9 reviews
 
 Independent review (`reviews/2026-12-13-phase9-ship-it.md`), deferred:
@@ -496,7 +591,9 @@ assault) and 11 (campaign depth):
 - **A unit's description shows only once it is selected**, and **unit
   limits differ by level** with no word why.
 - **Lessons not needed** (known, Phase 11): Two Roads' lane choice, and
-  Shield Wall without shieldbearers. Most briefings name the answer, so
+  Shield Wall without shieldbearers. **Two Roads' lane choice is done
+  in Phase 11:** its roads are uneven, and 24 footmen win on North but
+  lose split or on South (`ParArmyTest`). Most briefings name the answer, so
   the first try wins.
 - **Entering The Gauntlet's pairs is tedious** (eight unit switches).
 - The blue counter badge is the dev server's Elm debugger (as in Phase 8);
@@ -529,7 +626,8 @@ now last in the panel). Open, each with the phase meant to take it:
   button.
 - **Lessons not enforced:** Shield Wall won with 4 rams and 12 footmen,
   no shieldbearers; Two Roads' lane choice doesn't matter (the same army
-  wins either lane). Phase 11.
+  wins either lane). Phase 11. **Two Roads is done in Phase 11** (uneven
+  roads; the weaker road wins, the other or a split loses).
 - **No visible oil pour**, and the gate and cauldrons hide units behind
   them. Phase 13 (juice).
 - **The campaign's ending is a line of text** (Phase 9): "That was the

@@ -28,7 +28,10 @@ high-DPI drawing, range rings, health bars, unit shapes with checked
 colours, and the layout check) is done, reviewed and merged through
 PR #2. Phase 9 (ship it) and Phase 10 (decisions in the assault:
 rally, the queue with take-back, new briefings) are done, reviewed and
-merged through PRs #4 and #5; Phases 11–13 are not started. The repo is public, and `main` is protected: changes reach it
+merged through PRs #4 and #5. Phones came next (a layout for either way
+up, touch), merged through PR #8. Phase 11 (campaign depth: levels 16–19,
+the reserve, best results, a gate-breaking ram, a random seed) is built and
+reviewed on `phase-11`, not merged yet; Phases 12–13 are not started. The repo is public, and `main` is protected: changes reach it
 through a pull request whose CI is green.
 
 ## Read first
@@ -91,9 +94,9 @@ what was verified and how.
 - Par armies live in two places that must agree: `tests/Game/ParArmyTest.elm`
   and `tools/browser/par-armies.json` (tests can't read files).
 - A level that offers rams must pass `SpamTest` (rams alone, up to the
-  level's limit, never win); set `unitLimits` if it doesn't. HUD tests run
-  on Two Roads as it ships, ram limit included ("Ram (cost 30, 4 left)");
-  the owner chose that over a copy without the limit.
+  level's limit, never win); set `unitLimits` if it doesn't. Only Kill
+  Zone and Boiling Oil still limit rams. HUD tests run on Two Roads as it
+  ships; the owner chose that over a changed copy.
 
 - Break the code on purpose to confirm important tests fail. This has
   already caught tests that passed for the wrong reason.
@@ -101,8 +104,8 @@ what was verified and how.
 - elm-program-test can't simulate `Browser.Events` subscriptions (only
   ports), and `Test.Html` can't see the WebGL canvas. Test the pure decision
   (`Main.wantsAnimationFrames`) and check the wiring by playing.
-- A failing event decoder is an error in elm-program-test, so off-lane
-  clicks are tested in `LevelTest` and `PickingTest` instead.
+- A failing event decoder is an error in elm-program-test, so clicks off
+  the board are tested in `LevelTest` and `PickingTest` instead.
 - Write phantom types as `type X = X Never`; `NoUnused` flags `type X = X`.
 - A public function in `src/` that only tests call fails elm-review. If it
   is meant for tests, put `@test-helper` in its doc comment; otherwise make

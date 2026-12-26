@@ -1,7 +1,9 @@
 // Check the game works by touch (2026-12-20; it replaces the Phase 9
 // desktop-only note's check): on a phone held upright and held sideways,
 // and on a large touch screen, Chrome is told it has a touch screen and no
-// mouse, opens Two Roads, and taps across the board. Each must:
+// mouse, opens a level, and taps across the board:
+// Two Roads at each size, and Crossroads and The Last Keep (crossing and
+// three-way roads) on the upright phone. Each must:
 //
 //   1. start the game with nothing covering it (no fixed note on the page);
 //   2. show a tower's description in the HUD's hover line after a tap on
@@ -32,10 +34,10 @@ function check(step, actual, expected) {
   if (!ok) failed = true;
 }
 
-async function tryAt(browser, width, height) {
+async function tryAt(browser, width, height, level = "Two Roads") {
   await browser.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
   await browser.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-  await browser.send("Page.navigate", { url: `${url}?level=${encodeURIComponent("Two Roads")}` });
+  await browser.send("Page.navigate", { url: `${url}?level=${encodeURIComponent(level)}` });
   let started = false;
   for (let i = 0; i < 75 && !started; i++) {
     await sleep(200);
@@ -72,6 +74,9 @@ try {
   check("a phone held upright (390 x 844): starts uncovered, a tapped tower is described, tapped roads order units", await tryAt(browser, 390, 844), works);
   check("a phone held sideways (844 x 390): the same", await tryAt(browser, 844, 390), works);
   check("a large touch screen (1366 x 1024 tablet): the same", await tryAt(browser, 1366, 1024), works);
+  for (const level of ["Crossroads", "The Last Keep"]) {
+    check(`${level} on the upright phone: the same`, await tryAt(browser, 390, 844, level), works);
+  }
 } finally {
   await browser?.close();
 }

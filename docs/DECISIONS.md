@@ -35,6 +35,11 @@ input (both marked).
 | 2026-12-13 | **Adds** the layout check (`tools/browser/layout.mjs`) to CI's level runner job | So the fold problem can't come back unnoticed. Phase 8 review | "Fixes from the Phase 8 review" |
 | 2026-12-16 | `NoRenderingInGame` also forbids `Game.*` from importing `Hud` and `LevelSelect` | Phase 10 split them out of `Main`, so a game module could otherwise reach the HUD through them. Phase 10 seed review; owner approved 2026-12-16 | "Two new review rules" |
 | 2026-12-16 | **Adds** the `NoCatchAllInGame` review rule, with its own tests: no case branch in `src/Game.elm` or `src/Game/*` may match anything (`_`, a plain name, a record pattern, or a tuple of those), unless it is the case's only branch. Tests are not covered (their modules are also named `Game.*`). The rule can't see types, so it also applies to cases on lists and numbers. Three branches were rewritten to name their cases, with no change in behaviour | The groundwork removed the catch-alls by hand; this keeps them out. Owner's choice, 2026-12-16 | "Two new review rules" |
+| 2026-12-18 | **Removes a test the types made impossible:** LevelTest's "a unit limited twice" (and `UnitLimitedTwice` from the problem list and its description) | Phase 11 groundwork: unit limits became a record with a field per unit kind (the owner's choice, 2026-12-13), so a kind can no longer be limited twice. The other limit checks (a limit for a unit not offered, a limit below 1) and their fuzz oracle stay | "Groundwork: unit limits are a record" |
+| 2026-12-19 | **Changes a fuzzer's input because the design changed (approved by the owner 2026-12-24):** GameFuzzTest's fuzzed level (Two Roads with every unit) has an 80 HP keep instead of the shipped 120. Every assertion and all three distribution floors are unchanged | The Phase 11 ram change (keep damage 40 → 10): random armies never took the 120 HP keep, so the endings test (at least 20% victories) failed. At 80, about 33% of random games end in victory and 59% in defeat, close to the old mix. 50 was tried first: defeats fell to about 20%, on the floor, and elm-test played games for 72 minutes to decide | "The ram is a gate breaker" |
+| 2026-12-24 | `tools/check.sh` **also** runs `tools/browser/cdp.test.mjs` (three tests, about three seconds) | The layout check crashed part-way: `cdp.mjs` gave up before Chrome had a page, deleted a profile Chrome was still writing to, and about 1 Chrome in 60 hangs on starting, which is now started afresh. Each test fails with its bug put back. Only adds a check | "Browser scripts: wait for Chrome" |
+| 2026-12-24 | **Adds** a check to `tools/browser/layout.mjs`: in windows of 1280 × 720 and up, Start assault is still in view with an army queued | Crossroads' queue pushed it off the bottom of the panel, which the check couldn't see, since it ordered nothing. It failed on Crossroads before the fix | "Start assault stays in view" |
+| 2026-12-24 | The balance report runs one test per level instead of one for all; same armies, seeds and table | It used one core and took two minutes of `npm run check`. Old and new output compared equal, and the script now fails if a level is missing | "Balance report: a test per level" |
 | 2026-12-20 | **Adds** four phone and tablet sizes to the layout check's defaults (`layout.mjs`: 390×844, 360×640, 844×390 and 768×1024, at 2×), so CI checks them on every level. At these sizes only, the HUD may scroll up and down inside its own area; the page still mustn't scroll, and every board check applies. The five desktop sizes are checked exactly as before | The owner asked for the game to work on phones ("Phones and touch" below). A phone's screen can't hold the whole HUD beside or below the board | "Phones: a layout for either way up" |
 | 2026-12-20 | **Removes** the desktop-only note's check (`tools/browser/desktop-only.mjs` and its CI step) along with the note, **approved by the owner (2026-12-20)**, and **adds** `tools/browser/touch.mjs` in its place in CI: on a phone either way up and a touch tablet, nothing is fixed over the page, tapping a tower shows its description, and tapping roads orders units | The game works on phones now, so the note was wrong and covered the HUD. The new check failed with a fixed note put back on the page, and with taps no longer pointing at tiles (both checked) | "Phones: the desktop-only note goes" |
 
@@ -1034,6 +1039,202 @@ input (both marked).
   - Already chosen in Phase 8: one line of guidance saying units can be
     sent once the assault is under way.
 
+## Phase 11: campaign depth
+
+- **The owner's answers to the Phase 11 design questions (2026-12-18).**
+  - **The ram becomes a gate breaker.** It keeps its toughness and gate
+    damage, and its keep damage drops from 40 to about 10, so it is
+    necessary at a gate and poor at the keep, and an army needs a mix.
+    Ram limits are dropped where they are no longer needed (`SpamTest`
+    decides). Chosen over a costlier, slower ram and leaving it as it is.
+    The owner's playtest (2026-12-16) called the ram "overpowered but
+    necessary".
+  - **Four new levels at the end** (16–19), after Reinforcements: harder
+    levels that mix most units and defenders, on new layouts, each with
+    several winning armies. Chosen over six, and over moving existing
+    straight-road levels onto new layouts.
+  - **Each level's best result is recorded** (money left, units alive),
+    saved with progress and shown on the level select screen. No stars:
+    Phase 12's renown pays out from these records.
+  - **The responding defender is built, and used on one or two of the
+    new levels** that have waves and several lanes: the next wave's new
+    towers go beside the lane the player used most. Reinforcements stays
+    as it is.
+  - **No branching roads:** for Phase 12 the owner chose several entry
+    points over branching roads, so the new layouts use ways in from
+    other edges, bends and crossings instead.
+- **Groundwork: both remaining items, as planned (owner, 2026-12-19).**
+  Before the last two groundwork items, the owner was told that tower and
+  gate ids add little over tiles (the level already makes every tower's
+  and gate's tile unique) and can't promise a gate still exists (a broken
+  gate leaves the battle, so for the rest of that tick its attackers hold
+  the id of a gate that is gone; they walk on the next tick). The owner
+  chose to do both the ids and the HP type anyway. The ids are in: towers
+  and gates live in maps by id, units and catapult shots hold ids, and
+  new fuzz checks say no two towers or gates share an id, a tower keeps
+  its id, and no unit saps a tower the game doesn't have.
+
+- **The ram is a gate breaker (2026-12-19).** Its keep damage went from
+  40 to 10; HP, speed, cost and gate damage are unchanged. Per coin it
+  still does the most gate damage of any unit, and at the keep it does
+  less than half a footman's damage per coin (`UnitTest`, "the ram is a
+  gate breaker"). Six levels relied on rams hitting the keep and were
+  re-tuned, each keeping its lesson (`ParArmyTest` checks the lesson,
+  not only the par army):
+  - **Two Roads** now really teaches reading the defence: the archer at
+    (11, 6) moved to (12, 2), so two towers watch only the North road
+    and four the South. 24 footmen win on North, lose on South or split.
+    The budget went from 200 to 240. Chosen by the owner over keeping
+    the roads even ("Uneven roads"). The ram limit stays (dropped
+    2026-12-25, below).
+  - **Kill Zone**: keep 120 → 90, budget 240 → 330, footman limit
+    20 → 18. 5 rams then 18 footmen win on either road; footmen first,
+    a split, or one ram fewer lose.
+  - **The Gatehouse** keep 120 → 60, **Shield Wall** 60 → 40, **Heavy
+    Bolts** 80 → 70, **Boiling Oil** 60 → 30: the same armies win and
+    lose as before.
+  - **The rally test moved from a Kill Zone copy to Boiling Oil as it
+    ships**: with the new numbers the Kill Zone copy no longer needed a
+    rally. On Boiling Oil, 4 rams then 3 shieldbearers win 0 of 20
+    without a rally and at least 15 with one.
+  - **Ram limits stay where they were for now.** `SpamTest` still passes
+    with them; whether any can go is left for the level work later in
+    the phase (2026-12-25: five went, below).
+
+- **New layouts (2026-12-24).** A lane may now start on any edge of the
+  board, not only the west one, and two lanes may cross, but only at
+  right angles with both walking straight through. Sharing a stretch, or
+  meeting where one turns, starts or ends, is still rejected: that would
+  be a merging road, which the owner left out. Two choices here:
+  - **A click on a crossing sends nobody**, because it could mean either
+    road; every other tile of both roads works as before. Guessing would
+    sometimes spend money on the wrong road.
+  - **No gate on a crossing**, since it would bar two roads at once.
+
+- **Level 16, Crossroads (2026-12-24),** the first of the four exam
+  levels. The West road is short, with a 300 HP gate beside a cauldron;
+  the North road goes round over tar, under two archers and a lookout; a
+  ballista watches where they cross. All seven units are offered, budget
+  280, keep 100. Tuned with the army search until each road had its own
+  winning armies, no single kind won, and nothing won much below the
+  budget. **Catapults are limited to 2** (as rams are to 4), because 6
+  catapults alone won down either road.
+- **The side panel packs tighter in short windows (2026-12-24).** With
+  seven units and six kinds of defence, Crossroads' panel needed 864 px
+  of a 720 px window. In windows up to 800 px high, without a touch
+  screen, its text is 12 px (was 13), its buttons are slimmer and the
+  defenders list uses the panel's full width. Nothing is hidden, and
+  taller windows look as before. Chosen over offering fewer units, since
+  the other exam levels will need the room too.
+  **Start assault, Pause and Restart stay pinned at the panel's bottom**
+  when the panel has to scroll: with an army queued, Start assault was
+  pushed out of sight on Crossroads, at 1440 × 900 too.
+
+- **The responding defender: "the reserve" (2026-12-25).** The owner's
+  rule: a later wave's new towers go beside the lane the player used most.
+  Built as towers held in reserve, with one tile per lane; the other new
+  towers of a wave stay fixed. Reinforcements is unchanged. Choices made
+  while building it:
+  - **"Used most" counts units, not money, over the whole game so far.**
+    Units still count once dead; an order taken back doesn't. A tie goes
+    to the lane listed first.
+  - **An addition to the owner's rule, approved by the owner (2026-12-25):
+    with fewer than 10 units sent in all, the reserve goes up beside every
+    road.** Without it, one scout
+    down one road and everything else down the other in wave 2 won
+    whatever the towers were, because a held-back crowd beats a split
+    defence. A real feint still works. Limits and placing the reserve at
+    the start of wave 2 were tried or worked through first; each only
+    moved the loophole.
+  - **The game says where it is heading.** The panel shows "Reserve heads
+    for: West" (or "every road") as orders are given, and the break says
+    where it went, so the player can plan a feint instead of guessing.
+- **Level 17, The Reserve (2026-12-25),** is the first level to use it.
+  The keep is in the middle with a road from each side, so towers beside
+  one road do little for the other. Footmen (18), scouts (10) and priests
+  (3) are limited, each because one army past that limit won whatever the
+  defender did; a test shows all three. Rams and catapults have no limit
+  here: none of the armies tried without one needed it.
+- **The panel again (2026-12-25).** The Reserve's seven units, six
+  defenders and wave lines needed 960 px of a 900 px window. In windows up
+  to 900 px high, without a touch screen, the defenders list now goes under
+  its label and uses the full width (before, only up to 800 px), and the
+  tar line is shorter ("Halves units' speed. Nothing can destroy it.").
+  Other levels get the same list and tar line.
+- **Level 18, The Watch (2026-12-25).** One assault. The keep is on the
+  north side; a road comes from the south over tar, and one from the east
+  through a gate. A lookout stands beside each road, where sappers can
+  reach it. Each road has its own answers, and a test shows that a plain
+  army that mostly fails gets through once the lookouts are gone.
+- **Level 19, The Last Keep (2026-12-25),** ends the campaign: three roads
+  from three edges, every kind of defence, two waves and a reserve that can
+  answer only one road. Two choices made while building it:
+  - **Two waves, not three.** In a three-wave version, the towers piled up
+    by wave 3 stopped nearly everything, so the last wave decided nothing
+    unless the player had hoarded for it.
+  - **One road twice is hard, not impossible:** the search found one
+    winning army each for South twice and East twice.
+  Both levels limit **catapults to 2**, because 4 of them won too easily;
+  a test shows it for each. Rams have no limit on either.
+- **Ram limits go where they are no longer needed (2026-12-25),** as the
+  owner decided on 2026-12-18 ("`SpamTest` decides"). With every ram limit
+  removed, rams alone won only Kill Zone and Boiling Oil, so those two keep
+  theirs (5 and 4) and Two Roads, The Long Way, The Gatehouse, Shield Wall
+  and Crossroads have none now. Their lesson tests pass unchanged, and the
+  army search found no cheap or one-kind win on them. `SpamTest` now also
+  checks that exactly those two levels limit rams, and that they need to.
+  HUD tests still play Two Roads as it ships; the limit's own HUD tests
+  already used a level made for them.
+- **Best results (2026-12-25).** A won level's card shows, for example,
+  "Best: 40 budget left, 12 survived". Choices made while building it:
+  - **"Survived" means no tower killed it.** A unit that strikes the keep
+    leaves the field, so counting only units still on the road would show
+    about 0 after most wins. Units that struck the keep count, in every
+    wave; units still waiting to enter don't, since they risked nothing.
+  - **The two numbers are separate records** and may come from different
+    wins. One record for a whole win would need a rule for weighing money
+    against lives, which is Phase 12's renown to decide.
+  - **The save format is still version 1**, with an added part. Older saves
+    keep their wins (and show no best until the level is won again), and an
+    older copy of the game can still read the wins in a new save.
+- **You must win to advance (owner, 2026-12-26).** The player review
+  suggested opening the next level after a few losses at The Gauntlet; the
+  owner said no.
+- **Out of Reach is harder (owner, 2026-12-26):** its keep goes from 60 to
+  110 HP; nothing else changes. The owner asked for it because catapults
+  alone won with 70 of the 250 budget left. The budget buys 5 catapults at
+  most, and each takes 20 from the keep, so they can no longer win alone.
+  The winning army is now 3 catapults, a shieldbearer, then 9 footmen (50
+  of 50; it was 3 catapults then 11 footmen). Timing matters now too. Wins
+  of 20, with the footmen sent this long after the catapults:
+
+  | Army | together | 4 s | 8 s | 12 s | 30 s |
+  | --- | --- | --- | --- | --- | --- |
+  | 3 catapults, then 11 footmen | 7 | 16 | 20 | 20 | 20 |
+  | 4 catapults, then 7 footmen | 1 | 1 | 20 | 20 | 20 |
+  | 2 catapults, then 16 footmen | 6 | 20 | 12 | 2 | 4 |
+  | 1 catapult, then 20 footmen | 0 | 0 | 0 | 0 | 0 |
+
+  At 120 HP the winning army won only 13 of 20. Two more towers were tried
+  instead: every army tried lost.
+- **Tighter panels and a wider list, for fonts wider than a Mac's
+  (2026-12-26).** GitHub's Linux runners found the list of levels up to 37
+  px too tall for 1280 x 720 and The Reserve's panel 15 px too tall at 1440
+  x 900, though both fit on a Mac. In windows up to 900 px high the panel's
+  "Forlorn Hope" now sits beside the level's name and its rows are closer;
+  the list may be 1240 px wide (was 1100) so results don't wrap, and is
+  packed closer in windows up to 800 px high. Everything now fits in
+  Verdana too, which is wider than the runners' font (`FONT=Verdana`,
+  `tools/README.md`).
+- **A random seed per visit (2026-12-25)** comes in through the flags, and
+  each game in the visit carries on from it. Tests, and the dev server's
+  `?level=` pages that the level runner uses, keep the fixed seed 2026.
+- **Shorter defender descriptions (2026-12-25).** The Last Keep lists seven
+  kinds of defence, and its panel was 52 px too tall for a 720 px window.
+  The archer, cauldron and gate lines now fit one line each ("Quick, light
+  shots at the nearest unit.", "Scalds every unit close to it at once.",
+  "Stops units until it falls. Rams break it fastest."), on every level.
+
 ## Phase 12: the attacker's campaign
 
 Planned on 2026-12-16 after the owner's playthrough of the whole
@@ -1480,7 +1681,9 @@ found no weakened checks. What was done about each finding:
   later phase.
 - **Open: the 200-unit stress check with rally.** Each hurried unit adds
   one draw call (its mark). The stress check hasn't been rerun with
-  every unit hurried.
+  every unit hurried. **Done 2026-12-25** (`stress.sh ... last-keep`): 200
+  rams, all rallied, among The Last Keep's 23 towers averaged 16.7 ms (60
+  fps) on an Apple M4, at 1× and 2× speed and in a 1920×1080@2 window.
 - **Agreed: "naive armies still lose with rally"** is checked with one
   greedy rallying player, so it is a floor, not a proof; the player
   review is the other check.

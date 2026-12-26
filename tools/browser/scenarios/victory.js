@@ -1,6 +1,6 @@
 // Plays the campaign from the start: wins The Approach with 10 footmen, then
-// follows "Next level: Two Roads" and plays its known winning army (4 rams,
-// the level's limit, and 8 footmen, all on the North lane). Returns at once; a timer in the
+// follows "Next level: Two Roads" and plays its par army (window.parArmies,
+// which drive.mjs sets from par-armies.json). Returns at once; a timer in the
 // page moves on to Two Roads when The Approach is won. Let drive.mjs wait
 // about 75 s; the HUD should then show Two Roads won.
 (async () => {
@@ -26,11 +26,10 @@
     clearInterval(waitForNextLevel);
     click("Next level: Two Roads");
     await nextFrame();
-    // A limited unit's button reads "Ram (cost 30, 4 left)".
-    click("Ram (cost 30, 4 left)");
-    for (let i = 0; i < 4; i++) click("Deploy to North lane");
-    click("Footman (cost 10)");
-    for (let i = 0; i < 8; i++) click("Deploy to North lane");
+    for (const [unit, lane, count] of window.parArmies.find((level) => level.name === "Two Roads").orders) {
+      [...document.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(`${unit} (cost`)).click();
+      for (let i = 0; i < count; i++) click(`Deploy to ${lane} lane`);
+    }
     click("Start assault");
   }, 250);
   return "The Approach started; Two Roads follows when it is won";

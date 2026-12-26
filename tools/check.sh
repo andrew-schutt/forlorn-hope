@@ -2,12 +2,12 @@
 # Part of `npm run check`: keeps tools/ from rotting.
 #
 # - The balance report is formatted, compiles against the current game, and
-#   still produces its table (it is run for real; about 3 minutes since
-#   Phase 6).
+#   still produces its table (it is run for real).
 # - The long fuzz run's tests (tools/fuzz) are formatted and compile.
 # - The browser scripts need Chrome and a running dev server, so they are
 #   only syntax-checked here (and par-armies.json parsed). Run them by hand
-#   after changing the HUD.
+#   after changing the HUD. Their shared helper, cdp.mjs, has tests of its
+#   own that need no Chrome, which are run.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -18,6 +18,8 @@ node -e 'JSON.parse(require("fs").readFileSync("tools/browser/par-armies.json", 
 for script in tools/browser/*.mjs tools/browser/scenarios/*.js; do
   node --check "$script"
 done
+# The browser scripts' shared helper, tested with a stand-in for Chrome.
+node --test tools/browser/cdp.test.mjs > /dev/null
 for script in tools/*.sh tools/*/*.sh; do
   bash -n "$script"
 done
@@ -36,6 +38,18 @@ if [ -e "$target" ]; then
   exit 1
 fi
 cp tools/fuzz/LongFuzzTest.elm "$target"
+trap 'rm -f "$target"' EXIT
+npx elm-test make "$target" > /dev/null
+rm -f "$target"
+
+# The army search compiles against the current game (running it takes
+# minutes; run tools/balance/search.sh by hand after changing a level).
+target=tests/ArmySearch.elm
+if [ -e "$target" ]; then
+  echo "$target already exists; remove it first." >&2
+  exit 1
+fi
+cp tools/balance/ArmySearch.elm "$target"
 trap 'rm -f "$target"' EXIT
 npx elm-test make "$target" > /dev/null
 

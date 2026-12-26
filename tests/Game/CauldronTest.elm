@@ -11,6 +11,7 @@ can't flood the bolt cap.
 import Expect
 import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Unit, UnitSetup)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (Damage(..), Targeting(..), TowerKind(..))
@@ -32,7 +33,7 @@ suite =
                 Levels.build oneCauldronDefinition <|
                     \oneCauldron ->
                         ( Level.units oneCauldron, List.map (\site -> ( site.tile, site.kind )) (Level.towers oneCauldron) )
-                            |> Expect.equal ( Unit.all, [ ( ( 3, 6 ), Cauldron ) ] )
+                            |> Expect.equal ( Unit.all, [ ( { column = 3, row = 6 }, Cauldron ) ] )
         , Test.describe "its numbers fit its role"
             [ Test.test "it reaches less far than the archer tower" <|
                 \_ ->
@@ -90,15 +91,15 @@ suite =
                         duel oneCauldron [ at Footman 1.8 ]
                             |> Game.steps 10
                             |> Game.units
-                            |> List.map .hp
+                            |> List.map (.hp >> Hp.left)
                             |> Expect.equal [ (Unit.stats Footman).maxHp - pour ]
         , Test.test "after a pour it waits its cooldown before the next" <|
             \_ ->
                 Levels.build oneCauldronDefinition <|
                     \oneCauldron ->
                         -- A ram at 2 m walks 0.8 m/s: still in range after 3 s.
-                        ( duel oneCauldron [ at Ram 2 ] |> Game.steps (Ticks.toInt (shootingOf Cauldron).cooldownTicks) |> Game.units |> List.map .hp
-                        , duel oneCauldron [ at Ram 2 ] |> Game.steps (Ticks.toInt (shootingOf Cauldron).cooldownTicks + 1) |> Game.units |> List.map .hp
+                        ( duel oneCauldron [ at Ram 2 ] |> Game.steps (Ticks.toInt (shootingOf Cauldron).cooldownTicks) |> Game.units |> List.map (.hp >> Hp.left)
+                        , duel oneCauldron [ at Ram 2 ] |> Game.steps (Ticks.toInt (shootingOf Cauldron).cooldownTicks + 1) |> Game.units |> List.map (.hp >> Hp.left)
                         )
                             |> Expect.equal ( [ 120 - pour ], [ 120 - 2 * pour ] )
         , Test.test "a pour on six units shows one bolt" <|
@@ -126,14 +127,14 @@ suite =
                             expected : Unit -> Int
                             expected unit =
                                 if inRange unit then
-                                    max 0 (unit.hp - pour)
+                                    max 0 (Hp.left unit.hp - pour)
 
                                 else
-                                    unit.hp
+                                    Hp.left unit.hp
 
                             hpAfter : Unit -> Int
                             hpAfter unit =
-                                Game.units after |> List.filter (\later -> later.id == unit.id) |> List.head |> Maybe.map .hp |> Maybe.withDefault 0
+                                Game.units after |> List.filter (\later -> later.id == unit.id) |> List.head |> Maybe.map (.hp >> Hp.left) |> Maybe.withDefault 0
                         in
                         Game.units before
                             |> List.map (\unit -> ( unit.id, hpAfter unit ))
@@ -207,7 +208,7 @@ first leg, made a cauldron; every unit on offer.
 -}
 oneCauldronDefinition : Level.Definition
 oneCauldronDefinition =
-    Level.keepTowers (\site -> site.tile == ( 3, 6 )) Level.level
+    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.level
         |> Level.definition
         |> (\definition ->
                 { definition
@@ -232,7 +233,7 @@ duel oneCauldron fieldUnits =
 
 north : Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
+    Level.lanes Level.level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 at : UnitKind -> Float -> UnitSetup
@@ -257,7 +258,7 @@ lostHp oneCauldron fieldUnits =
     Game.units before
         |> List.map
             (\unit ->
-                unit.hp - (Game.units after |> List.filter (\later -> later.id == unit.id) |> List.head |> Maybe.map .hp |> Maybe.withDefault 0)
+                Hp.left unit.hp - (Game.units after |> List.filter (\later -> later.id == unit.id) |> List.head |> Maybe.map (.hp >> Hp.left) |> Maybe.withDefault 0)
             )
 
 

@@ -48,7 +48,7 @@ meshes level =
 
         spawnTiles : List Tile
         spawnTiles =
-            List.map .start (Level.lanes level)
+            List.map (Level.laneDefinition >> .start) (Level.lanes level)
 
         -- A tar pit on a spawn tile is still drawn as the spawn, so the
         -- player can see where units enter.
@@ -96,7 +96,7 @@ it reads clearly whatever the lighting.
 hoverHighlight : Maybe Tile -> Entity WorldCoordinates
 hoverHighlight hovered =
     case hovered of
-        Just ( column, row ) ->
+        Just { column, row } ->
             let
                 x0 : Float
                 x0 =
@@ -127,7 +127,7 @@ outlines tiles =
             0.08
 
         frame : Tile -> List (Entity WorldCoordinates)
-        frame ( column, row ) =
+        frame { column, row } =
             let
                 x0 : Float
                 x0 =
@@ -219,7 +219,7 @@ tilesMesh tiles =
 
 
 tileTriangles : Tile -> List (Triangle3d Meters WorldCoordinates)
-tileTriangles ( column, row ) =
+tileTriangles { column, row } =
     let
         inset : Float
         inset =

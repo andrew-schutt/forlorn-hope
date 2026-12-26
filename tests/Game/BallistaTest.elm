@@ -13,6 +13,7 @@ DECISIONS, Phase 5).
 import Expect
 import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Unit, UnitSetup)
+import Game.Hp as Hp
 import Game.Level as Level exposing (Lane, Level)
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (Damage(..), Targeting(..), TowerKind(..))
@@ -34,7 +35,7 @@ suite =
                 Levels.build oneBallistaDefinition <|
                     \oneBallista ->
                         ( Level.units oneBallista, List.map (\site -> ( site.tile, site.kind )) (Level.towers oneBallista) )
-                            |> Expect.equal ( Unit.all, [ ( ( 3, 6 ), Ballista ) ] )
+                            |> Expect.equal ( Unit.all, [ ( { column = 3, row = 6 }, Ballista ) ] )
         , Test.describe "its numbers fit its role"
             [ Test.test "it reaches further than the archer tower" <|
                 \_ ->
@@ -137,11 +138,11 @@ suite =
 
                             mostHp : Int
                             mostHp =
-                                targets |> List.map .hp |> List.maximum |> Maybe.withDefault 0
+                                targets |> List.map (.hp >> Hp.left) |> List.maximum |> Maybe.withDefault 0
                         in
                         case hitUnits before (Game.steps 1 before) of
                             [ target ] ->
-                                ( target.hp, List.isEmpty targets ) |> Expect.equal ( mostHp, False )
+                                ( Hp.left target.hp, List.isEmpty targets ) |> Expect.equal ( mostHp, False )
 
                             others ->
                                 ( List.length others, List.isEmpty targets ) |> Expect.equal ( 0, True )
@@ -176,7 +177,7 @@ first leg, made a ballista; every unit on offer.
 -}
 oneBallistaDefinition : Level.Definition
 oneBallistaDefinition =
-    Level.keepTowers (\site -> site.tile == ( 3, 6 )) Level.level
+    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.level
         |> Level.definition
         |> (\definition ->
                 { definition
@@ -201,7 +202,7 @@ duel oneBallista fieldUnits =
 
 north : Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "", start = ( 0, 0 ), legs = [] }
+    Level.lanes Level.level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 at : UnitKind -> Float -> Int -> UnitSetup
@@ -230,7 +231,7 @@ struck oneBallista fieldUnits =
 -}
 struckHp : Level -> List UnitSetup -> List ( UnitKind, Int )
 struckHp oneBallista fieldUnits =
-    duel oneBallista fieldUnits |> Game.steps 1 |> Game.units |> List.map (\unit -> ( unit.kind, unit.hp ))
+    duel oneBallista fieldUnits |> Game.steps 1 |> Game.units |> List.map (\unit -> ( unit.kind, Hp.left unit.hp ))
 
 
 {-| The units that lost HP (or died) between two states, as they were
@@ -243,7 +244,7 @@ hitUnits before after =
             (\unit ->
                 case List.filter (\later -> later.id == unit.id) (Game.units after) of
                     later :: _ ->
-                        later.hp < unit.hp
+                        Hp.left later.hp < Hp.left unit.hp
 
                     [] ->
                         True

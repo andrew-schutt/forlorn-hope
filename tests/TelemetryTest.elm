@@ -67,20 +67,20 @@ playingALevel =
             \_ ->
                 twoRoads
                     |> sent (DeployToLane north)
-                    |> Expect.equal [ event "unit.ordered" (inTwoRoads [ ( "unit", Text "Footman" ), ( "lane", Text north.name ), ( "accepted", Flag True ) ]) ]
+                    |> Expect.equal [ event "unit.ordered" (inTwoRoads [ ( "unit", Text "Footman" ), ( "lane", Text (Level.laneName north) ), ( "accepted", Flag True ) ]) ]
         , Test.test "an order the player can't afford is still sent, as not accepted" <|
             \_ ->
                 Levels.build poorDefinition <|
                     \poor ->
                         playing poor
                             |> sent (DeployToLane north)
-                            |> Expect.equal [ event "unit.ordered" [ ( "level", Text "Poor Roads" ), ( "unit", Text "Footman" ), ( "lane", Text north.name ), ( "accepted", Flag False ) ] ]
+                            |> Expect.equal [ event "unit.ordered" [ ( "level", Text "Poor Roads" ), ( "unit", Text "Footman" ), ( "lane", Text (Level.laneName north) ), ( "accepted", Flag False ) ] ]
         , Test.test "taking back an order names it" <|
             \_ ->
                 twoRoads
                     |> updates [ DeployToLane north ]
                     |> sent (TakeBackOrder 0 { kind = Footman, lane = north })
-                    |> Expect.equal [ event "order.taken_back" (inTwoRoads [ ( "unit", Text "Footman" ), ( "lane", Text north.name ) ]) ]
+                    |> Expect.equal [ event "order.taken_back" (inTwoRoads [ ( "unit", Text "Footman" ), ( "lane", Text (Level.laneName north) ) ]) ]
         , Test.test "starting the assault says which wave" <|
             \_ ->
                 twoRoads
@@ -147,7 +147,7 @@ rally =
                 \rallyRoads ->
                     playing rallyRoads
                         |> updates [ DeployToLane north, StartAssault, FrameElapsed 50 ]
-                        |> sentAll [ AimCommand Rally, UseCommandAt Rally ( 4, 3 ) ]
+                        |> sentAll [ AimCommand Rally, UseCommandAt Rally { column = 4, row = 3 } ]
                         |> Expect.equal
                             [ event "command.aimed" [ ( "level", Text "Rally Roads" ), ( "command", Text "Rally" ) ]
                             , event "command.used" [ ( "level", Text "Rally Roads" ), ( "command", Text "Rally" ), ( "column", Whole 4 ), ( "row", Whole 3 ), ( "accepted", Flag True ) ]
@@ -159,7 +159,7 @@ quiet =
     Test.test "frames, pointing, resizing, the tab and the frame-time readout send nothing" <|
         \_ ->
             underWay
-                |> sentAll [ FrameElapsed 50, PointAtTile (Just ( 1, 1 )), PointAtTile Nothing, WindowResized 1400 900, TabVisibilityChanged Hidden, TabVisibilityChanged Visible, ToggleFrameTimeReadout ]
+                |> sentAll [ FrameElapsed 50, PointAtTile (Just { column = 1, row = 1 }), PointAtTile Nothing, WindowResized 1400 900, TabVisibilityChanged Hidden, TabVisibilityChanged Visible, ToggleFrameTimeReadout ]
                 |> Expect.equal []
 
 
@@ -272,7 +272,7 @@ underWay =
 
 north : Level.Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault { name = "missing", start = ( 0, 0 ), legs = [] }
+    Level.firstLane Level.level
 
 
 {-| A footman one centimeter from the keep, which has 1 HP left: the next
