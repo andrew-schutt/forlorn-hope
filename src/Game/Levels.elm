@@ -11,7 +11,8 @@ are. To add a level, see `CONTRIBUTING.md`.
 
 import Game.Command exposing (Command(..))
 import Game.Lane as Lane exposing (Heading(..))
-import Game.Level as Level exposing (Level, noLimits)
+import Game.Level as Level exposing (GateRepair(..), Level, noLimits)
+import Game.Ticks as Ticks
 import Game.Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
 
@@ -67,6 +68,7 @@ approach =
             , { tile = { column = 7, row = 1 }, kind = Archer }
             ]
         , gates = []
+        , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
         , waves = []
@@ -106,6 +108,7 @@ twoRoads =
             , { tile = { column = 12, row = 2 }, kind = Archer }
             ]
         , gates = []
+        , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
         , waves = []
@@ -147,6 +150,7 @@ longWay =
             , { tile = { column = 12, row = 2 }, kind = Archer }
             ]
         , gates = []
+        , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
         , waves = []
@@ -190,6 +194,7 @@ killZone =
             , { tile = { column = 12, row = 3 }, kind = Archer }
             ]
         , gates = []
+        , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = { noLimits | ram = Just 5, footman = Just 18 }
         , waves = []
@@ -228,6 +233,7 @@ gatehouse =
             , { tile = { column = 6, row = 4 }, kind = Archer }
             ]
         , gates = [ { tile = { column = 7, row = 3 }, hp = 500 } ]
+        , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
         , waves = []
@@ -260,6 +266,7 @@ drawingFire =
             , { tile = { column = 12, row = 5 }, kind = Archer }
             ]
         , gates = []
+        , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
         , waves = []
@@ -295,6 +302,7 @@ shieldWall =
             , { tile = { column = 8, row = 5 }, kind = Archer }
             ]
         , gates = [ { tile = { column = 7, row = 4 }, hp = 500 } ]
+        , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
         , waves = []
@@ -330,6 +338,7 @@ sappersRoad =
             , { tile = { column = 12, row = 3 }, kind = Archer }
             ]
         , gates = []
+        , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
         , waves = []
@@ -367,6 +376,7 @@ outOfReach =
             , { tile = { column = 11, row = 2 }, kind = Archer }
             ]
         , gates = []
+        , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
         , waves = []
@@ -402,6 +412,7 @@ heavyBolts =
             , { tile = { column = 10, row = 6 }, kind = Ballista }
             ]
         , gates = []
+        , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
         , waves = []
@@ -440,6 +451,7 @@ boilingOil =
             , { tile = { column = 7, row = 5 }, kind = Cauldron }
             ]
         , gates = [ { tile = { column = 7, row = 4 }, hp = 300 } ]
+        , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = { noLimits | ram = Just 4 }
         , waves = []
@@ -476,6 +488,7 @@ tarRoad =
             , { tile = { column = 9, row = 5 }, kind = Archer }
             ]
         , gates = []
+        , gateRepair = StaysBroken
         , tarPits = [ { column = 5, row = 4 }, { column = 6, row = 4 }, { column = 7, row = 4 }, { column = 8, row = 4 }, { column = 9, row = 4 } ]
         , unitLimits = noLimits
         , waves = []
@@ -511,6 +524,7 @@ lookout =
             , { tile = { column = 11, row = 3 }, kind = Archer }
             ]
         , gates = []
+        , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
         , waves = []
@@ -551,6 +565,7 @@ gauntlet =
             , { tile = { column = 13, row = 6 }, kind = Archer }
             ]
         , gates = []
+        , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
         , waves = []
@@ -587,6 +602,7 @@ reinforcements =
             , { tile = { column = 9, row = 3 }, kind = Archer }
             ]
         , gates = []
+        , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
         , waves =
@@ -614,12 +630,17 @@ ballista watches the crossing. Each road's answer has rivals (`ParArmyTest`
 plays seven winners), but no single kind wins, nor does the rams' army on
 the North road, nor any army split evenly. Catapults are limited to 2: six
 of them won down either road.
+
+The gate is rebuilt 15 s after it falls, so waiting costs something here:
+rams and shieldbearers, then the footmen within 6 s of the gate falling, win;
+the same footmen 10 s after it fall short (`ParArmyTest`).
+
 -}
 crossroads : Level
 crossroads =
     Level.builtIn
         { name = "Crossroads"
-        , briefing = "Two roads cross under a ballista. West: a gate and a cauldron. North: tar, archers and a lookout."
+        , briefing = "Two roads cross under a ballista. West: a cauldron, and a gate they rebuild 15 s after it falls. North: tar, archers and a lookout."
         , units = ( Footman, [ Ram, Scout, Shieldbearer, Sapper, Catapult, Priest ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
@@ -638,6 +659,7 @@ crossroads =
             , { tile = { column = 9, row = 1 }, kind = Lookout }
             ]
         , gates = [ { tile = { column = 8, row = 4 }, hp = 300 } ]
+        , gateRepair = RebuiltAfter (Ticks.fromInt (15 * 60))
         , tarPits = [ { column = 8, row = 2 }, { column = 9, row = 2 }, { column = 10, row = 2 } ]
         , unitLimits = { noLimits | catapult = Just 2 }
         , waves = []
@@ -679,6 +701,7 @@ theReserve =
         , budget = 170
         , towers = [ { tile = { column = 2, row = 4 }, kind = Archer }, { tile = { column = 2, row = 2 }, kind = Archer }, { tile = { column = 12, row = 4 }, kind = Archer }, { tile = { column = 10, row = 7 }, kind = Archer } ]
         , gates = [ { tile = { column = 3, row = 4 }, hp = 300 } ]
+        , gateRepair = StaysBroken
         , tarPits = [ { column = 10, row = 6 }, { column = 9, row = 6 } ]
         , unitLimits = { noLimits | footman = Just 18, scout = Just 10, priest = Just 3 }
         , waves =
@@ -721,6 +744,7 @@ watch =
         , budget = 280
         , towers = [ { tile = { column = 4, row = 2 }, kind = Lookout }, { tile = { column = 4, row = 4 }, kind = Archer }, { tile = { column = 5, row = 2 }, kind = Archer }, { tile = { column = 8, row = 4 }, kind = Ballista }, { tile = { column = 10, row = 3 }, kind = Lookout }, { tile = { column = 10, row = 4 }, kind = Archer }, { tile = { column = 12, row = 3 }, kind = Archer }, { tile = { column = 10, row = 6 }, kind = Cauldron }, { tile = { column = 6, row = 2 }, kind = Cauldron } ]
         , gates = [ { tile = { column = 11, row = 4 }, hp = 200 } ]
+        , gateRepair = StaysBroken
         , tarPits = [ { column = 6, row = 3 }, { column = 7, row = 3 }, { column = 7, row = 4 } ]
         , unitLimits = { noLimits | catapult = Just 2 }
         , waves = []
@@ -755,6 +779,7 @@ lastKeep =
         , budget = 180
         , towers = [ { tile = { column = 4, row = 5 }, kind = Archer }, { tile = { column = 2, row = 4 }, kind = Archer }, { tile = { column = 6, row = 0 }, kind = Cauldron }, { tile = { column = 5, row = 2 }, kind = Archer }, { tile = { column = 8, row = 2 }, kind = Archer }, { tile = { column = 12, row = 4 }, kind = Archer }, { tile = { column = 12, row = 3 }, kind = Lookout }, { tile = { column = 9, row = 6 }, kind = Archer } ]
         , gates = [ { tile = { column = 3, row = 5 }, hp = 300 } ]
+        , gateRepair = StaysBroken
         , tarPits = [ { column = 5, row = 1 }, { column = 6, row = 1 } ]
         , unitLimits = { noLimits | catapult = Just 2 }
         , waves =

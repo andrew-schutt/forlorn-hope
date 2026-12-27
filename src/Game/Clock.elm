@@ -15,6 +15,7 @@ module Game.Clock exposing
     , start
     , tickMs
     , ticksPerFrameCap
+    , toSeconds
     )
 
 {-| Turns browser frame times into a whole number of fixed simulation ticks.
@@ -30,6 +31,8 @@ frame back can report many seconds. Each frame's delta is clamped to
 excess time is dropped instead of caught up.
 
 -}
+
+import Game.Ticks as Ticks exposing (Ticks)
 
 
 {-| A speed, and either running (with the time carried over from the last
@@ -222,3 +225,18 @@ sanitize upper value =
 
     else
         0
+
+
+{-| How long this many ticks last at 1× speed, in whole seconds, rounded up
+(so a countdown shows 0 only once it is over).
+-}
+toSeconds : Ticks -> Int
+toSeconds ticks =
+    let
+        -- Whole numbers only: in floating point 900 ticks come to a hair
+        -- over 15 s, which would round up to 16.
+        perSecond : Int
+        perSecond =
+            round (1000 / tickMs)
+    in
+    (Ticks.toInt ticks + perSecond - 1) // perSecond

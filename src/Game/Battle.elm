@@ -1,6 +1,7 @@
 module Game.Battle exposing
     ( AbilityState(..)
     , Battle
+    , BrokenGate
     , Defences
     , Gate
     , GateId
@@ -69,6 +70,7 @@ type alias Battle =
     , nextUnitId : Int
     , towers : Dict Int Tower
     , gates : Dict Int Gate
+    , broken : List BrokenGate
     , shots : List Shot
     , keepHp : Hp
     , struckKeep : Int
@@ -83,6 +85,7 @@ waiting or in the air.
 type alias Defences =
     { towers : Dict Int Tower
     , gates : Dict Int Gate
+    , broken : List BrokenGate
     , keepHp : Hp
     , nextUnitId : Int
     , struckKeep : Int
@@ -197,6 +200,16 @@ type alias Gate =
     }
 
 
+{-| A gate that fell on a level whose gates are rebuilt: the gate, and the
+ticks until it stands again (zero: due, and only waiting for the units in
+its gateway to pass).
+-}
+type alias BrokenGate =
+    { gate : Gate
+    , left : Ticks
+    }
+
+
 {-| Which gate: numbered in the level's order from 1. A gate that falls
 leaves the battle, and its id with it.
 -}
@@ -269,6 +282,7 @@ defencesOf level =
         Level.gates level
             |> List.indexedMap (\index site -> ( index + 1, { id = GateId (index + 1), tile = site.tile, hp = Hp.full site.hp } ))
             |> Dict.fromList
+    , broken = []
     , keepHp = Hp.full (Level.keepHp level)
     , nextUnitId = 0
     , struckKeep = 0
@@ -304,6 +318,7 @@ begin orders given =
     , nextUnitId = given.nextUnitId
     , towers = given.towers
     , gates = given.gates
+    , broken = given.broken
     , shots = []
     , keepHp = given.keepHp
     , struckKeep = given.struckKeep
@@ -317,6 +332,7 @@ defences : Battle -> Defences
 defences battle =
     { towers = battle.towers
     , gates = battle.gates
+    , broken = battle.broken
     , keepHp = battle.keepHp
     , nextUnitId = battle.nextUnitId
     , struckKeep = battle.struckKeep
@@ -493,17 +509,18 @@ applyEffect effect center battle =
 {-| One fixed tick (`Game.Clock.tickMs`) of the battle, on a level with these
 tar pits. Only the towers' damage rolls use the seed.
 -}
-tick : List Tile -> Random.Seed -> Battle -> ( Battle, Random.Seed )
-tick tarPits seed battle =
+tick : Level -> Random.Seed -> Battle -> ( Battle, Random.Seed )
+tick level seed battle =
     battle
         |> coolCommands
-        |> moveUnits tarPits
+        |> moveUnits (Level.tarPits level)
         |> attackGates
         |> sapTowers
         |> unitsReachKeep
         |> ageShots
         |> fireCatapults
         |> healUnits
+        |> rebuildGates (Level.gateRepair level) battle.gates
         |> fireTowers seed
         |> Tuple.mapFirst (removeDead >> spawnWaiting)
 
@@ -807,6 +824,49 @@ damageGates hits standing =
     standing
         |> Dict.map (\_ gate -> { gate | hp = Hp.damage (damageTo gate.id hits) gate.hp })
         |> Dict.filter (\_ gate -> not (Hp.isEmpty gate.hp))
+
+
+{-| On a level whose gates are rebuilt, start the countdown of each gate
+that fell this tick (one in `before` that no longer stands), move the others
+on, and stand up again, at full HP, each gate whose time has come and whose
+gateway is clear.
+-}
+rebuildGates : Level.GateRepair -> Dict Int Gate -> Battle -> Battle
+rebuildGates repair before battle =
+    case repair of
+        Level.StaysBroken ->
+            battle
+
+        Level.RebuiltAfter ticks ->
+            let
+                fallen : List BrokenGate
+                fallen =
+                    Dict.diff before battle.gates
+                        |> Dict.values
+                        |> List.map (\gate -> { gate = { gate | hp = Hp.full (Hp.most gate.hp) }, left = ticks })
+
+                ( rebuilt, stillBroken ) =
+                    battle.broken
+                        |> List.map (\broken -> { broken | left = Ticks.countDown broken.left })
+                        |> List.partition (\broken -> Ticks.isZero broken.left && not (List.any (isInGateway broken.gate.tile) battle.units))
+            in
+            { battle
+                | gates = List.foldl (\{ gate } -> Dict.insert (gateKey gate.id) gate) battle.gates rebuilt
+                , broken = stillBroken ++ fallen
+            }
+
+
+{-| Whether a unit is past where it would stop for a gate at this tile, but
+not yet off the tile.
+-}
+isInGateway : Tile -> Unit -> Bool
+isInGateway tile unit =
+    case Lane.gateStop unit.lane tile of
+        Just stop ->
+            (unit.progress |> Quantity.greaterThan stop) && Lane.tileAt unit.lane unit.progress == Just tile
+
+        Nothing ->
+            False
 
 
 {-| Deal damage to towers: each `( tower, damage )` hits that tower. A

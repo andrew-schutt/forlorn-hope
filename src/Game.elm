@@ -7,6 +7,7 @@ module Game exposing
     , Status(..)
     , UnitSetup
     , assaultUnderWay
+    , brokenGates
     , budget
     , canAfford
     , canCommand
@@ -142,7 +143,8 @@ type Status
 {-| How an assault under way is going.
 
   - `Running`: something can still happen without the player: units on
-    the field or waiting to enter, or bolts in flight.
+    the field or waiting to enter, bolts in flight, or a broken gate being
+    rebuilt (so waiting with an empty field costs the open gate).
   - `Stalled`: nothing can happen until the player acts: no units on the
     field, none waiting to enter, and no bolts still in flight, in the
     last wave (before it, an empty field begins the break on the next
@@ -206,7 +208,7 @@ progressOf : Level -> WaveNumber -> Battle -> Progress
 progressOf givenLevel current battle =
     -- Before the last wave, an empty field isn't stuck: the next tick
     -- begins the break.
-    if Battle.isFieldClear battle && List.isEmpty battle.shots && Level.isLastWave current givenLevel then
+    if Battle.isFieldClear battle && List.isEmpty battle.shots && List.isEmpty battle.broken && Level.isLastWave current givenLevel then
         Stalled
 
     else
@@ -423,6 +425,14 @@ the battle's.
 towers : Game -> List Battle.Tower
 towers game =
     Dict.values (defences game).towers
+
+
+{-| The gates that fell and are being rebuilt. Always none on a level whose
+gates stay broken.
+-}
+brokenGates : Game -> List Battle.BrokenGate
+brokenGates game =
+    (defences game).broken
 
 
 {-| The gates still standing: the level's gates at full HP while planning,
@@ -760,7 +770,7 @@ step (Game game) =
                 Running ->
                     let
                         ( next, nextSeed ) =
-                            Battle.tick (Level.tarPits game.level) game.seed battle
+                            Battle.tick game.level game.seed battle
                     in
                     case ( Battle.isFieldClear next && not (Hp.isEmpty next.keepHp), Level.waveAfter current game.level ) of
                         ( True, Just ( number, nextWave ) ) ->

@@ -1,6 +1,7 @@
 module Game.Level exposing
     ( Checked
     , Definition
+    , GateRepair(..)
     , GateSite
     , Keep
     , Level
@@ -24,6 +25,7 @@ module Game.Level exposing
     , firstWaveOf
     , fromDefinition
     , gateDescription
+    , gateRepair
     , gates
     , isLastWave
     , keep
@@ -61,8 +63,10 @@ levels a test checks.)
 -}
 
 import Game.Board as Board exposing (Tile)
+import Game.Clock as Clock
 import Game.Command exposing (Command)
 import Game.Lane as Lane exposing (Lane)
+import Game.Ticks exposing (Ticks)
 import Game.Tower exposing (TowerKind)
 import Game.Unit exposing (UnitKind(..))
 
@@ -88,6 +92,7 @@ type alias Checked =
     , budget : Int
     , towers : List TowerSite
     , gates : List GateSite
+    , gateRepair : GateRepair
     , tarPits : List Tile
     , unitLimits : UnitLimits
     , waves : List Wave
@@ -112,6 +117,7 @@ type alias Definition =
     , budget : Int
     , towers : List TowerSite
     , gates : List GateSite
+    , gateRepair : GateRepair
     , tarPits : List Tile
     , unitLimits : UnitLimits
     , waves : List Wave
@@ -193,11 +199,27 @@ type alias GateSite =
     }
 
 
-{-| One line for the HUD saying what a gate does.
+{-| What becomes of this level's gates once they fall: they stay broken, or
+the defenders rebuild each one, at full HP, this long after it fell. A gate
+can't close on a unit in its gateway; it waits until the way is clear.
 -}
-gateDescription : String
-gateDescription =
+type GateRepair
+    = StaysBroken
+    | RebuiltAfter Ticks
+
+
+{-| One line for the HUD saying what this level's gates do.
+-}
+gateDescription : Level -> String
+gateDescription (Level given) =
     "Stops units until it falls. Rams break it fastest."
+        ++ (case given.gateRepair of
+                StaysBroken ->
+                    ""
+
+                RebuiltAfter ticks ->
+                    " Rebuilt " ++ String.fromInt (Clock.toSeconds ticks) ++ " s after it falls."
+           )
 
 
 {-| One line for the HUD saying where a wave's reserve goes.
@@ -324,6 +346,7 @@ fromDefinition given =
                     , budget = given.budget
                     , towers = given.towers
                     , gates = given.gates
+                    , gateRepair = given.gateRepair
                     , tarPits = given.tarPits
                     , unitLimits = given.unitLimits
                     , waves = given.waves
@@ -781,6 +804,7 @@ definition (Level given) =
     , budget = given.budget
     , towers = given.towers
     , gates = given.gates
+    , gateRepair = given.gateRepair
     , tarPits = given.tarPits
     , unitLimits = given.unitLimits
     , waves = given.waves
@@ -791,6 +815,11 @@ definition (Level given) =
 toList : ( a, List a ) -> List a
 toList ( first, rest ) =
     first :: rest
+
+
+gateRepair : Level -> GateRepair
+gateRepair (Level given) =
+    given.gateRepair
 
 
 name : Level -> String

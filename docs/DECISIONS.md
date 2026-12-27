@@ -47,6 +47,7 @@ input (both marked).
 | 2026-12-26 | **Adds** the project rule `NoUncheckedLevel`, with four tests: only `Game.Levels` may use `Level.builtIn` | The owner asked for the levels in a module of their own; before, the private constructor guaranteed this | "An idiomatic-Elm pass" |
 | 2026-12-26 | `progress.mjs` plays with a fixed seed (2026, as test levels do) instead of the page's random one. It checks the same things | Two Roads' par army loses on about 1 seed in 55 (36 of 2,000), so the check failed by chance; it stopped a deploy on `main` | "Phase 9" |
 | 2026-12-26 | `tools/check.sh` **also** runs the tests of `tools/deps/outdated.mjs` | New script, new tests | "Dependencies kept current" |
+| 2026-12-26 | The invariant "a gate gained HP, or a broken gate stood again" **now allows a rebuilt gate**, only when its time has come, at full HP, on a level that rebuilds. Two invariants added: no gate is both standing and broken, and no unit is inside a standing gate | The rule of the game changed: Crossroads' gate is rebuilt | "Gates that are rebuilt" |
 
 ## Where the project departs from the seed
 
@@ -1247,6 +1248,34 @@ input (both marked).
   The archer, cauldron and gate lines now fit one line each ("Quick, light
   shots at the nearest unit.", "Scalds every unit close to it at once.",
   "Stops units until it falls. Rams break it fastest."), on every level.
+
+## Gates that are rebuilt (2026-12-26)
+
+**Built as a trial on branch `rebuilt-gates`; the owner decided to keep it.**
+The Phase 11 player review won five levels with one plan: breakers first,
+wait, then footmen. The owner: waiting is the strategy, but what could it
+cost? On Crossroads the gate is now rebuilt at full HP 15 s after it falls.
+
+- **It can't close on a unit in its gateway.** It waits until the way is
+  clear, so a steady stream of units holds it open.
+- **The clock keeps running with the field empty** while a gate is being
+  rebuilt; otherwise the game would stop and waiting would stay free. Once
+  the gate stands, the assault stalls as before. During the break between
+  waves nothing is rebuilt.
+- **What it does,** wins of 10, with 4 rams and 4 shieldbearers down West,
+  then 8 footmen sent this long after the gate falls:
+
+  | Gate | sent together | 0 s | 3 s | 6 s | 10 s | 20 s |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | stays broken | 10 | 6 | 10 | 10 | 10 | 10 |
+  | rebuilt after 20 s | 10 | 6 | 10 | 10 | 10 | 0 |
+  | **rebuilt after 15 s** | 10 | 6 | 10 | 10 | 0 | 0 |
+  | rebuilt after 9 s | 10 | 6 | 9 | 0 | 0 | 0 |
+
+- **What it doesn't do:** 4 rams, a long wait, then 16 footmen still win 9
+  of 10. Those rams die before the gate falls, and damage to a standing
+  gate is never repaired. On Boiling Oil, Shield Wall and The Gatehouse a
+  rebuilt gate changed nothing for the same plan, so it isn't used there.
 
 ## Phase 12: the attacker's campaign
 

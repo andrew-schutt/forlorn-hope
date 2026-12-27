@@ -15,7 +15,7 @@ import Block3d
 import Color
 import Cylinder3d
 import Direction3d
-import Game
+import Game exposing (Game)
 import Game.Battle as Battle exposing (TowerCondition(..))
 import Game.Board as Board exposing (Tile)
 import Game.Hp as Hp
@@ -31,10 +31,16 @@ import Scene3d.Material as Material
 
 
 {-| The level's keep, the game's towers (every one standing while
-planning) and its standing gates.
+planning) and its standing gates. A gate being rebuilt shows its
+posts with an open gateway, so the player can see it will close.
 -}
-entity : Level -> List Battle.Tower -> List Battle.Gate -> Entity WorldCoordinates
-entity level towers gates =
+entity : Game -> Entity WorldCoordinates
+entity game =
+    let
+        level : Level
+        level =
+            Game.level game
+    in
     Scene3d.group
         (keep (Level.keep level)
             :: List.map
@@ -45,8 +51,9 @@ entity level towers gates =
                     else
                         tower given.kind given.tile (towerHealth given)
                 )
-                towers
-            ++ List.map gate gates
+                (Game.towers game)
+            ++ List.map (\{ tile, hp } -> gate tile (max 0.15 (0.9 * Hp.fraction hp))) (Game.gates game)
+            ++ List.map (\broken -> gate broken.gate.tile 0.05) (Game.brokenGates game)
         )
 
 
@@ -176,17 +183,14 @@ keepHeight =
 
 {-| Two stone posts at opposite corners of the tile and a wooden barrier
 filling it. The barrier is 0.9 m tall at full HP and shrinks with damage
-(never below 0.15 m, so a battered gate is still visible).
+(never below 0.15 m, so a battered gate is still visible); a gate being
+rebuilt has only a low sill (0.05 m).
 -}
-gate : Battle.Gate -> Entity WorldCoordinates
-gate { tile, hp } =
+gate : Tile -> Float -> Entity WorldCoordinates
+gate tile height =
     let
         { x, y } =
             Point2d.toMeters (Board.tileCenter tile)
-
-        height : Float
-        height =
-            max 0.15 (0.9 * Hp.fraction hp)
 
         post : Float -> Float -> Entity WorldCoordinates
         post dx dy =
