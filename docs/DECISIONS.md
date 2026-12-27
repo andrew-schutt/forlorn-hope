@@ -1411,6 +1411,8 @@ the owner when the phase started, on 2026-12-26. Their answers:
 - **Balance is left to part two's retune,** which changes every late level
   anyway. OPEN-QUESTIONS has the measurements ("What the player review found
   for the retune").
+- **Speed checked with units carrying their own numbers:** `stress.sh` on an
+  Apple M4 averages 16.7 ms a frame with 200 units in all three modes.
 
 ## Telemetry for Rastro (2026-12-18)
 
