@@ -1,5 +1,6 @@
 port module Main exposing (Effect(..), LevelList, Model, Msg(..), Ring, Screen(..), Session, aimRing, boardClick, init, keyDecoder, main, rangeRings, startCampaign, telemetry, update, updateWithEffect, view, wantsAnimationFrames)
 
+import Aim exposing (Aim(..))
 import Angle
 import Browser
 import Browser.Events exposing (Visibility(..))
@@ -90,8 +91,8 @@ type alias LevelList =
     }
 
 
-{-| What the page is asked to do outside the app after a message. Saved
-progress is the only one: whenever it changes (a first win, a better
+{-| What the page is asked to do outside the app after a message:
+save the progress. Whenever it changes (a first win, a better
 result, or a reset), it goes to `main.js` through the `saveProgress` port to
 be kept in `localStorage`. A value, not a `Cmd`, so tests can see it.
 -}
@@ -115,7 +116,7 @@ type alias Session =
     , clock : Clock
     , unitChoice : UnitChoice
     , hoveredTile : Maybe Tile
-    , aim : Hud.Aim
+    , aim : Aim
     }
 
 
@@ -260,7 +261,7 @@ startSession level seed =
     { play = LevelInPlay.start level seed
     , clock = Clock.start
     , unitChoice = UnitChoice.forLevel level
-    , aim = Hud.NotAiming
+    , aim = NotAiming
     , hoveredTile = Nothing
     }
 
@@ -360,7 +361,7 @@ dropLapsedAim : Model -> Model
 dropLapsedAim model =
     case model.screen of
         Playing session ->
-            { model | screen = Playing { session | aim = Hud.aimed session.aim (gameOf session) } }
+            { model | screen = Playing { session | aim = Aim.inForce (gameOf session) session.aim } }
 
         ChoosingLevel _ ->
             model
@@ -497,17 +498,17 @@ updatePlaying msg session model =
         AimCommand command ->
             -- The button toggles: picking the command being aimed puts it
             -- down. A command that can't be used now isn't picked up.
-            if Hud.aimed session.aim (gameOf session) == Hud.Aiming command then
-                withSession { session | aim = Hud.NotAiming }
+            if Aim.inForce (gameOf session) session.aim == Aiming command then
+                withSession { session | aim = NotAiming }
 
             else if Game.canCommand command (gameOf session) then
-                withSession { session | aim = Hud.Aiming command }
+                withSession { session | aim = Aiming command }
 
             else
                 model
 
         UseCommandAt command tile ->
-            withSession (changeGame (Game.command command tile) { session | aim = Hud.NotAiming })
+            withSession (changeGame (Game.command command tile) { session | aim = NotAiming })
 
         TakeBackOrder place order ->
             withSession (changeGame (Game.takeBack place order) session)
@@ -545,7 +546,7 @@ updatePlaying msg session model =
                     { session
                         | clock = Clock.restart session.clock
                         , unitChoice = UnitChoice.forLevel (Game.level (gameOf session))
-                        , aim = Hud.NotAiming
+                        , aim = NotAiming
                     }
                 )
 
@@ -760,7 +761,7 @@ playerAction msg session after =
                 []
 
         AimCommand command ->
-            if after.aim == Hud.Aiming command && session.aim /= Hud.Aiming command then
+            if after.aim == Aiming command && session.aim /= Aiming command then
                 onLevel "command.aimed" [ ( "command", Text (Command.stats command).name ) ]
 
             else
@@ -1048,11 +1049,11 @@ tileUnderMouse session window =
 
         solids : List Picking.Solid
         solids =
-            case Hud.aimed session.aim game of
-                Hud.Aiming _ ->
+            case Aim.inForce game session.aim of
+                Aiming _ ->
                     []
 
-                Hud.NotAiming ->
+                NotAiming ->
                     Render.Structures.solids game
 
         viewport : Picking.Viewport
@@ -1086,11 +1087,11 @@ unit to that lane; elsewhere, nothing.
 -}
 boardClick : Session -> Tile -> Maybe Msg
 boardClick session tile =
-    case Hud.aimed session.aim (gameOf session) of
-        Hud.Aiming command ->
+    case Aim.inForce (gameOf session) session.aim of
+        Aiming command ->
             Just (UseCommandAt command tile)
 
-        Hud.NotAiming ->
+        NotAiming ->
             Level.laneAt (Game.level (gameOf session)) tile
                 |> Maybe.map DeployToLane
 
@@ -1171,16 +1172,16 @@ lapsed) or when the mouse is off the board.
 -}
 aimRing : Session -> Maybe { tile : Tile, radius : Length.Length }
 aimRing session =
-    case ( Hud.aimed session.aim (gameOf session), session.hoveredTile ) of
-        ( Hud.Aiming command, Just tile ) ->
+    case ( Aim.inForce (gameOf session) session.aim, session.hoveredTile ) of
+        ( Aiming command, Just tile ) ->
             case (Command.stats command).effect of
                 Command.Hasten hasten ->
                     Just { tile = tile, radius = hasten.radius }
 
-        ( Hud.Aiming _, Nothing ) ->
+        ( Aiming _, Nothing ) ->
             Nothing
 
-        ( Hud.NotAiming, _ ) ->
+        ( NotAiming, _ ) ->
             Nothing
 
 

@@ -37,7 +37,7 @@ type alias Session =
     , clock : Clock                -- turns frame times into simulation ticks
     , unitChoice : UnitChoice      -- which of the level's units the deploy buttons/clicks send
     , hoveredTile : Maybe Tile     -- tile under the mouse, if any
-    , aim : Hud.Aim                -- NotAiming | Aiming Command: whether the next board click uses a command
+    , aim : Aim                -- NotAiming | Aiming Command: whether the next board click uses a command
     }
 ```
 
@@ -103,7 +103,7 @@ A new `Session` (`Main.startSession level seed`) is a new game on the level
 from that seed, a running clock, nothing hovered, the level's first
 unit selected, and nothing aimed.
 
-`Hud.Aim` (Phase 10) is `NotAiming | Aiming Command`. `Hud.aimed aim
+`Aim` (Phase 10) is `NotAiming | Aiming Command`. `Aim.inForce aim
 game` is the aim that counts right now: a command picked but no longer
 usable (no assault, no units on the field, too dear, cooling down) counts
 as `NotAiming`, so the board goes back to sending units. After every
@@ -324,7 +324,7 @@ summary show a gold outline when focused from the keyboard
 (`style.css`, `:focus-visible`).
 
 **Board clicks.** `Main.boardClick session tile` decides (Phase 10): while
-a command is aimed (and still usable, `Hud.aimed`), a click on any tile
+a command is aimed (and still usable, `Aim.inForce`), a click on any tile
 becomes `UseCommandAt command tile`; otherwise a click on a lane tile
 becomes `DeployToLane lane` (`Level.laneAt` of the level being played; none on a tile where two lanes
 cross, since the click could mean either). A

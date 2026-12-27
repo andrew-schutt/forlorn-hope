@@ -136,6 +136,7 @@ and put the first line of the old file back, with the new commit. Then run
 - `src/FrameReadout.elm` — the HUD's frame-time readout.
 - `src/UnitChoice.elm` — which of the level's units the deploy buttons
   send; always one the level offers.
+- `src/Aim.elm` — whether the next board click uses a command.
 - `src/Hud.elm` — the side panel while a level is played: status line,
   unit and deploy buttons, defenders, assault controls, hover text.
 - `src/LevelSelect.elm` — the list of levels, by chapter, and resetting

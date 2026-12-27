@@ -1,4 +1,4 @@
-module Hud exposing (Aim(..), Context, Messages, aimed, title, view)
+module Hud exposing (Context, Messages, title, view)
 
 {-| The side panel beside the board while a level is played: the level's
 name and briefing, the status line, budget and keep, the unit and deploy
@@ -7,6 +7,7 @@ abilities, the defenders, the assault controls,
 and what the hovered tile holds. It has no game rules: it reads the game and sends `Messages`.
 -}
 
+import Aim exposing (Aim(..))
 import FrameReadout exposing (FrameReadout)
 import Game exposing (Game, Outcome(..), Progress(..), Status(..))
 import Game.Battle as Battle
@@ -66,32 +67,6 @@ type alias Context =
     }
 
 
-{-| Whether the player has picked a command and the next click on the
-board says where to use it.
--}
-type Aim
-    = NotAiming
-    | Aiming Command
-
-
-{-| The aim that counts right now: a command picked but not usable (no
-assault, no units on the field, too dear, or cooling down) counts as not aiming, so the board
-goes back to sending units.
--}
-aimed : Aim -> Game -> Aim
-aimed aim game =
-    case aim of
-        Aiming command ->
-            if Game.canCommand command game then
-                aim
-
-            else
-                NotAiming
-
-        NotAiming ->
-            NotAiming
-
-
 title : Html msg
 title =
     Html.h1 [] [ Html.text "Forlorn Hope" ]
@@ -99,24 +74,11 @@ title =
 
 view : Messages msg -> Context -> Html msg
 view messages context =
-    let
-        game : Game
-        game =
-            context.game
-    in
     Html.section
-        (Html.Attributes.class "hud"
-            :: (case context.arrangement of
-                    Layout.PanelBeside width ->
-                        [ Html.Attributes.style "width" (String.fromInt width ++ "px") ]
-
-                    Layout.BoardAbove _ ->
-                        []
-               )
-        )
+        (Html.Attributes.class "hud" :: panelWidth context.arrangement)
         [ title
-        , Html.h2 [] [ Html.text (Level.name (Game.level game)) ]
-        , Html.p [ Html.Attributes.class "briefing" ] [ Html.text (Level.briefing (Game.level game)) ]
+        , Html.h2 [] [ Html.text (Level.name (Game.level context.game)) ]
+        , Html.p [ Html.Attributes.class "briefing" ] [ Html.text (Level.briefing (Game.level context.game)) ]
         , -- A live region: screen readers announce each change (it changes
           -- only when the game's phase or the clock's state does).
           Html.p
@@ -124,123 +86,19 @@ view messages context =
             , Html.Attributes.attribute "role" "status"
             , Html.Attributes.attribute "aria-live" "polite"
             ]
-            [ Html.text (statusText context.clock game) ]
-        , Html.div [ Html.Attributes.class "row" ]
-            [ Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Budget: " ++ String.fromInt (Game.budget game)) ]
-            , Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Keep HP: " ++ String.fromInt (Game.keepHp game)) ]
-            , if Game.waveCount game > 1 then
-                Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Wave " ++ String.fromInt (Game.wave game) ++ " of " ++ String.fromInt (Game.waveCount game)) ]
-
-              else
-                Html.text ""
-            , case Game.reserveTarget game of
-                Just target ->
-                    Html.p [ Html.Attributes.class "stat" ] [ Html.text ("Reserve heads for: " ++ targetName target) ]
-
-                Nothing ->
-                    Html.text ""
-            , viewGates game
-            , case Game.status game of
-                Planning ->
-                    Html.p [] [ Html.text (String.fromInt (List.length (Game.waiting game)) ++ " ordered") ]
-
-                BetweenWaves ->
-                    Html.p [] [ Html.text (String.fromInt (List.length (Game.waiting game)) ++ " ordered") ]
-
-                Assault _ ->
-                    viewBattleCounts game
-
-                Over _ ->
-                    viewBattleCounts game
-            ]
-        , Html.div [ Html.Attributes.class "row" ]
-            [ Html.div [ Html.Attributes.class "group" ]
-                (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton messages game (UnitChoice.selected context.unitChoice)) (Level.units (Game.level game)))
-            , Html.div [ Html.Attributes.class "group" ]
-                (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton messages (UnitChoice.selected context.unitChoice) game) (Level.lanes (Game.level game)))
-            ]
-        , viewQueue messages game
+            [ Html.text (statusText context.clock context.game) ]
+        , viewStats context.game
+        , viewUnitsAndLanes messages context
+        , viewQueue messages context.game
         , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (unitText (UnitChoice.selected context.unitChoice)) ]
         , viewCommands messages context
-        , viewDefenders (Game.level game)
-        , -- Kept in view at the panel's bottom when the panel has to
-          -- scroll (style.css), so a long queue can't hide Start assault.
-          Html.div [ Html.Attributes.class "row controls" ]
-            [ case Game.status game of
-                Planning ->
-                    Html.button [ Html.Attributes.class "primary", Html.Events.onClick messages.startAssault ] [ Html.text "Start assault" ]
-
-                BetweenWaves ->
-                    Html.button [ Html.Attributes.class "primary", Html.Events.onClick messages.startAssault ] [ Html.text ("Start wave " ++ String.fromInt (Game.wave game)) ]
-
-                Over Victory ->
-                    -- The next level, if it can be played. (With the dev
-                    -- server's ?level=, a locked level can be won without
-                    -- unlocking the one after it.) After the last level,
-                    -- the campaign is won.
-                    case Campaign.next (Game.level game) context.campaign of
-                        Just nextLevel ->
-                            if Campaign.canPlay nextLevel context.campaign then
-                                Html.button [ Html.Attributes.class "primary", Html.Events.onClick (messages.chooseLevel nextLevel) ]
-                                    [ Html.text ("Next level: " ++ Level.name nextLevel) ]
-
-                            else
-                                Html.text ""
-
-                        Nothing ->
-                            Html.p [ Html.Attributes.class "campaign-won" ] [ Html.text "That was the last level: you have won every level." ]
-
-                Assault _ ->
-                    Html.text ""
-
-                Over Defeat ->
-                    Html.text ""
-            , if Clock.isPaused context.clock then
-                Html.button [ Html.Attributes.class "primary", Html.Events.onClick messages.resume ] [ Html.text "Resume" ]
-
-              else if Game.isInAssault game then
-                Html.button [ Html.Events.onClick messages.pause ] [ Html.text "Pause" ]
-
-              else
-                Html.text ""
-            , if Game.isInAssault game then
-                case Clock.speed context.clock of
-                    Clock.Normal ->
-                        Html.button [ Html.Events.onClick (messages.changeSpeed Clock.Double) ] [ Html.text "Speed up (2×)" ]
-
-                    Clock.Double ->
-                        Html.button [ Html.Events.onClick (messages.changeSpeed Clock.Normal) ] [ Html.text "Slow down (1×)" ]
-
-              else
-                Html.text ""
-            , Html.button [ Html.Events.onClick messages.restart ] [ Html.text "Restart" ]
-            , Html.button [ Html.Events.onClick messages.returnToLevelSelect ] [ Html.text "Back to levels" ]
-            , if context.devControls then
-                Html.button [ Html.Events.onClick messages.toggleFrameTimeReadout ]
-                    [ Html.text
-                        (case FrameReadout.summary context.frameReadout of
-                            Just _ ->
-                                "Hide frame time (F)"
-
-                            Nothing ->
-                                "Show frame time (F)"
-                        )
-                    ]
-
-              else
-                Html.text ""
-            , case FrameReadout.summary context.frameReadout of
-                Just text ->
-                    Html.p [ Html.Attributes.class "readout" ] [ Html.text text ]
-
-                Nothing ->
-                    Html.text ""
-            ]
+        , viewDefenders (Game.level context.game)
+        , viewControls messages context
         , -- Last in the panel, so when it grows (a long tower description
           -- wraps to two or three lines) it pushes nothing down: the Phase 8
           -- player review saw it push Pause and Restart down mid-battle.
           Html.p [ Html.Attributes.class "hover-line" ]
-            [ case context.hoveredTile |> Maybe.andThen (hoverText game) of
+            [ case context.hoveredTile |> Maybe.andThen (hoverText context.game) of
                 Just text ->
                     Html.span [ Html.Attributes.class "hover-info" ] [ Html.text text ]
 
@@ -248,6 +106,179 @@ view messages context =
                     Html.text ""
             ]
         ]
+
+
+panelWidth : Layout.Arrangement -> List (Html.Attribute msg)
+panelWidth arrangement =
+    case arrangement of
+        Layout.PanelBeside width ->
+            [ Html.Attributes.style "width" (String.fromInt width ++ "px") ]
+
+        Layout.BoardAbove _ ->
+            []
+
+
+{-| The row of numbers: money, the keep, the wave, the reserve, the gates,
+and how many units are ordered or fighting.
+-}
+viewStats : Game -> Html msg
+viewStats game =
+    let
+        stat : String -> Html msg
+        stat text =
+            Html.p [ Html.Attributes.class "stat" ] [ Html.text text ]
+    in
+    Html.div [ Html.Attributes.class "row" ]
+        [ stat ("Budget: " ++ String.fromInt (Game.budget game))
+        , stat ("Keep HP: " ++ String.fromInt (Game.keepHp game))
+        , if Game.waveCount game > 1 then
+            stat ("Wave " ++ String.fromInt (Game.wave game) ++ " of " ++ String.fromInt (Game.waveCount game))
+
+          else
+            Html.text ""
+        , case Game.reserveTarget game of
+            Just target ->
+                stat ("Reserve heads for: " ++ targetName target)
+
+            Nothing ->
+                Html.text ""
+        , viewGates game
+        , case Game.status game of
+            Planning ->
+                viewOrderCount game
+
+            BetweenWaves ->
+                viewOrderCount game
+
+            Assault _ ->
+                viewBattleCounts game
+
+            Over _ ->
+                viewBattleCounts game
+        ]
+
+
+viewOrderCount : Game -> Html msg
+viewOrderCount game =
+    Html.p [] [ Html.text (String.fromInt (List.length (Game.waiting game)) ++ " ordered") ]
+
+
+{-| Which unit to send, and where to.
+-}
+viewUnitsAndLanes : Messages msg -> Context -> Html msg
+viewUnitsAndLanes messages { game, unitChoice } =
+    let
+        selected : UnitKind
+        selected =
+            UnitChoice.selected unitChoice
+    in
+    Html.div [ Html.Attributes.class "row" ]
+        [ Html.div [ Html.Attributes.class "group" ]
+            (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton messages game selected) (Level.units (Game.level game)))
+        , Html.div [ Html.Attributes.class "group" ]
+            (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton messages selected game) (Level.lanes (Game.level game)))
+        ]
+
+
+{-| The assault's controls. Kept in view at the panel's bottom when the
+panel has to scroll (style.css), so a long queue can't hide Start assault.
+-}
+viewControls : Messages msg -> Context -> Html msg
+viewControls messages context =
+    Html.div [ Html.Attributes.class "row controls" ]
+        [ viewNextStep messages context
+        , viewPause messages context
+        , viewSpeed messages context
+        , Html.button [ Html.Events.onClick messages.restart ] [ Html.text "Restart" ]
+        , Html.button [ Html.Events.onClick messages.returnToLevelSelect ] [ Html.text "Back to levels" ]
+        , viewFrameTimeButton messages context
+        , case FrameReadout.summary context.frameReadout of
+            Just text ->
+                Html.p [ Html.Attributes.class "readout" ] [ Html.text text ]
+
+            Nothing ->
+                Html.text ""
+        ]
+
+
+{-| The button that moves the game on: start the assault or the next wave,
+or, after a win, go to the next level.
+-}
+viewNextStep : Messages msg -> Context -> Html msg
+viewNextStep messages { game, campaign } =
+    case Game.status game of
+        Planning ->
+            Html.button [ Html.Attributes.class "primary", Html.Events.onClick messages.startAssault ] [ Html.text "Start assault" ]
+
+        BetweenWaves ->
+            Html.button [ Html.Attributes.class "primary", Html.Events.onClick messages.startAssault ] [ Html.text ("Start wave " ++ String.fromInt (Game.wave game)) ]
+
+        Over Victory ->
+            -- The next level, if it can be played. (With the dev
+            -- server's ?level=, a locked level can be won without
+            -- unlocking the one after it.) After the last level,
+            -- the campaign is won.
+            case Campaign.next (Game.level game) campaign of
+                Just nextLevel ->
+                    if Campaign.canPlay nextLevel campaign then
+                        Html.button [ Html.Attributes.class "primary", Html.Events.onClick (messages.chooseLevel nextLevel) ]
+                            [ Html.text ("Next level: " ++ Level.name nextLevel) ]
+
+                    else
+                        Html.text ""
+
+                Nothing ->
+                    Html.p [ Html.Attributes.class "campaign-won" ] [ Html.text "That was the last level: you have won every level." ]
+
+        Assault _ ->
+            Html.text ""
+
+        Over Defeat ->
+            Html.text ""
+
+
+viewPause : Messages msg -> Context -> Html msg
+viewPause messages { game, clock } =
+    if Clock.isPaused clock then
+        Html.button [ Html.Attributes.class "primary", Html.Events.onClick messages.resume ] [ Html.text "Resume" ]
+
+    else if Game.isInAssault game then
+        Html.button [ Html.Events.onClick messages.pause ] [ Html.text "Pause" ]
+
+    else
+        Html.text ""
+
+
+viewSpeed : Messages msg -> Context -> Html msg
+viewSpeed messages { game, clock } =
+    if Game.isInAssault game then
+        case Clock.speed clock of
+            Clock.Normal ->
+                Html.button [ Html.Events.onClick (messages.changeSpeed Clock.Double) ] [ Html.text "Speed up (2×)" ]
+
+            Clock.Double ->
+                Html.button [ Html.Events.onClick (messages.changeSpeed Clock.Normal) ] [ Html.text "Slow down (1×)" ]
+
+    else
+        Html.text ""
+
+
+viewFrameTimeButton : Messages msg -> Context -> Html msg
+viewFrameTimeButton messages { devControls, frameReadout } =
+    if devControls then
+        Html.button [ Html.Events.onClick messages.toggleFrameTimeReadout ]
+            [ Html.text
+                (case FrameReadout.summary frameReadout of
+                    Just _ ->
+                        "Hide frame time (F)"
+
+                    Nothing ->
+                        "Show frame time (F)"
+                )
+            ]
+
+    else
+        Html.text ""
 
 
 {-| What a unit does, then its numbers, from its stats.
@@ -390,7 +421,7 @@ viewCommands messages context =
             let
                 aim : Aim
                 aim =
-                    aimed context.aim context.game
+                    Aim.inForce context.game context.aim
 
                 line : String
                 line =
