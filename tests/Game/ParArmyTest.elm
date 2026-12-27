@@ -7,6 +7,7 @@ change on purpose, these expectations may change too; say so in the commit.
 
 import Expect
 import Game exposing (Outcome(..), Progress(..), Status(..))
+import Game.Battle as Battle
 import Game.Board as Board exposing (Tile)
 import Game.Clock
 import Game.Hp as Hp
@@ -143,7 +144,7 @@ suite =
                             (\seed ->
                                 Siege.playOut Level.sappersRoad sappersRoadPar (Random.initialSeed seed)
                                     |> Game.towers
-                                    |> List.filter (\tower -> tower.condition == Game.Destroyed)
+                                    |> List.filter (\tower -> tower.condition == Battle.Destroyed)
                                     |> List.length
                                     |> (\destroyed -> destroyed < 3)
                             )
@@ -169,7 +170,7 @@ suite =
                             (\seed ->
                                 Siege.playOut Level.outOfReach outOfReachPar (Random.initialSeed seed)
                                     |> Game.towers
-                                    |> List.filter (\tower -> tower.condition == Game.Destroyed)
+                                    |> List.filter (\tower -> tower.condition == Battle.Destroyed)
                                     |> List.length
                                     |> (\destroyed -> destroyed < 3)
                             )
@@ -296,7 +297,7 @@ suite =
                             (\seed ->
                                 Siege.playOut Level.lookout (sappers 3 ++ footmen 12) (Random.initialSeed seed)
                                     |> Game.towers
-                                    |> List.any (\tower -> tower.tile == { column = 5, row = 5 } && tower.condition /= Game.Destroyed)
+                                    |> List.any (\tower -> tower.tile == { column = 5, row = 5 } && tower.condition /= Battle.Destroyed)
                             )
                         |> Expect.equal []
             , Test.test "2 shieldbearers then 16 footmen win on at most 1 of 20 seeds, and on at least 18 without the lookout" <|
@@ -486,7 +487,7 @@ suite =
                             (\seed ->
                                 Siege.playOut Level.watch (down "South" [ ( 6, Sapper ), ( 13, Footman ) ]) (Random.initialSeed seed)
                                     |> Game.towers
-                                    |> List.any (\tower -> tower.tile == { column = 4, row = 2 } && tower.condition /= Game.Destroyed)
+                                    |> List.any (\tower -> tower.tile == { column = 4, row = 2 } && tower.condition /= Battle.Destroyed)
                             )
                         |> Expect.equal []
             , Test.test "no army of a single kind, as many as the budget and limits allow, wins on any of 20 seeds down either road or split" <|
@@ -581,7 +582,7 @@ suite =
                             (\seed ->
                                 Siege.playOutWaves Level.reinforcements (List.take 1 reinforcementsPar) (Random.initialSeed seed)
                                     |> Game.towers
-                                    |> List.map (\tower -> tower.condition == Game.Destroyed)
+                                    |> List.map (\tower -> tower.condition == Battle.Destroyed)
                             )
                         |> List.filter (\conditions -> conditions /= [ True, True, True, True, False, False, False ])
                         |> Expect.equal []
@@ -739,13 +740,13 @@ healsDuring level army seed =
     go 20000 start
 
 
-isCoolingDown : Game.Tower -> Bool
+isCoolingDown : Battle.Tower -> Bool
 isCoolingDown tower =
     case tower.condition of
-        Game.Standing standing ->
+        Battle.Standing standing ->
             Ticks.toInt standing.cooldown > 0
 
-        Game.Destroyed ->
+        Battle.Destroyed ->
             False
 
 
@@ -1170,9 +1171,9 @@ shieldedTicks seed =
                 shieldWallPar
                 |> Game.startAssault
 
-        atGate : Game.Unit -> Bool
+        atGate : Battle.Unit -> Bool
         atGate unit =
-            unit.kind == Shieldbearer && unit.action /= Game.Walking
+            unit.kind == Shieldbearer && unit.action /= Battle.Walking
 
         hpOf : Game.Game -> Int -> Maybe Int
         hpOf game id =

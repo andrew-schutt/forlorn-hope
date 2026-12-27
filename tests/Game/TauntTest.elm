@@ -7,7 +7,8 @@ Otherwise towers shoot the nearest unit in range, as before.
 
 import Expect
 import Fuzz exposing (Fuzzer)
-import Game exposing (Game, Unit, UnitSetup)
+import Game exposing (Game, UnitSetup)
+import Game.Battle as Battle exposing (Unit)
 import Game.Hp as Hp
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level exposing (Level)
@@ -156,7 +157,7 @@ inRange : Unit -> Bool
 inRange unit =
     let
         { x, y } =
-            Point2d.toMeters (Game.unitPosition unit)
+            Point2d.toMeters (Battle.unitPosition unit)
     in
     sqrt ((x - 3.5) ^ 2 + (y - 6.5) ^ 2) <= 2.5
 

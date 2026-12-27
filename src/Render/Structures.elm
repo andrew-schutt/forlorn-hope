@@ -15,7 +15,8 @@ import Block3d
 import Color
 import Cylinder3d
 import Direction3d
-import Game exposing (TowerCondition(..))
+import Game
+import Game.Battle as Battle exposing (TowerCondition(..))
 import Game.Board as Board exposing (Tile)
 import Game.Hp as Hp
 import Game.Level as Level exposing (Keep, Level)
@@ -32,7 +33,7 @@ import Scene3d.Material as Material
 {-| The level's keep, the game's towers (every one standing while
 planning) and its standing gates.
 -}
-entity : Level -> List Game.Tower -> List Game.Gate -> Entity WorldCoordinates
+entity : Level -> List Battle.Tower -> List Battle.Gate -> Entity WorldCoordinates
 entity level towers gates =
     Scene3d.group
         (keep (Level.keep level)
@@ -177,7 +178,7 @@ keepHeight =
 filling it. The barrier is 0.9 m tall at full HP and shrinks with damage
 (never below 0.15 m, so a battered gate is still visible).
 -}
-gate : Game.Gate -> Entity WorldCoordinates
+gate : Battle.Gate -> Entity WorldCoordinates
 gate { tile, hp } =
     let
         { x, y } =
@@ -205,7 +206,7 @@ gate { tile, hp } =
 @test-helper: tests check the drawing follows the game's tower state.
 
 -}
-isRubble : Game.Tower -> Bool
+isRubble : Battle.Tower -> Bool
 isRubble given =
     given.condition == Destroyed
 
@@ -215,7 +216,7 @@ isRubble given =
 @test-helper: tests check the drawing follows the game's tower HP.
 
 -}
-towerHealth : Game.Tower -> Float
+towerHealth : Battle.Tower -> Float
 towerHealth { condition } =
     case condition of
         Standing { hp } ->

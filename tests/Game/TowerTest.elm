@@ -2,6 +2,7 @@ module Game.TowerTest exposing (suite)
 
 import Expect
 import Game
+import Game.Battle as Battle
 import Game.Hp as Hp
 import Game.Level as Level
 import Game.Ticks as Ticks
@@ -13,7 +14,7 @@ import Test exposing (Test)
 
 suite : Test
 suite =
-    Test.describe "Game.Tower"
+    Test.describe "Battle.Tower"
         [ Test.test "the archer tower keeps the slice's numbers (2.5 m range, a shot every 40 ticks, 8-12 damage, nearest unit first) and has 100 HP" <|
             \_ ->
                 Tower.stats Archer
@@ -112,7 +113,7 @@ suite =
                     |> List.map (\tower -> { tile = tower.tile, kind = tower.kind, condition = tower.condition })
                     |> Expect.equal
                         (Level.towers Level.twoRoads
-                            |> List.map (\site -> { tile = site.tile, kind = site.kind, condition = Game.Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } })
+                            |> List.map (\site -> { tile = site.tile, kind = site.kind, condition = Battle.Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } })
                         )
         , Test.test "starting the assault doesn't change the towers" <|
             \_ ->

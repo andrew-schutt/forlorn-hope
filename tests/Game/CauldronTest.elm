@@ -10,7 +10,8 @@ can't flood the bolt cap.
 
 import Expect
 import Fuzz exposing (Fuzzer)
-import Game exposing (Game, Unit, UnitSetup)
+import Game exposing (Game, UnitSetup)
+import Game.Battle as Battle exposing (Unit)
 import Game.Hp as Hp
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level exposing (Level)
@@ -160,12 +161,12 @@ suite =
                             , keepHp = 100
                             , units = List.map (\i -> at Footman (2 + toFloat (modBy 20 i) / 10)) (List.range 1 count)
                             , waiting = []
-                            , shots = List.repeat Game.maxShots { from = Point2d.meters 0 0, to = Point2d.meters 1 1, ticksLeft = Ticks.fromInt 8 }
+                            , shots = List.repeat Battle.maxShots { from = Point2d.meters 0 0, to = Point2d.meters 1 1, ticksLeft = Ticks.fromInt 8 }
                             }
                             |> Game.steps 1
                             |> Game.shots
                             |> (\shots -> ( List.length shots, List.filter (\shot -> shot.from == Point2d.meters 3.5 6.5) shots |> List.length ))
-                            |> Expect.equal ( Game.maxShots, 1 )
+                            |> Expect.equal ( Battle.maxShots, 1 )
         ]
 
 
@@ -269,7 +270,7 @@ inRange : Unit -> Bool
 inRange unit =
     let
         { x, y } =
-            Point2d.toMeters (Game.unitPosition unit)
+            Point2d.toMeters (Battle.unitPosition unit)
     in
     sqrt ((x - 3.5) ^ 2 + (y - 6.5) ^ 2) <= Length.inMeters cauldron.range
 

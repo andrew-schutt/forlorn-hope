@@ -9,7 +9,8 @@ still runs them.
 
 import Expect
 import Fuzz exposing (Fuzzer)
-import Game exposing (Game, Status(..), Unit)
+import Game exposing (Game, Status(..))
+import Game.Battle as Battle exposing (Unit)
 import Game.Board exposing (Tile)
 import Game.Command as Command exposing (Command)
 import Game.Hp as Hp
@@ -70,7 +71,7 @@ invariants fuzzLevel =
         , Test.fuzz actionsFuzzer "live tower bolts never exceed the cap" <|
             \actions ->
                 history fuzzLevel actions
-                    |> List.all (\game -> liveShots game <= Game.maxShots)
+                    |> List.all (\game -> liveShots game <= Battle.maxShots)
                     |> Expect.equal True
         , Test.fuzzWith { runs = 100, distribution = endingDistribution } (campaignFuzzer fuzzLevel) "in games played to the end: keep HP, unit HP and budget never go negative, and once over the game stays over" <|
             \campaign ->
@@ -166,7 +167,7 @@ waveInvariants waveFuzzLevel =
             eachPair progressNeverDecreases
                 >> Expect.equal True
         , check "live tower bolts never exceed the cap" <|
-            List.all (\game -> liveShots game <= Game.maxShots)
+            List.all (\game -> liveShots game <= Battle.maxShots)
                 >> Expect.equal True
         , check "once over, the game stays over" <|
             List.map isOver
@@ -373,7 +374,7 @@ tower fall.
 destroysATower : Campaign -> Bool
 destroysATower campaign =
     Game.towers (List.foldl apply (campaignStart campaign) (campaignActions campaign))
-        |> List.any (\tower -> tower.condition == Game.Destroyed)
+        |> List.any (\tower -> tower.condition == Battle.Destroyed)
 
 
 endsIn : Game.Outcome -> Campaign -> Bool
@@ -485,12 +486,12 @@ towersNeverRecover before after =
         |> List.all
             (\later ->
                 case ( List.filter (\earlier -> earlier.tile == later.tile) (Game.towers before), later.condition ) of
-                    ( { condition } :: _, Game.Standing now ) ->
+                    ( { condition } :: _, Battle.Standing now ) ->
                         case condition of
-                            Game.Standing earlier ->
+                            Battle.Standing earlier ->
                                 Hp.left now.hp <= Hp.left earlier.hp
 
-                            Game.Destroyed ->
+                            Battle.Destroyed ->
                                 False
 
                     _ ->

@@ -8,7 +8,8 @@ Then it can't be used again until its cooldown has passed.
 
 import Expect
 import Fuzz exposing (Fuzzer)
-import Game exposing (Game, Hurry(..), UnitSetup)
+import Game exposing (Game, UnitSetup)
+import Game.Battle as Battle exposing (Hurry(..))
 import Game.Board exposing (Tile)
 import Game.Clock as Clock
 import Game.Command as Command exposing (Command(..), Effect(..))
@@ -153,7 +154,7 @@ suite =
                             |> Game.command Rally { column = 2, row = 7 }
                             |> Game.steps 60
                             |> Game.units
-                            |> List.map (\unit -> ( Just unit.progress, unit.action == Game.Walking ))
+                            |> List.map (\unit -> ( Just unit.progress, unit.action == Battle.Walking ))
                             |> Expect.equal [ ( Lane.gateStop north { column = 4, row = 7 }, False ) ]
         , Test.test "nothing happens on a level that doesn't offer rally" <|
             \_ ->
@@ -274,7 +275,7 @@ suite =
                                         |> List.head
                                         |> Maybe.andThen
                                             (\later ->
-                                                if Length.inMeters later.progress > Length.inMeters unit.progress || (later.action /= Game.Walking) || Length.inMeters later.progress >= Length.inMeters (Lane.length north) then
+                                                if Length.inMeters later.progress > Length.inMeters unit.progress || (later.action /= Battle.Walking) || Length.inMeters later.progress >= Length.inMeters (Lane.length north) then
                                                     Nothing
 
                                                 else

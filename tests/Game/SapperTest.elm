@@ -7,7 +7,8 @@ destroyed (fuzzed in `GameTest`).
 -}
 
 import Expect
-import Game exposing (Game, TowerCondition(..), UnitAction(..), UnitSetup)
+import Game exposing (Game, UnitSetup)
+import Game.Battle exposing (TowerCondition(..), UnitAction(..))
 import Game.Board exposing (Tile)
 import Game.Hp as Hp
 import Game.Lane as Lane exposing (Lane)

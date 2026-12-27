@@ -14,7 +14,8 @@ bar.
 -}
 
 import Color
-import Game exposing (Game, TowerCondition(..))
+import Game exposing (Game)
+import Game.Battle as Battle exposing (TowerCondition(..))
 import Game.Board as Board
 import Game.Hp as Hp
 import Game.World exposing (WorldCoordinates)
@@ -52,12 +53,12 @@ bars game =
         over tile =
             Point2d.toMeters (Board.tileCenter tile)
 
-        unitBar : Game.Unit -> Maybe Bar
+        unitBar : Battle.Unit -> Maybe Bar
         unitBar unit =
             let
                 at : { x : Float, y : Float }
                 at =
-                    Point2d.toMeters (Game.unitPosition unit)
+                    Point2d.toMeters (Battle.unitPosition unit)
             in
             if not (Hp.isFull unit.hp) then
                 Just { center = Point3d.meters at.x at.y (Render.Units.height unit.kind + 0.12), width = 0.5, fraction = Hp.fraction unit.hp }
@@ -65,7 +66,7 @@ bars game =
             else
                 Nothing
 
-        towerBar : Game.Tower -> Maybe Bar
+        towerBar : Battle.Tower -> Maybe Bar
         towerBar tower =
             case tower.condition of
                 Standing { hp } ->
@@ -83,7 +84,7 @@ bars game =
                 Destroyed ->
                     Nothing
 
-        gateBar : Game.Gate -> Maybe Bar
+        gateBar : Battle.Gate -> Maybe Bar
         gateBar gate =
             let
                 at : { x : Float, y : Float }

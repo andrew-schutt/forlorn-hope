@@ -8,6 +8,7 @@ above their kind's maximum HP.
 
 import Expect
 import Game exposing (Game, UnitSetup)
+import Game.Battle as Battle
 import Game.Hp as Hp
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level exposing (Level)
@@ -134,7 +135,7 @@ suite =
                             |> Game.steps 10
                             |> Game.units
                             |> List.map .ability
-                            |> Expect.equal [ Game.Heals heal Ticks.zero, Game.NoTimedAbility ]
+                            |> Expect.equal [ Battle.Heals heal Ticks.zero, Battle.NoTimedAbility ]
         , Test.test "it keeps walking while it heals" <|
             \_ ->
                 Levels.build quietLevelDefinition <|

@@ -19,7 +19,7 @@ of game on every shipped level:
   - **Siege:** on each level with gates, only the roads that have one,
     no towers, gates that can't break (100 000 HP) and a budget for 600
     of the cheapest unit. Units pile up in front of the gates, so the
-    field reaches its cap of `Game.maxUnitsOnField` and units wait to
+    field reaches its cap of `Battle.maxUnitsOnField` and units wait to
     enter: the late-game states the roadmap asked to explore. (With an
     open road too, units on it took the keep before the field filled.)
 
@@ -30,6 +30,7 @@ predictable.
 
 import Expect
 import Game
+import Game.Battle as Battle
 import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
 import Game.Tower as Tower
@@ -171,4 +172,4 @@ reachesCap level campaign =
         |> Game.steps campaign.ticksPerWave
         |> Game.units
         |> List.length
-        |> (\onField -> onField >= Game.maxUnitsOnField)
+        |> (\onField -> onField >= Battle.maxUnitsOnField)

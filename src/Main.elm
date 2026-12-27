@@ -8,6 +8,7 @@ import Dict
 import Direction3d
 import FrameReadout exposing (FrameReadout)
 import Game exposing (Game, Outcome(..), Progress(..), Status(..))
+import Game.Battle as Battle
 import Game.Board exposing (Tile)
 import Game.Campaign as Campaign exposing (Campaign)
 import Game.Clock as Clock exposing (Clock)
@@ -132,7 +133,7 @@ type Msg
     | PointAtTile (Maybe Tile)
     | AimCommand Command
     | UseCommandAt Command Tile
-    | TakeBackOrder Int Game.Order
+    | TakeBackOrder Int Battle.Order
     | FrameElapsed Float
     | TabVisibilityChanged Visibility
     | WindowResized Int Int
@@ -516,7 +517,7 @@ updatePlaying msg session model =
 
         PauseGame ->
             -- Only the assault has anything moving to pause.
-            if Hud.inAssault (gameOf session) then
+            if Game.isInAssault (gameOf session) then
                 withSession { session | clock = Clock.pause Clock.PlayerPaused session.clock }
 
             else
@@ -527,7 +528,7 @@ updatePlaying msg session model =
 
         ChangeSpeed speed ->
             -- The speed control is shown only during the assault.
-            if Hud.inAssault (gameOf session) then
+            if Game.isInAssault (gameOf session) then
                 withSession { session | clock = Clock.setSpeed speed session.clock }
 
             else
@@ -731,7 +732,7 @@ playerAction msg session after =
                 []
 
         StartAssault ->
-            if Hud.inAssault afterGame && not (Hud.inAssault game) then
+            if Game.isInAssault afterGame && not (Game.isInAssault game) then
                 onLevel "assault.started" [ wave ]
 
             else
@@ -1217,7 +1218,7 @@ rangeRings game hovered =
                     False
     in
     Game.towers game
-        |> List.filter (\tower -> tower.condition /= Game.Destroyed && (planning || Just tower.tile == hovered))
+        |> List.filter (\tower -> tower.condition /= Battle.Destroyed && (planning || Just tower.tile == hovered))
         |> List.map (\tower -> { tile = tower.tile, kind = tower.kind, radius = (Tower.stats tower.kind).range })
 
 

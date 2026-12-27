@@ -356,7 +356,7 @@ seeds 1–5 and all 20 of seeds 1–20):
   worst). Software rendering (SwiftShader) managed 47 fps. Normal play can't
   reach 200 units (the shipped budgets buy at most 30, on Drawing Fire). Since Phase 1 each level
   sets its own budget, so the game caps the field at 200 units
-  (`Game.maxUnitsOnField`); further orders wait. `tools/browser/stress.sh`
+  (`Battle.maxUnitsOnField`); further orders wait. `tools/browser/stress.sh`
   applies the stress settings temporarily and restores `src/` afterwards.
   A built-in dev-only mode is open.
 - **No menus, no settings, no sound.** (Pause and 2x speed arrived in
@@ -483,7 +483,7 @@ there. Record the results here.
     all-levels fuzz test's "the wave left 1 to the level's count" rather
     than by a type; `abilityCooldown` and a lookout's cooldown exist for
     kinds that never use them (2.4). **`abilityCooldown` done in Phase
-    10's groundwork** (`Game.AbilityState`: only catapults and priests
+    10's groundwork** (`Battle.AbilityState`: only catapults and priests
     have a timer). A lookout's `Standing` still has a cooldown it never
     uses; the wave number is Phase 11's.
   - Real games number units from 0, the test fixture from 1 (1.1); STATE

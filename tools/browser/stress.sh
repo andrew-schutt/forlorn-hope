@@ -42,7 +42,7 @@ if ! curl -s -o /dev/null http://localhost:5173/; then
   exit 1
 fi
 
-trap 'git checkout -- src/Game.elm src/Main.elm src/Game/Command.elm; echo "src/ restored."' EXIT
+trap 'git checkout -- src/Game/Battle.elm src/Main.elm src/Game/Command.elm; echo "src/ restored."' EXIT
 
 MODE="$mode" python3 - <<'PY'
 import os
@@ -64,7 +64,7 @@ if os.environ["MODE"] == "last-keep":
     open(p, "w").write(s)
     if n != 1:
         raise SystemExit(f"the rally edit did not apply cleanly: {n}")
-p = "src/Game.elm"
+p = "src/Game/Battle.elm"
 s = open(p).read()
 s, n2 = re.subn(r"Length\.meters 0\.75", "Length.meters 0.05", s)
 open(p, "w").write(s)

@@ -6,7 +6,8 @@ no timer (or who has no ability) has no cooldown to read.
 -}
 
 import Expect
-import Game exposing (AbilityState(..), Game)
+import Game exposing (Game)
+import Game.Battle exposing (AbilityState(..))
 import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
 import Game.Ticks as Ticks

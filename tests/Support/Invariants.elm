@@ -25,6 +25,7 @@ row.
 import Dict exposing (Dict)
 import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Progress(..), Status(..))
+import Game.Battle as Battle
 import Game.Board exposing (Tile)
 import Game.Command as Command exposing (Command)
 import Game.Hp as Hp
@@ -281,7 +282,7 @@ orElse next first =
 stateProblem : Level -> Game -> Maybe String
 stateProblem level game =
     let
-        units : List Game.Unit
+        units : List Battle.Unit
         units =
             Game.units game
 
@@ -293,7 +294,7 @@ stateProblem level game =
         costOf kind =
             (Unit.stats kind).cost
 
-        gateMaxHp : Game.Gate -> Maybe Int
+        gateMaxHp : Battle.Gate -> Maybe Int
         gateMaxHp gate =
             Level.gates level |> List.filter (\site -> site.tile == gate.tile) |> List.head |> Maybe.map .hp
     in
@@ -316,7 +317,7 @@ stateProblem level game =
     , ( "a command's cooldown left is more than its own"
       , List.all (\given -> Ticks.toInt (Game.commandCooldown given game) <= Ticks.toInt (Command.stats given).cooldownTicks) Command.all
       )
-    , ( "more units on the field than the cap", List.length units <= Game.maxUnitsOnField )
+    , ( "more units on the field than the cap", List.length units <= Battle.maxUnitsOnField )
     , ( "more units on the field than the money of the waves begun buys"
       , List.length units <= moneyBegun game // cheapest level
       )
@@ -337,10 +338,10 @@ stateProblem level game =
             |> List.all
                 (\tower ->
                     case tower.condition of
-                        Game.Standing { hp, cooldown } ->
+                        Battle.Standing { hp, cooldown } ->
                             Hp.left hp >= 1 && Hp.most hp == (Tower.stats tower.kind).maxHp && Ticks.toInt cooldown >= 0
 
-                        Game.Destroyed ->
+                        Battle.Destroyed ->
                             True
                 )
       )
@@ -348,7 +349,7 @@ stateProblem level game =
       , Game.gates game |> List.all (\gate -> Hp.left gate.hp >= 1 && Hp.left gate.hp <= Hp.most gate.hp && gateMaxHp gate == Just (Hp.most gate.hp))
       )
     , ( "the keep's HP left 0 to the level's", Game.keepHp game >= 0 && Game.keepHp game <= Level.keepHp level )
-    , ( "more live bolts than the cap", List.length (Game.shots game) <= Game.maxShots )
+    , ( "more live bolts than the cap", List.length (Game.shots game) <= Battle.maxShots )
     , ( "the wave left 1 to the level's count", Game.wave game >= 1 && Game.wave game <= Game.waveCount game )
     , ( "two towers share an id, or two gates do"
       , allDistinct (List.map .id (Game.towers game)) && allDistinct (List.map .id (Game.gates game))
@@ -358,13 +359,13 @@ stateProblem level game =
             |> List.all
                 (\unit ->
                     case unit.action of
-                        Game.Sapping sap ->
+                        Battle.Sapping sap ->
                             List.any (\tower -> tower.id == sap.tower) (Game.towers game)
 
-                        Game.Walking ->
+                        Battle.Walking ->
                             True
 
-                        Game.Attacking _ ->
+                        Battle.Attacking _ ->
                             True
                 )
       )
@@ -471,15 +472,15 @@ allDistinct items =
             True
 
 
-towerHeld : List Game.Tower -> Game.Tower -> Bool
+towerHeld : List Battle.Tower -> Battle.Tower -> Bool
 towerHeld earlierTowers later =
     case ( List.filter (\earlier -> earlier.tile == later.tile) earlierTowers, later.condition ) of
-        ( { condition } :: _, Game.Standing now ) ->
+        ( { condition } :: _, Battle.Standing now ) ->
             case condition of
-                Game.Standing earlier ->
+                Battle.Standing earlier ->
                     Hp.left now.hp <= Hp.left earlier.hp
 
-                Game.Destroyed ->
+                Battle.Destroyed ->
                     False
 
         _ ->
@@ -512,13 +513,13 @@ waitsForPlayer game =
 {-| A hurry some command could give: as fast as one makes a unit, with
 1 tick left up to as long as one lasts.
 -}
-hurryAllowed : Game.Hurry -> Bool
+hurryAllowed : Battle.Hurry -> Bool
 hurryAllowed hurry =
     case hurry of
-        Game.NotHurried ->
+        Battle.NotHurried ->
             True
 
-        Game.Hurried { fasterPercent, ticksLeft } ->
+        Battle.Hurried { fasterPercent, ticksLeft } ->
             Command.all
                 |> List.any
                     (\given ->
@@ -597,13 +598,13 @@ with, or a gate or tower is gone.
 defenceDamaged : Level -> Campaign -> Bool
 defenceDamaged level campaign =
     let
-        towerHurt : Game.Tower -> Bool
+        towerHurt : Battle.Tower -> Bool
         towerHurt tower =
             case tower.condition of
-                Game.Standing { hp } ->
+                Battle.Standing { hp } ->
                     not (Hp.isFull hp)
 
-                Game.Destroyed ->
+                Battle.Destroyed ->
                     True
     in
     seen

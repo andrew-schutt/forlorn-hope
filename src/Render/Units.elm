@@ -32,7 +32,7 @@ import Color exposing (Color)
 import Cylinder3d
 import Direction2d exposing (Direction2d)
 import Direction3d
-import Game exposing (Unit)
+import Game.Battle as Battle exposing (Unit)
 import Game.Lane as Lane
 import Game.Unit exposing (UnitKind(..))
 import Game.World exposing (WorldCoordinates)
@@ -170,17 +170,17 @@ unitEntity unit =
     let
         at : { x : Float, y : Float }
         at =
-            Point2d.toMeters (Game.unitPosition unit)
+            Point2d.toMeters (Battle.unitPosition unit)
     in
     Scene3d.group
         [ Scene3d.group (List.map partEntity (parts unit.kind))
             |> Scene3d.rotateAround Axis3d.z (Direction2d.toAngle (facing unit))
             |> Scene3d.translateBy (Vector3d.meters at.x at.y 0)
         , case unit.hurry of
-            Game.Hurried _ ->
-                Render.Rings.hurried (Game.unitPosition unit)
+            Battle.Hurried _ ->
+                Render.Rings.hurried (Battle.unitPosition unit)
 
-            Game.NotHurried ->
+            Battle.NotHurried ->
                 Scene3d.nothing
         ]
 

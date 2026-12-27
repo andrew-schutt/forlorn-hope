@@ -9,6 +9,7 @@ backwards or stop for good.
 import Expect
 import Fuzz exposing (Fuzzer)
 import Game exposing (Game, UnitSetup)
+import Game.Battle as Battle
 import Game.Board exposing (Tile)
 import Game.Clock as Clock
 import Game.Hp as Hp
@@ -115,7 +116,7 @@ suite =
                             after =
                                 Game.steps 1 before
 
-                            expected : Game.Unit -> Float
+                            expected : Battle.Unit -> Float
                             expected unit =
                                 min (Length.inMeters (Lane.length north)) (Length.inMeters unit.progress + metersPerTick unit.kind / 2)
                         in

@@ -10,7 +10,8 @@ defeat needs the last wave spent.
 -}
 
 import Expect
-import Game exposing (Game, Outcome(..), Progress(..), Status(..), TowerCondition(..))
+import Game exposing (Game, Outcome(..), Progress(..), Status(..))
+import Game.Battle exposing (TowerCondition(..))
 import Game.Board exposing (Tile)
 import Game.Hp as Hp
 import Game.Lane as Lane exposing (Lane)

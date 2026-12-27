@@ -5,7 +5,8 @@ module Game.GateTest exposing (suite)
 
 import Expect exposing (Expectation)
 import Fuzz exposing (Fuzzer)
-import Game exposing (Game, Unit, UnitAction(..), UnitSetup)
+import Game exposing (Game, UnitSetup)
+import Game.Battle exposing (Unit, UnitAction(..))
 import Game.Board exposing (Tile)
 import Game.Hp as Hp
 import Game.Lane as Lane exposing (Lane)

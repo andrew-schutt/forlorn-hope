@@ -2,6 +2,7 @@ module Render.BarsTest exposing (suite)
 
 import Expect exposing (Expectation)
 import Game exposing (Game)
+import Game.Battle as Battle
 import Game.Board as Board
 import Game.Hp as Hp
 import Game.Lane as Lane
@@ -41,7 +42,7 @@ suite =
 
                     hurt : List { x : Float, y : Float }
                     hurt =
-                        Game.units game |> List.filter (\unit -> Hp.left unit.hp == 12) |> List.map (Game.unitPosition >> Point2d.toMeters)
+                        Game.units game |> List.filter (\unit -> Hp.left unit.hp == 12) |> List.map (Battle.unitPosition >> Point2d.toMeters)
                 in
                 Render.Bars.bars game
                     |> List.map (\bar -> ( groundOf bar, bar.fraction ))

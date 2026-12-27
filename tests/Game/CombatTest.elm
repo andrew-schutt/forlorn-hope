@@ -2,7 +2,8 @@ module Game.CombatTest exposing (suite)
 
 import Expect
 import Fuzz
-import Game exposing (Game, Unit, UnitSetup)
+import Game exposing (Game, UnitSetup)
+import Game.Battle as Battle exposing (Unit)
 import Game.Hp as Hp
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level exposing (Level)
@@ -63,20 +64,20 @@ suite =
                 duel [ ramAt 3 ]
                     |> Expect.all
                         [ Game.steps 1 >> liveShots >> Expect.equal 1
-                        , Game.steps (Ticks.toInt Game.shotLifetimeTicks + 1) >> liveShots >> Expect.equal 0
+                        , Game.steps (Ticks.toInt Battle.shotLifetimeTicks + 1) >> liveShots >> Expect.equal 0
                         ]
         , Test.test "live bolts are capped: a new bolt replaces the oldest when the cap is reached" <|
             \_ ->
                 let
                     full : Game
                     full =
-                        Game.assaultUnderWay { duelSetup | units = [ ramAt 3 ], shots = List.repeat Game.maxShots oldShot }
+                        Game.assaultUnderWay { duelSetup | units = [ ramAt 3 ], shots = List.repeat Battle.maxShots oldShot }
                 in
                 Game.steps 1 full
                     |> Game.shots
                     |> Expect.all
-                        [ List.length >> Expect.equal Game.maxShots
-                        , List.filter (\shot -> shot.from == oldShot.from) >> List.length >> Expect.equal (Game.maxShots - 1)
+                        [ List.length >> Expect.equal Battle.maxShots
+                        , List.filter (\shot -> shot.from == oldShot.from) >> List.length >> Expect.equal (Battle.maxShots - 1)
                         ]
         , Test.fuzz Fuzz.int "the same seed always gives the same damage" <|
             \seed ->
@@ -107,7 +108,7 @@ suite =
                     |> Game.startAssault
                     |> Game.towers
                     |> List.map (\tower -> ( tower.tile, tower.condition ))
-                    |> Expect.equal (List.map (\site -> ( site.tile, Game.Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } )) (Level.towers Level.twoRoads))
+                    |> Expect.equal (List.map (\site -> ( site.tile, Battle.Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } )) (Level.towers Level.twoRoads))
         ]
 
 
@@ -179,14 +180,14 @@ ramAt meters =
     { kind = Ram, lane = north, progress = Length.meters meters, hp = (Unit.stats Ram).maxHp }
 
 
-oldShot : Game.Shot
+oldShot : Battle.Shot
 oldShot =
     let
         point : Point2d Meters WorldCoordinates
         point =
             Lane.pointAt north (Length.meters 3)
     in
-    { from = point, to = point, ticksLeft = Game.shotLifetimeTicks }
+    { from = point, to = point, ticksLeft = Battle.shotLifetimeTicks }
 
 
 north : Lane

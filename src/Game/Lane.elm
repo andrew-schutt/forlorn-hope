@@ -171,7 +171,7 @@ the center of the first lane tile (in walking order) that shares an edge
 with the tower. Towers that only touch the lane at a corner don't count,
 and neither do the spawn tile (a sapper stopped there would block the
 lane, since the next unit can't enter until the last has walked
-`Game.spawnSpacing`) or the last tile (a sapper there has reached the
+`Battle.spawnSpacing`) or the last tile (a sapper there has reached the
 keep). `Nothing` if no other lane tile touches the tower.
 -}
 sapStop : Lane -> Tile -> Maybe Length

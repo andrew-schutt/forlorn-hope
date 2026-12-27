@@ -9,7 +9,8 @@ than 10 units were sent, so one decoy can't draw it away.
 -}
 
 import Expect
-import Game exposing (Game, ReserveTarget(..), Status(..), TowerCondition(..))
+import Game exposing (Game, ReserveTarget(..), Status(..))
+import Game.Battle exposing (TowerCondition(..))
 import Game.Board exposing (Tile)
 import Game.Hp as Hp
 import Game.Lane as Lane exposing (Lane)

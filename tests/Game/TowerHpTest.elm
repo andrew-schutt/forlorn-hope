@@ -7,7 +7,8 @@ fixture `Game.setTowerHp`; sappers damaging towers in play is tested in
 
 import Expect
 import Fuzz
-import Game exposing (Game, TowerCondition(..), UnitSetup)
+import Game exposing (Game, UnitSetup)
+import Game.Battle exposing (TowerCondition(..))
 import Game.Board exposing (Tile)
 import Game.Hp as Hp
 import Game.Lane as Lane exposing (Lane)

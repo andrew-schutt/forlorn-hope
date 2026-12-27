@@ -1,8 +1,9 @@
 # Game state, in plain English
 
 This file explains the `Model` (the app's state) and `Msg` (the events that
-change it) in `src/Main.elm`, and the simulation state in `src/Game.elm`, for
-a reader who knows TypeScript but not Elm. The views live beside it in
+change it) in `src/Main.elm`, and the simulation state in `src/Game.elm`
+(money, orders, waves, who wins) and `src/Game/Battle.elm` (what is on the
+field, and what a tick does to it), for a reader who knows TypeScript but not Elm. The views live beside it in
 `src/Hud.elm` (the side panel) and `src/LevelSelect.elm` (the list of
 levels); each takes a record of the messages its buttons send (like a
 React component's `onPause`, `onRestart` props), which `Main` fills with
@@ -408,13 +409,19 @@ type Game
 type Phase                     -- internal, not exported
     = PlanningPhase (List Order)                 -- wave 1, before the first assault
     | AssaultPhase WaveNumber Battle             -- the wave number, from 1
-    | RegroupPhase WaveNumber (List Order) Defences -- the break before wave N (2 or later)
+    | RegroupPhase Break                         -- the break before wave 2 or later
     | OverPhase Outcome WaveNumber Battle        -- the wave it ended in
 
-type alias Defences =          -- what carries over between waves
+type alias Break =             -- internal, not exported
+    { wave : WaveNumber                 -- the wave the break comes before
+    , orders : List Order               -- its units, paid for
+    , defences : Battle.Defences        -- what they will meet
+    , answered : Maybe ReserveTarget }  -- where the wave's reserve went up, if it had one
+
+-- in Game.Battle: what carries over between waves
+type alias Defences =
     { towers : Dict Int Tower, gates : Dict Int Gate, keepHp : Hp, nextUnitId : Int
-    , struckKeep : Int                  -- units that reached the keep so far
-    , answered : Maybe ReserveTarget }  -- where the new wave's reserve went up, if it had one
+    , struckKeep : Int }                -- units that reached the keep so far
 
 type ReserveTarget = EveryLane | Beside Lane
 ```
@@ -446,14 +453,14 @@ type ReserveTarget = EveryLane | Beside Lane
   - `AssaultPhase wave battle`: wave `wave` is running. Units exist
     **only** here and in `OverPhase`, so "units walking during planning"
     or "units on the field between waves" can't be represented.
-  - `RegroupPhase wave orders defences`: the break before wave `wave`
+  - `RegroupPhase break`: the break before wave `break.wave`
     (Phase 6). Reached only when a wave's field clears (nothing on it or
     waiting) and the level has another wave. `defences` is what carries
     over: towers (damage and rubble kept, every standing tower ready to
     fire, the new wave's towers added at full HP), gates still standing,
-    the keep's HP, the next unit id, how many units have reached the keep
-    (`struckKeep`), and where the new wave's reserve went up (`answered`).
-    It has no field at all.
+    the keep's HP, the next unit id and how many units have reached the
+    keep (`struckKeep`). `answered` is where the new wave's reserve went
+    up. A break has no field at all.
     `orders` are the next wave's units, paid for. Nothing moves; ticks do
     nothing. `status` reads it as `BetweenWaves`, and `startAssault`
     turns it into `AssaultPhase` with `orders` waiting.
@@ -465,7 +472,8 @@ type ReserveTarget = EveryLane | Beside Lane
     "won but still running" can't be represented. The only way into it is
     a tick that decides the game is over.
 - `Order` is `{ kind : UnitKind, lane : Lane }`.
-- `Battle` (internal) is `{ units, waiting, nextUnitId, towers, gates, shots, keepHp, struckKeep, cooldowns }`.
+- `Battle` (in `Game.Battle`, with `Order`, `Unit`, `Tower`, `Gate` and
+  `Shot`) is `{ units, waiting, nextUnitId, towers, gates, shots, keepHp, struckKeep, cooldowns }`.
   `struckKeep` counts the units that reached the keep, over every wave;
   `Game.survivors` is that plus the units on the field.
   - `cooldowns : List ( Command, Ticks )` (Phase 10): the commands used
@@ -509,7 +517,8 @@ type ReserveTarget = EveryLane | Beside Lane
     `cooldown` counts down the ticks until it can fire again (0 means
     ready). A destroyed tower is rubble: it has no HP or cooldown, so it
     can't fire and its HP can't go below zero. Sappers damage towers
-    and catapults (Phase 4), through `damageTowers` in `Game`: HP only goes down, and a
+    and catapults (Phase 4), through `damageTowers` in
+    `Game.Battle`: HP only goes down, and a
     destroyed tower stays destroyed (fuzz-tested). Tests can also set HP
     with the fixture `Game.setTowerHp tile hp`, which play never uses. It
     works during the assault only; 0 or less destroys the tower, and more
@@ -555,7 +564,7 @@ type ReserveTarget = EveryLane | Beside Lane
   shows a bolt, like a tower's.
   `progress` is the distance walked along the lane, in meters (an
   `elm-units` `Length`). It never decreases. When it reaches the lane's
-  end, the unit hits the keep and leaves the field. `Game.unitPosition`
+  end, the unit hits the keep and leaves the field. `Battle.unitPosition`
   turns it into a world point.
 
   ```elm
@@ -587,6 +596,7 @@ type ReserveTarget = EveryLane | Beside Lane
 | `wave`, `waveCount` | the wave being planned or fought (from 1), and how many the level has |
 | `reserveTarget` | where the reserve would go if the next wave with one began now: `Beside lane` (the lane with the most units ordered this game, a tie going to the lane listed first) or `EveryLane` (fewer than `Level.fewestToRead`, 10, ordered in all). `Nothing` when no reserve is still to come. The HUD shows it live |
 | `reserveAnswered` | in a break only: where this wave's reserve went up |
+| `isInAssault` | true while an assault is under way, running or stalled: the only time Pause and the speed control apply |
 | `level`, `budget`, `seed` | the fields of the same name |
 | `keepHp` | the level's value before the first assault, the battle's afterwards (between waves too) |
 | `gates` | the standing gates: the level's at full HP before the first assault, then the battle's (between waves too) |
@@ -667,7 +677,8 @@ and the random state wait for the player, so it doesn't matter how many
 frames arrive during a stall (the frame-time readout asks for them).
 Before the Phase 10 seed review, a stall shown with the readout ran its
 cooldowns down and one without it didn't. Otherwise each tick
-(internally, the unexported `step`) does this:
+does this. Steps 0 to 9 are `Battle.tick`, whose code lists them in this
+order; step 10 is `Game`'s own (the unexported `step` and `decide`):
 
 0. Count down every command's cooldown (`cooldowns`); a ready one leaves
    the list.
@@ -697,7 +708,7 @@ cooldowns down and one without it didn't. Otherwise each tick
    and gates take the damage through the same `damageTowers` and
    `damageGates` as above. This comes before the towers fire, so a tower
    a catapult destroys doesn't fire this tick.
-6b. Heal (`Game.healUnits`): each war priest counts down its
+6b. Heal (`Battle.healUnits`): each war priest counts down its
    heal timer (`Heals`). A ready one with some other living unit within
    1 m hurt heals every other living unit within 1 m by its amount
    (6 HP, then 60 ticks), never above that unit's max HP. Never itself;
@@ -708,7 +719,7 @@ cooldowns down and one without it didn't. Otherwise each tick
 7. Fire the towers, in level order. Destroyed towers and spotters (the
    lookout) do nothing here. Each standing shooter counts down its
    cooldown. A ready tower hits its target
-   (`Game.chooseTargets`): among the living units within its kind's
+   (`Battle.chooseTargets`): among the living units within its kind's
    range, what its kind's `targeting` picks: the nearest (`Nearest`, ties
    to the lowest id), the one with the most HP left (`MostHp`), both
    among taunting units only if a shieldbearer is in range, or all of
@@ -717,10 +728,10 @@ cooldowns down and one without it didn't. Otherwise each tick
    doesn't), adds one
    bolt, to the first target, however many it hit, and resets its
    cooldown to its kind's `cooldownTicks`, or 4/5 of it (rounded up) if a
-   standing lookout tower has it within 2 m (`Game.cooldownAfterShot`;
+   standing lookout tower has it within 2 m (`Battle.cooldownAfterShot`;
    lookouts don't stack). `Game.spedUpBy tile game` lists the standing
    shooters the lookout on that tile is speeding up, by the same reach
-   test (`Game.speedUp`), for the HUD. A ready tower with nobody in
+   test (`Battle.speedUp`), for the HUD. A ready tower with nobody in
    range stays ready. Archer tower: 2.5 m, 8–12, 40 ticks. Ballista:
    3.5 m, half the struck kind's max HP rounded up, 120 ticks. Cauldron:
    1.5 m, 15 to each, 150 ticks.

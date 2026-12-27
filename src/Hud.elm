@@ -1,4 +1,4 @@
-module Hud exposing (Aim(..), Context, Messages, aimed, inAssault, title, view)
+module Hud exposing (Aim(..), Context, Messages, aimed, title, view)
 
 {-| The side panel beside the board while a level is played: the level's
 name and briefing, the status line, budget and keep, the unit and deploy
@@ -9,6 +9,7 @@ and what the hovered tile holds. It has no game rules: it reads the game and sen
 
 import FrameReadout exposing (FrameReadout)
 import Game exposing (Game, Outcome(..), Progress(..), Status(..))
+import Game.Battle as Battle
 import Game.Board exposing (Tile)
 import Game.Campaign as Campaign exposing (Campaign)
 import Game.Clock as Clock exposing (Clock)
@@ -42,7 +43,7 @@ type alias Messages msg =
     , chooseLevel : Level -> msg
     , toggleFrameTimeReadout : msg
     , aimCommand : Command -> msg
-    , takeBackOrder : Int -> Game.Order -> msg
+    , takeBackOrder : Int -> Battle.Order -> msg
     }
 
 
@@ -197,12 +198,12 @@ view messages context =
             , if Clock.isPaused context.clock then
                 Html.button [ Html.Attributes.class "primary", Html.Events.onClick messages.resume ] [ Html.text "Resume" ]
 
-              else if inAssault game then
+              else if Game.isInAssault game then
                 Html.button [ Html.Events.onClick messages.pause ] [ Html.text "Pause" ]
 
               else
                 Html.text ""
-            , if inAssault game then
+            , if Game.isInAssault game then
                 case Clock.speed context.clock of
                     Clock.Normal ->
                         Html.button [ Html.Events.onClick (messages.changeSpeed Clock.Double) ] [ Html.text "Speed up (2×)" ]
@@ -278,7 +279,7 @@ viewQueue messages game =
     let
         -- Once the game is over, orders still waiting can neither enter
         -- nor be taken back, so the queue goes.
-        stillWaiting : List Game.Order
+        stillWaiting : List Battle.Order
         stillWaiting =
             case Game.status game of
                 Over _ ->
@@ -306,10 +307,10 @@ viewQueue messages game =
 queue of its last one.
 -}
 type alias Run =
-    { order : Game.Order, count : Int, last : Int }
+    { order : Battle.Order, count : Int, last : Int }
 
 
-runsOf : Int -> List Game.Order -> List Run
+runsOf : Int -> List Battle.Order -> List Run
 runsOf place orders =
     case orders of
         [] ->
@@ -401,7 +402,7 @@ viewCommands messages context =
 
                         NotAiming ->
                             String.join " " (List.map (\command -> (Command.stats command).description) offered)
-                                ++ (if not (inAssault context.game) then
+                                ++ (if not (Game.isInAssault context.game) then
                                         " Use it once the assault is under way."
 
                                     else if List.isEmpty (Game.units context.game) then
@@ -628,7 +629,7 @@ hoverText game tile =
             in
             Just
                 (case tower.condition of
-                    Game.Standing standing ->
+                    Battle.Standing standing ->
                         stats.name
                             ++ " ("
                             ++ String.fromInt (Hp.left standing.hp)
@@ -643,7 +644,7 @@ hoverText game tile =
                                         "speeding up " ++ countOf (List.length (Game.spedUpBy tile game)) "tower" "towers" ++ ", outlined in white."
                                )
 
-                    Game.Destroyed ->
+                    Battle.Destroyed ->
                         stats.name ++ ": destroyed."
                 )
 
@@ -745,23 +746,3 @@ deployButton messages selected game lane =
         , Html.Attributes.disabled (not (Game.canDeploy selected game))
         ]
         [ Html.text ("Deploy to " ++ Lane.name lane ++ " lane") ]
-
-
-{-| Whether the assault is running: the only time anything moves, so the
-only time Pause and the speed control apply. Every status is named, so a
-new one is a compile error here until it says whether it counts.
--}
-inAssault : Game -> Bool
-inAssault game =
-    case Game.status game of
-        Assault _ ->
-            True
-
-        Planning ->
-            False
-
-        BetweenWaves ->
-            False
-
-        Over _ ->
-            False

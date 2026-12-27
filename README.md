@@ -116,8 +116,9 @@ and put the first line of the old file back, with the new commit. Then run
 ## Layout
 
 - `src/Game.elm`, `src/Game/*` — the pure, deterministic simulation:
-  `Game` (phases, units, towers, the keep, the tick), `Game.Clock` (fixed
-  timestep), `Game.Level` (the levels, and the rules a level must keep), `Game.Lane` (a road:
+  `Game` (planning, waves, money, orders and who wins), `Game.Battle` (the
+  units, towers, gates and keep on the field, and what a tick does to them),
+  `Game.Clock` (fixed timestep), `Game.Level` (the levels, and the rules a level must keep), `Game.Lane` (a road:
   its tiles, path and geometry),
   `Game.Campaign` (which levels are won, open or locked), `Game.Board`
   (tiles), `Game.Unit` and `Game.Tower` (unit and tower stats),

@@ -2,6 +2,7 @@ module Render.StructuresTest exposing (suite)
 
 import Expect
 import Game
+import Game.Battle as Battle
 import Game.Board exposing (Tile)
 import Game.Level as Level
 import Point3d
@@ -35,11 +36,11 @@ suite =
                     planning =
                         Game.init Level.twoRoads (Random.initialSeed 1)
 
-                    healthAt : List Game.Tower -> Tile -> List Float
+                    healthAt : List Battle.Tower -> Tile -> List Float
                     healthAt towers tile =
                         towers |> List.filter (\tower -> tower.tile == tile) |> List.map Render.Structures.towerHealth
 
-                    damaged : List Game.Tower
+                    damaged : List Battle.Tower
                     damaged =
                         planning
                             |> Game.startAssault

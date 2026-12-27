@@ -5,6 +5,7 @@ import Dict
 import Expect
 import FrameReadout
 import Game exposing (Game)
+import Game.Battle as Battle
 import Game.Board exposing (Tile)
 import Game.Campaign as Campaign exposing (Standing(..))
 import Game.Clock as Clock
@@ -1183,7 +1184,7 @@ rallyInTheHud =
                                 before |> updates [ AimCommand Rally, UseCommandAt Rally { column = 0, row = 7 } ]
                         in
                         ( Maybe.map2 (\was now -> Game.budget was - Game.budget now) (gameOf before) (gameOf after)
-                        , gameOf after |> Maybe.map (Game.units >> List.map (\unit -> unit.hurry /= Game.NotHurried))
+                        , gameOf after |> Maybe.map (Game.units >> List.map (\unit -> unit.hurry /= Battle.NotHurried))
                         , boardClick { column = 1, row = 7 } after
                         )
                             |> Expect.equal ( Just 15, Just [ True ], Just (DeployToLane north) )

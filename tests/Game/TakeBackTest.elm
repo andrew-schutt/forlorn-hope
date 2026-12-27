@@ -8,7 +8,8 @@ field) can't take back the wrong one.
 -}
 
 import Expect
-import Game exposing (Game, Order)
+import Game exposing (Game)
+import Game.Battle exposing (Order)
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level exposing (noLimits)
 import Game.Unit as Unit exposing (UnitKind(..))
