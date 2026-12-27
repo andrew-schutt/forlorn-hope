@@ -8,7 +8,8 @@ level offers, not by every unit in the game.
 import Expect
 import Fuzz
 import Game exposing (Outcome(..), Status(..))
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Random
@@ -116,9 +117,9 @@ emptyBattle ramsOnly =
 north : Level -> Lane
 north ramsOnly =
     Level.lanes ramsOnly
-        |> List.filter (\lane -> Level.laneName lane == "North")
+        |> List.filter (\lane -> Lane.name lane == "North")
         |> List.head
-        |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
+        |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })
 
 
 {-| Every fixture level here is accepted by `Level.fromDefinition`. Each

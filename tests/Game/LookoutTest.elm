@@ -10,7 +10,8 @@ import Expect exposing (Expectation)
 import Game exposing (Game, TowerCondition(..), UnitSetup)
 import Game.Board exposing (Tile)
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (Role(..), TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
@@ -289,7 +290,7 @@ assault fieldUnits level =
 
 north : Lane
 north =
-    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 ramAt : Float -> UnitSetup

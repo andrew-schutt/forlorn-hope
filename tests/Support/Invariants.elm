@@ -28,7 +28,8 @@ import Game exposing (Game, Progress(..), Status(..))
 import Game.Board exposing (Tile)
 import Game.Command as Command exposing (Command)
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
 import Game.Ticks as Ticks
 import Game.Tower as Tower
 import Game.Unit as Unit exposing (UnitKind)
@@ -157,7 +158,7 @@ describe : Action -> String
 describe action =
     case action of
         Deploy kind lane ->
-            "deploy " ++ (Unit.stats kind).name ++ " on " ++ Level.laneName lane
+            "deploy " ++ (Unit.stats kind).name ++ " on " ++ Lane.name lane
 
         Start ->
             "start"
@@ -169,7 +170,7 @@ describe action =
             "take back order " ++ String.fromInt place
 
         TakeBackNamed place kind lane ->
-            "take back " ++ (Unit.stats kind).name ++ " on " ++ Level.laneName lane ++ " at " ++ String.fromInt place
+            "take back " ++ (Unit.stats kind).name ++ " on " ++ Lane.name lane ++ " at " ++ String.fromInt place
 
         Use given { column, row } ->
             (Command.stats given).name ++ " at (" ++ String.fromInt column ++ ", " ++ String.fromInt row ++ ")"
@@ -441,10 +442,10 @@ newTowersFit before after =
                 roads =
                     case target of
                         Game.EveryLane ->
-                            List.map Level.laneName (Level.lanes (Game.level after))
+                            List.map Lane.name (Level.lanes (Game.level after))
 
                         Game.Beside lane ->
-                            [ Level.laneName lane ]
+                            [ Lane.name lane ]
             in
             not (List.isEmpty coming.reserve)
                 && (Game.reserveTarget before == Just target)

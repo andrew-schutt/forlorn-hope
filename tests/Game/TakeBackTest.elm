@@ -9,7 +9,8 @@ field) can't take back the wrong one.
 
 import Expect
 import Game exposing (Game, Order)
-import Game.Level as Level exposing (Lane, noLimits)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (noLimits)
 import Game.Unit as Unit exposing (UnitKind(..))
 import Random
 import Support.Levels as Levels
@@ -133,7 +134,7 @@ fourRamsDefinition =
 
 describe : Order -> String
 describe order =
-    (Unit.stats order.kind).name ++ " " ++ Level.laneName order.lane
+    (Unit.stats order.kind).name ++ " " ++ Lane.name order.lane
 
 
 {-| Two Roads with a second wave that brings only money.
@@ -159,6 +160,6 @@ south =
 laneNamed : String -> Lane
 laneNamed name =
     Level.lanes Level.twoRoads
-        |> List.filter (\lane -> Level.laneName lane == name)
+        |> List.filter (\lane -> Lane.name lane == name)
         |> List.head
-        |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+        |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })

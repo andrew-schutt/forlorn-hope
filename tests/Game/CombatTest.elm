@@ -4,7 +4,8 @@ import Expect
 import Fuzz
 import Game exposing (Game, Unit, UnitSetup)
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
@@ -183,7 +184,7 @@ oldShot =
     let
         point : Point2d Meters WorldCoordinates
         point =
-            Level.pointOnLane north (Length.meters 3)
+            Lane.pointAt north (Length.meters 3)
     in
     { from = point, to = point, ticksLeft = Game.shotLifetimeTicks }
 
@@ -191,9 +192,9 @@ oldShot =
 north : Lane
 north =
     Level.lanes Level.twoRoads
-        |> List.filter (\lane -> Level.laneName lane == "North")
+        |> List.filter (\lane -> Lane.name lane == "North")
         |> List.head
-        |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
+        |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })
 
 
 units : Game -> List Unit

@@ -10,7 +10,8 @@ import Expect
 import Game exposing (Game, TowerCondition(..), UnitAction(..), UnitSetup)
 import Game.Board exposing (Tile)
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
@@ -56,31 +57,31 @@ stopsBesideTowers =
     Test.describe "where a sapper stops"
         [ Test.test "level with a tower that shares an edge with a lane tile: at that tile's center" <|
             \_ ->
-                Level.sapStop north { column = 3, row = 6 }
+                Lane.sapStop north { column = 3, row = 6 }
                     |> Expect.equal (Just (Length.meters 3))
         , Test.test "at the first such tile in walking order, if the tower touches several" <|
             \_ ->
                 -- (9, 6) touches (8, 6), 9 m along, and (9, 5), 11 m along.
-                Level.sapStop north { column = 9, row = 6 }
+                Lane.sapStop north { column = 9, row = 6 }
                     |> Expect.equal (Just (Length.meters 9))
         , Test.test "not for a tower that only touches the lane at a corner" <|
             \_ ->
                 -- (9, 8) touches (8, 7) only diagonally.
-                Level.sapStop north { column = 9, row = 8 }
+                Lane.sapStop north { column = 9, row = 8 }
                     |> Expect.equal Nothing
         , Test.test "not for a tower two tiles from the lane" <|
             \_ ->
-                Level.sapStop north { column = 3, row = 2 }
+                Lane.sapStop north { column = 3, row = 2 }
                     |> Expect.equal Nothing
         , Test.test "not beside the last tile, where a sapper has already reached the keep" <|
             \_ ->
                 -- (13, 6) touches only the North lane's last tile, (13, 5).
-                Level.sapStop north { column = 13, row = 6 }
+                Lane.sapStop north { column = 13, row = 6 }
                     |> Expect.equal Nothing
         , Test.test "not beside the spawn tile, where a stopped sapper would block the lane" <|
             \_ ->
                 -- (0, 6) touches only the spawn tile (0, 7).
-                Level.sapStop north { column = 0, row = 6 }
+                Lane.sapStop north { column = 0, row = 6 }
                     |> Expect.equal Nothing
         ]
 
@@ -231,7 +232,7 @@ duel oneTower fieldUnits =
 
 north : Lane
 north =
-    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 at : UnitKind -> Float -> UnitSetup

@@ -12,7 +12,8 @@ import Game exposing (Game, Hurry(..), UnitSetup)
 import Game.Board exposing (Tile)
 import Game.Clock as Clock
 import Game.Command as Command exposing (Command(..), Effect(..))
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
 import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length exposing (Length)
@@ -153,7 +154,7 @@ suite =
                             |> Game.steps 60
                             |> Game.units
                             |> List.map (\unit -> ( Just unit.progress, unit.action == Game.Walking ))
-                            |> Expect.equal [ ( Level.gateStop north { column = 4, row = 7 }, False ) ]
+                            |> Expect.equal [ ( Lane.gateStop north { column = 4, row = 7 }, False ) ]
         , Test.test "nothing happens on a level that doesn't offer rally" <|
             \_ ->
                 Levels.build plainLevelDefinition <|
@@ -205,7 +206,7 @@ suite =
                             stalled : Game
                             stalled =
                                 Game.assaultUnderWay
-                                    { level = rallyLevel, seed = Random.initialSeed 1, budget = 100, keepHp = 100, units = [ footmanAt (Length.inMeters (Level.laneLength north) - 0.01) ], waiting = [], shots = [] }
+                                    { level = rallyLevel, seed = Random.initialSeed 1, budget = 100, keepHp = 100, units = [ footmanAt (Length.inMeters (Lane.length north) - 0.01) ], waiting = [], shots = [] }
                                     |> Game.command Rally { column = 2, row = 7 }
                                     |> Game.steps 1
                         in
@@ -231,7 +232,7 @@ suite =
                                     over : Game
                                     over =
                                         Game.assaultUnderWay
-                                            { level = rallyLevel, seed = Random.initialSeed 1, budget = 100, keepHp = 1, units = [ footmanAt (Length.inMeters (Level.laneLength north)) ], waiting = [], shots = [] }
+                                            { level = rallyLevel, seed = Random.initialSeed 1, budget = 100, keepHp = 1, units = [ footmanAt (Length.inMeters (Lane.length north)) ], waiting = [], shots = [] }
                                             |> Game.steps 1
                                 in
                                 [ planning, betweenWaves, over ]
@@ -273,7 +274,7 @@ suite =
                                         |> List.head
                                         |> Maybe.andThen
                                             (\later ->
-                                                if Length.inMeters later.progress > Length.inMeters unit.progress || (later.action /= Game.Walking) || Length.inMeters later.progress >= Length.inMeters (Level.laneLength north) then
+                                                if Length.inMeters later.progress > Length.inMeters unit.progress || (later.action /= Game.Walking) || Length.inMeters later.progress >= Length.inMeters (Lane.length north) then
                                                     Nothing
 
                                                 else
@@ -367,9 +368,9 @@ south =
 laneNamed : String -> Lane
 laneNamed name =
     Level.lanes Level.twoRoads
-        |> List.filter (\lane -> Level.laneName lane == name)
+        |> List.filter (\lane -> Lane.name lane == name)
         |> List.head
-        |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+        |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 footmanAt : Float -> UnitSetup
@@ -418,7 +419,7 @@ rallyFuzzer =
             (Fuzz.map3 (\kind lane meters -> { kind = kind, lane = lane, progress = Length.meters meters, hp = (Unit.stats kind).maxHp })
                 (Fuzz.oneOfValues Unit.all)
                 (Fuzz.oneOfValues [ north, south ])
-                (Fuzz.floatRange 0 (Length.inMeters (Level.laneLength north) - 0.5))
+                (Fuzz.floatRange 0 (Length.inMeters (Lane.length north) - 0.5))
             )
         )
         (Fuzz.pair (Fuzz.map2 Tile (Fuzz.intRange -1 15) (Fuzz.intRange -1 9)) (Fuzz.intRange 0 400))

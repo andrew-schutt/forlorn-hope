@@ -5,6 +5,7 @@ import Color exposing (Color)
 import Direction2d
 import Expect
 import Game
+import Game.Lane as Lane
 import Game.Level as Level
 import Game.Unit as Unit
 import Length
@@ -64,7 +65,7 @@ facingAt level road meters =
         , keepHp = 100
         , units =
             Level.lanes level
-                |> List.filter (\lane -> Level.laneName lane == road)
+                |> List.filter (\lane -> Lane.name lane == road)
                 |> List.map (\lane -> { kind = Unit.Footman, lane = lane, progress = Length.meters meters, hp = 30 })
         , waiting = []
         , shots = []

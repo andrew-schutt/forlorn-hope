@@ -63,7 +63,8 @@ import Game.Board as Board exposing (Tile)
 import Game.Clock as Clock
 import Game.Command as Command exposing (Command)
 import Game.Hp as Hp exposing (Hp)
-import Game.Level as Level exposing (Lane, Level, WaveNumber)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level, WaveNumber)
 import Game.Ticks as Ticks exposing (Ticks)
 import Game.Tower as Tower exposing (TowerKind)
 import Game.Unit as Unit exposing (UnitKind)
@@ -332,7 +333,7 @@ type AbilityState
   - `Attacking { gate, cooldown }`: stopped in front of the gate at that
     tile, hitting it whenever `cooldown` (ticks) runs out.
   - `Sapping { tower, cooldown }`: a sapper stopped beside the tower at
-    that tile (see `Level.sapStop`), hitting it whenever `cooldown` runs
+    that tile (see `Lane.sapStop`), hitting it whenever `cooldown` runs
     out. Only sappers sap.
 
 -}
@@ -537,7 +538,7 @@ readPlayer givenLevel orders =
     let
         sentDown : Lane -> Int
         sentDown lane =
-            List.length (List.filter (\order -> Level.laneName order.lane == Level.laneName lane) orders)
+            List.length (List.filter (\order -> Lane.name order.lane == Lane.name lane) orders)
 
         busier : Lane -> Lane -> Lane
         busier lane busiest =
@@ -1153,7 +1154,7 @@ steps n game =
 
 unitPosition : Unit -> Point2d Meters WorldCoordinates
 unitPosition unit =
-    Level.pointOnLane unit.lane unit.progress
+    Lane.pointAt unit.lane unit.progress
 
 
 
@@ -1224,8 +1225,8 @@ assaultUnderWay given =
         furthestAllowed : Lane -> Length
         furthestAllowed lane =
             Level.gates given.level
-                |> List.filterMap (\gate -> Level.gateStop lane gate.tile)
-                |> List.foldl Quantity.min (Level.laneLength lane)
+                |> List.filterMap (\gate -> Lane.gateStop lane gate.tile)
+                |> List.foldl Quantity.min (Lane.length lane)
 
         keptUnits : List UnitSetup
         keptUnits =
@@ -1434,7 +1435,7 @@ isStanding id towerById =
 
 {-| One tick's walk: the kind's speed for one tick, made faster by a
 rally's hurry, and halved for a unit standing on a tar pit at the start of
-the tick (`Level.tileAt`). Always more than nothing, so tar never stops a
+the tick (`Lane.tileAt`). Always more than nothing, so tar never stops a
 unit or turns it back.
 -}
 walk : List Tile -> Battle -> Unit -> Unit
@@ -1460,7 +1461,7 @@ walk tarPits battle unit =
                 fullStep
 
             else
-                case Level.tileAt unit.lane unit.progress of
+                case Lane.tileAt unit.lane unit.progress of
                     Just tile ->
                         if List.member tile tarPits then
                             Quantity.half fullStep
@@ -1473,7 +1474,7 @@ walk tarPits battle unit =
 
         moved : Length
         moved =
-            unit.progress |> Quantity.plus walked |> Quantity.min (Level.laneLength unit.lane)
+            unit.progress |> Quantity.plus walked |> Quantity.min (Lane.length unit.lane)
     in
     case nextStop battle unit of
         Just ( action, stop ) ->
@@ -1497,14 +1498,14 @@ nextStop battle unit =
         gateStops : List ( UnitAction, Length )
         gateStops =
             Dict.values battle.gates
-                |> List.filterMap (\gate -> Level.gateStop unit.lane gate.tile |> Maybe.map (\stop -> ( Attacking { gate = gate.id, cooldown = Ticks.zero }, stop )))
+                |> List.filterMap (\gate -> Lane.gateStop unit.lane gate.tile |> Maybe.map (\stop -> ( Attacking { gate = gate.id, cooldown = Ticks.zero }, stop )))
 
         towerStops : List ( UnitAction, Length )
         towerStops =
             if Unit.saps unit.kind then
                 Dict.values battle.towers
                     |> List.filter (\tower -> tower.condition /= Destroyed)
-                    |> List.filterMap (\tower -> Level.sapStop unit.lane tower.tile |> Maybe.map (\stop -> ( Sapping { tower = tower.id, cooldown = Ticks.zero }, stop )))
+                    |> List.filterMap (\tower -> Lane.sapStop unit.lane tower.tile |> Maybe.map (\stop -> ( Sapping { tower = tower.id, cooldown = Ticks.zero }, stop )))
 
             else
                 []
@@ -1935,7 +1936,7 @@ unitsReachKeep : Battle -> Battle
 unitsReachKeep battle =
     let
         ( arrived, walking ) =
-            List.partition (\unit -> unit.progress |> Quantity.greaterThanOrEqualTo (Level.laneLength unit.lane)) battle.units
+            List.partition (\unit -> unit.progress |> Quantity.greaterThanOrEqualTo (Lane.length unit.lane)) battle.units
 
         damage : Int
         damage =

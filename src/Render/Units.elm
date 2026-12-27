@@ -33,7 +33,7 @@ import Cylinder3d
 import Direction2d exposing (Direction2d)
 import Direction3d
 import Game exposing (Unit)
-import Game.Level as Level
+import Game.Lane as Lane
 import Game.Unit exposing (UnitKind(..))
 import Game.World exposing (WorldCoordinates)
 import Length exposing (Meters)
@@ -195,7 +195,7 @@ facing unit =
     let
         near : Float -> Point2d Meters WorldCoordinates
         near offset =
-            Level.pointOnLane unit.lane (unit.progress |> Quantity.plus (Length.meters offset))
+            Lane.pointAt unit.lane (unit.progress |> Quantity.plus (Length.meters offset))
     in
     -- The two points are the same only on a lane with no length, which no
     -- level can have.

@@ -6,7 +6,8 @@ each stays on its own road, and a tower beside the crossing shoots both.
 
 import Expect
 import Game exposing (Game)
-import Game.Level as Level exposing (Definition, Heading(..), Level)
+import Game.Lane as Lane exposing (Heading(..))
+import Game.Level as Level exposing (Definition, Level)
 import Game.Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
 import Random
@@ -72,7 +73,7 @@ ticksToFinish level army =
             List.foldl
                 (\( kind, laneName ) game ->
                     Level.lanes level
-                        |> List.filter (\lane -> Level.laneName lane == laneName)
+                        |> List.filter (\lane -> Lane.name lane == laneName)
                         |> List.foldl (Game.deploy kind) game
                 )
                 (Game.init level (Random.initialSeed 1))

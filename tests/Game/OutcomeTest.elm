@@ -3,7 +3,8 @@ module Game.OutcomeTest exposing (suite)
 import Expect
 import Fuzz
 import Game exposing (Game, Outcome(..), Progress(..), Status(..), UnitSetup)
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
 import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
@@ -220,12 +221,12 @@ footmanAt meters =
 -}
 footmanNearKeep : UnitSetup
 footmanNearKeep =
-    footmanAt (Length.inMeters (Level.laneLength north) - 0.01)
+    footmanAt (Length.inMeters (Lane.length north) - 0.01)
 
 
 north : Lane
 north =
     Level.lanes Level.twoRoads
-        |> List.filter (\lane -> Level.laneName lane == "North")
+        |> List.filter (\lane -> Lane.name lane == "North")
         |> List.head
-        |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
+        |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })

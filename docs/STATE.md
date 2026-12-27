@@ -568,12 +568,12 @@ type ReserveTarget = EveryLane | Beside Lane
   Like `{ kind: "walking" } | { kind: "attacking", gate: GateId, cooldown: number }
   | { kind: "sapping", tower: TowerId, cooldown: number }`.
   A walking unit that reaches the next standing gate on its lane stops at
-  the gate tile's near edge (`Level.gateStop`: half a tile before its
+  the gate tile's near edge (`Lane.gateStop`: half a tile before its
   center) and attacks it. It hits for its kind's `gateDamage` whenever its
   `cooldown` runs out (`attackCooldownTicks`). When the gate falls, its
   attackers walk on. No unit is ever past a standing gate (fuzz-tested).
   A walking sapper also stops for the first standing tower beside its lane
-  (`Level.sapStop`: the center of the first lane tile, after the spawn
+  (`Lane.sapStop`: the center of the first lane tile, after the spawn
   tile, that shares an edge with the tower) and saps it for its
   tower damage (its `Sap` ability) whenever its cooldown runs out. When the tower is
   destroyed, the sapper walks on. Whichever stop comes first, gate or
@@ -675,10 +675,10 @@ cooldowns down and one without it didn't. Otherwise each tick
    fallen) one tick at its kind's speed (plus its hurry's percent, if a
    rally hurried it; then its hurry counts down a tick, walking or not),
    or half that if it stands on a
-   tar pit at the start of the tick (`Level.tileAt`: tile k of a lane runs
+   tar pit at the start of the tick (`Lane.tileAt`: tile k of a lane runs
    from k − 0.5 m to just short of k + 0.5 m along it), never past its
    next stop: the next standing gate on its lane,
-   or, for a sapper, the next standing tower beside it (`Level.sapStop`).
+   or, for a sapper, the next standing tower beside it (`Lane.sapStop`).
    A unit that reaches a gate stops and attacks it; a sapper that reaches
    a tower stops and saps it.
 2. Units at a standing gate hit it when ready (`gateDamage`, e.g. footman
@@ -744,13 +744,20 @@ keeps its units and lanes as a first one and the rest (Phase 9), so a
 level with no units or no lanes can't be written, and `Level.firstUnit`
 needs no fallback; `units` and `lanes` still give plain lists.
 
-A level's lanes are written as `LaneDefinition`s (plain data), and the
-level turns each into a `Lane` once (Phase 11): an opaque value holding
-its tiles, its path and its length, so a unit walking or a tower
-measuring reads them instead of working them out again. Units and orders
-carry a `Lane`; `Level.laneName lane` gives its name and
-`Level.laneDefinition lane` the data it was built from. Tests can build
-one outside a level with `Level.laneFrom`.
+A level's lanes are written as `Lane.Definition`s (plain data), and the
+level turns each into a `Lane` once (Phase 11). `Lane` (in `Game.Lane`) is
+opaque: it holds the lane's tiles, path and length, so a unit walking or a
+tower measuring reads them instead of working them out again. Units and
+orders carry a `Lane`. `Lane.name` gives its name and `Lane.definition` the
+data it was built from (by `Lane.fromDefinition`, which checks nothing: the
+rules about lanes are the level's). The geometry is there too: `Lane.tiles`
+(the tiles a lane covers, in walking order), `Lane.length`, `Lane.pointAt`
+(the point a given distance along it), `Lane.tileAt` (the tile a unit stands
+on at a given distance: tile k runs from k − 0.5 m to just short of
+k + 0.5 m), `Lane.gateStop` (where a unit stops in front of a gate tile) and
+`Lane.sapStop` (where a sapper stops beside a tower: the center of the first
+lane tile sharing an edge with it, not counting the spawn tile or the last
+tile).
 
 ```elm
 type alias Definition =
@@ -758,7 +765,7 @@ type alias Definition =
     , briefing : String          -- one line on the level's threat, never naming a unit
     , units : List UnitKind      -- what the player may deploy, in HUD order
     , size : Board.Size          -- { columns : Int, rows : Int }
-    , lanes : List LaneDefinition -- { name, start : Tile, legs : List ( Heading, Int ) }
+    , lanes : List Lane.Definition -- { name, start : Tile, legs : List ( Heading, Int ) }
     , keep : Keep                -- { southWest : Tile, northEast : Tile }
     , keepHp : Int
     , budget : Int               -- what the player starts with
@@ -854,14 +861,7 @@ names that don't count yet), and
 Reading a level: `definition`, `name`, `briefing`, `units`, `firstUnit`, `size`, `lanes`, `keep`, `keepHp`, `budget`, `gates`,
 `towers`, `tarPits`, `waves` (the assaults after the first), `waveAfter`,
 `laterWave` and `firstWaveOf` (wave numbers), `commands`, `unitLimit`, `keepTiles`, `laneAt`,
-and the HUD's lines `gateDescription` and `tarPitDescription`. Lane geometry: `laneTiles` (the tiles a lane
-covers, in walking order), `laneLength`, `pointOnLane` (the point a
-given distance along it), `gateStop` (where a unit on the lane stops
-in front of a gate tile) and `sapStop` (where a sapper stops beside a
-tower: the center of the first lane tile sharing an edge with it, not
-counting the spawn tile or the last tile) and `tileAt` (the lane tile a
-unit stands on at a given distance along it: tile k runs from k − 0.5 m
-to just short of k + 0.5 m). `describeProblem` turns a `Problem` into a
+and the HUD's lines `gateDescription` and `tarPitDescription`. `describeProblem` turns a `Problem` into a
 sentence. Two changes can't make a level invalid, so they're
 offered for tests and later for level variants: `withBudget` (a negative
 amount becomes 0) and `keepTowers` (keep only the towers that pass a test,

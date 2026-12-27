@@ -5,6 +5,7 @@ import Expect
 import Game
 import Game.Clock as Clock
 import Game.Command exposing (Command(..))
+import Game.Lane as Lane
 import Game.Level as Level
 import Game.Unit exposing (UnitKind(..))
 import Json.Encode as Encode
@@ -67,20 +68,20 @@ playingALevel =
             \_ ->
                 twoRoads
                     |> sent (DeployToLane north)
-                    |> Expect.equal [ event "unit.ordered" (inTwoRoads [ ( "unit", Text "Footman" ), ( "lane", Text (Level.laneName north) ), ( "accepted", Flag True ) ]) ]
+                    |> Expect.equal [ event "unit.ordered" (inTwoRoads [ ( "unit", Text "Footman" ), ( "lane", Text (Lane.name north) ), ( "accepted", Flag True ) ]) ]
         , Test.test "an order the player can't afford is still sent, as not accepted" <|
             \_ ->
                 Levels.build poorDefinition <|
                     \poor ->
                         playing poor
                             |> sent (DeployToLane north)
-                            |> Expect.equal [ event "unit.ordered" [ ( "level", Text "Poor Roads" ), ( "unit", Text "Footman" ), ( "lane", Text (Level.laneName north) ), ( "accepted", Flag False ) ] ]
+                            |> Expect.equal [ event "unit.ordered" [ ( "level", Text "Poor Roads" ), ( "unit", Text "Footman" ), ( "lane", Text (Lane.name north) ), ( "accepted", Flag False ) ] ]
         , Test.test "taking back an order names it" <|
             \_ ->
                 twoRoads
                     |> updates [ DeployToLane north ]
                     |> sent (TakeBackOrder 0 { kind = Footman, lane = north })
-                    |> Expect.equal [ event "order.taken_back" (inTwoRoads [ ( "unit", Text "Footman" ), ( "lane", Text (Level.laneName north) ) ]) ]
+                    |> Expect.equal [ event "order.taken_back" (inTwoRoads [ ( "unit", Text "Footman" ), ( "lane", Text (Lane.name north) ) ]) ]
         , Test.test "starting the assault says which wave" <|
             \_ ->
                 twoRoads
@@ -270,7 +271,7 @@ underWay =
     twoRoads |> updates [ DeployToLane north, StartAssault, FrameElapsed 50 ]
 
 
-north : Level.Lane
+north : Lane.Lane
 north =
     Level.firstLane Level.twoRoads
 
@@ -287,7 +288,7 @@ nearlyWon level game =
         , keepHp = 1
         , units =
             List.take 1 (Level.lanes level)
-                |> List.map (\lane -> { kind = Footman, lane = lane, progress = Level.laneLength lane |> Quantity.minus (Length.meters 0.01), hp = 1 })
+                |> List.map (\lane -> { kind = Footman, lane = lane, progress = Lane.length lane |> Quantity.minus (Length.meters 0.01), hp = 1 })
         , waiting = []
         , shots = []
         }

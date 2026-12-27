@@ -10,6 +10,7 @@ import Game exposing (Outcome(..), Progress(..), Status(..))
 import Game.Board as Board exposing (Tile)
 import Game.Clock
 import Game.Hp as Hp
+import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
 import Game.Ticks as Ticks
 import Game.Tower exposing (TowerKind(..))
@@ -176,7 +177,7 @@ suite =
             , Test.test "no tower stands beside the road, so sappers can't reach any" <|
                 \_ ->
                     Level.towers Level.outOfReach
-                        |> List.filterMap (\site -> List.head (Level.lanes Level.outOfReach) |> Maybe.andThen (\lane -> Level.sapStop lane site.tile))
+                        |> List.filterMap (\site -> List.head (Level.lanes Level.outOfReach) |> Maybe.andThen (\lane -> Lane.sapStop lane site.tile))
                         |> Expect.equal []
             , Test.test "the par army's units with the footmen sent first win on none of 20 seeds" <|
                 \_ ->
@@ -253,7 +254,7 @@ suite =
                 \_ ->
                     ( Level.tarPits Level.tarRoad
                     , Level.towers Level.tarRoad
-                        |> List.filter (\site -> List.head (Level.lanes Level.tarRoad) |> Maybe.andThen (\lane -> Level.sapStop lane site.tile) |> (==) Nothing)
+                        |> List.filter (\site -> List.head (Level.lanes Level.tarRoad) |> Maybe.andThen (\lane -> Lane.sapStop lane site.tile) |> (==) Nothing)
                     )
                         |> Expect.equal ( [ { column = 5, row = 4 }, { column = 6, row = 4 }, { column = 7, row = 4 }, { column = 8, row = 4 }, { column = 9, row = 4 } ], [] )
             , Test.test "10 shieldbearers win on none of 20 seeds, and on at least 18 without the tar" <|
@@ -552,7 +553,7 @@ suite =
                     let
                         roads : List String
                         roads =
-                            List.map Level.laneName (Level.lanes Level.lastKeep)
+                            List.map Lane.name (Level.lanes Level.lastKeep)
                     in
                     Level.units Level.lastKeep
                         |> List.concatMap (\kind -> List.concatMap (\first -> List.map (\second -> [ down first [ ( 40, kind ) ], down second [ ( 40, kind ) ] ]) roads) roads)
@@ -708,7 +709,7 @@ healsDuring level army seed =
             army
                 |> List.foldl
                     (\( kind, laneName ) game ->
-                        case List.filter (\lane -> Level.laneName lane == laneName) (Level.lanes level) of
+                        case List.filter (\lane -> Lane.name lane == laneName) (Level.lanes level) of
                             lane :: _ ->
                                 Game.deploy kind lane game
 
@@ -1055,10 +1056,10 @@ coversGateStop : Tile -> Bool
 coversGateStop tile =
     case ( List.head (Level.lanes Level.boilingOil), List.head (Level.gates Level.boilingOil) ) of
         ( Just lane, Just gate ) ->
-            Level.gateStop lane gate.tile
+            Lane.gateStop lane gate.tile
                 |> Maybe.map
                     (\stop ->
-                        Point2d.distanceFrom (Board.tileCenter tile) (Level.pointOnLane lane stop)
+                        Point2d.distanceFrom (Board.tileCenter tile) (Lane.pointAt lane stop)
                             |> Quantity.lessThanOrEqualTo (Game.Tower.stats Cauldron).range
                     )
                 |> Maybe.withDefault False
@@ -1108,7 +1109,7 @@ footmenAtKeep level army seed =
         start =
             List.foldl
                 (\( kind, laneName ) game ->
-                    case List.filter (\lane -> Level.laneName lane == laneName) (Level.lanes level) of
+                    case List.filter (\lane -> Lane.name lane == laneName) (Level.lanes level) of
                         lane :: _ ->
                             Game.deploy kind lane game
 
@@ -1127,7 +1128,7 @@ footmenAtKeep level army seed =
                         unit.kind
                             == Footman
                             && not (List.any (\later -> later.id == unit.id) (Game.units after))
-                            && (unit.progress |> Quantity.plus (Length.meters oneTick) |> Quantity.greaterThanOrEqualTo (Level.laneLength unit.lane))
+                            && (unit.progress |> Quantity.plus (Length.meters oneTick) |> Quantity.greaterThanOrEqualTo (Lane.length unit.lane))
                     )
                 |> List.length
 
@@ -1223,7 +1224,7 @@ wholeBudget level =
     let
         laneNames : List String
         laneNames =
-            List.map Level.laneName (Level.lanes level)
+            List.map Lane.name (Level.lanes level)
 
         upTo : UnitKind -> Int
         upTo kind =

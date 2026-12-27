@@ -9,7 +9,8 @@ above their kind's maximum HP.
 import Expect
 import Game exposing (Game, UnitSetup)
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
 import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
@@ -234,9 +235,9 @@ south =
 laneNamed : String -> Lane
 laneNamed name =
     Level.lanes Level.twoRoads
-        |> List.filter (\lane -> Level.laneName lane == name)
+        |> List.filter (\lane -> Lane.name lane == name)
         |> List.head
-        |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+        |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 priestAt : Float -> UnitSetup

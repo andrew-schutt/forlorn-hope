@@ -7,6 +7,7 @@ no timer (or who has no ability) has no cooldown to read.
 
 import Expect
 import Game exposing (AbilityState(..), Game)
+import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
 import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (UnitKind(..))
@@ -85,10 +86,10 @@ onTheField level =
 {-| The level's first lane. Two Roads has two, so the fallback (a lane the
 level doesn't have, where nothing can be sent) would show up as no units.
 -}
-firstLane : Level -> Level.Lane
+firstLane : Level -> Lane.Lane
 firstLane level =
     List.head (Level.lanes level)
-        |> Maybe.withDefault (Level.laneFrom { name = "Nowhere", start = { column = 0, row = 0 }, legs = [] })
+        |> Maybe.withDefault (Lane.fromDefinition { name = "Nowhere", start = { column = 0, row = 0 }, legs = [] })
 
 
 {-| Step until every order has entered the field (at most 2 000 ticks).

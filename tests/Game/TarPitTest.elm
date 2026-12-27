@@ -12,7 +12,8 @@ import Game exposing (Game, UnitSetup)
 import Game.Board exposing (Tile)
 import Game.Clock as Clock
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Random
@@ -32,18 +33,18 @@ suite =
                             \allTar ->
                                 [ onePit, allTar ]
                                     |> List.map (\level -> ( Level.units level, List.length (Level.tarPits level), Level.towers level ))
-                                    |> Expect.equal [ ( Unit.all, 1, [] ), ( Unit.all, List.length (Level.laneTiles north), [] ) ]
+                                    |> Expect.equal [ ( Unit.all, 1, [] ), ( Unit.all, List.length (Lane.tiles north), [] ) ]
         , Test.describe "which tile a unit stands on (tile k's center is k meters along the lane)"
             [ Test.test "the spawn tile at the start" <|
-                \_ -> Level.tileAt north (Length.meters 0) |> Expect.equal (Just { column = 0, row = 7 })
+                \_ -> Lane.tileAt north (Length.meters 0) |> Expect.equal (Just { column = 0, row = 7 })
             , Test.test "the tile whose center is nearest, up to half a meter before it" <|
-                \_ -> Level.tileAt north (Length.meters 3.5) |> Expect.equal (Just { column = 4, row = 7 })
+                \_ -> Lane.tileAt north (Length.meters 3.5) |> Expect.equal (Just { column = 4, row = 7 })
             , Test.test "the tile before, just short of half a meter" <|
-                \_ -> Level.tileAt north (Length.meters 3.49) |> Expect.equal (Just { column = 3, row = 7 })
+                \_ -> Lane.tileAt north (Length.meters 3.49) |> Expect.equal (Just { column = 3, row = 7 })
             , Test.test "round the first corner, 9 m along: (8, 6)" <|
-                \_ -> Level.tileAt north (Length.meters 9) |> Expect.equal (Just { column = 8, row = 6 })
+                \_ -> Lane.tileAt north (Length.meters 9) |> Expect.equal (Just { column = 8, row = 6 })
             , Test.test "the last tile at the lane's end" <|
-                \_ -> Level.tileAt north (Level.laneLength north) |> Expect.equal (List.head (List.reverse (Level.laneTiles north)))
+                \_ -> Lane.tileAt north (Lane.length north) |> Expect.equal (List.head (List.reverse (Lane.tiles north)))
             ]
         , Test.test "a unit on a tar pit walks half its usual step in a tick" <|
             \_ ->
@@ -92,7 +93,7 @@ suite =
                                     let
                                         usualTicks : Int
                                         usualTicks =
-                                            ceiling (Length.inMeters (Level.laneLength north) / metersPerTick kind)
+                                            ceiling (Length.inMeters (Lane.length north) / metersPerTick kind)
                                     in
                                     duel allTar [ at kind 0 ]
                                         |> Game.steps (2 * usualTicks + 2)
@@ -116,7 +117,7 @@ suite =
 
                             expected : Game.Unit -> Float
                             expected unit =
-                                min (Length.inMeters (Level.laneLength north)) (Length.inMeters unit.progress + metersPerTick unit.kind / 2)
+                                min (Length.inMeters (Lane.length north)) (Length.inMeters unit.progress + metersPerTick unit.kind / 2)
                         in
                         Game.units before
                             |> List.filterMap
@@ -154,7 +155,7 @@ tile of the North lane.
 -}
 allTarDefinition : Level.Definition
 allTarDefinition =
-    withTarPits (Level.laneTiles north)
+    withTarPits (Lane.tiles north)
 
 
 withTarPits : List Tile -> Level.Definition
@@ -179,7 +180,7 @@ duel level fieldUnits =
 
 north : Lane
 north =
-    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 at : UnitKind -> Float -> UnitSetup
@@ -218,5 +219,5 @@ unitsFuzzer =
         6
         (Fuzz.map2 at
             (Fuzz.oneOfValues Unit.all)
-            (Fuzz.floatRange 0 (Length.inMeters (Level.laneLength north) - 0.5))
+            (Fuzz.floatRange 0 (Length.inMeters (Lane.length north) - 0.5))
         )

@@ -14,7 +14,8 @@ import Game.Campaign as Campaign exposing (Campaign)
 import Game.Clock as Clock exposing (Clock)
 import Game.Command as Command exposing (Command)
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
 import Game.Ticks as Ticks
 import Game.Tower as Tower
 import Game.Unit as Unit exposing (UnitKind)
@@ -351,7 +352,7 @@ viewRun messages namingLanes run =
                 ++ " × "
                 ++ name
                 ++ (if namingLanes then
-                        " → " ++ Level.laneName run.order.lane
+                        " → " ++ Lane.name run.order.lane
 
                     else
                         ""
@@ -363,7 +364,7 @@ viewRun messages namingLanes run =
                 ("Take back one "
                     ++ name
                     ++ (if namingLanes then
-                            " from " ++ Level.laneName run.order.lane
+                            " from " ++ Lane.name run.order.lane
 
                         else
                             ""
@@ -551,7 +552,7 @@ targetName target =
             "every road"
 
         Game.Beside lane ->
-            Level.laneName lane
+            Lane.name lane
 
 
 {-| A line for each kind of tower on the level, then a reserve, gates and tar if it
@@ -743,7 +744,7 @@ deployButton messages selected game lane =
         [ Html.Events.onClick (messages.deployToLane lane)
         , Html.Attributes.disabled (not (Game.canDeploy selected game))
         ]
-        [ Html.text ("Deploy to " ++ Level.laneName lane ++ " lane") ]
+        [ Html.text ("Deploy to " ++ Lane.name lane ++ " lane") ]
 
 
 {-| Whether the assault is running: the only time anything moves, so the

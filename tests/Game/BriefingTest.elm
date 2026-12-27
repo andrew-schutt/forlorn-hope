@@ -6,6 +6,7 @@ buttons, and Reinforcements says what wave 2 brings.
 -}
 
 import Expect
+import Game.Lane as Lane
 import Game.Level as Level
 import Game.Unit as Unit
 import Test exposing (Test)
@@ -35,7 +36,7 @@ suite =
                             let
                                 laneNames : List String
                                 laneNames =
-                                    List.map (Level.laneName >> String.toLower) (Level.lanes level)
+                                    List.map (Lane.name >> String.toLower) (Level.lanes level)
                             in
                             case List.filter (\word -> List.member word [ "north", "south", "east", "west" ] && not (List.member word laneNames)) (words (Level.briefing level)) of
                                 [] ->
@@ -48,7 +49,7 @@ suite =
         , Test.test "The Gatehouse's briefing names both lanes as their buttons do" <|
             \_ ->
                 Level.lanes Level.gatehouse
-                    |> List.map (\lane -> ( Level.laneName lane, String.contains (Level.laneName lane) (Level.briefing Level.gatehouse) ))
+                    |> List.map (\lane -> ( Lane.name lane, String.contains (Lane.name lane) (Level.briefing Level.gatehouse) ))
                     |> Expect.equal [ ( "Open", True ), ( "Gated", True ) ]
         , Test.test "Reinforcements' briefing says what wave 2 brings: its budget, and how many towers" <|
             \_ ->

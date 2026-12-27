@@ -9,7 +9,8 @@ import Expect
 import Fuzz exposing (Fuzzer)
 import Game exposing (Progress(..), Status(..))
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level
 import Game.Ticks as Ticks
 import Game.Tower as Tower
 import Game.Unit as Unit exposing (UnitKind(..))
@@ -35,7 +36,7 @@ suite =
                     |> Expect.all
                         [ Game.status >> Expect.equal (Assault Running)
                         , Game.units
-                            >> List.map (\unit -> ( unit.id, ( unit.kind, Level.laneName unit.lane ), ( Length.inMeters unit.progress, Hp.left unit.hp ) ))
+                            >> List.map (\unit -> ( unit.id, ( unit.kind, Lane.name unit.lane ), ( Length.inMeters unit.progress, Hp.left unit.hp ) ))
                             >> Expect.equal
                                 [ ( 1, ( Ram, "North" ), ( 2, 50 ) )
                                 , ( 2, ( Footman, "South" ), ( 1, 20 ) )
@@ -78,7 +79,7 @@ suite =
                     }
                     |> Game.units
                     |> List.map (.progress >> Length.inMeters)
-                    |> Expect.equal [ 0, Length.inMeters (Level.laneLength north) ]
+                    |> Expect.equal [ 0, Length.inMeters (Lane.length north) ]
         , Test.test "keep HP is kept between 1 and the level's keep HP, so the assault isn't already won" <|
             \_ ->
                 ( Game.assaultUnderWay { setup | keepHp = 0 } |> Game.keepHp
@@ -108,7 +109,7 @@ suite =
                     -- each one can be told apart by where it starts.
                     start : Int -> Point2d Meters WorldCoordinates
                     start i =
-                        Level.pointOnLane north (Length.meters (toFloat i / 10))
+                        Lane.pointAt north (Length.meters (toFloat i / 10))
 
                     bolt : Int -> Game.Shot
                     bolt i =
@@ -123,7 +124,7 @@ suite =
                 let
                     bolt : Int -> Game.Shot
                     bolt ticksLeft =
-                        { from = Level.pointOnLane north (Length.meters 0), to = Level.pointOnLane north (Length.meters 0), ticksLeft = Ticks.fromInt ticksLeft }
+                        { from = Lane.pointAt north (Length.meters 0), to = Lane.pointAt north (Length.meters 0), ticksLeft = Ticks.fromInt ticksLeft }
                 in
                 Game.assaultUnderWay { setup | shots = List.map bolt [ -4, 0, 3, 9999 ] }
                     |> Game.shots
@@ -163,7 +164,7 @@ suite =
                         , Game.units
                             >> List.all
                                 (\unit ->
-                                    Length.inMeters unit.progress >= 0 && Length.inMeters unit.progress <= Length.inMeters (Level.laneLength unit.lane)
+                                    Length.inMeters unit.progress >= 0 && Length.inMeters unit.progress <= Length.inMeters (Lane.length unit.lane)
                                 )
                             >> Expect.equal True
                             >> Expect.onFail "a unit is off its lane"
@@ -198,7 +199,7 @@ setupFuzzer =
                 , waiting = waiting
                 , shots =
                     List.map
-                        (\ticksLeft -> { from = Level.pointOnLane north (Length.meters 0), to = Level.pointOnLane north (Length.meters 0), ticksLeft = Ticks.fromInt ticksLeft })
+                        (\ticksLeft -> { from = Lane.pointAt north (Length.meters 0), to = Lane.pointAt north (Length.meters 0), ticksLeft = Ticks.fromInt ticksLeft })
                         shotLives
             }
         )
@@ -235,12 +236,12 @@ south =
 
 nowhere : Lane
 nowhere =
-    Level.laneFrom { name = "Nowhere", start = { column = 0, row = 0 }, legs = [ ( Level.East, 3 ) ] }
+    Lane.fromDefinition { name = "Nowhere", start = { column = 0, row = 0 }, legs = [ ( Lane.East, 3 ) ] }
 
 
 laneNamed : String -> Lane
 laneNamed name =
     Level.lanes Level.twoRoads
-        |> List.filter (\lane -> Level.laneName lane == name)
+        |> List.filter (\lane -> Lane.name lane == name)
         |> List.head
         |> Maybe.withDefault nowhere

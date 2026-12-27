@@ -4,6 +4,7 @@ import Browser.Events exposing (Visibility(..))
 import Expect
 import Game exposing (Game, Outcome(..))
 import Game.Board as Board exposing (Tile)
+import Game.Lane as Lane
 import Game.Level as Level exposing (noLimits)
 import Game.Unit exposing (UnitKind(..))
 import Html.Attributes
@@ -499,7 +500,7 @@ nearlyWon level game =
         , keepHp = 1
         , units =
             List.take 1 (Level.lanes level)
-                |> List.map (\lane -> { kind = Footman, lane = lane, progress = Level.laneLength lane |> Quantity.minus (Length.meters 0.01), hp = 1 })
+                |> List.map (\lane -> { kind = Footman, lane = lane, progress = Lane.length lane |> Quantity.minus (Length.meters 0.01), hp = 1 })
         , waiting = []
         , shots = []
         }
@@ -531,9 +532,9 @@ ramLimitedDefinition =
     { base | name = "Limited", unitLimits = { noLimits | ram = Just 2 } }
 
 
-gatedLane : Level.Lane
+gatedLane : Lane.Lane
 gatedLane =
-    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })
 
 
 {-| The button for a level on the list, and whether it is disabled.
@@ -574,7 +575,7 @@ endedIn outcome game =
                 { fresh
                     | units =
                         List.take 1 (Level.lanes level)
-                            |> List.map (\lane -> { kind = Footman, lane = lane, progress = Level.laneLength lane, hp = 1 })
+                            |> List.map (\lane -> { kind = Footman, lane = lane, progress = Lane.length lane, hp = 1 })
                 }
                 |> Game.steps 1
 

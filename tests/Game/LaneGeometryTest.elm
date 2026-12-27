@@ -3,7 +3,8 @@ module Game.LaneGeometryTest exposing (suite)
 import Expect
 import Fuzz
 import Game.Board as Board
-import Game.Level as Level exposing (Lane)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level
 import Length
 import Point2d
 import Quantity
@@ -15,16 +16,16 @@ suite =
     Test.describe "lane paths (tile center to tile center)"
         [ Test.test "the North lane is 15 m long (8 east, 2 south, 5 east)" <|
             \_ ->
-                Level.laneLength north
+                Lane.length north
                     |> Length.inMeters
                     |> Expect.within (Expect.Absolute 1.0e-9) 15
         , Test.test "distance 0 is the center of the spawn tile" <|
             \_ ->
-                Level.pointOnLane north Quantity.zero
+                Lane.pointAt north Quantity.zero
                     |> Expect.equal (Board.tileCenter { column = 0, row = 7 })
         , Test.test "9 m along the North lane is one tile down the first turn" <|
             \_ ->
-                Level.pointOnLane north (Length.meters 9)
+                Lane.pointAt north (Length.meters 9)
                     |> Point2d.toMeters
                     |> Expect.all
                         [ .x >> Expect.within (Expect.Absolute 1.0e-9) 8.5
@@ -32,7 +33,7 @@ suite =
                         ]
         , Test.test "the full length is the center of the last tile, next to the keep" <|
             \_ ->
-                Level.pointOnLane north (Level.laneLength north)
+                Lane.pointAt north (Lane.length north)
                     |> Point2d.toMeters
                     |> Expect.all
                         [ .x >> Expect.within (Expect.Absolute 1.0e-9) 13.5
@@ -43,8 +44,8 @@ suite =
                 Level.lanes Level.twoRoads
                     |> List.map
                         (\lane ->
-                            Board.tileAt (Level.size Level.twoRoads) (Level.pointOnLane lane (Length.meters meters))
-                                |> Maybe.map (\tile -> List.member tile (Level.laneTiles lane))
+                            Board.tileAt (Level.size Level.twoRoads) (Lane.pointAt lane (Length.meters meters))
+                                |> Maybe.map (\tile -> List.member tile (Lane.tiles lane))
                         )
                     |> List.all ((==) (Just True))
                     |> Expect.equal True
@@ -54,6 +55,6 @@ suite =
 north : Lane
 north =
     Level.lanes Level.twoRoads
-        |> List.filter (\lane -> Level.laneName lane == "North")
+        |> List.filter (\lane -> Lane.name lane == "North")
         |> List.head
-        |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
+        |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })

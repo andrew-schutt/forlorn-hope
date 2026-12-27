@@ -9,6 +9,7 @@ import Game.Board exposing (Tile)
 import Game.Campaign as Campaign exposing (Standing(..))
 import Game.Clock as Clock
 import Game.Command exposing (Command(..))
+import Game.Lane as Lane
 import Game.Level as Level
 import Game.Ticks as Ticks
 import Game.Tower exposing (TowerKind(..))
@@ -522,9 +523,9 @@ waves =
 
 {-| A level's first lane (North on Two Roads).
 -}
-northOf : Level.Level -> Level.Lane
+northOf : Level.Level -> Lane.Lane
 northOf level =
-    Level.lanes level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes level |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 {-| Two Roads with a second wave adding a ballista at (1, 4) and 60
@@ -588,9 +589,9 @@ viewHas present absent model =
         ()
 
 
-firstLane : Level.Level -> Level.Lane
+firstLane : Level.Level -> Lane.Lane
 firstLane level =
-    Level.lanes level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes level |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 {-| Two Roads with a 2 HP gate at (4, 7) on the North lane.
@@ -631,14 +632,14 @@ ramsOnlyDefinition =
     { base | units = [ Ram ] }
 
 
-laneAfterFirst : Level.Level -> Level.Lane
+laneAfterFirst : Level.Level -> Lane.Lane
 laneAfterFirst given =
     Level.lanes given |> List.drop 1 |> List.head |> Maybe.withDefault (Level.firstLane given)
 
 
-north : Level.Lane
+north : Lane.Lane
 north =
-    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })
 
 
 initial : Main.Model
@@ -738,7 +739,7 @@ nearlyWonWith budget level game =
         , keepHp = 1
         , units =
             List.take 1 (Level.lanes level)
-                |> List.map (\lane -> { kind = Footman, lane = lane, progress = Level.laneLength lane |> Quantity.minus (Length.meters 0.01), hp = 1 })
+                |> List.map (\lane -> { kind = Footman, lane = lane, progress = Lane.length lane |> Quantity.minus (Length.meters 0.01), hp = 1 })
         , waiting = []
         , shots = []
         }
@@ -1407,7 +1408,7 @@ theQueue =
                             |> withGame
                                 (\game ->
                                     Game.assaultUnderWay
-                                        { level = Level.twoRoads, seed = Game.seed game, budget = 50, keepHp = 1, units = [ { kind = Footman, lane = north, progress = Level.laneLength north, hp = 30 } ], waiting = [ { kind = Ram, lane = north }, { kind = Ram, lane = north } ], shots = [] }
+                                        { level = Level.twoRoads, seed = Game.seed game, budget = 50, keepHp = 1, units = [ { kind = Footman, lane = north, progress = Lane.length north, hp = 30 } ], waiting = [ { kind = Ram, lane = north }, { kind = Ram, lane = north } ], shots = [] }
                                 )
                             |> updates [ FrameElapsed 20 ]
                 in

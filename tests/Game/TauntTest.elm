@@ -9,7 +9,8 @@ import Expect
 import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Unit, UnitSetup)
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Point2d
@@ -117,7 +118,7 @@ duel oneTower fieldUnits =
 
 north : Lane
 north =
-    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 at : UnitKind -> Float -> UnitSetup

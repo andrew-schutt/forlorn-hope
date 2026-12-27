@@ -13,7 +13,8 @@ import Game exposing (Game, Status(..), Unit)
 import Game.Board exposing (Tile)
 import Game.Command as Command exposing (Command)
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
 import Game.Tower
 import Game.Unit as Unit exposing (UnitKind)
 import Quantity
@@ -233,7 +234,7 @@ reserveTiles game =
                     True
 
                 Just (Game.Beside lane) ->
-                    Level.laneName lane == road
+                    Lane.name lane == road
 
                 Nothing ->
                     False

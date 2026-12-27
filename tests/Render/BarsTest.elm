@@ -4,6 +4,7 @@ import Expect exposing (Expectation)
 import Game exposing (Game)
 import Game.Board as Board
 import Game.Hp as Hp
+import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
 import Game.Unit exposing (UnitKind(..))
 import Length
@@ -116,9 +117,9 @@ withFootmen hps =
         level =
             Level.keepTowers (always False) Level.twoRoads
 
-        south : Level.Lane
+        south : Lane.Lane
         south =
-            Level.lanes level |> List.drop 1 |> List.head |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
+            Level.lanes level |> List.drop 1 |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })
     in
     Game.assaultUnderWay
         { level = level
@@ -139,9 +140,9 @@ withRamAtGate test =
     Levels.build gatedDefinition <|
         \gatedLevel ->
             let
-                north : Level.Lane
+                north : Lane.Lane
                 north =
-                    Level.lanes gatedLevel |> List.head |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
+                    Level.lanes gatedLevel |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })
             in
             Game.assaultUnderWay
                 { level = gatedLevel

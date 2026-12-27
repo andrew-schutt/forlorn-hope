@@ -30,6 +30,7 @@ predictable.
 
 import Expect
 import Game
+import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
 import Game.Tower as Tower
 import Game.Unit as Unit
@@ -140,7 +141,7 @@ siege level =
                 { definition
                     | budget = cheapest level * 600
                     , gates = List.map (\gate -> { gate | hp = 100000 }) definition.gates
-                    , lanes = List.filter (\lane -> List.any (\gate -> List.member gate.tile (Level.laneTiles (Level.laneFrom lane))) definition.gates) definition.lanes
+                    , lanes = List.filter (\lane -> List.any (\gate -> List.member gate.tile (Lane.tiles (Lane.fromDefinition lane))) definition.gates) definition.lanes
                 }
            )
 

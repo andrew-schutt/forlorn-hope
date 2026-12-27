@@ -8,7 +8,8 @@ everything; a cap only stops buying more of that kind.
 
 import Expect
 import Game exposing (Game, Outcome(..), Progress(..), Status(..))
-import Game.Level as Level exposing (Lane, Level, noLimits)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level, noLimits)
 import Game.Unit exposing (UnitKind(..))
 import Random
 import Support.Levels as Levels
@@ -139,7 +140,7 @@ fresh limited =
 
 north : Level -> Lane
 north limited =
-    Level.lanes limited |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes limited |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 {-| Every fixture level here is accepted by `Level.fromDefinition`. Each

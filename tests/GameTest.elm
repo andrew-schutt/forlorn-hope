@@ -4,7 +4,8 @@ import Expect
 import Game exposing (Game, Status(..), Unit)
 import Game.Clock as Clock
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Random
@@ -70,7 +71,7 @@ deploying =
         , Test.test "deploying to a lane that isn't in the level does nothing" <|
             \_ ->
                 newGame
-                    |> Game.deploy Footman (Level.laneFrom { name = "Nowhere", start = { column = 0, row = 0 }, legs = [ ( Level.East, 3 ) ] })
+                    |> Game.deploy Footman (Lane.fromDefinition { name = "Nowhere", start = { column = 0, row = 0 }, legs = [ ( Lane.East, 3 ) ] })
                     |> Expect.equal newGame
         , Test.test "canAfford compares the unit's cost with the budget" <|
             \_ ->
@@ -89,7 +90,7 @@ deploying =
                             , seed = Random.initialSeed 7
                             , budget = Level.budget Level.twoRoads
                             , keepHp = 1
-                            , units = [ { kind = Footman, lane = north, progress = Level.laneLength north, hp = 1 } ]
+                            , units = [ { kind = Footman, lane = north, progress = Lane.length north, hp = 1 } ]
                             , waiting = []
                             , shots = []
                             }
@@ -113,7 +114,7 @@ deploying =
                     |> Game.deploy Footman south
                     |> Game.steps 1
                     |> units
-                    |> List.map (\unit -> ( unit.kind, Level.laneName unit.lane ))
+                    |> List.map (\unit -> ( unit.kind, Lane.name unit.lane ))
                     |> Expect.equal [ ( Footman, "South" ) ]
         ]
 
@@ -130,7 +131,7 @@ startingTheAssault =
                     |> Game.startAssault
                     |> Game.steps 1
                     |> units
-                    |> List.map (\unit -> ( unit.kind, Level.laneName unit.lane ))
+                    |> List.map (\unit -> ( unit.kind, Lane.name unit.lane ))
                     |> Expect.equal [ ( Footman, "North" ), ( Ram, "South" ) ]
         , Test.test "while the field holds maxUnitsOnField units, waiting orders keep waiting" <|
             \_ ->
@@ -258,6 +259,6 @@ south =
 laneNamed : String -> Lane
 laneNamed name =
     Level.lanes Level.twoRoads
-        |> List.filter (\lane -> Level.laneName lane == name)
+        |> List.filter (\lane -> Lane.name lane == name)
         |> List.head
-        |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
+        |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })

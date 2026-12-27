@@ -12,7 +12,8 @@ import Expect
 import Game exposing (Game, ReserveTarget(..), Status(..), TowerCondition(..))
 import Game.Board exposing (Tile)
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level, noLimits)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level, noLimits)
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
@@ -177,10 +178,10 @@ watchesMost level kind road tile =
 
         covered : Lane -> Int
         covered lane =
-            List.length (List.filter inRange (Level.laneTiles lane))
+            List.length (List.filter inRange (Lane.tiles lane))
 
         ( own, others ) =
-            List.partition (\lane -> Level.laneName lane == road) (Level.lanes level)
+            List.partition (\lane -> Lane.name lane == road) (Level.lanes level)
     in
     List.all (\lane -> List.all (\other -> covered lane > covered other) others) own
 
@@ -270,10 +271,10 @@ roadsOf : Game -> ReserveTarget -> List String
 roadsOf game given =
     case given of
         EveryLane ->
-            List.map Level.laneName (Level.lanes (Game.level game))
+            List.map Lane.name (Level.lanes (Game.level game))
 
         Beside lane ->
-            [ Level.laneName lane ]
+            [ Lane.name lane ]
 
 
 everywhere : List String
@@ -297,7 +298,7 @@ order orders game =
     List.foldl
         (\( kind, road ) current ->
             Level.lanes (Game.level current)
-                |> List.filter (\lane -> Level.laneName lane == road)
+                |> List.filter (\lane -> Lane.name lane == road)
                 |> List.foldl (Game.deploy kind) current
         )
         game

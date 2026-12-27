@@ -10,6 +10,7 @@ still need a cap.
 -}
 
 import Expect
+import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
 import Game.Unit as Unit exposing (UnitKind(..))
 import Support.Siege as Siege exposing (Army)
@@ -85,7 +86,7 @@ ramArmies level =
 
         names : List String
         names =
-            List.map Level.laneName (Level.lanes level)
+            List.map Lane.name (Level.lanes level)
 
         split : List ( String, Army )
         split =

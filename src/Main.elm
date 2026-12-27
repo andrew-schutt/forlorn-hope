@@ -12,7 +12,8 @@ import Game.Board exposing (Tile)
 import Game.Campaign as Campaign exposing (Campaign)
 import Game.Clock as Clock exposing (Clock)
 import Game.Command as Command exposing (Command)
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
 import Game.Tower as Tower
 import Game.Unit as Unit exposing (UnitKind)
 import Game.World exposing (WorldCoordinates)
@@ -720,11 +721,11 @@ playerAction msg session after =
             onLevel "unit.selected" [ ( "unit", Text (Unit.stats kind).name ) ]
 
         DeployToLane lane ->
-            onLevel "unit.ordered" [ ( "unit", Text (Unit.stats (UnitChoice.selected session.unitChoice)).name ), ( "lane", Text (Level.laneName lane) ), paidFor ]
+            onLevel "unit.ordered" [ ( "unit", Text (Unit.stats (UnitChoice.selected session.unitChoice)).name ), ( "lane", Text (Lane.name lane) ), paidFor ]
 
         TakeBackOrder _ order ->
             if Game.budget afterGame > Game.budget game then
-                onLevel "order.taken_back" [ ( "unit", Text (Unit.stats order.kind).name ), ( "lane", Text (Level.laneName order.lane) ) ]
+                onLevel "order.taken_back" [ ( "unit", Text (Unit.stats order.kind).name ), ( "lane", Text (Lane.name order.lane) ) ]
 
             else
                 []

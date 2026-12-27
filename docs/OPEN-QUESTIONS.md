@@ -406,12 +406,12 @@ seeds 1–5 and all 20 of seeds 1–20):
   so it waits until a measurement says it's needed. Re-measure when Phases
   4–5 add per-tick work. *Re-measured after the sapper (2026-12-10):
   160 sappers on the field, each looking for its next tower every tick
-  (which rebuilds lane tiles in `Level.sapStop`), held 16.7 ms average,
+  (which rebuilds lane tiles in `Lane.sapStop`), held 16.7 ms average,
   19 ms worst. After the catapult, 96 catapults each choosing a target
   every tick: the same. Still not needed. After Phase 5 (tar lookups
   every tick on tar levels, cauldron pours, the lookout scan): 16.7 ms
   average, 19 ms worst. Still not needed.* **Done in Phase 11's
-  groundwork:** a level builds each lane once (`Level.laneFrom`), holding
+  groundwork:** a level builds each lane once (`Lane.fromDefinition`), holding
   its tiles, path and length, and units and orders carry that.
 - **Lanes are identified by their whole record** (`{ name, start, legs }`).
   `DeployToLane`, orders and units each carry a copy, and `Game.deploy`

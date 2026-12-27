@@ -7,6 +7,7 @@ balance report (`tools/balance`).
 import Game exposing (Game, Outcome(..), Progress(..), Status(..))
 import Game.Board as Board
 import Game.Command as Command
+import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
 import Game.Unit as Unit exposing (UnitKind)
 import Length
@@ -183,7 +184,7 @@ crowdTile given game =
 
 deployTo : UnitKind -> String -> Game -> Game
 deployTo kind laneName game =
-    case List.filter (\lane -> Level.laneName lane == laneName) (Level.lanes (Game.level game)) of
+    case List.filter (\lane -> Lane.name lane == laneName) (Level.lanes (Game.level game)) of
         lane :: _ ->
             Game.deploy kind lane game
 

@@ -13,7 +13,8 @@ import Expect
 import Game exposing (Game, Outcome(..), Progress(..), Status(..), TowerCondition(..))
 import Game.Board exposing (Tile)
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level, noLimits)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level, noLimits)
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
@@ -173,7 +174,7 @@ suite =
                             battle =
                                 setup waveLevel
                         in
-                        Game.assaultUnderWay { battle | units = [ { kind = Footman, lane = north, progress = Level.laneLength north |> Quantity.minus (Length.meters 0.01), hp = 30 } ] }
+                        Game.assaultUnderWay { battle | units = [ { kind = Footman, lane = north, progress = Lane.length north |> Quantity.minus (Length.meters 0.01), hp = 30 } ] }
                             |> runToBreak
                             |> (\game -> ( Game.wave game, Game.keepHp game ))
                             |> Expect.equal ( 2, Level.keepHp waveLevel - 10 )
@@ -242,7 +243,7 @@ suite =
                             battle =
                                 setup waveLevel
                         in
-                        Game.assaultUnderWay { battle | keepHp = 10, units = [ { kind = Footman, lane = north, progress = Level.laneLength north |> Quantity.minus (Length.meters 0.01), hp = 30 } ] }
+                        Game.assaultUnderWay { battle | keepHp = 10, units = [ { kind = Footman, lane = north, progress = Lane.length north |> Quantity.minus (Length.meters 0.01), hp = 30 } ] }
                             |> Game.steps 1
                             |> (\game -> ( Game.status game, Game.wave game ))
                             |> Expect.equal ( Over Victory, 1 )
@@ -391,9 +392,9 @@ north =
 laneNamed : String -> Lane
 laneNamed name =
     Level.lanes Level.twoRoads
-        |> List.filter (\lane -> Level.laneName lane == name)
+        |> List.filter (\lane -> Lane.name lane == name)
         |> List.head
-        |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+        |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 deployNamed : UnitKind -> String -> Game -> Game
