@@ -657,8 +657,8 @@ outOfReach =
 {-| Level 10, the ballista's level. One road with two pairs of ballistas,
 each two tiles back from the road. A ballista bolt takes half of any
 unit's maximum HP, so a ram falls to two bolts as fast as a footman does:
-costly units are wasted here, and numbers win. 20 footmen win; Two Roads'
-winning army (6 rams and 2 footmen) and 4 rams with 8 footmen lose. With
+costly units are wasted here, and numbers win. 20 footmen win; 6 rams
+with 2 footmen, and 4 rams with 8 footmen, lose. With
 archer towers in the same places, the lesson flips: the rams win and the
 footmen lose. Every unit is offered, so the choice is the player's.
 (Phase 11: the keep went from 80 to 70 HP when the ram's keep damage

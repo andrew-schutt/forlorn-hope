@@ -5,9 +5,11 @@ siege force; the computer holds the towers. Get enough units through to the keep
 
 Written in Elm, rendered with `ianmackenzie/elm-3d-scene` (pure Elm on WebGL).
 
-**Play it:** https://andrew-schutt.github.io/forlorn-hope/ (desktop browsers;
-your progress is saved in the browser). It is deployed from CI after every
-change to `main` that passes all the checks.
+**Play it:** https://andrew-schutt.github.io/forlorn-hope/ (desktop
+and phone browsers; your progress is saved in the browser). It is deployed from CI after every
+change to `main` that passes all the checks. (That address now
+forwards to andrew-schutt.com, where play is recorded unless you turn it off;
+see "Recording the hosted game" below.)
 
 ## Requirements
 
@@ -33,9 +35,13 @@ change to `main` that passes all the checks.
 | Tools check (balance report runs; browser scripts parse) | `npm run check:tools` |
 | Play every level in parallel, results as JSON (needs `npm run dev`) | `node tools/browser/levels.mjs` (see `tools/README.md`) |
 
-The definition of done for every step is the four checks: compile with
+**New here?** Start with [`CONTRIBUTING.md`](CONTRIBUTING.md): where things
+live, how a change goes, and how to add a unit, tower or level.
+
+The definition of done is that `npm run check` passes. At its core are four
+checks from the original brief: compile with
 `--optimize`, `elm-test`, `elm-review` with the pinned rule set, and
-`elm-format --validate`. `npm run check` runs those four and also, with the
+`elm-format --validate`. It also runs, with the
 owner's approval after the Step 0 review, the tests for the custom review rule
 and a `vite build`, so a broken dev-server setup can't pass as done. Since
 2026-12-10, also with the owner's approval, it runs `tools/check.sh` so the
@@ -73,7 +79,8 @@ solver resolved them without conflict.
 `elm-watch` was the first choice (no bundler), but version 1.x only compiles —
 it does not serve pages; a built-in server only exists in the 2.0 beta. Vite
 with `vite-plugin-elm` gives compile-on-save and a dev server in one tool, and
-the JavaScript side stays a one-line `Elm.Main.init` (see `main.js`).
+the JavaScript side stays small: `main.js` starts the app, keeps the saved
+progress in `localStorage`, and passes on what the game reports about play.
 
 ## Seeing how the game is played (Rastro)
 
@@ -122,8 +129,8 @@ and put the first line of the old file back, with the new commit. Then run
   its tiles, path and geometry),
   `Game.Campaign` (which levels are won, open or locked), `Game.Board`
   (tiles), `Game.Unit` and `Game.Tower` (unit and tower stats),
-  `Game.Command` (the commander's abilities: rally), `Game.Ticks` (tick
-  counts),
+  `Game.Command` (the commander's abilities: rally), `Game.Hp` (HP and its
+  maximum), `Game.Ticks` (tick counts),
   `Game.World` (the world coordinate
   type). The `NoRenderingInGame` review rule keeps these modules free of
   rendering, browser and HTML imports.
@@ -141,6 +148,10 @@ and put the first line of the old file back, with the new commit. Then run
   unit and deploy buttons, defenders, assault controls, hover text.
 - `src/LevelSelect.elm` — the list of levels, by chapter, and resetting
   progress.
+- `src/SavedProgress.elm` — writing the campaign's progress for the browser
+  to keep, and reading it back.
+- `src/Telemetry.elm` — what the game reports about play, and the port it
+  leaves by.
 - `src/Main.elm` — wires it together: model, messages, update,
   subscriptions, and the board's scene. `Hud` and `LevelSelect` take a
   record of the messages they send, which `Main` fills with its `Msg`s.
@@ -171,8 +182,8 @@ then send it
 to a lane with the "Deploy to …" buttons or by clicking a lane tile. When ready, press "Start assault". You
 can keep deploying during the assault. You win when the keep's HP reaches 0,
 and the list of levels then shows your best result (budget left, units
-alive). You lose when you have nothing left on the field and can't afford another
-unit. During the assault, "Pause" stops the game and "Speed up (2×)" runs
+alive). You lose when you have nothing left on the field and can't send another
+unit: each one is too dear or at the level's limit. During the assault, "Pause" stops the game and "Speed up (2×)" runs
 it twice as fast. Press F (or the button) for the frame-time readout. The
 HUD lists the level's defenders, and hovering a tower, gate or tar tile
 describes it; hovering a lookout outlines the towers it speeds up. Some

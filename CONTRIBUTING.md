@@ -1,0 +1,84 @@
+# Making a change
+
+For someone new to this code, or new to Elm. `README.md` has the commands;
+`docs/STATE.md` explains the state and messages with TypeScript comparisons.
+
+## Where things live
+
+Read in this order:
+
+1. `src/Game/Unit.elm` and `src/Game/Tower.elm`: the kinds and their numbers.
+2. `src/Game/Lane.elm` and `src/Game/Level.elm`: roads, the levels, and the
+   rules a level must keep.
+3. `src/Game/Battle.elm`: start at `tick`, which lists what happens in a
+   tick, in order. Each step is a function further down the file.
+4. `src/Game.elm`: planning, waves, money, orders, and who wins.
+5. `src/Main.elm`: messages, `update` and the board's scene. `src/Hud.elm`
+   and `src/LevelSelect.elm` are the rest of what is on screen.
+
+`Game` and `Game.*` never import drawing or browser code (a review rule
+checks it). `src/Render/*` draws and has no game rules.
+
+## How a change goes
+
+1. Write the test, and watch it fail. Rules are tested in `tests/Game/`,
+   mostly by setting up one situation with `Game.assaultUnderWay` and running
+   a few ticks. HUD flows are in `tests/MainProgramTest.elm`.
+2. Make it pass. `npm run check:quick` takes about 10 seconds.
+3. If `Model`, `Msg` or the game's state changed, update `docs/STATE.md` in
+   the same commit.
+4. `npm run check` must pass before the work is done. It takes about 5
+   minutes.
+
+Two conventions do a lot of the work here:
+
+- **The compiler finds the places to change.** Every `case` on one of the
+  game's types names all its cases, so a new case is a compile error wherever
+  it isn't handled. Don't add a catch-all `_ ->` for one: in `Game.*` a review
+  rule rejects it.
+- **Types that could hold nonsense are opaque.** A `Level`, `Lane`, `Game`,
+  `Hp` or `Campaign` can only be made by its own module, which keeps its rules.
+  If you want to build one by hand elsewhere, add a function to that module.
+
+Never loosen a test, a fuzzer or a review rule to get a change through. That
+needs the owner's approval, recorded in `docs/DECISIONS.md`.
+
+## Adding a unit
+
+Add the case to `UnitKind` in `Game.Unit` and follow the compiler. It stops in
+these places, one file at a time:
+
+- `Game.Unit`: `after` (its place in the list) and `stats` (its numbers);
+- `Game.Level`: `UnitLimits` needs a field for it, read in `limitIn`;
+- `Render.Units`: `colorOf` and `parts` (its shape).
+
+The tests then insist on what the compiler can't: a colour that can be told
+from every other unit's, also by colour-blind players, and an outline of its
+own. If it does something new, add a case to `Ability`; the compiler then
+leads to `Game.Battle`. A kind put before the footman or an existing first
+case also needs `all` changed (a test fails if you forget).
+
+No player sees it until a level lists it in `units`.
+
+## Adding a tower
+
+The same, starting from `TowerKind` in `Game.Tower`: `after` and `stats`
+there, then `halfWidthOf`, `towerTop` and `tower` in `Render.Structures`.
+
+## Adding a command
+
+The same, starting from `Command` in `Game.Command`: `after` and `stats`. A
+new kind of effect is a case of `Effect`, applied in `Game.Battle`.
+
+## Adding a level
+
+1. Write it in `Game.Level` like the others, and add it to `all` and to a
+   chapter in `chapters`. A test fails if a level breaks a level rule or
+   the two lists disagree.
+2. Find an army that wins it with `tools/balance/run.sh` (add the level to
+   `tools/balance/BalanceReport.elm`).
+3. Put that army in **both** `tests/Game/ParArmyTest.elm` and
+   `tools/browser/par-armies.json`. Nothing checks that they agree.
+4. If the level exists to teach something, test that too, not only that the
+   army wins.
+5. Play it: `npm run dev`, then `node tools/browser/levels.mjs`.

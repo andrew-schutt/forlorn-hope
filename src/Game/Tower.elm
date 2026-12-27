@@ -76,7 +76,7 @@ type alias Stats =
     fires `fasterPercent` faster while it stands: the other tower waits
     100 / (100 + `fasterPercent`) of its usual cooldown, rounded up.
     Spotters don't stack; the biggest speed-up in reach applies
-    (`Game.cooldownAfterShot`).
+    (`Battle.cooldownAfterShot`).
 
 -}
 type Role
@@ -112,7 +112,7 @@ type Damage
     | ShareOfMaxHp { percent : Int }
 
 
-{-| Which units in range a shooter hits (`Game.chooseTargets`).
+{-| Which units in range a shooter hits (`Battle.chooseTargets`).
 
   - `Nearest`: the nearest unit, ties to the lowest id.
 

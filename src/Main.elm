@@ -91,8 +91,8 @@ type alias LevelList =
     }
 
 
-{-| What the page is asked to do outside the app after a message:
-save the progress. Whenever it changes (a first win, a better
+{-| What the page is asked to do after a message, besides hearing about it
+(`telemetry`): save the progress. Whenever that changes (a first win, a better
 result, or a reset), it goes to `main.js` through the `saveProgress` port to
 be kept in `localStorage`. A value, not a `Cmd`, so tests can see it.
 -}

@@ -63,8 +63,9 @@ input (both marked).
 ## Toolchain
 
 - **Vite + `vite-plugin-elm` as the dev server.** `elm-watch` 1.x only
-  compiles and has no server (that's in the 2.0 beta). The JS side is still
-  one line, `Elm.Main.init`, in `main.js`.
+  compiles and has no server (that's in the 2.0 beta). The JS side was
+  one line, `Elm.Main.init`, in `main.js`; it has grown since (saved
+  progress in Phase 9, then telemetry).
 - **Every tool is a pinned local npm dev dependency** (exact versions in
   `package.json`), so nothing needs a global install and versions can't drift.
 - **`elm.json` was regenerated with `elm init` during Step 0** to drop packages
@@ -82,7 +83,7 @@ input (both marked).
   never scales by `devicePixelRatio`, so mouse and viewport use the same
   units. Hits behind the camera are rejected.
 - **The canvas size lives in one place,** `Render.Camera.viewport`. CSS no
-  longer sets it.
+  longer sets it. *(Since Phase 8 it follows the window: `Render.Layout`.)*
 - **Lanes are a start tile plus straight legs** (`(heading, count)`), and the
   keep is a rectangle. A diagonal lane can't be written. This replaced
   free-form waypoints after the Step 2 review found a bug with diagonals.
@@ -1430,8 +1431,8 @@ These come from running the real game, with the scripts in `tools/`.
   stress check's spacing a pour could hit about 44 units, about 9 000
   record updates every 2.5 s, so no one-off run was made. After the tar
   pit: 16.7 ms average, 19 ms worst. Every walking unit now works out
-  which tile it stands on each tick (`Level.tileAt` rebuilds the lane's
-  tile list), even on a level without tar, so this run does include that
+  which tile it stands on each tick (`Level.tileAt`, now `Lane.tileAt`, rebuilt the lane's
+  tile list until Phase 11), even on a level without tar, so this run does include that
   work for 200 units; the tar mesh is one more draw call for the board. After the
   lookout tower: 16.7 ms average, 19 ms worst. Its extra work runs only
   when a tower fires (one pass over the towers to find a standing
@@ -1716,3 +1717,20 @@ found no weakened checks. What was done about each finding:
 The player review lost Kill Zone four times, and it locked the rest of
 the campaign. The owner (2026-12-16) beat it on their last playthrough
 and wants it to stay difficult, so it is unchanged.
+
+## An idiomatic-Elm pass (2026-12-26)
+
+The owner asked for a review of the whole codebase as Elm's creator might do
+it. What a reader of the older entries should know:
+
+- **Three modules are new.** `Game.Lane` came out of `Game.Level`,
+  `Game.Battle` out of `Game`, and `Aim` out of `Hud`. Older entries, the
+  roadmap and the reviews name things where they were then: `Level.laneTiles`
+  is `Lane.tiles`, `Game.unitPosition` is `Battle.unitPosition`,
+  `Level.level` is `Level.twoRoads`.
+- **The built-in levels stay in `Game.Level`,** though the file is long. They
+  are made with the private `Level` constructor, and a test checks each one
+  against the rules. In a module of their own they would need that constructor
+  exposed, or a `Result` to unwrap at every use.
+- **`Game.Battle` exposes its record,** unlike `Game`, so that `Game` can
+  build test battlefields. Nothing outside `Game` is given a whole `Battle`.
