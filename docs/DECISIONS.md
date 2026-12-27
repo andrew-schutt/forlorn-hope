@@ -45,6 +45,7 @@ input (both marked).
 | 2026-12-26 | CI runs the same checks **split over several machines**, and `layout.mjs` doesn't draw the board while it clicks through the HUD. No check, test, level, window size or fuzz count changed. `tools/check.sh` **also** runs tests for the split and for the deploy guard, and the guard checks more | The owner asked for faster publishing without dropping or loosening a check | "Publishing faster" |
 | 2026-12-26 | **Adds** two review rules from the installed elm-review-common: `NoMissingTypeExpose` (a public function can't mention a type its module keeps private) and `NoPrematureLetComputation` (a value is worked out in the branch that needs it) | The first catches types a caller can hold but not name; the second is also a small saving. Proposed in the idiomatic-Elm review; the owner answered "make the changes that improve the codebase" | "An idiomatic-Elm pass" |
 | 2026-12-26 | **Adds** the project rule `NoUncheckedLevel`, with four tests: only `Game.Levels` may use `Level.builtIn` | The owner asked for the levels in a module of their own; before, the private constructor guaranteed this | "An idiomatic-Elm pass" |
+| 2026-12-26 | `progress.mjs` plays with a fixed seed (2026, as test levels do) instead of the page's random one. It checks the same things | Two Roads' par army loses on about 1 seed in 55 (36 of 2,000), so the check failed by chance; it stopped a deploy on `main` | "Phase 9" |
 
 ## Where the project departs from the seed
 

@@ -19,7 +19,7 @@
 // Prints each step and exits 1 on the first that fails.
 //
 // env: URL (default http://localhost:5173/), PORT (DevTools, default 9420),
-//      GL, CHROME: see cdp.mjs; SHOT: save a picture of the full list here
+//      SEED (default 2026): the game's seed; GL, CHROME: see cdp.mjs; SHOT: save a picture of the full list here
 import { readFileSync, writeFileSync } from "node:fs";
 import { openBrowser, sleep } from "./cdp.mjs";
 
@@ -28,6 +28,12 @@ const parArmies = JSON.parse(readFileSync(new URL("./par-armies.json", import.me
 const url = process.env.URL || "http://localhost:5173/";
 const key = "forlorn-hope.progress";
 const browser = await openBrowser(process.env.PORT || "9420");
+// The page picks a random seed per visit (main.js), and Two Roads' par army
+// loses on about 1 seed in 55, which once failed this check on main. So the
+// page gets the seed that test levels use.
+const seed = Number(process.env.SEED || 2026);
+await browser.send("Page.enable");
+await browser.send("Page.addScriptToEvaluateOnNewDocument", { source: `Math.random = () => ${seed} / 2 ** 31;` });
 
 const stored = () => browser.evaluate(`localStorage.getItem(${JSON.stringify(key)})`);
 const store = (value) => browser.evaluate(`localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(value)}); true`);
@@ -89,6 +95,7 @@ try {
     await sleep(500);
     saved = await stored();
   }
+  if (!saved?.includes("Two Roads")) console.log(`     the game says: ${await browser.evaluate(`document.querySelector('[role="status"]')?.textContent`)}`);
   const { best, ...wins } = JSON.parse(saved || "null") || {};
   check("winning Two Roads stores both names", wins, { version: 1, won: ["The Approach", "Two Roads"] });
   const result = best?.["Two Roads"];
