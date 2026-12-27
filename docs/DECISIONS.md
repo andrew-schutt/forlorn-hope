@@ -1328,6 +1328,49 @@ the owner when the phase started, on 2026-12-26. Their answers:
   are balanced once, against both sides' upgrades. Difficulty settings
   are not planned yet; ranks are meant to leave room for them.
 
+### Phase 12, part one: what was built and chosen (2026-12-26)
+
+- **Prices: 3 renown for a first step, 5 for a second.** Everything costs
+  56 of the 57 a perfect campaign pays; plain wins alone pay 19. Upgrades
+  never change what a unit costs, so a budget buys the same army trained
+  or not.
+- **"Budget left" counts all the money not risked:** the budget, orders
+  still waiting to enter, and the budgets of waves never needed. Otherwise
+  winning early, or with units queued, would score lower than spending it.
+  Best results count it the same way.
+- **Renown is worked out from wins and goals reached, not stored.** Saves
+  from before this phase earn it from the best results they hold.
+- **Every goal can be reached with what plain wins alone have paid by
+  then** (1 renown a level), at most two kinds trained: `GoalTest` has an
+  army for each goal that manages it on at least 18 of 20 seeds. Nine
+  levels need no training for either goal. A level's two goals usually
+  need different armies.
+- **Only unit kinds already met can be trained,** those offered on won and
+  open levels, so the armory doesn't give away what is coming.
+- **Rams alone still never win, however they are trained** (`SpamTest` now
+  tries all seven trainings on every level that offers rams). To get there:
+  - the ram's upgrades were made smaller while testing: Covered roof +20
+    HP (first +40), Greased wheels +0.2 speed (first +0.3), and Long ropes
+    (gate blows 0.25 s sooner) in place of 5 more keep damage;
+  - **Shield Wall**: keep 40 → 60, budget 240 → 260. The par army is 4
+    rams, 4 shieldbearers, then 6 footmen (was 4).
+  - **Boiling Oil**: keep 30 → 45, budget 240 → 280. The par army is 4
+    rams, 5 shieldbearers, 6 footmen (was 4 and 4). Keeping money for 4
+    rallies now means 4 rams and 5 shieldbearers, who win 0 of 20 without
+    rallying and at least 15 with it.
+- **Not done in part one: single-kind armies other than rams.** The roadmap
+  asks that no army of one kind wins any level at any training. Many still
+  do (OPEN-QUESTIONS, "One-kind armies that win"). Fixing that means new
+  budgets and defences on most levels, which part two changes anyway for
+  entry points and tower ranks, so it is part of that retune.
+- **Telemetry** gains `armory.opened`, `upgrade.chosen` and
+  `upgrade.given_up`; the privacy page says so.
+- **Check changes, all additions:** the fuzz invariants play half their
+  games with a randomly trained army and check that every unit's numbers
+  match its training; `SpamTest` tries trained rams; `GoalTest` is new;
+  `progress.mjs` checks the armory in the real page. `progress.mjs`'s
+  expected save after a reset has the two new parts, both empty.
+
 ## Telemetry for Rastro (2026-12-18)
 
 - **The owner approved a second port under hard rule 5 (2026-12-16).**

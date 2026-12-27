@@ -61,6 +61,9 @@ own. If it does something new, add a case to `Ability`; the compiler then
 leads to `Game.Battle`. A kind put before the footman or an existing first
 case also needs `all` changed (a test fails if you forget).
 
+The compiler also asks for its two armory steps (`Game.Armory`) and its name
+in a save (`SavedProgress.kindKey`).
+
 No player sees it until a level lists it in `units`.
 
 ## Adding a tower
@@ -98,4 +101,6 @@ Build meshes once (`LevelInPlay`), never in a view.
    `tools/browser/par-armies.json`. Nothing checks that they agree.
 4. If the level exists to teach something, test that too, not only that the
    army wins.
-5. Play it: `npm run dev`, then `node tools/browser/levels.mjs`.
+5. Set its `goals` with `tools/balance/search.sh "<level>"`, and write an
+   army for each in `tests/Game/GoalTest.elm`.
+6. Play it: `npm run dev`, then `node tools/browser/levels.mjs`.

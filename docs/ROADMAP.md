@@ -25,7 +25,7 @@ This is a plan, not a contract. When a phase starts, its design questions
 | 9. Ship it | Progress that survives a reload, a better level select screen, and the game hosted online | yes | **Done** (merged through PR #4; reviews `reviews/2026-12-13-phase9-ship-it.md` and `-player.md`) |
 | 10. Decisions in the assault | Commander abilities, and briefings that describe the threat instead of the answer | yes | **Done** (merged through PR #5; reviews `reviews/2026-12-15-phase10-decisions-in-the-assault.md` and `-player.md`) |
 | 11. Campaign depth | New layouts, levels that mix mechanics, an optional goal per level, and a ram that isn't the best at everything | yes | **Done** (four new levels, a reserve that answers the road you used, best results instead of goals, the ram as a gate breaker); reviews `reviews/2026-12-25-phase11-campaign-depth.md` and `-player.md`; merged through PR #9 |
-| 12. The attacker's campaign | Renown earned by how well you win, an armory of upgrades between levels, and levels with several ways in where you choose who enters where | yes | Planned (from the owner's playtest) |
+| 12. The attacker's campaign | Renown earned by how well you win, an armory of upgrades between levels, and levels with several ways in where you choose who enters where | yes | **Part one built** (renown, the armory), not yet reviewed; part two planned |
 | 13. Juice | Units that fall, distinct shots, a heal effect, a keep that shakes; maybe sound | yes | Planned (from the audit) |
 
 Phases 7–11 and 13 come from the audit of 2026-12-12
@@ -896,7 +896,8 @@ after Phase 11**, which stays as planned.
    everything (Phase 11 looks at the ram's numbers first; this phase
    builds on what it decides). Tested by the army search (Phase 11): on
    every level, no army of a single unit kind wins, at any upgrade
-   level.
+   level. **Part one did this for rams only**; the rest moved to item 6
+   (DECISIONS, "Phase 12, part one").
 4. **Several entry points.** A level can have more than one way in
    (the west road, a north track, a south gate). The player chooses
    where each group enters, and the defence covers the entries

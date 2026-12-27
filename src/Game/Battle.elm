@@ -42,6 +42,7 @@ defined below in the same order.
 
 import Dict exposing (Dict)
 import Duration exposing (Duration)
+import Game.Armory as Armory exposing (Upgrades)
 import Game.Board as Board exposing (Tile)
 import Game.Clock as Clock
 import Game.Command as Command exposing (Command)
@@ -62,10 +63,12 @@ import Random
 that can't be used again yet, each with the ticks left (never zero: a
 command whose cooldown runs out leaves the list). `struckKeep` counts the
 units that reached the keep, in this wave and those before it (they leave
-the field, but no tower killed them; see `survivors`).
+the field, but no tower killed them; see `survivors`). `upgrades` are the
+army's (`Game.Armory`): a unit entering the field gets its numbers by them.
 -}
 type alias Battle =
-    { units : List Unit
+    { upgrades : Upgrades
+    , units : List Unit
     , waiting : List Order
     , nextUnitId : Int
     , towers : Dict Int Tower
@@ -100,13 +103,16 @@ type alias Order =
     }
 
 
-{-| A unit on the field. `ability` is its kind's ability with its timer,
+{-| A unit on the field. `stats` are its numbers, with the army's upgrades
+counted when it entered the field: read them here, never from
+`Unit.stats`, which knows no upgrades. `ability` is its kind's ability with its timer,
 if the ability has one (see `AbilityState`). `hurry` is whether a rally
 has it walking faster.
 -}
 type alias Unit =
     { id : Int
     , kind : UnitKind
+    , stats : Unit.Stats
     , lane : Lane
     , progress : Length
     , hp : Hp
@@ -311,9 +317,10 @@ readyTowersFrom firstId sites =
 {-| A wave as it starts: these orders waiting to enter an empty field, and
 every command ready.
 -}
-begin : List Order -> Defences -> Battle
-begin orders given =
-    { units = []
+begin : Upgrades -> List Order -> Defences -> Battle
+begin upgrades orders given =
+    { upgrades = upgrades
+    , units = []
     , waiting = orders
     , nextUnitId = given.nextUnitId
     , towers = given.towers
@@ -376,24 +383,30 @@ regroup arriving battle =
 {-| A unit entering the field at the start of its lane, at full HP and with
 its ability ready.
 -}
-newUnit : Int -> Order -> Unit
-newUnit id order =
+newUnit : Upgrades -> Int -> Order -> Unit
+newUnit upgrades id order =
+    let
+        stats : Unit.Stats
+        stats =
+            Armory.stats upgrades order.kind
+    in
     { id = id
     , kind = order.kind
+    , stats = stats
     , lane = order.lane
     , progress = Quantity.zero
-    , hp = Hp.full (Unit.stats order.kind).maxHp
+    , hp = Hp.full stats.maxHp
     , action = Walking
-    , ability = abilityStateOf order.kind
+    , ability = abilityStateOf stats.ability
     , hurry = NotHurried
     }
 
 
-{-| A kind's ability as a unit enters the field: ready, if it has a timer.
+{-| An ability as a unit enters the field: ready, if it has a timer.
 -}
-abilityStateOf : UnitKind -> AbilityState
-abilityStateOf kind =
-    case (Unit.stats kind).ability of
+abilityStateOf : Unit.Ability -> AbilityState
+abilityStateOf ability =
+    case ability of
         Unit.Shell ranged ->
             Shells ranged Ticks.zero
 
@@ -619,7 +632,7 @@ walk tarPits battle unit =
     let
         kindStep : Length
         kindStep =
-            (Unit.stats unit.kind).speed |> Quantity.for tickDuration
+            unit.stats.speed |> Quantity.for tickDuration
 
         fullStep : Length
         fullStep =
@@ -678,7 +691,7 @@ nextStop battle unit =
 
         towerStops : List ( UnitAction, Length )
         towerStops =
-            if Unit.saps unit.kind then
+            if Unit.saps unit.stats then
                 Dict.values battle.towers
                     |> List.filter (\tower -> tower.condition /= Destroyed)
                     |> List.filterMap (\tower -> Lane.sapStop unit.lane tower.tile |> Maybe.map (\stop -> ( Sapping { tower = tower.id, cooldown = Ticks.zero }, stop )))
@@ -737,17 +750,13 @@ attackGates battle =
                 Attacking { gate, cooldown } ->
                     if Dict.member (gateKey gate) battle.gates then
                         let
-                            stats : Unit.Stats
-                            stats =
-                                Unit.stats unit.kind
-
                             blow : { lands : Bool, cooldown : Ticks }
                             blow =
-                                strike { cooldown = cooldown, usual = stats.attackCooldownTicks }
+                                strike { cooldown = cooldown, usual = unit.stats.attackCooldownTicks }
                         in
                         ( { unit | action = Attacking { gate = gate, cooldown = blow.cooldown } }
                         , if blow.lands then
-                            Just ( gate, stats.gateDamage )
+                            Just ( gate, unit.stats.gateDamage )
 
                           else
                             Nothing
@@ -784,11 +793,11 @@ sapTowers battle =
                         let
                             blow : { lands : Bool, cooldown : Ticks }
                             blow =
-                                strike { cooldown = cooldown, usual = (Unit.stats unit.kind).attackCooldownTicks }
+                                strike { cooldown = cooldown, usual = unit.stats.attackCooldownTicks }
                         in
                         ( { unit | action = Sapping { tower = tower, cooldown = blow.cooldown } }
                         , if blow.lands then
-                            Just ( tower, Unit.towerDamage unit.kind )
+                            Just ( tower, Unit.towerDamage unit.stats )
 
                           else
                             Nothing
@@ -909,7 +918,7 @@ unitsReachKeep battle =
 
         damage : Int
         damage =
-            arrived |> List.map (\unit -> (Unit.stats unit.kind).keepDamage) |> List.sum
+            arrived |> List.map (\unit -> unit.stats.keepDamage) |> List.sum
     in
     { battle | units = walking, keepHp = Hp.damage damage battle.keepHp, struckKeep = battle.struckKeep + List.length arrived }
 
@@ -1227,7 +1236,7 @@ hitDamage damage target currentSeed =
             ( amount, currentSeed )
 
         Tower.ShareOfMaxHp share ->
-            ( ((Unit.stats target.kind).maxHp * share.percent + 99) // 100, currentSeed )
+            ( (target.stats.maxHp * share.percent + 99) // 100, currentSeed )
 
 
 {-| A tower's targets, by its kind's `targeting` rule (see
@@ -1247,7 +1256,7 @@ chooseTargets tower targeting candidates =
 
         choices : List Unit
         choices =
-            case List.filter (\unit -> Unit.taunts unit.kind) inRange of
+            case List.filter (\unit -> Unit.taunts unit.stats) inRange of
                 [] ->
                     inRange
 
@@ -1365,7 +1374,7 @@ spawnWaiting battle =
         enterOrWait order current =
             if isLaneClear order.lane current.units && List.length current.units < maxUnitsOnField then
                 { current
-                    | units = current.units ++ [ newUnit current.nextUnitId order ]
+                    | units = current.units ++ [ newUnit current.upgrades current.nextUnitId order ]
                     , nextUnitId = current.nextUnitId + 1
                 }
 

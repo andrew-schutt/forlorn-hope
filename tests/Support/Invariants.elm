@@ -9,7 +9,7 @@ module Support.Invariants exposing
 level, for `Game.AllLevelsFuzzTest` and the weekly long run
 (`tools/fuzz/`).
 
-Each game buys a random army for every wave from the level's own units
+Each game trains the army at random (half the games not at all), buys a random army for every wave from the level's own units
 and lanes, starts the wave and runs it for a set number of ticks, then
 plays a few random actions (which may try units the level doesn't
 offer). During each wave it uses a few commands at random tiles, offered
@@ -26,6 +26,7 @@ row.
 import Dict exposing (Dict)
 import Fuzz exposing (Fuzzer)
 import Game exposing (Game, Progress(..), Status(..))
+import Game.Armory as Armory exposing (Upgrades)
 import Game.Battle as Battle
 import Game.Board exposing (Tile)
 import Game.Command as Command exposing (Command)
@@ -38,6 +39,7 @@ import Game.Unit as Unit exposing (UnitKind)
 import Length exposing (Length)
 import Quantity
 import Random
+import Support.Armory exposing (upgradesFuzzer)
 import Test
 import Test.Distribution
 
@@ -61,9 +63,11 @@ to finish), with commands used during each wave, then a few random
 actions. `commands` has one list per wave: each command is used after
 waiting the ticks given since the last (the wave still runs
 `ticksPerWave` in all, or longer if the waits add up to more).
+`upgrades` is how the army is trained.
 -}
 type alias Campaign =
-    { armies : List (List ( UnitKind, Lane ))
+    { upgrades : Upgrades
+    , armies : List (List ( UnitKind, Lane ))
     , commands : List (List ( Int, Command, Tile ))
     , ticksPerWave : Int
     , afterwards : List Action
@@ -113,7 +117,8 @@ campaignFuzzer ticksPerWave level =
         waves =
             1 + List.length (Level.waves level)
     in
-    Fuzz.map3 (\armies commands afterwards -> Campaign armies commands ticksPerWave afterwards)
+    Fuzz.map4 (\upgrades armies commands afterwards -> Campaign upgrades armies commands ticksPerWave afterwards)
+        (Fuzz.oneOf [ Fuzz.constant Armory.untrained, upgradesFuzzer ])
         (Fuzz.listOfLength waves (Fuzz.listOfLengthBetween (mostOrders // 2) mostOrders order))
         (Fuzz.listOfLength waves (Fuzz.listOfLengthBetween 0 4 use))
         (Fuzz.listOfLengthBetween 0 6 action)
@@ -190,9 +195,9 @@ takeBackAt place game =
             game
 
 
-start : Level -> Game
-start level =
-    Game.init level (Random.initialSeed 2026)
+start : Level -> Campaign -> Game
+start level campaign =
+    Game.initWith campaign.upgrades level (Random.initialSeed 2026)
 
 
 {-| Play the campaign, showing `look` every state the game passes through
@@ -245,7 +250,7 @@ search look level campaign =
             (\( index, action ) played ->
                 Result.andThen (step action >> Result.mapError (\found -> "action " ++ String.fromInt (index + 1) ++ " (" ++ describe action ++ "): " ++ found)) played
             )
-            (Ok (start level))
+            (Ok (start level campaign))
             (List.indexedMap Tuple.pair (actions campaign))
     of
         Err found ->
@@ -264,8 +269,8 @@ than keeping every state) keeps memory flat.
 -}
 firstProblem : Level -> Campaign -> Maybe String
 firstProblem level campaign =
-    stateProblem level (start level)
-        |> orElse (\_ -> search (\before after -> stateProblem level after |> orElse (\_ -> pairProblem before after)) level campaign)
+    stateProblem level campaign.upgrades (start level campaign)
+        |> orElse (\_ -> search (\before after -> stateProblem level campaign.upgrades after |> orElse (\_ -> pairProblem before after)) level campaign)
 
 
 orElse : (() -> Maybe a) -> Maybe a -> Maybe a
@@ -280,8 +285,8 @@ orElse next first =
 
 {-| Rules about one state. Each is a description and whether it holds.
 -}
-stateProblem : Level -> Game -> Maybe String
-stateProblem level game =
+stateProblem : Level -> Upgrades -> Game -> Maybe String
+stateProblem level upgrades game =
     let
         units : List Battle.Unit
         units =
@@ -303,8 +308,11 @@ stateProblem level game =
     , ( "money was made: budget plus the cost of every unit on the field or waiting is more than the money of the waves begun"
       , Game.budget game + List.sum (List.map costOf ordered) <= moneyBegun game
       )
-    , ( "a unit's HP left 0 to its kind's maximum, or its maximum isn't its kind's"
-      , List.all (\unit -> Hp.left unit.hp >= 0 && Hp.left unit.hp <= (Unit.stats unit.kind).maxHp && Hp.most unit.hp == (Unit.stats unit.kind).maxHp) units
+    , ( "a unit's numbers aren't its kind's as the army is trained"
+      , List.all (\unit -> unit.stats == Armory.stats upgrades unit.kind) units
+      )
+    , ( "a unit's HP left 0 to its maximum, or its maximum isn't its trained kind's"
+      , List.all (\unit -> Hp.left unit.hp >= 0 && Hp.left unit.hp <= Hp.most unit.hp && Hp.most unit.hp == (Armory.stats upgrades unit.kind).maxHp) units
       )
     , ( "a unit the level doesn't offer is on the field or waiting"
       , List.all (\kind -> List.member kind (Level.units level)) ordered
@@ -605,13 +613,13 @@ reachesCombat level =
         ]
 
 
-{-| At some tick a unit on the field has less than its kind's maximum HP.
+{-| At some tick a unit on the field has less than its maximum HP.
 Only the defence takes units' HP (a priest may heal it back later, so
 the final state isn't enough).
 -}
 unitHurt : Level -> Campaign -> Bool
 unitHurt =
-    seen (Game.units >> List.any (\unit -> Hp.left unit.hp < (Unit.stats unit.kind).maxHp))
+    seen (Game.units >> List.any (\unit -> not (Hp.isFull unit.hp)))
 
 
 {-| At some tick the keep, a gate or a tower has less HP than it started

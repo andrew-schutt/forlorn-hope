@@ -12,6 +12,7 @@ drops it on leaving, so nothing stale can carry over.
 import Aim exposing (Aim(..))
 import Browser.Events exposing (Visibility(..))
 import Game exposing (Game, Outcome(..), Status(..))
+import Game.Armory exposing (Upgrades)
 import Game.Battle as Battle
 import Game.Board exposing (Tile)
 import Game.Clock as Clock exposing (Clock)
@@ -56,12 +57,13 @@ type Msg
     | TabVisibilityChanged Visibility
 
 
-{-| A fresh session on a level: a new game from `seed`, a running clock,
+{-| A fresh session on a level: a new game from `seed` with an army that has
+these upgrades, a running clock,
 nothing hovered, and the level's first unit selected.
 -}
-start : Level -> Random.Seed -> Session
-start level seed =
-    { play = LevelInPlay.start level seed
+start : Upgrades -> Level -> Random.Seed -> Session
+start upgrades level seed =
+    { play = LevelInPlay.start upgrades level seed
     , clock = Clock.start
     , unitChoice = UnitChoice.forLevel level
     , aim = NotAiming

@@ -249,6 +249,9 @@ withGame change model =
         ChoosingLevel _ ->
             model
 
+        InArmory _ ->
+            model
+
 
 {-| The three-level test campaign, on the list of levels: First open, the
 others locked.

@@ -36,6 +36,7 @@ import Render.Layout
 import SavedProgress
 import Session exposing (Msg(..))
 import Support.Fixtures as Fixtures exposing (first, second, third, threeLevels)
+import Support.Progress exposing (saved, withReached)
 import Test exposing (Test)
 import Test.Html.Event as Event
 import Test.Html.Query as Query
@@ -689,6 +690,9 @@ sessionOf model =
         ChoosingLevel _ ->
             Nothing
 
+        InArmory _ ->
+            Nothing
+
 
 gameOf : Main.Model -> Maybe Game
 gameOf =
@@ -720,6 +724,9 @@ withGame change model =
             { model | screen = Playing { session | play = LevelInPlay.mapGame change session.play } }
 
         ChoosingLevel _ ->
+            model
+
+        InArmory _ ->
             model
 
 
@@ -1608,7 +1615,7 @@ savingProgress =
                 campaign
                     |> aboutToWin first
                     |> effectOf (FrameElapsed 50)
-                    |> Expect.equal (SaveProgress { won = [ "First" ], bests = Dict.singleton "First" { budgetLeft = 0, survivors = 1 } })
+                    |> Expect.equal (SaveProgress (saved [ "First" ] (Dict.singleton "First" { budgetLeft = 0, survivors = 1 }) |> withReached (Dict.singleton "First" { budgetLeft = False, survivors = False })))
         , Test.test "winning a level already won, no better than before, saves nothing" <|
             \_ ->
                 campaign
@@ -1625,12 +1632,43 @@ savingProgress =
                     |> withGame (nearlyWonWith 25 first)
                     |> Main.updateWithEffect (FrameElapsed 50)
                     |> Expect.all
-                        [ Tuple.second >> Expect.equal (SaveProgress { won = [ "First" ], bests = Dict.singleton "First" { budgetLeft = 25, survivors = 1 } })
+                        [ Tuple.second >> Expect.equal (SaveProgress (saved [ "First" ] (Dict.singleton "First" { budgetLeft = 25, survivors = 1 }) |> withReached (Dict.singleton "First" { budgetLeft = True, survivors = False })))
                         , Tuple.first >> updates [ ReturnToLevelSelect ] >> viewHas [ Selector.text "Best: 25 budget left, 1 survived" ] []
+                        ]
+        , Test.test "a victory with an order still waiting counts its cost as budget left, in the save and in the HUD" <|
+            \_ ->
+                let
+                    -- A footman one step from the keep and two rams waiting:
+                    -- one enters on the winning tick, the other (30) never does.
+                    withRamsWaiting : Game -> Game
+                    withRamsWaiting game =
+                        let
+                            ram : List { kind : UnitKind, lane : Lane.Lane }
+                            ram =
+                                List.take 1 (Level.lanes first) |> List.map (\lane -> { kind = Ram, lane = lane })
+                        in
+                        Game.assaultUnderWay
+                            { level = first
+                            , seed = Game.seed game
+                            , budget = 5
+                            , keepHp = 1
+                            , units = List.take 1 (Level.lanes first) |> List.map (\lane -> { kind = Footman, lane = lane, progress = Lane.length lane, hp = 30 })
+                            , waiting = ram ++ ram
+                            , shots = []
+                            }
+                in
+                campaign
+                    |> updates [ ChooseLevel first ]
+                    |> withGame withRamsWaiting
+                    |> updates [ FrameElapsed 20 ]
+                    |> Expect.all
+                        [ gameOf >> Maybe.map (\game -> ( Game.status game, List.length (Game.waiting game) )) >> Expect.equal (Just ( Game.Over Game.Victory, 1 ))
+                        , .campaign >> Campaign.best first >> Expect.equal (Just { budgetLeft = 35, survivors = 2 })
+                        , viewHas [ Selector.text "Victory! The keep has fallen. 35 budget left, 2 units survived." ] []
                         ]
         , Test.test "a level won before results were recorded shows no best" <|
             \_ ->
-                Main.init (withSaved (SavedProgress.encode { won = [ "The Approach" ], bests = Dict.empty }))
+                Main.init (withSaved (SavedProgress.encode (saved [ "The Approach" ] Dict.empty)))
                     |> Tuple.first
                     |> viewHas [ Selector.text "1 of 19 won" ] [ Selector.text "Best:" ]
         , Test.test "the seed main.js passes seeds the first game; without one, or with a wrong shape, the seed is fixed" <|
@@ -1653,7 +1691,7 @@ savingProgress =
                     |> Expect.equal NoEffect
         , Test.test "the game starts with the progress main.js read from the browser" <|
             \_ ->
-                Main.init (withSaved (SavedProgress.encode { won = [ "The Approach", "Two Roads" ], bests = Dict.empty }))
+                Main.init (withSaved (SavedProgress.encode (saved [ "The Approach", "Two Roads" ] Dict.empty)))
                     |> Tuple.first
                     |> builtInStandings
                     |> Expect.equal [ Won, Won, Open ]
@@ -1676,7 +1714,7 @@ savingProgress =
                     |> updates [ FrameElapsed 50, ReturnToLevelSelect, OnList AskToResetProgress ]
                     |> Main.updateWithEffect (OnList ResetProgress)
                     |> Tuple.mapFirst standings
-                    |> Expect.equal ( [ Open, Locked, Locked ], SaveProgress { won = [], bests = Dict.empty } )
+                    |> Expect.equal ( [ Open, Locked, Locked ], SaveProgress (saved [] Dict.empty) )
         , Test.test "with nothing won, asking to reset does nothing: there is nothing to forget" <|
             \_ ->
                 campaign
@@ -1737,7 +1775,7 @@ levelList =
             Main.init
                 (Encode.object
                     [ ( "window", Encode.object [ ( "width", Encode.int 1280 ), ( "height", Encode.int 720 ) ] )
-                    , ( "savedProgress", SavedProgress.encode { won = won, bests = Dict.empty } )
+                    , ( "savedProgress", SavedProgress.encode (saved won Dict.empty) )
                     ]
                 )
                 |> Tuple.first

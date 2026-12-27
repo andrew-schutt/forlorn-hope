@@ -96,7 +96,7 @@ suite =
                         [ "within " ++ String.fromFloat (Length.inMeters heal.range) ++ " m"
                         , String.fromInt (heal.amount * 60 // Ticks.toInt heal.cooldownTicks) ++ " HP a second"
                         ]
-                            |> List.filter (\words -> not (String.contains words (Unit.stats Priest).description))
+                            |> List.filter (\words -> not (String.contains words (Unit.describe (Unit.stats Priest))))
                             |> Expect.equal []
 
                     _ ->

@@ -468,6 +468,9 @@ hoveredTile model =
         ChoosingLevel _ ->
             Nothing
 
+        InArmory _ ->
+            Nothing
+
 
 {-| Change the game being played, if a level is being played.
 -}
@@ -478,6 +481,9 @@ withGame change model =
             { model | screen = Playing { session | play = LevelInPlay.mapGame change session.play } }
 
         ChoosingLevel _ ->
+            model
+
+        InArmory _ ->
             model
 
 

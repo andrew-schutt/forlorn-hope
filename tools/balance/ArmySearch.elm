@@ -14,14 +14,24 @@ level with waves gets one army per wave, each from what that wave can
 spend.
 
 Every army is played on `quickSeeds`; the best are played again on
-`fullSeeds`. The report is the "failure" message of a single test, the
-only way elm-test prints a computed string.
+`fullSeeds`. The report is delivered as "failure" messages, the only way
+elm-test prints a computed string: one test per level, so elm-test spreads
+the levels over the machine's cores.
 
-`search.sh` can set `onlyLevel` (a level's name) and `armiesPerLevel`.
+It also reports what a level's goals (`Level.goals`) can be set to: the most
+budget left and the most units surviving that some army reaches on at
+least 4 of the quick seeds. Half the armies spend only part of the money, so
+thrifty wins are looked for too.
+
+`search.sh` can set `onlyLevel` (a level's name), `armiesPerLevel` and
+`trainedAs`: every unit kind's training, "" for none, or "former" or
+"latter" (or both steps, such as "former latter").
 
 -}
 
 import Expect
+import Game exposing (Game, Outcome(..), Status(..))
+import Game.Armory as Armory exposing (Choice(..), Training(..), Upgrades)
 import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
 import Game.Levels as Levels
@@ -39,6 +49,40 @@ onlyLevel =
 armiesPerLevel : Int
 armiesPerLevel =
     80
+
+
+trainedAs : String
+trainedAs =
+    ""
+
+
+upgrades : Upgrades
+upgrades =
+    let
+        choice : String -> Choice
+        choice word =
+            if word == "latter" then
+                Latter
+
+            else
+                Former
+
+        training : Training
+        training =
+            case String.words trainedAs of
+                [ first, second ] ->
+                    TwoSteps (choice first) (choice second)
+
+                [ "" ] ->
+                    Untrained
+
+                [ first ] ->
+                    OneStep (choice first)
+
+                _ ->
+                    Untrained
+    in
+    List.foldl (\kind -> Armory.withTraining kind training) Armory.untrained Unit.all
 
 
 quickSeeds : List Int
@@ -60,20 +104,44 @@ bestShown =
 
 suite : Test
 suite =
-    Test.test "army search" <|
-        \_ ->
-            Levels.all
-                |> List.filter (\level -> onlyLevel == "" || Level.name level == onlyLevel)
-                |> List.map report
-                |> String.join "\n"
-                |> (\text -> Expect.fail ("ARMY SEARCH\n\n" ++ text ++ "\n"))
+    let
+        chosen : List Level
+        chosen =
+            List.filter (\level -> onlyLevel == "" || Level.name level == onlyLevel) Levels.all
+    in
+    Test.describe "army search"
+        (List.indexedMap
+            (\index level ->
+                Test.test (Level.name level) <|
+                    \_ ->
+                        Expect.fail
+                            ("ARMY SEARCH LEVEL "
+                                ++ String.fromInt (index + 1)
+                                ++ " OF "
+                                ++ String.fromInt (List.length chosen)
+                                ++ "\n"
+                                ++ report level
+                            )
+            )
+            chosen
+        )
 
 
 type alias Tried =
     { armies : List Army
     , cost : Int
     , quickWins : Int
+    , usualSavings : Int
+    , usualSurvivors : Int
     }
+
+
+{-| What at least 4 of 5 games reach: the second lowest, a loss counting as
+nothing.
+-}
+usual : List Int -> Int
+usual results =
+    results |> List.sort |> List.drop 1 |> List.head |> Maybe.withDefault 0
 
 
 report : Level -> String
@@ -86,9 +154,20 @@ report level =
                 |> unique
                 |> List.map
                     (\armies ->
+                        let
+                            victories : List (Maybe Game)
+                            victories =
+                                List.map (\seed -> winOf level armies seed) quickSeeds
+
+                            measure : (Game -> Int) -> Int
+                            measure look =
+                                usual (List.map (Maybe.map look >> Maybe.withDefault 0) victories)
+                        in
                         { armies = armies
                         , cost = List.sum (List.map costOf (List.concat armies))
-                        , quickWins = Siege.winsOverWaves quickSeeds level armies
+                        , quickWins = List.length (List.filterMap identity victories)
+                        , usualSavings = measure Game.savings
+                        , usualSurvivors = measure Game.survivors
                         }
                     )
 
@@ -109,7 +188,7 @@ report level =
         line : Tried -> String
         line one =
             "  "
-                ++ String.fromInt (Siege.winsOverWaves fullSeeds level one.armies)
+                ++ String.fromInt (List.length (List.filterMap (winOf level one.armies) fullSeeds))
                 ++ "/"
                 ++ String.fromInt (List.length fullSeeds)
                 ++ "  cost "
@@ -131,6 +210,7 @@ report level =
                     Nothing ->
                         ""
                )
+         , " goals within reach: " ++ highestOf .usualSavings tried ++ " budget left; " ++ highestOf .usualSurvivors tried ++ " survivors (now " ++ String.fromInt (Level.goals level).budgetLeft ++ " and " ++ String.fromInt (Level.goals level).survivors ++ ")"
          , " best found (wins on " ++ String.fromInt (List.length fullSeeds) ++ " seeds):"
          ]
             ++ List.map line best
@@ -142,6 +222,38 @@ report level =
                )
         )
         ++ "\n"
+
+
+{-| The game this army wins on this seed, if it does.
+-}
+winOf : Level -> List Army -> Int -> Maybe Game
+winOf level armies seed =
+    let
+        played : Game
+        played =
+            Siege.playOutTrained upgrades level armies (Random.initialSeed seed)
+    in
+    if Game.status played == Over Victory then
+        Just played
+
+    else
+        Nothing
+
+
+{-| The highest of a measure, and the army that reached it.
+-}
+highestOf : (Tried -> Int) -> List Tried -> String
+highestOf measure tried =
+    case List.reverse (List.sortBy measure tried) of
+        highest :: _ ->
+            if measure highest > 0 then
+                String.fromInt (measure highest) ++ " (" ++ describe highest.armies ++ ")"
+
+            else
+                "none"
+
+        [] ->
+            "none"
 
 
 {-| Each army once, in the order first drawn.
@@ -235,7 +347,8 @@ campaignGenerator level =
             soFar
                 |> Random.andThen
                     (\( armies, left, bought ) ->
-                        armyGenerator level (left + waveBudget) bought
+                        Random.weighted ( 3, 100 ) [ ( 1, 90 ), ( 1, 80 ), ( 1, 70 ) ]
+                            |> Random.andThen (\percent -> armyGenerator level ((left + waveBudget) * percent // 100) bought)
                             |> Random.map
                                 (\army ->
                                     ( armies ++ [ army ]

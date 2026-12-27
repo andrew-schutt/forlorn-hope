@@ -73,6 +73,7 @@ approach =
         , unitLimits = noLimits
         , waves = []
         , commands = []
+        , goals = { budgetLeft = 20, survivors = 8 }
         }
 
 
@@ -113,6 +114,7 @@ twoRoads =
         , unitLimits = noLimits
         , waves = []
         , commands = []
+        , goals = { budgetLeft = 30, survivors = 14 }
         }
 
 
@@ -155,6 +157,7 @@ longWay =
         , unitLimits = noLimits
         , waves = []
         , commands = []
+        , goals = { budgetLeft = 10, survivors = 13 }
         }
 
 
@@ -199,6 +202,7 @@ killZone =
         , unitLimits = { noLimits | ram = Just 5, footman = Just 18 }
         , waves = []
         , commands = []
+        , goals = { budgetLeft = 40, survivors = 11 }
         }
 
 
@@ -238,6 +242,7 @@ gatehouse =
         , unitLimits = noLimits
         , waves = []
         , commands = []
+        , goals = { budgetLeft = 20, survivors = 9 }
         }
 
 
@@ -271,6 +276,7 @@ drawingFire =
         , unitLimits = noLimits
         , waves = []
         , commands = [ Rally ]
+        , goals = { budgetLeft = 30, survivors = 12 }
         }
 
 
@@ -279,10 +285,14 @@ with four towers around it, all of which cover the spot where units stop.
 A tower must shoot a shieldbearer in range, so shieldbearers at the gate
 take every arrow while the rams break it. Shieldbearers are faster than
 rams, so sent after them they arrive together. 4 rams, then 4
-shieldbearers, then 4 footmen win; the same units with the shieldbearers
+shieldbearers, then 6 footmen win; the same units with the shieldbearers
 first lose (they reach the gate alone), and so do footmen alone. (Phase 11:
 the keep went from 60 to 40 HP when the ram's keep damage went from 40 to
-10; the same army wins. Rams alone no longer do, so their limit went.)
+
+1.  Rams alone no longer won, so their limit went. Phase 12: back to 60 HP,
+    with 20 more budget for two more footmen, so that 8 rams alone lose however
+    they are trained.)
+
 -}
 shieldWall : Level
 shieldWall =
@@ -293,8 +303,8 @@ shieldWall =
         , size = { columns = 15, rows = 9 }
         , lanes = ( Lane.fromDefinition { name = "Gated", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
-        , keepHp = 40
-        , budget = 240
+        , keepHp = 60
+        , budget = 260
         , towers =
             [ { tile = { column = 6, row = 3 }, kind = Archer }
             , { tile = { column = 6, row = 5 }, kind = Archer }
@@ -307,6 +317,7 @@ shieldWall =
         , unitLimits = noLimits
         , waves = []
         , commands = [ Rally ]
+        , goals = { budgetLeft = 40, survivors = 11 }
         }
 
 
@@ -343,6 +354,7 @@ sappersRoad =
         , unitLimits = noLimits
         , waves = []
         , commands = [ Rally ]
+        , goals = { budgetLeft = 20, survivors = 9 }
         }
 
 
@@ -381,6 +393,7 @@ outOfReach =
         , unitLimits = noLimits
         , waves = []
         , commands = [ Rally ]
+        , goals = { budgetLeft = 15, survivors = 10 }
         }
 
 
@@ -417,6 +430,7 @@ heavyBolts =
         , unitLimits = noLimits
         , waves = []
         , commands = [ Rally ]
+        , goals = { budgetLeft = 40, survivors = 16 }
         }
 
 
@@ -424,14 +438,15 @@ heavyBolts =
 four oil cauldrons around it, every one covering the spot where units stop
 at the gate. A pour hits everyone within reach, so a crowd waiting at the
 gate is boiled together. Rams break it with few footmen in the way; rams
-are limited to 4 (8 alone would win), so they need tough company: 4 rams, 4 shieldbearers and
-4 footmen win, and so do 4 rams with 6 shieldbearers. Ram-light crowds (4 rams then 12 footmen; 3 rams, 5
-shieldbearers and 5 footmen, since the taunt doesn't stop oil) lose; with
+are limited to 4 (9 alone would win), so they need tough company: 4 rams, 5 shieldbearers and
+6 footmen win, and so do 4 rams with 8 shieldbearers. Crowds (4 rams then 16 footmen; 3 rams, 5
+shieldbearers and 9 footmen, since the taunt doesn't stop oil) lose; with
 archer towers in the same places, both win. Sappers and catapults aren't offered: cauldrons
 are short-ranged and beside the road, so either beats them easily, which
 would teach nothing about the cauldron. (Phase 11: the keep went from 60
-to 30 HP when the ram's keep damage went from 40 to 10; the same armies
-win and lose.)
+to 30 HP when the ram's keep damage went from 40 to 10. Phase 12: to 45, more
+than 4 rams can take even if all survive, with 40 more budget, so that
+trained rams alone lose.)
 -}
 boilingOil : Level
 boilingOil =
@@ -442,8 +457,8 @@ boilingOil =
         , size = { columns = 15, rows = 9 }
         , lanes = ( Lane.fromDefinition { name = "Gated", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
-        , keepHp = 30
-        , budget = 240
+        , keepHp = 45
+        , budget = 280
         , towers =
             [ { tile = { column = 6, row = 3 }, kind = Cauldron }
             , { tile = { column = 6, row = 5 }, kind = Cauldron }
@@ -456,6 +471,7 @@ boilingOil =
         , unitLimits = { noLimits | ram = Just 4 }
         , waves = []
         , commands = [ Rally ]
+        , goals = { budgetLeft = 40, survivors = 8 }
         }
 
 
@@ -493,6 +509,7 @@ tarRoad =
         , unitLimits = noLimits
         , waves = []
         , commands = [ Rally ]
+        , goals = { budgetLeft = 45, survivors = 9 }
         }
 
 
@@ -529,6 +546,7 @@ lookout =
         , unitLimits = noLimits
         , waves = []
         , commands = [ Rally ]
+        , goals = { budgetLeft = 45, survivors = 11 }
         }
 
 
@@ -570,6 +588,7 @@ gauntlet =
         , unitLimits = noLimits
         , waves = []
         , commands = [ Rally ]
+        , goals = { budgetLeft = 50, survivors = 9 }
         }
 
 
@@ -616,6 +635,7 @@ reinforcements =
               }
             ]
         , commands = [ Rally ]
+        , goals = { budgetLeft = 40, survivors = 15 }
         }
 
 
@@ -664,6 +684,7 @@ crossroads =
         , unitLimits = { noLimits | catapult = Just 2 }
         , waves = []
         , commands = [ Rally ]
+        , goals = { budgetLeft = 50, survivors = 13 }
         }
 
 
@@ -716,6 +737,7 @@ theReserve =
               }
             ]
         , commands = [ Rally ]
+        , goals = { budgetLeft = 60, survivors = 14 }
         }
 
 
@@ -749,6 +771,7 @@ watch =
         , unitLimits = { noLimits | catapult = Just 2 }
         , waves = []
         , commands = [ Rally ]
+        , goals = { budgetLeft = 60, survivors = 16 }
         }
 
 
@@ -789,4 +812,5 @@ lastKeep =
               }
             ]
         , commands = [ Rally ]
+        , goals = { budgetLeft = 60, survivors = 19 }
         }

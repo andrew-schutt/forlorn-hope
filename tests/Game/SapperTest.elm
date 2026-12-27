@@ -41,11 +41,11 @@ suite =
         , Test.test "only sappers damage towers: every other kind has no tower damage" <|
             \_ ->
                 Unit.all
-                    |> List.filter (\kind -> kind /= Sapper && Unit.towerDamage kind /= 0)
+                    |> List.filter (\kind -> kind /= Sapper && Unit.towerDamage (Unit.stats kind) /= 0)
                     |> Expect.equal []
         , Test.test "the sapper's tower damage is at least 1, or it would stand at a tower forever" <|
             \_ ->
-                Unit.towerDamage Sapper
+                Unit.towerDamage (Unit.stats Sapper)
                     |> Expect.atLeast 1
         ]
 
@@ -256,7 +256,7 @@ sapper =
 -}
 sapperDamage : Int
 sapperDamage =
-    Unit.towerDamage Sapper
+    Unit.towerDamage (Unit.stats Sapper)
 
 
 archer : Tower.Stats

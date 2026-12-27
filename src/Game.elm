@@ -18,6 +18,7 @@ module Game exposing
     , deploy
     , gates
     , init
+    , initWith
     , isInAssault
     , keepHp
     , level
@@ -25,6 +26,7 @@ module Game exposing
     , reserveAnswered
     , reserveTarget
     , restart
+    , savings
     , seed
     , setTowerHp
     , shots
@@ -35,6 +37,7 @@ module Game exposing
     , survivors
     , takeBack
     , towers
+    , unitStats
     , units
     , waiting
     , wave
@@ -48,6 +51,7 @@ here knows about rendering or the browser.
 -}
 
 import Dict
+import Game.Armory as Armory exposing (Upgrades)
 import Game.Battle as Battle exposing (Battle, Order)
 import Game.Board exposing (Tile)
 import Game.Command as Command exposing (Command)
@@ -71,7 +75,8 @@ type Game
     = Game State
 
 
-{-| `level` is fixed for the whole game. `seed` is the simulation's own random
+{-| `level` and `upgrades` (what the army is trained in) are fixed for the
+whole game. `seed` is the simulation's own random
 state; it is stepped explicitly, so the same seed and the same inputs always
 give the same game. `bought` is every unit bought this game with the lane
 it was sent to, in order, including units since killed or gone into the
@@ -81,6 +86,7 @@ goes by (`readPlayer`).
 -}
 type alias State =
     { level : Level
+    , upgrades : Upgrades
     , budget : Int
     , seed : Random.Seed
     , phase : Phase
@@ -163,12 +169,24 @@ type Outcome
     | Defeat
 
 
-{-| A new game on a level, planning its first assault.
+{-| A new game on a level with an army that has no upgrades.
+
+@test-helper: the player's games start through `initWith`.
+
 -}
 init : Level -> Random.Seed -> Game
-init givenLevel givenSeed =
+init =
+    initWith Armory.untrained
+
+
+{-| A new game on a level, planning its first assault, with an army that
+has these upgrades.
+-}
+initWith : Upgrades -> Level -> Random.Seed -> Game
+initWith upgrades givenLevel givenSeed =
     Game
         { level = givenLevel
+        , upgrades = upgrades
         , budget = Level.budget givenLevel
         , seed = givenSeed
         , phase = PlanningPhase []
@@ -176,12 +194,12 @@ init givenLevel givenSeed =
         }
 
 
-{-| A fresh game on the same level. Its seed is the old game's current seed,
+{-| A fresh game on the same level with the same upgrades. Its seed is the old game's current seed,
 so a replay gets different rolls but is still deterministic.
 -}
 restart : Game -> Game
 restart (Game game) =
-    init game.level game.seed
+    initWith game.upgrades game.level game.seed
 
 
 
@@ -240,6 +258,13 @@ isInAssault game =
 level : Game -> Level
 level (Game game) =
     game.level
+
+
+{-| A kind's numbers in this game, with the army's upgrades counted.
+-}
+unitStats : UnitKind -> Game -> Unit.Stats
+unitStats kind (Game game) =
+    Armory.stats game.upgrades kind
 
 
 {-| The wave being planned or fought, from 1.
@@ -383,6 +408,29 @@ budget (Game game) =
     game.budget
 
 
+{-| What a victory now would leave unspent, which is what a level's goal and
+best result count: the budget, the cost of the orders still waiting (they
+risked nothing), and the budget of every wave still to come. So a player who
+wins with orders queued, or before the last wave, isn't credited with less
+than one who didn't.
+-}
+savings : Game -> Int
+savings (Game game) =
+    let
+        stillToCome : WaveNumber -> Int
+        stillToCome current =
+            case Level.waveAfter current game.level of
+                Just ( next, coming ) ->
+                    coming.budget + stillToCome next
+
+                Nothing ->
+                    0
+    in
+    game.budget
+        + List.sum (List.map (\order -> (Armory.stats game.upgrades order.kind).cost) (waiting (Game game)))
+        + stillToCome (currentWave game.phase)
+
+
 {-| The simulation's current random state. The next level chosen starts
 from it, so playing again rolls differently.
 -}
@@ -522,7 +570,7 @@ waiting (Game game) =
 -}
 canAfford : UnitKind -> Game -> Bool
 canAfford kind (Game game) =
-    (Unit.stats kind).cost <= game.budget
+    (Armory.stats game.upgrades kind).cost <= game.budget
 
 
 {-| Whether `deploy` would do anything with this unit right now: the level
@@ -574,7 +622,7 @@ deploy kind lane (Game game) =
         in
         Game
             { game
-                | budget = game.budget - (Unit.stats kind).cost
+                | budget = game.budget - (Armory.stats game.upgrades kind).cost
                 , phase = changeQueue (\orders -> orders ++ [ order ]) game.phase
                 , bought = game.bought ++ [ order ]
             }
@@ -694,7 +742,7 @@ takeBack place named (Game game) =
         ( True, _ ) ->
             Game
                 { game
-                    | budget = game.budget + (Unit.stats named.kind).cost
+                    | budget = game.budget + (Armory.stats game.upgrades named.kind).cost
                     , phase = changeQueue (\orders -> List.take place orders ++ List.drop (place + 1) orders) game.phase
                     , bought = removeLast named game.bought
                 }
@@ -731,10 +779,10 @@ startAssault : Game -> Game
 startAssault (Game game) =
     case game.phase of
         PlanningPhase orders ->
-            Game { game | phase = AssaultPhase Level.firstWave (Battle.begin orders (Battle.defencesOf game.level)) }
+            Game { game | phase = AssaultPhase Level.firstWave (Battle.begin game.upgrades orders (Battle.defencesOf game.level)) }
 
         RegroupPhase break ->
-            Game { game | phase = AssaultPhase break.wave (Battle.begin break.orders break.defences) }
+            Game { game | phase = AssaultPhase break.wave (Battle.begin game.upgrades break.orders break.defences) }
 
         AssaultPhase _ _ ->
             Game game
@@ -849,7 +897,8 @@ breakBefore number nextWave game battle =
 -- STARTING FROM A GIVEN BATTLEFIELD
 
 
-{-| An assault already under way, described field by field. Tests use it to
+{-| An assault already under way with an untrained army, described field by
+field. Tests use it to
 set up exact situations, such as one unit next to one tower.
 -}
 type alias Setup =
@@ -957,20 +1006,21 @@ assaultUnderWay given =
                         let
                             fresh : Battle.Unit
                             fresh =
-                                Battle.newUnit (index + 1) { kind = kind, lane = lane }
+                                Battle.newUnit Armory.untrained (index + 1) { kind = kind, lane = lane }
                         in
                         { fresh
                             | progress = Quantity.clamp Quantity.zero (furthestAllowed lane) progress
-                            , hp = Hp.upTo (Unit.stats kind).maxHp (max 1 hp)
+                            , hp = Hp.upTo fresh.stats.maxHp (max 1 hp)
                         }
                     )
 
         starting : Battle
         starting =
-            Battle.begin keptWaiting (Battle.defencesOf given.level)
+            Battle.begin Armory.untrained keptWaiting (Battle.defencesOf given.level)
     in
     Game
         { level = given.level
+        , upgrades = Armory.untrained
         , budget = clamp 0 (Level.budget given.level) given.budget
         , seed = given.seed
         , phase =
