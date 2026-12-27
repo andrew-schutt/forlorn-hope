@@ -25,8 +25,8 @@ import Html exposing (Html)
 import Html.Attributes
 import Html.Events
 import Render.Layout as Layout
-import Speed
 import UnitChoice exposing (UnitChoice)
+import UnitText
 
 
 {-| What the panel's buttons send: one message for each thing the player
@@ -41,6 +41,7 @@ type alias Messages msg =
     , changeSpeed : Clock.Speed -> msg
     , restart : msg
     , returnToLevelSelect : msg
+    , openArmory : msg
     , chooseLevel : Level -> msg
     , toggleFrameTimeReadout : msg
     , aimCommand : Command -> msg
@@ -50,7 +51,7 @@ type alias Messages msg =
 
 {-| What the panel shows: the game, the clock that runs it, the unit the
 deploy buttons send, the tile under the mouse, the campaign (for the next
-level after a win), whether the dev-only frame-time button shows, the
+level after a win, and the goals reached), whether the dev-only frame-time button shows, the
 frame-time readout, and where the panel sits (beside the board at a set
 width, or below it at the window's full width).
 -}
@@ -86,11 +87,12 @@ view messages context =
             , Html.Attributes.attribute "role" "status"
             , Html.Attributes.attribute "aria-live" "polite"
             ]
-            [ Html.text (statusText context.clock context.game) ]
+            [ Html.text (statusText context) ]
+        , viewGoals context
         , viewStats context.game
         , viewUnitsAndLanes messages context
         , viewQueue messages context.game
-        , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (unitText (UnitChoice.selected context.unitChoice)) ]
+        , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (unitText (UnitChoice.selected context.unitChoice) context.game) ]
         , viewCommands messages context
         , viewDefenders (Game.level context.game)
         , viewControls messages context
@@ -118,6 +120,39 @@ panelWidth arrangement =
             []
 
 
+{-| What the level pays renown for, marked ◆ once reached in any victory and ◇ until then, like
+the list of levels (so a mark is never about the run so far):
+winning, budget left and survivors.
+-}
+viewGoals : Context -> Html msg
+viewGoals { game, campaign } =
+    let
+        level : Level
+        level =
+            Game.level game
+
+        reached : Campaign.GoalsReached
+        reached =
+            Campaign.goalsReached level campaign
+
+        goal : ( Bool, String ) -> Html msg
+        goal ( done, text ) =
+            if done then
+                Html.span [ Html.Attributes.class "goal reached" ] [ Html.text ("◆ " ++ text) ]
+
+            else
+                Html.span [ Html.Attributes.class "goal" ] [ Html.text ("◇ " ++ text) ]
+    in
+    Html.p [ Html.Attributes.class "goals", Html.Attributes.title "◆ is earned already, in this or an earlier victory; ◇ is not. Each pays 1 renown, once. They can be reached in different victories. Orders still waiting and the money for waves never needed count as budget left." ]
+        (Html.span [] [ Html.text "Renown:" ]
+            :: List.map goal
+                [ ( Campaign.standing level campaign == Just Campaign.Won, "winning" )
+                , ( reached.budgetLeft, String.fromInt (Level.goals level).budgetLeft ++ " budget left" )
+                , ( reached.survivors, String.fromInt (Level.goals level).survivors ++ " survivors" )
+                ]
+        )
+
+
 {-| The row of numbers: money, the keep, the wave, the reserve, the gates,
 and how many units are ordered or fighting.
 -}
@@ -129,7 +164,7 @@ viewStats game =
             Html.p [ Html.Attributes.class "stat" ] [ Html.text text ]
     in
     Html.div [ Html.Attributes.class "row" ]
-        [ stat ("Budget: " ++ String.fromInt (Game.budget game))
+        [ stat ("Budget: " ++ String.fromInt (budgetShown game))
         , stat ("Keep HP: " ++ String.fromInt (Game.keepHp game))
         , if Game.waveCount game > 1 then
             stat ("Wave " ++ String.fromInt (Game.wave game) ++ " of " ++ String.fromInt (Game.waveCount game))
@@ -156,6 +191,35 @@ viewStats game =
             Over _ ->
                 viewBattleCounts game
         ]
+
+
+{-| The budget to spend, or after a victory what was saved, so it agrees with
+the victory text.
+-}
+budgetShown : Game -> Int
+budgetShown game =
+    case Game.status game of
+        Over Victory ->
+            Game.savings game
+
+        Over Defeat ->
+            Game.budget game
+
+        Planning ->
+            Game.budget game
+
+        BetweenWaves ->
+            Game.budget game
+
+        Assault _ ->
+            Game.budget game
+
+
+{-| What the unit does, its numbers in this game, and its training.
+-}
+unitText : UnitKind -> Game -> String
+unitText kind game =
+    UnitText.summary (Game.unitStats kind game) ++ UnitText.trainedIn (Game.unitUpgrades kind game)
 
 
 viewOrderCount : Game -> Html msg
@@ -190,6 +254,7 @@ viewControls messages context =
         , viewPause messages context
         , viewSpeed messages context
         , Html.button [ Html.Events.onClick messages.restart ] [ Html.text "Restart" ]
+        , viewArmoryButton messages context
         , Html.button [ Html.Events.onClick messages.returnToLevelSelect ] [ Html.text "Back to levels" ]
         , viewFrameTimeButton messages context
         , case FrameReadout.summary context.frameReadout of
@@ -237,6 +302,30 @@ viewNextStep messages { game, campaign } =
             Html.text ""
 
 
+{-| Once the game is over, the way to the armory, if some training can be
+paid for. Never before: training is between levels.
+-}
+viewArmoryButton : Messages msg -> Context -> Html msg
+viewArmoryButton messages { game, campaign } =
+    case Game.status game of
+        Over _ ->
+            if Campaign.canTrainMore campaign then
+                Html.button [ Html.Events.onClick messages.openArmory ]
+                    [ Html.text ("Armory (" ++ String.fromInt (Campaign.renown campaign).left ++ " renown)") ]
+
+            else
+                Html.text ""
+
+        Planning ->
+            Html.text ""
+
+        BetweenWaves ->
+            Html.text ""
+
+        Assault _ ->
+            Html.text ""
+
+
 viewPause : Messages msg -> Context -> Html msg
 viewPause messages { game, clock } =
     if Clock.isPaused clock then
@@ -279,25 +368,6 @@ viewFrameTimeButton messages { devControls, frameReadout } =
 
     else
         Html.text ""
-
-
-{-| What a unit does, then its numbers, from its stats.
--}
-unitText : UnitKind -> String
-unitText kind =
-    let
-        stats : Unit.Stats
-        stats =
-            Unit.stats kind
-    in
-    stats.description
-        ++ " "
-        ++ String.fromInt stats.maxHp
-        ++ " HP, speed "
-        ++ String.fromFloat (Speed.inMetersPerSecond stats.speed)
-        ++ ", hits the keep for "
-        ++ String.fromInt stats.keepDamage
-        ++ "."
 
 
 {-| The orders not yet on the field, in order: each run of the same unit
@@ -490,8 +560,8 @@ commandButton messages game aim command =
         [ Html.text label ]
 
 
-statusText : Clock -> Game -> String
-statusText clock game =
+statusText : Context -> String
+statusText ({ clock } as context) =
     case Clock.pausedBecause clock of
         Just Clock.TabHidden ->
             "Paused (the tab was hidden)."
@@ -500,14 +570,14 @@ statusText clock game =
             "Paused."
 
         Nothing ->
-            runningStatusText clock game
+            runningStatusText context
 
 
-runningStatusText : Clock -> Game -> String
-runningStatusText clock game =
+runningStatusText : Context -> String
+runningStatusText { clock, game, campaign } =
     case Game.status game of
         Planning ->
-            "Planning: pick a unit, send it to a lane (button or click the lane), then start the assault. You can keep sending units once it's under way."
+            "Planning: send units to a lane, then start the assault. You can keep sending units once it's under way."
 
         BetweenWaves ->
             let
@@ -561,10 +631,14 @@ runningStatusText clock game =
 
         Over Victory ->
             "Victory! The keep has fallen. "
-                ++ String.fromInt (Game.budget game)
+                ++ String.fromInt (Game.savings game)
                 ++ " budget left, "
                 ++ countOf (Game.survivors game) "unit" "units"
-                ++ " survived."
+                ++ " survived. This level has paid "
+                ++ String.fromInt (Campaign.paid (Game.level game) campaign)
+                ++ " of its 3 renown. You have "
+                ++ String.fromInt (Campaign.renown campaign).left
+                ++ " to spend in the armory."
 
         Over Defeat ->
             "Defeat: the assault is spent and the keep still stands."
@@ -670,8 +744,8 @@ hoverText game tile =
                             ++ String.fromInt stats.maxHp
                             ++ " HP): "
                             ++ (case stats.role of
-                                    Tower.Shoots _ ->
-                                        stats.description
+                                    Tower.Shoots shooter ->
+                                        stats.description ++ damageText shooter.damage
 
                                     Tower.Spots _ ->
                                         "speeding up " ++ countOf (List.length (Game.spedUpBy tile game)) "tower" "towers" ++ ", outlined in white."
@@ -707,6 +781,22 @@ hoverText game tile =
 
             else
                 Nothing
+
+
+{-| What a tower's hit takes, unless its description already says (the
+ballista's half).
+-}
+damageText : Tower.Damage -> String
+damageText damage =
+    case damage of
+        Tower.Roll { min, max } ->
+            " " ++ String.fromInt min ++ " to " ++ String.fromInt max ++ " damage a hit."
+
+        Tower.Fixed amount ->
+            " " ++ String.fromInt amount ++ " damage a hit."
+
+        Tower.ShareOfMaxHp _ ->
+            ""
 
 
 {-| When a broken gate stands again, or what holds it open.

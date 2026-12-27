@@ -2,6 +2,7 @@ module LevelInPlayTest exposing (suite)
 
 import Expect
 import Game
+import Game.Armory as Armory
 import Game.Level as Level
 import Game.Levels as Levels
 import LevelInPlay
@@ -22,13 +23,13 @@ suite =
                         let
                             play : LevelInPlay.LevelInPlay
                             play =
-                                LevelInPlay.start otherLevel (Random.initialSeed 4)
+                                LevelInPlay.start Armory.untrained otherLevel (Random.initialSeed 4)
                         in
                         ( ( Game.level (LevelInPlay.game play), Render.Board.builtFor (LevelInPlay.board play) ), Level.size otherLevel )
                             |> Expect.equal ( ( otherLevel, otherLevel ), { columns = 17, rows = 11 } )
         , Test.test "a change to the game on the same level is kept" <|
             \_ ->
-                LevelInPlay.start Levels.twoRoads (Random.initialSeed 4)
+                LevelInPlay.start Armory.untrained Levels.twoRoads (Random.initialSeed 4)
                     |> LevelInPlay.mapGame Game.startAssault
                     |> LevelInPlay.game
                     |> Game.status
@@ -40,7 +41,7 @@ suite =
                         let
                             play : LevelInPlay.LevelInPlay
                             play =
-                                LevelInPlay.start Levels.twoRoads (Random.initialSeed 4)
+                                LevelInPlay.start Armory.untrained Levels.twoRoads (Random.initialSeed 4)
                         in
                         play
                             |> LevelInPlay.mapGame (\_ -> Game.init otherLevel (Random.initialSeed 4))

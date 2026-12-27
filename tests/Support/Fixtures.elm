@@ -83,7 +83,8 @@ accepted definitions =
     Expect.all (List.map (\definition () -> build definition (\_ -> Expect.pass)) definitions) ()
 
 
-{-| Today's level under another name. These are plain values, used in
+{-| Today's level under another name, with goals of 20 budget left and 3
+survivors whatever today's are. These are plain values, used in
 too many places to go through `build`, so they fall back to today's level
 if the definition is rejected; `Support.FixturesTest` checks that each kept
 its own name, so a rejection fails that test.
@@ -95,5 +96,5 @@ named name =
         base =
             Level.definition Levels.twoRoads
     in
-    Level.fromDefinition { base | name = name }
+    Level.fromDefinition { base | name = name, goals = { budgetLeft = 20, survivors = 3 } }
         |> Result.withDefault Levels.twoRoads

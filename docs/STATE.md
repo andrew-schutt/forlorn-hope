@@ -1,8 +1,9 @@
 # Game state, in plain English
 
 This file explains the `Model` (the app's state) and `Msg` (the events that
-change it) in `src/Main.elm`, the state and messages of its two screens in
-`src/LevelSelect.elm` (the list of levels) and `src/Session.elm` (a level
+change it) in `src/Main.elm`, the state and messages of its three screens in
+`src/LevelSelect.elm` (the list of levels), `src/ArmoryScreen.elm` (training
+the army) and `src/Session.elm` (a level
 being played), and the simulation state in `src/Game.elm`
 (money, orders, waves, who wins) and `src/Game/Battle.elm` (what is on the
 field, and what a tick does to it), for a reader who knows TypeScript but not Elm. A level is
@@ -17,8 +18,8 @@ discriminated union. A `type alias` of a record is a plain object type.
 
 ```elm
 type alias Model =
-    { campaign : Campaign          -- which levels are won, open or locked
-    , screen : Screen              -- the list of levels, or a level being played
+    { campaign : Campaign          -- which levels are won, open or locked; renown; the army's training
+    , screen : Screen              -- the list of levels, the armory, or a level being played
     , frameReadout : FrameReadout  -- the frame-time readout (shown only while playing)
     , window : Window              -- the browser window's inner size, CSS pixels: { width, height }
     , pixelRatio : Float           -- the screen's devicePixelRatio when the page loaded
@@ -27,6 +28,7 @@ type alias Model =
 
 type Screen
     = ChoosingLevel LevelSelect.Model -- the list of levels
+    | InArmory Random.Seed         -- the armory, holding only the seed the next level starts from
     | Playing Session              -- a level being played
 
 -- LevelSelect.Model
@@ -46,9 +48,10 @@ type alias Session =
 ```
 
 In TS terms, `screen` is
-`{ kind: "choosingLevel", list: { seed: Seed, confirmingReset: boolean } } | { kind: "playing", session: Session }`.
+`{ kind: "choosingLevel", list: { seed: Seed, confirmingReset: boolean } } | { kind: "inArmory", seed: Seed } | { kind: "playing", session: Session }`.
 Everything that only makes sense while playing lives in the `Session`, and
-the seed lives only on the list. So the list of levels has no game, clock
+the seed lives only on the list and in the armory (Phase 12), which hands it
+back. What the armory changes, the army's training, is in the campaign. So the list of levels has no game, clock
 or hovered tile to go stale, and entering or leaving a level builds a fresh
 record: there is nothing to remember to reset.
 
@@ -103,12 +106,12 @@ of levels on screen (holding the seed from the flags), the frame-time readout hi
 and a 1280 × 720 window at 1× until `init` puts in the real one.
 (`startCampaign` is also how tests start campaigns of their own levels.)
 
-A new `Session` (`Session.start level seed`) is a new game on the level
-from that seed, a running clock, nothing hovered, the level's first
+A new `Session` (`Session.start upgrades level seed`) is a new game on the
+level from that seed, with the campaign's training (Phase 12), a running clock, nothing hovered, the level's first
 unit selected, and nothing aimed.
 
-`Aim` (Phase 10) is `NotAiming | Aiming Command`. `Aim.inForce aim
-game` is the aim that counts right now: a command picked but no longer
+`Aim` (Phase 10) is `NotAiming | Aiming Command`. `Aim.inForce game
+aim` is the aim that counts right now: a command picked but no longer
 usable (no assault, no units on the field, too dear, cooling down) counts
 as `NotAiming`, so the board goes back to sending units. After every
 message and frame `Session.dropLapsedAim` also clears it for good, so it can't come back
@@ -131,7 +134,10 @@ it.
   `level` is the open one. `Campaign.start` keeps only the first copy of a
   level listed twice, since a second copy could never be won. Progress is
   saved (Phase 9): `Campaign.progress`, a `Progress`
-  `{ won : List String, bests : Dict String Best }`, is what goes into
+  `{ won : List String, bests : Dict String Best, reached : Dict String
+  GoalsReached, upgrades : Upgrades }` (the last two since Phase 12: goals
+  reached, and the army's training; both are kept inside the campaign too),
+  is what goes into
   `localStorage`, `Campaign.restore` rebuilds the campaign from it, and
   `Campaign.reset` forgets it. A `Best` is `{ budgetLeft, survivors }`, each
   the most in any victory on that level (Phase 11). `Campaign.recordBest`
@@ -143,7 +149,7 @@ it.
   soon as every level before them is won.
 - `LevelInPlay` (in `src/LevelInPlay.elm`) is opaque: a `Game` and the
   board meshes built for its level. It can only be made by
-  `LevelInPlay.start level seed`, which builds both, and its game can only
+  `LevelInPlay.start upgrades level seed`, which builds both, and its game can only
   be changed with `LevelInPlay.mapGame`, which ignores a change that would
   leave a game on another level. So the board drawn is always the level
   being played.
@@ -189,9 +195,11 @@ it.
   number } | { kind: "shell", range, damage, cooldownTicks } | { kind:
   "heal", range, amount, cooldownTicks }`. One ability per kind: the
   shieldbearer taunts, the sapper saps, the catapult shells, the war
-  priest heals (`Unit.healing`); the others have none. `Unit.taunts`, `Unit.saps`, `Unit.towerDamage` and
-  `Unit.ranged` read it, and the game rules use only those, never a
-  check on the kind's name. Towers work the same way: `TowerKind` (in
+  priest heals; the others have none. `Unit.taunts`, `Unit.saps`, `Unit.towerDamage`,
+  `Unit.ranged` and `Unit.healing` read it from a unit's `stats`. The battle
+  uses the first three, and for shells and heals the unit's own
+  `AbilityState` (below), never a check on the kind's name; the last two
+  give the armory its numbers. Towers work the same way: `TowerKind` (in
   `Game.Tower`) is `Archer | Ballista | Cauldron | Lookout`, and
   `Tower.stats` gives its `name`, a one-line `description` for the HUD,
   `range`, `maxHp` and `role`. A shooter
@@ -207,7 +215,7 @@ it.
   type Damage
       = Roll { min : Int, max : Int } -- archer: 8-12, random, drawn from the seed
       | Fixed Int -- cauldron: 15 to each unit hit; no seed
-      | ShareOfMaxHp { percent : Int } -- ballista: 50% of the struck kind's max HP, rounded up; no seed
+      | ShareOfMaxHp { percent : Int } -- ballista: 50% of the struck unit's own max HP (its training counted), rounded up; no seed
 
   type Targeting
       = Nearest -- archer
@@ -250,7 +258,8 @@ lanes, units and keep HP from there, and the renderer draws it:
   site whose tower the game says is `Destroyed` is drawn as rubble, a
   damaged tower is drawn shorter (`Render.Structures.towerHealth`), and
   each standing gate is drawn lower as it loses HP (a fallen gate isn't
-  drawn). The towers drawn are exactly `Game.towers`: before the first
+  drawn, unless the level rebuilds it: then its two posts stand with an open
+  gateway until it is back). The towers drawn are exactly `Game.towers`: before the first
   assault, the level's towers, all standing at full HP; during a break
   between waves, the battle's (damaged, rubble, and the next wave's new
   towers); then the battle's. `Game.gates` likewise gives the level's
@@ -263,9 +272,14 @@ lanes, units and keep HP from there, and the renderer draws it:
 
 Progress is kept in the browser's `localStorage` under
 `forlorn-hope.progress`, as `{"version":1,"won":[level names],"best":{level
-name: {"budgetLeft":0,"survivors":12}}}` (`src/SavedProgress.elm`). `best`
-may be missing (saves from before Phase 11), and a result that can't be read
-is left out without costing the win. Names, not a count, so a save keeps meaning the
+name: {"budgetLeft":0,"survivors":12}},"goals":{level name:
+{"budgetLeft":false,"survivors":true}},"army":{"ram":["former","latter"]}}`
+(`src/SavedProgress.elm`). `goals` says which goals were reached; `army` lists
+the choice made at each step, for trained kinds only (both Phase 12). `best`,
+`goals` and `army` may be missing (older saves), and a part that can't be read
+is left out without costing the win. A saved best that meets a goal counts as
+having reached it, so an old save arrives with its renown. Training that costs
+more than the renown earned is all given up, to be chosen again. Names, not a count, so a save keeps meaning the
 same levels if levels are added or reordered; `Campaign.restore` counts
 the levels won in order, ignoring unknown names. The page has **two
 ports**, both outgoing, both approved by the owner under hard rule 5:
@@ -277,7 +291,7 @@ through a port: saved progress comes in once, through the flags.
 on `Main.updateWithEffect : Msg -> Model -> ( Model, Effect )`, where
 `Effect` is `NoEffect | SaveProgress Campaign.Progress`. A `Cmd` can't be
 looked inside, so tests check the `Effect`. After every message, if the
-progress changed (a first win, a better result, or a reset), the effect is
+progress changed (a first win, a better result, a goal reached, training, or a reset), the effect is
 `SaveProgress` with it; otherwise `NoEffect`.
 
 ## `Main.Msg`: what can happen
@@ -286,7 +300,9 @@ progress changed (a first win, a better result, or a reset), the effect is
 type Msg
     = ChooseLevel Level
     | ReturnToLevelSelect
+    | OpenArmory
     | OnList LevelSelect.Msg       -- something done on the list of levels
+    | InArmoryDo ArmoryScreen.Msg  -- something done in the armory
     | OnLevel Session.Msg          -- something done on a level being played
     | FrameElapsed Float
     | ToggleFrameTimeReadout
@@ -302,10 +318,11 @@ that hands `{ type: "onLevel", msg }` to the level's own reducer.
 | Message | Sent when | What `update` does |
 | --- | --- | --- |
 | `ChooseLevel level` | a level's button on the list is clicked (locked levels' buttons are disabled), or "Next level: …" is clicked after a victory | If `Campaign.canPlay level`: a new `Session` on it (`Playing`), from the current random state (see above). A locked level, or one not in the campaign, does nothing |
-| `ReturnToLevelSelect` | "Back to levels" is clicked (always shown while playing) | Leaves the level, even mid-assault, with no confirmation, like Restart: `ChoosingLevel` with the game's random state. The session (clock, pause, hover, selection) is dropped with it |
+| `ReturnToLevelSelect` | "Back to levels" is clicked (always shown while playing and in the armory) | Leaves the level, even mid-assault, with no confirmation, like Restart: `ChoosingLevel` with the game's random state. The session (clock, pause, hover, selection) is dropped with it |
+| `OpenArmory` | "Armory (N of M renown left)" on the list (shown once something is won), or "Armory (N renown)" in the panel (shown once the game is over and a step can be paid for) | the armory, `InArmory`, with the random state passed on. During a game that isn't over it does nothing: training is between levels |
 | `FrameElapsed ms` | every browser animation frame, while subscribed (see below) | `Clock.advance` decides how many fixed ticks to run (0–5, or 0–10 at 2× speed), and `Game.steps n` runs them. The raw delta is also recorded in the readout (if shown) |
 | `ToggleFrameTimeReadout` | the F key is pressed, or the "Show/Hide frame time (F)" button is clicked (the button exists only with `devControls`, on the dev server; the F key works everywhere) | `FrameReadout.toggle` while playing. On the list of levels it does nothing, because there is no readout to show there |
-| `WindowResized width height` | the browser window is resized (`Browser.Events.onResize`, in CSS pixels) | sets `window`, on either screen, and forgets the hovered tile (the board moved under the mouse; the next mouse move picks again). Nothing in the game changes; the canvas, the camera and mouse picking follow it at the next draw |
+| `WindowResized width height` | the browser window is resized (`Browser.Events.onResize`, in CSS pixels) | sets `window`, on any screen, and forgets the hovered tile (the board moved under the mouse; the next mouse move picks again). Nothing in the game changes; the canvas, the camera and mouse picking follow it at the next draw |
 
 `Session.update` handles, wrapped in `OnLevel`:
 
@@ -321,7 +338,7 @@ that hands `{ type: "onLevel", msg }` to the level's own reducer.
 | `AimCommand command` | a command's button ("Rally (cost 15)", or "Cancel rally" while aiming) is clicked; shown on levels that offer the command, disabled unless `Game.canCommand` | Toggles: the command being aimed is put down; otherwise, if `Game.canCommand`, it is picked up (`aim = Aiming command`). The line under the button then says "Click the board where your units should rally.", and the board shows the command's reach around the hovered tile (`BoardView.aimRing`) |
 | `UseCommandAt command tile` | a board click while a command is aimed (`BoardView.boardClick`) | `Game.command command tile` (it does nothing unless `canCommand`), and the aim goes. Restart also clears the aim, and so does every message after which the game no longer allows the command (out of money, no units on the field, the wave over), so a lapsed aim can't come back by itself after a refund or in the next wave (`Session.dropLapsedAim`, Phase 10 seed review) |
 | `TakeBackOrder place order` | a run's "−" button in the queue ("Take back one Ram from North") | `Game.takeBack place order`: the order at that place in `Game.waiting` leaves the queue and is refunded, if it is still the order named. The queue (Phase 10) shows the orders not on the field, in order, as runs of the same unit on the same lane ("2 × Ram → North"; no lane on a one-lane level); each run's button takes back its last order. It is shown while planning, between waves and during the assault (orders still waiting to enter) |
-| `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`); or a click or tap on the board has nothing else to do (not on a lane, no command aimed): it points at the tile tapped, or at nothing off the board, which is how a touch screen shows a tower's description and range ring | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP and description ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line is last in the panel, so when a long description wraps it pushes no button down (the Phase 8 player review saw Pause and Restart move mid-battle) |
+| `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`); or a click or tap on the board has nothing else to do (not on a lane, no command aimed): it points at the tile tapped, or at nothing off the board, which is how a touch screen shows a tower's description and range ring | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP, description and damage ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line is last in the panel, so when a long description wraps it pushes no button down (the Phase 8 player review saw Pause and Restart move mid-battle) |
 | `TabVisibilityChanged v` | the tab is hidden or shown | `Hidden` pauses the clock (`TabHidden`) **only during the assault**; if the player had already paused, the pause stays the player's. While planning, between waves or after the end, nothing moves, so it does nothing. `Visible` never does anything: the player resumes with the button |
 
 `LevelSelect.update` handles, wrapped in `OnList`:
@@ -332,8 +349,15 @@ that hands `{ type: "onLevel", msg }` to the level's own reducer.
 | `ResetProgress` | "Yes, forget my progress" is clicked | only while `confirmingReset`: `Campaign.reset` (nothing won), the question goes, and the effect saves nothing won. Otherwise nothing. |
 | `KeepProgress` | "Keep my progress" is clicked | the question goes; nothing changes |
 
+`ArmoryScreen.update` handles, wrapped in `InArmoryDo` (Phase 12):
+
+| Message | Sent when | What `update` does |
+| --- | --- | --- |
+| `Train kind step choice` | one of a step's two upgrades is clicked (disabled unless `Campaign.canTrain`) | `Campaign.train`: chooses it, or swaps the step's other choice for it at no cost |
+| `GiveUp kind step` | "Give up" is clicked on a step taken | `Campaign.giveUp`: the step goes, and the second with the first; their renown is free again |
+
 `Main` looks at the message and the screen together, and lists every pair by
-name. Five pairs do nothing: a message for the screen the player isn't on,
+name. Some pairs do nothing: a message for the screen the player isn't on,
 such as a frame that arrives just after leaving a level. A new message is a
 compile error until its screen's `update` and `telemetry` say what it does.
 
@@ -414,7 +438,7 @@ what the player did, when it is worth reporting (see "Telemetry" below).
 `Game` is **opaque**: other modules can read it only through functions, and
 change it only through the game's own rules. In TypeScript terms, it's a
 class with private fields and public getters, and no public constructor
-except `init` and the test fixture below. So code outside `Game` can't
+except `initWith` and the test helpers `init` (an untrained army) and the fixture below. So code outside `Game` can't
 build the worst kind of impossible state, such as "won, but the keep still
 has HP": a won or lost game only comes from a tick. The fixture can start
 an assault in situations a real battle wouldn't produce, such as units
@@ -426,6 +450,7 @@ Inside, it is:
 type Game
     = Game
         { level : Level        -- the level this game is played on
+        , upgrades : Upgrades  -- what the army is trained in (Phase 12)
         , budget : Int
         , seed : Random.Seed   -- the simulation's own random state
         , phase : Phase
@@ -452,7 +477,7 @@ type alias Defences =
 type ReserveTarget = EveryLane | Beside Lane
 ```
 
-- `level` is fixed for the whole game. Tests can run the same rules on a
+- `level` and `upgrades` are fixed for the whole game. Tests can run the same rules on a
   modified level, for example one without towers, by passing it to `init`.
   See "`Game.Level` and `Game.Levels`" below for how levels are made.
 - `seed` is the simulation's random state, used for tower damage rolls. It
@@ -499,7 +524,7 @@ type ReserveTarget = EveryLane | Beside Lane
     a tick that decides the game is over.
 - `Order` is `{ kind : UnitKind, lane : Lane }`.
 - `Battle` (in `Game.Battle`, with `Order`, `Unit`, `Tower`, `Gate` and
-  `Shot`) is `{ units, waiting, nextUnitId, towers, gates, broken, shots, keepHp, struckKeep, cooldowns }`.
+  `Shot`) is `{ upgrades, units, waiting, nextUnitId, towers, gates, broken, shots, keepHp, struckKeep, cooldowns }`.
   `struckKeep` counts the units that reached the keep, over every wave;
   `Game.survivors` is that plus the units on the field.
   - `cooldowns : List ( Command, Ticks )` (Phase 10): the commands used
@@ -555,8 +580,11 @@ type ReserveTarget = EveryLane | Beside Lane
     are never more than `maxShots` (32); when a new one would exceed that,
     the oldest is dropped.
   - `keepHp` starts at the level's keep HP (`keepHp` in each level of
-    `Game.Level`, from 30 to 150) and never goes below 0. Between waves it carries over as it was.
-- `Unit` is `{ id, kind, lane, progress : Length, hp : Hp, action : UnitAction, ability : AbilityState, hurry : Hurry }`.
+    `Game.Levels`, from 40 to 150) and never goes below 0. Between waves it carries over as it was.
+- `Unit` is `{ id, kind, stats, lane, progress : Length, hp : Hp, action : UnitAction, ability : AbilityState, hurry : Hurry }`.
+  `stats` (Phase 12) are the unit's own numbers: its kind's, with the army's
+  training counted when it entered the field. Everything a unit does reads
+  them; `Unit.stats kind` is only the untrained kind.
   `hurry` (Phase 10) is whether a rally has the unit walking faster:
 
   ```elm
@@ -566,7 +594,7 @@ type ReserveTarget = EveryLane | Beside Lane
   ```
 
   Like `{ kind: "notHurried" } | { kind: "hurried", fasterPercent, ticksLeft }`.
-  A hurried unit's step is its kind's step plus `fasterPercent` (tar
+  A hurried unit's step is its usual step plus `fasterPercent` (tar
   still halves it). `ticksLeft` counts down every tick, walking or
   stopped, and at zero the unit is `NotHurried` again, so a `Hurried`
   unit always has at least a tick left (fuzz-tested).
@@ -606,7 +634,9 @@ type ReserveTarget = EveryLane | Beside Lane
   the gate tile's near edge (`Lane.gateStop`: half a tile before its
   center) and attacks it. It hits for its kind's `gateDamage` whenever its
   `cooldown` runs out (`attackCooldownTicks`). When the gate falls, its
-  attackers walk on. No unit is ever past a standing gate (fuzz-tested).
+  attackers walk on. No unit is ever inside a standing gate (fuzz-tested).
+  A unit can be past one only where gates are rebuilt (Crossroads): the gate
+  went up again behind it.
   A walking sapper also stops for the first standing tower beside its lane
   (`Lane.sapStop`: the center of the first lane tile, after the spawn
   tile, that shares an edge with the tower) and saps it for its
@@ -624,6 +654,9 @@ type ReserveTarget = EveryLane | Beside Lane
 | `reserveAnswered` | in a break only: where this wave's reserve went up |
 | `isInAssault` | true while an assault is under way, running or stalled: the only time Pause and the speed control apply |
 | `level`, `budget`, `seed` | the fields of the same name |
+| `unitStats kind` | a kind's numbers in this game, training counted: what the HUD shows |
+| `unitUpgrades kind` | the names of the upgrades the kind has in this game, for the HUD's "Trained: …" |
+| `savings` | what a victory now would leave unspent (Phase 12): the budget, plus the cost of orders still waiting, plus the budget of waves still to come. A level's budget goal and best result count this |
 | `keepHp` | the level's value before the first assault, the battle's afterwards (between waves too) |
 | `brokenGates` | the gates being rebuilt, each `{ gate, left }`: the gate as it will stand (full HP) and the ticks until then, 0 when it is only waiting for units in its gateway to pass. Always empty on a level whose `gateRepair` is `StaysBroken` |
 | `gates` | the standing gates: the level's at full HP before the first assault, then the battle's (between waves too) |
@@ -743,6 +776,11 @@ order; step 10 is `Game`'s own (the unexported `step` and `decide`):
    stands before any heal lands. With nobody near hurt it stays ready.
    This comes before the towers fire, so a heal can save a unit from
    this tick's arrow.
+6c. Rebuild gates (`Battle.rebuildGates`), only on a level whose `gateRepair`
+   is `RebuiltAfter ticks` (Crossroads). A gate that fell this tick joins
+   the battle's `broken` list with that many ticks to go; those already on
+   it count down. One at 0 stands again at full HP once no unit is in its
+   gateway, and leaves the list.
 7. Fire the towers, in level order. Destroyed towers and spotters (the
    lookout) do nothing here. Each standing shooter counts down its
    cooldown. A ready tower hits its target
@@ -760,7 +798,7 @@ order; step 10 is `Game`'s own (the unexported `step` and `decide`):
    shooters the lookout on that tile is speeding up, by the same reach
    test (`Battle.speedUp`), for the HUD. A ready tower with nobody in
    range stays ready. Archer tower: 2.5 m, 8–12, 40 ticks. Ballista:
-   3.5 m, half the struck kind's max HP rounded up, 120 ticks. Cauldron:
+   3.5 m, half the struck unit's own max HP rounded up, 120 ticks. Cauldron:
    1.5 m, 15 to each, 150 ticks.
 8. Remove units at 0 HP. HP is clamped at 0, never negative.
 9. Let waiting units enter (one per clear lane, while the field has room).
@@ -817,6 +855,7 @@ type alias Definition =
     , unitLimits : UnitLimits    -- { footman : Maybe Int, ram : Maybe Int, … }: most of a kind per game, Nothing = budget only; levels write { noLimits | ram = Just 4 }
     , waves : List Wave          -- assaults after the first: { budget : Int, towers : List TowerSite, reserve : List ReserveTower }
     , commands : List Command    -- the commander's abilities offered here (Phase 10), in HUD order
+    , goals : Goals              -- { budgetLeft : Int, survivors : Int }: what pays renown beyond winning (Phase 12)
     }
 ```
 
@@ -851,7 +890,8 @@ A valid level has:
 - tar pits on lane tiles (a spawn tile is allowed), one per tile, never
   under a gate. A tar pit has no HP: nothing attacks it or destroys it;
 - unit limits only for units the level offers, each at least 1 (one per
-  kind by the record's type). `Level.unitLimit kind level` reads one.
+  kind by the record's type). `Level.unitLimit kind level` reads one;
+- goals of at least 1 each, so winning alone never reaches one.
 
 Each broken rule is reported as a `Problem`, naming the lane or tile, for
 example `TowerOnLane { column = 4, row = 7 }` or `LaneDoesNotReachKeep "North"`. `Level.describeProblem` turns one into a sentence, such as "A tower
@@ -902,14 +942,43 @@ and a locked level's isn't shown at all. It also says "N of M won" (counting lev
 names that don't count yet), and
 "Every level won" once they are.
 
-Reading a level: `definition`, `name`, `briefing`, `units`, `firstUnit`, `size`, `lanes`, `keep`, `keepHp`, `budget`, `gates`,
+Reading a level: `definition`, `name`, `briefing`, `units`, `firstUnit`, `size`, `lanes`, `firstLane`, `keep`, `keepHp`, `budget`, `gates`, `gateRepair`,
 `towers`, `tarPits`, `waves` (the assaults after the first), `waveAfter`,
-`laterWave` and `firstWaveOf` (wave numbers), `commands`, `unitLimit`, `keepTiles`, `laneAt`,
-and the HUD's lines `gateDescription` and `tarPitDescription`. `describeProblem` turns a `Problem` into a
+`laterWave` and `firstWaveOf` and `isLastWave` (wave numbers), `commands`, `goals`, `unitLimit`, `keepTiles`, `laneAt`,
+and the HUD's lines `gateDescription`, `tarPitDescription` and `reserveDescription`. `describeProblem` turns a `Problem` into a
 sentence. Two changes can't make a level invalid, so they're
 offered for tests and later for level variants: `withBudget` (a negative
 amount becomes 0) and `keepTowers` (keep only the towers that pass a test,
 in every wave).
+
+## `Game.Armory`: training the army (Phase 12)
+
+Each unit kind has two steps, and each step is a choice of one of two
+upgrades. The first step costs 3 renown, the second 5.
+
+```elm
+type Training = Untrained | OneStep Choice | TwoSteps Choice Choice
+type Choice = Former | Latter      -- the upgrade listed first, or the other
+type Step = First | Second
+```
+
+Like `{ kind: "untrained" } | { kind: "oneStep", first } | { kind: "twoSteps",
+first, second }`, so a second step without a first can't be written.
+`Upgrades` is opaque: one `Training` per kind, so a new kind doesn't compile
+until it has its upgrades. An `Upgrade` is a name and one `Change` (such as
+`MoreHp 10`), and both what it does (`Armory.stats upgrades kind`) and the
+text the player reads (`Armory.describe`) come from that change, so they
+can't disagree. Upgrades never change what a unit costs.
+
+**Renown is worked out, never stored.** `Campaign.renown` gives `{ earned,
+left }`: 1 for each level won and 1 for each of its goals reached in any
+victory, less what the training costs. So it can't be paid twice, a replay
+can only add to it, and giving a step up returns it. The goals reached are
+stored as yes or no, apart from the best results, so making a goal harder in
+a later version takes nothing back. `Campaign.knownKinds` are the kinds
+offered on won and open levels, and any already trained (so training can
+always be given up): only those can be trained. `Armory.describe kind change`
+gives the number before and after, "+10 HP (30 → 40)".
 
 ## `Game.Clock`: the fixed timestep
 
@@ -929,7 +998,7 @@ exposed so it can be fuzz-tested at both speeds.
 `Main.update` also sends `Main.telemetry msg before after` through the
 `telemetry` port (`src/Telemetry.elm`): a list of events, each a fixed
 name such as `level.won` and its details (`Text`, `Whole` or `Flag`
-values). `Session.telemetry` and `LevelSelect.telemetry` say what each of their
+values). `Session.telemetry`, `LevelSelect.telemetry` and `ArmoryScreen.telemetry` say what each of their
 messages reports. It is a pure function of the message and the model before
 and after it, so tests call it directly, as they check `Effect`. `main.js`
 passes the events to Rastro on the dev server with `VITE_RASTRO_DIR` set,

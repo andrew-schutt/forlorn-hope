@@ -51,12 +51,12 @@ expected =
     , ( Shieldbearer, NoTimedAbility )
     , ( Sapper, NoTimedAbility )
     , ( Catapult
-      , Unit.ranged Catapult
+      , Unit.ranged (Unit.stats Catapult)
             |> Maybe.map (\shell -> Shells shell Ticks.zero)
             |> Maybe.withDefault NoTimedAbility
       )
     , ( Priest
-      , Unit.healing Priest
+      , Unit.healing (Unit.stats Priest)
             |> Maybe.map (\heal -> Heals heal Ticks.zero)
             |> Maybe.withDefault NoTimedAbility
       )

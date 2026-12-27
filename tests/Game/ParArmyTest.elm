@@ -123,7 +123,7 @@ suite =
             [ Test.test "the par army's units with the shieldbearers sent first win on none of 20 seeds" <|
                 \_ ->
                     -- They reach the gate alone and die before the rams arrive.
-                    Siege.winsOver seeds Levels.shieldWall (gateShields 4 ++ gateRams 4 ++ gateFootmen 4)
+                    Siege.winsOver seeds Levels.shieldWall (gateShields 4 ++ gateRams 4 ++ gateFootmen 6)
                         |> Expect.equal 0
             , Test.test "while a shieldbearer stands at the gate, no other unit loses HP (par army, seeds 1-5)" <|
                 \_ ->
@@ -228,26 +228,26 @@ suite =
                     Level.towers Levels.boilingOil
                         |> List.filter (\site -> site.kind /= Cauldron || not (coversGateStop site.tile))
                         |> Expect.equal []
-            , Test.test "4 rams then 12 footmen (the whole budget) win on none of 20 seeds, and on at least 18 with archers in place of the cauldrons" <|
+            , Test.test "4 rams then 16 footmen (the whole budget) win on none of 20 seeds, and on at least 18 with archers in place of the cauldrons" <|
                 \_ ->
                     Fixtures.build boilingOilWithArchersDefinition <|
                         \boilingOilWithArchers ->
-                            ( Siege.winsOver seeds Levels.boilingOil (oilRams 4 ++ oilFootmen 12)
-                            , Siege.winsOver seeds boilingOilWithArchers (oilRams 4 ++ oilFootmen 12) >= 18
+                            ( Siege.winsOver seeds Levels.boilingOil (oilRams 4 ++ oilFootmen 16)
+                            , Siege.winsOver seeds boilingOilWithArchers (oilRams 4 ++ oilFootmen 16) >= 18
                             )
                                 |> Expect.equal ( 0, True )
-            , Test.test "the par army's losing mix, 3 rams then 15 footmen, wins on at least 18 of 20 seeds with archers" <|
+            , Test.test "the par army's losing mix, 3 rams then 19 footmen, wins on at least 18 of 20 seeds with archers" <|
                 \_ ->
                     Fixtures.build boilingOilWithArchersDefinition <|
                         \boilingOilWithArchers ->
-                            Siege.winsOver seeds boilingOilWithArchers (oilRams 3 ++ oilFootmen 15)
+                            Siege.winsOver seeds boilingOilWithArchers (oilRams 3 ++ oilFootmen 19)
                                 |> Expect.atLeast 18
-            , Test.test "the taunt doesn't stop oil: 3 rams, 5 shieldbearers, 5 footmen (the whole budget) win on none of 20 seeds, and on at least 18 with archers" <|
+            , Test.test "the taunt doesn't stop oil: 3 rams, 5 shieldbearers, 9 footmen (the whole budget) win on none of 20 seeds, and on at least 18 with archers" <|
                 \_ ->
                     Fixtures.build boilingOilWithArchersDefinition <|
                         \boilingOilWithArchers ->
-                            ( Siege.winsOver seeds Levels.boilingOil (oilRams 3 ++ List.repeat 5 ( Shieldbearer, "Gated" ) ++ oilFootmen 5)
-                            , Siege.winsOver seeds boilingOilWithArchers (oilRams 3 ++ List.repeat 5 ( Shieldbearer, "Gated" ) ++ oilFootmen 5) >= 18
+                            ( Siege.winsOver seeds Levels.boilingOil (oilRams 3 ++ List.repeat 5 ( Shieldbearer, "Gated" ) ++ oilFootmen 9)
+                            , Siege.winsOver seeds boilingOilWithArchers (oilRams 3 ++ List.repeat 5 ( Shieldbearer, "Gated" ) ++ oilFootmen 9) >= 18
                             )
                                 |> Expect.equal ( 0, True )
             ]
@@ -664,20 +664,20 @@ suite =
                                                                 , ( "The Lookout", True )
                                                                 , ( "Reinforcements", True )
                                                                 ]
-        , Test.test "the rallying player really rallies, and it can turn a fight: Boiling Oil's par army, keeping money for 4 rallies (4 rams, 3 shieldbearers), wins on none of 20 seeds without rallying and on at least 15 rallying" <|
+        , Test.test "the rallying player really rallies, and it can turn a fight: Boiling Oil's par army, keeping money for 4 rallies (4 rams, 5 shieldbearers), wins on none of 20 seeds without rallying and on at least 15 rallying" <|
             \_ ->
                 -- Kill Zone showed this until Phase 11's ram change; Boiling
                 -- Oil offers rally as it ships.
                 let
                     army : Army
                     army =
-                        Siege.leavingForRallies 4 (Level.budget Levels.boilingOil) (oilRams 4 ++ List.repeat 4 ( Shieldbearer, "Gated" ) ++ oilFootmen 4)
+                        Siege.leavingForRallies 4 (Level.budget Levels.boilingOil) (oilRams 4 ++ List.repeat 5 ( Shieldbearer, "Gated" ) ++ oilFootmen 6)
                 in
                 ( army
                 , Siege.winsOverWavesWith Siege.NoCommands seeds Levels.boilingOil [ army ]
                 , Siege.winsOverWavesWith Siege.RallyTheCrowd seeds Levels.boilingOil [ army ] >= 15
                 )
-                    |> Expect.equal ( oilRams 4 ++ List.repeat 3 ( Shieldbearer, "Gated" ), 0, True )
+                    |> Expect.equal ( oilRams 4 ++ List.repeat 5 ( Shieldbearer, "Gated" ), 0, True )
         , Test.test "every built-in level has par armies, in campaign order" <|
             \_ ->
                 List.map .level parArmies
@@ -811,8 +811,8 @@ parArmies =
       }
     , { description = "Shield Wall (teaches that towers must shoot a shieldbearer, so shieldbearers guard the rams at a gate)"
       , level = Levels.shieldWall
-      , wins = ( "4 rams, then 4 shieldbearers, then 4 footmen", [ shieldWallPar ] )
-      , loses = ( "24 footmen, the whole budget", [ gateFootmen 24 ] )
+      , wins = ( "4 rams, then 4 shieldbearers, then 6 footmen", [ shieldWallPar ] )
+      , loses = ( "26 footmen, the whole budget", [ gateFootmen 26 ] )
       }
     , { description = "Sappers' Road (teaches that sappers sent first clear the towers beside the road)"
       , level = Levels.sappersRoad
@@ -831,8 +831,8 @@ parArmies =
       }
     , { description = "Boiling Oil (teaches that cauldrons punish crowds: a pour hits everyone near it)"
       , level = Levels.boilingOil
-      , wins = ( "4 rams (the level's limit), 4 shieldbearers, 4 footmen", [ oilRams 4 ++ List.repeat 4 ( Shieldbearer, "Gated" ) ++ oilFootmen 4 ] )
-      , loses = ( "3 rams, then 15 footmen, the whole budget", [ oilRams 3 ++ oilFootmen 15 ] )
+      , wins = ( "4 rams (the level's limit), 5 shieldbearers, 6 footmen", [ oilRams 4 ++ List.repeat 5 ( Shieldbearer, "Gated" ) ++ oilFootmen 6 ] )
+      , loses = ( "3 rams, then 19 footmen, the whole budget", [ oilRams 3 ++ oilFootmen 19 ] )
       }
     , { description = "Tar Road (teaches that tar holds walkers under the arrows, so the towers must come down first)"
       , level = Levels.tarRoad
@@ -1104,7 +1104,7 @@ sappersRoadPar =
 
 shieldWallPar : Army
 shieldWallPar =
-    gateRams 4 ++ gateShields 4 ++ gateFootmen 4
+    gateRams 4 ++ gateShields 4 ++ gateFootmen 6
 
 
 {-| Play an army tick by tick (as `Siege.playOut` does) and count the

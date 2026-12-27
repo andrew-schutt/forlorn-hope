@@ -1,10 +1,11 @@
-module Support.Siege exposing (Army, Commanding(..), leavingForRallies, playOut, playOutWaves, winsOver, winsOverSendingAfterTheGate, winsOverWaves, winsOverWavesWith)
+module Support.Siege exposing (Army, Commanding(..), leavingForRallies, playOut, playOutTrained, playOutWaves, winsOver, winsOverSendingAfterTheGate, winsOverWaves, winsOverWavesWith)
 
 {-| Play whole games with a fixed army, for the par-army tests and the
 balance report (`tools/balance`).
 -}
 
 import Game exposing (Game, Outcome(..), Progress(..), Status(..))
+import Game.Armory as Armory exposing (Upgrades)
 import Game.Battle as Battle
 import Game.Board as Board
 import Game.Command as Command
@@ -62,7 +63,19 @@ playOutWaves =
 {-| `playOutWaves`, with the commander playing as `commanding` says.
 -}
 playOutWavesWith : Commanding -> Level -> List Army -> Random.Seed -> Game
-playOutWavesWith commanding level armies seed =
+playOutWavesWith commanding =
+    playOutAs commanding Armory.untrained
+
+
+{-| `playOutWaves`, with an army that has these upgrades.
+-}
+playOutTrained : Upgrades -> Level -> List Army -> Random.Seed -> Game
+playOutTrained =
+    playOutAs NoCommands
+
+
+playOutAs : Commanding -> Upgrades -> Level -> List Army -> Random.Seed -> Game
+playOutAs commanding upgrades level armies seed =
     let
         fight : List Army -> Game -> Game
         fight left game =
@@ -88,7 +101,7 @@ playOutWavesWith commanding level armies seed =
             else
                 afterWave
     in
-    fight armies (Game.init level seed)
+    fight armies (Game.initWith upgrades level seed)
 
 
 {-| On how many of the given seeds the army wins.

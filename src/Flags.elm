@@ -3,7 +3,6 @@ module Flags exposing (Flags, decode)
 {-| What `main.js` passes when the app starts.
 -}
 
-import Dict
 import Game.Campaign as Campaign
 import Json.Decode as Decode exposing (Decoder)
 import Render.Layout as Layout exposing (Window)
@@ -62,7 +61,7 @@ developer controls (as in the hosted game).
 -}
 defaults : Flags
 defaults =
-    { testLevel = Nothing, window = Layout.smallestWindow, pixelRatio = 1, savedProgress = { won = [], bests = Dict.empty }, seed = 2026, devControls = False }
+    { testLevel = Nothing, window = Layout.smallestWindow, pixelRatio = 1, savedProgress = Campaign.freshProgress, seed = 2026, devControls = False }
 
 
 withDefault : a -> Decoder a -> Decoder a

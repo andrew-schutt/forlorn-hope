@@ -72,8 +72,12 @@ entry says what was chosen for now and why.
   owner's request, between Phases 11 and 12; DECISIONS, "Phones and
   touch"): a layout for phones either way up, larger buttons on touch
   screens, and tapping a tower shows what hovering does.
-- **No score or stars.** A level is won or not. Since Phase 11 the list
-  shows a won level's best result: budget left and units alive.
+- **Renown is the only score** (Phase 12): up to 3 a level, shown as marks
+  on its card (◆◆◇). Since Phase 11 the list also shows a won level's best
+  result: budget left and units alive.
+- **Cheap scouts make survivors easy** where a crowd of them wins (40 on
+  Heavy Bolts): the survivors goal counts heads, not cost. Part two's
+  retune should look at it.
 - **Levels are beaten in order.** Won levels can be replayed. There is no
   way to skip a level; "Reset progress" (on the list, once something is
   won, with a question first) forgets every win.
@@ -105,12 +109,55 @@ seeds 1–5 and all 20 of seeds 1–20):
 - **Catapults are strong wherever they are offered**: they win alone on
   three levels and take part in most winners on the others.
 
+### One-kind armies that win, by training (2026-12-26, Phase 12)
+
+The whole budget on one kind, down one road, winning on most of 5 seeds.
+For part two's retune; rams are already covered by `SpamTest`.
+
+- **Untrained:** footmen on The Approach (it offers nothing else), Two
+  Roads, The Long Way and Heavy Bolts; scouts on Heavy Bolts; catapults on
+  Tar Road and The Lookout.
+- **With one step more:** footmen and scouts on Drawing Fire and Tar Road,
+  shieldbearers on Tar Road, The Lookout and The Gauntlet, footmen on
+  Crossroads and The Last Keep.
+- **With both steps more:** footmen on Shield Wall, The Gatehouse, The Lookout, The
+  Reserve and The Watch; scouts on Crossroads and The Lookout; shieldbearers
+  on Shield Wall, Sappers' Road, Out of Reach, Boiling Oil and Crossroads;
+  sappers on Sappers' Road, Tar Road, The Lookout and Crossroads.
+
+(Measured again after Shield Wall's and Boiling Oil's keeps and budgets
+changed, 2026-12-26.)
+
+### What the player review found for the retune (2026-12-26, Phase 12)
+
+From `docs/reviews/2026-12-26-phase12-part1-armory-player.md`, for part two:
+
+- **A trained army skips the second wave.** With only Padded coats (3
+  renown), 18 footmen down the East road take The Last Keep in wave 1, both
+  times tried; untrained they leave its keep at 10 to 20 of 150. A fully
+  trained army also takes The Reserve and Reinforcements in wave 1.
+- **To ask the owner: should a win before the last wave pay that wave's
+  budget towards the "budget left" goal?** It does now, so an early win gets
+  that goal free. It was chosen so that winning early never scores lower
+  than winning late.
+- **The two extra goals often mean the same plan twice,** once cheap and
+  once with everything spent (levels 1, 5, 6, 8 and 11).
+- **The armory runs out of choices:** 57 renown, and one option on every step
+  costs 56. Footmen first was the obvious pick throughout.
+- **Two recipes win too much:** two shieldbearers and two sappers, then
+  footmen (Sappers' Road, Crossroads, The Watch); two catapults alone nearly
+  take Tar Road, untrained. Waiting costs nothing on most levels.
+- **Trained footmen alone win Drawing Fire,** which is there to teach scouts.
+- **Rally was never worth its 15** to this player.
+- **Units at a gate stack on one spot,** so they can't be counted.
+
 ## Player and units
 
 - **The budget is set per level (100 to 330 to start), paid when a unit is
   ordered.** Taking back an order still in the queue refunds it (Phase 10).
   The only income is each later wave's budget (Phase 6).
-- **Seven unit types**, with numbers picked by feel and then tuned with the
+- **Seven unit types** (these are their untrained numbers; `Game.Armory`
+  has what training adds), with numbers picked by feel and then tuned with the
   balance tool:
   | Unit | Cost | HP | Speed | Keep damage | Gate damage | Special |
   | --- | --- | --- | --- | --- | --- | --- |
@@ -208,7 +255,7 @@ seeds 1–5 and all 20 of seeds 1–20):
 
 ## Winning and losing
 
-- **Win: keep HP reaches 0** (30 to 150 HP, set per level). "Enough units reach the keep" is
+- **Win: keep HP reaches 0** (40 to 150 HP, set per level). "Enough units reach the keep" is
   the same idea expressed through keep damage.
 - **Lose: nothing left to fight with.** That means, during the assault, no
   units on the field, none waiting, and no unit the level offers
@@ -244,11 +291,12 @@ seeds 1–5 and all 20 of seeds 1–20):
     50; 8 footmen then 14 scouts 45; 12 footmen then 6 scouts 10. The
     same 20 units with the scouts first, scouts and footmen alternating,
     15 footmen, or 30 scouts win none.
-  - *Shield Wall* (footmen, rams and shieldbearers, budget 240, keep 40;
-    a 500 HP gate under four towers): rams followed by shieldbearers win
-    50 in every mix tried. The same units with the shieldbearers first, 12
-    shieldbearers, 24 footmen, or 8 rams alone win none. The army search
-    also found wins without shieldbearers (4 rams then 12 footmen).
+  - *Shield Wall* (footmen, rams and shieldbearers, budget 260, keep 60
+    since Phase 12; a 500 HP gate under four towers): rams followed by
+    shieldbearers and footmen win 50 in every mix tried, and so do 4 rams
+    then 14 footmen, without shieldbearers. The same units with the
+    shieldbearers first, 13 shieldbearers, 26 footmen, or 8 rams alone win
+    none.
   - *Sappers' Road* (footmen, scouts, shieldbearers and sappers, budget
     200, keep 60; six towers beside one road): 3, 4 or 5 sappers followed
     by footmen win 50, also with a shieldbearer in front. 10 footmen then
@@ -267,12 +315,13 @@ seeds 1–5 and all 20 of seeds 1–20):
     scouts, 2 rams then 14 footmen, and 2 catapults with 11 footmen win
     50. 4 rams then 8 footmen, 6 rams then 2 footmen, 10 shieldbearers,
     3 catapults with 6 footmen, and 8 sappers win none.
-  - *Boiling Oil* (footmen, rams, scouts, shieldbearers, budget 240, keep
-    30; a 300 HP gate with four cauldrons around it; at most 4 rams): 4
-    rams then 6 shieldbearers, and 4 rams, 4 shieldbearers, 4 footmen win
-    50. 4 rams alone never win; 8 would, hence the limit. 4 rams then 12 footmen, 3
-    rams then 15 footmen, 3 rams, 5 shieldbearers, 5 footmen, 24
-    footmen, 48 scouts and 12 shieldbearers win none.
+  - *Boiling Oil* (footmen, rams, scouts, shieldbearers, budget 280, keep
+    45 since Phase 12; a 300 HP gate with four cauldrons around it; at most
+    4 rams): 4 rams, 5 shieldbearers, 6 footmen, and 4 rams then 8
+    shieldbearers, win 50. 4 rams, 4 shieldbearers, 8 footmen win none, nor
+    do 4 rams alone; 9 would win, hence the limit. 4 rams then 16 footmen,
+    3 rams then 19 footmen, 3 rams, 5 shieldbearers, 9 footmen, 28 footmen,
+    56 scouts and 14 shieldbearers win none.
   - *Tar Road* (footmen, scouts, shieldbearers, sappers, catapults,
     budget 200, keep 45; tar on five road tiles between four archer
     towers beside the road): 3 or 4 sappers then footmen, 2 catapults

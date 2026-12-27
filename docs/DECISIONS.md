@@ -1303,7 +1303,117 @@ troops enter. Their answers:
   from Phase 12 to Phase 13. Older entries here, and the reviews,
   still call it Phase 12.
 
-The roadmap's Phase 12 has the plan and its open design questions.
+The roadmap's Phase 12 has the plan. Its design questions were put to
+the owner when the phase started, on 2026-12-26. Their answers:
+
+- **Three goals a level, 1 renown each:** win it, finish with enough
+  budget left, and bring enough units through alive. The targets are set
+  per level and shown before playing. Chosen over a running score and
+  over paying for wins alone.
+- **Free swaps between levels.** Renown spent in the armory comes back in
+  full, so no build is a trap. Chosen over final choices.
+- **Later levels may expect some upgrades**, tuned for the renown plain
+  wins alone would have paid by then, with any sensible build. Chosen
+  over keeping every level winnable with none.
+- **Two upgrade steps per unit kind**, each a choice of one of two, and
+  new kinds come free with their level.
+- **Two parts, each with its own reviews and pull request.** Part one:
+  renown, the armory, a job for every unit. Part two: entry points, Hold
+  and Charge, and the campaign retuned.
+- **Part two: the choice of entry starts at Two Roads** (level 2), and
+  Hold and Charge are per entry; mustered units can't change entry.
+- **Towers slowly upgrade over the levels** (the owner's idea, the same
+  day), for variation and challenge, and with different difficulties in
+  mind "eventually". Planned as a rank on each tower a level places. The
+  rise from level to level is part of part two's retune, so the levels
+  are balanced once, against both sides' upgrades. Difficulty settings
+  are not planned yet; ranks are meant to leave room for them.
+
+### Phase 12, part one: what was built and chosen (2026-12-26)
+
+- **Prices: 3 renown for a first step, 5 for a second.** Everything costs
+  56 of the 57 a perfect campaign pays; plain wins alone pay 19. Upgrades
+  never change what a unit costs, so a budget buys the same army trained
+  or not.
+- **"Budget left" counts all the money not risked:** the budget, orders
+  still waiting to enter, and the budgets of waves never needed. Otherwise
+  winning early, or with units queued, would score lower than spending it.
+  Best results count it the same way.
+- **Renown is worked out from wins and goals reached, not stored.** Saves
+  from before this phase earn it from the best results they hold.
+- **Every goal can be reached with what plain wins alone have paid by
+  then** (1 renown a level), at most two kinds trained: `GoalTest` has an
+  army for each goal that manages it on at least 18 of 20 seeds. Nine
+  levels need no training for either goal. A level's two goals usually
+  need different armies.
+- **Only unit kinds already met can be trained,** those offered on won and
+  open levels, so the armory doesn't give away what is coming.
+- **Rams alone still never win, however they are trained** (`SpamTest` now
+  tries all seven trainings on every level that offers rams). To get there:
+  - the ram's upgrades were made smaller while testing: Covered roof +20
+    HP (first +40), Greased wheels +0.2 speed (first +0.3), and Long ropes
+    (gate blows 0.25 s sooner) in place of 5 more keep damage;
+  - **Shield Wall**: keep 40 → 60, budget 240 → 260. The par army is 4
+    rams, 4 shieldbearers, then 6 footmen (was 4).
+  - **Boiling Oil**: keep 30 → 45, budget 240 → 280. The par army is 4
+    rams, 5 shieldbearers, 6 footmen (was 4 and 4). Keeping money for 4
+    rallies now means 4 rams and 5 shieldbearers, who win 0 of 20 without
+    rallying and at least 15 with it.
+- **Not done in part one: single-kind armies other than rams.** The roadmap
+  asks that no army of one kind wins any level at any training. Many still
+  do (OPEN-QUESTIONS, "One-kind armies that win"). Fixing that means new
+  budgets and defences on most levels, which part two changes anyway for
+  entry points and tower ranks, so it is part of that retune.
+- **Telemetry** gains `armory.opened`, `upgrade.chosen` and
+  `upgrade.given_up`; the privacy page says so.
+- **Check changes, all additions:** the fuzz invariants play half their
+  games with a randomly trained army and check that every unit's numbers
+  match its training; `SpamTest` tries trained rams; `GoalTest` is new;
+  `progress.mjs` checks the armory in the real page. `progress.mjs`'s
+  expected save after a reset has the two new parts, both empty.
+
+**After the code review** (`docs/reviews/2026-12-26-phase12-part1-armory.md`):
+
+- **A trained kind always stays in the armory,** even if a level added later
+  locks the levels it came from, so its renown is never stuck.
+- **Upgrades show the number before and after** ("30 → 45"), and the HUD
+  names the selected unit's training: nine upgrades change a number the
+  unit's description doesn't show. To make room, the planning hint and the
+  goals line got shorter, and the hint is 12 px in windows up to 800 px high.
+- **"Budget:" shows the savings after a victory,** the figure the victory
+  text and the goal use.
+- **`level.won` also reports `budget_left` and `survivors`,** to show whether
+  the goals are well set. The privacy page says so.
+- **Checks made stronger:** `NoRenderingInGame` also forbids `ArmoryScreen`,
+  `Session`, `BoardView` and `Telemetry` in `Game.*`; `layout.mjs` plays
+  with a fully trained army.
+- **Left as they are, on purpose:**
+  - *An upgrade's type doesn't say which kinds can use it* (2.1). A type per
+    kind would mean seven near-copies of the same code; `ArmoryTest` checks
+    that every upgrade changes its own unit by exactly what it says.
+  - *`Game` and `Battle` each hold the upgrades, and a unit holds its
+    ability's numbers twice* (2.2, 2.3). Each copy is set in one place and
+    never changed, and the fuzz invariants compare units with the game's
+    training. Part two changes `Battle` for tower ranks: look again then.
+  - *The armory view uses two `Maybe`s for a kind's steps* (2.4). Local to
+    drawing; the campaign checks every choice again.
+  - *A level's budget goal can be more than it ever pays* (2.5). `GoalTest`
+    proves every built-in goal reachable, and there are no other levels.
+
+**After the player review** (`docs/reviews/2026-12-26-phase12-part1-armory-player.md`):
+
+- **A victory says what the level has paid and what there is to spend.** It
+  gives the level's total, not what this win added, so nothing new is stored.
+- **The goals line uses the level list's diamonds,** ◆ earned and ◇ not,
+  since ticks looked like progress in the current run.
+- **"Give up both"** on a first step when the second is taken too.
+- **Hovering a tower gives its damage;** the sapper's and catapult's
+  descriptions, and Reinforcements' briefing, no longer mislead.
+- **Balance is left to part two's retune,** which changes every late level
+  anyway. OPEN-QUESTIONS has the measurements ("What the player review found
+  for the retune").
+- **Speed checked with units carrying their own numbers:** `stress.sh` on an
+  Apple M4 averages 16.7 ms a frame with 200 units in all three modes.
 
 ## Telemetry for Rastro (2026-12-18)
 

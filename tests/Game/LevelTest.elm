@@ -221,6 +221,10 @@ checkingDefinitions =
             { base | unitLimits = { noLimits | scout = Just 2 } }
         , rejects "a limit below 1 (leave the unit out instead)" (UnitLimitBelowOne Ram) <|
             { base | unitLimits = { noLimits | ram = Just 0 } }
+        , rejects "a budget goal of 0, which winning alone would reach" GoalBelowOne <|
+            { base | goals = { budgetLeft = 0, survivors = 1 } }
+        , rejects "a survivors goal of 0" GoalBelowOne <|
+            { base | goals = { budgetLeft = 1, survivors = 0 } }
         , rejects "a level with no lanes" NoLanes <|
             { base | lanes = [] }
         , rejects "two lanes with the same name" (DuplicateLaneName "North") <|

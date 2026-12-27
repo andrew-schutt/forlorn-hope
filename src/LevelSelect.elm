@@ -35,10 +35,11 @@ type Msg
 
 
 {-| The messages the list sends: its own, wrapped by `toSelf`, and choosing
-a level, which is for `Main` since it leaves the list.
+a level or opening the armory, which are for `Main` since they leave the list.
 -}
 type alias Messages msg =
     { chooseLevel : Level -> msg
+    , openArmory : msg
     , toSelf : Msg -> msg
     }
 
@@ -134,6 +135,7 @@ view messages list campaign =
         , Html.div [ Html.Attributes.class "heading" ]
             [ Html.h2 [] [ Html.text "Choose a level" ]
             , Html.p [ Html.Attributes.class "won-count" ] [ Html.text (String.fromInt wonCount ++ " of " ++ String.fromInt total ++ " won") ]
+            , viewArmoryButton messages campaign
             , Html.a [ Html.Attributes.class "records", Html.Attributes.href "privacy.html" ] [ Html.text "What this game records" ]
             ]
         , case List.filter (\( _, standing ) -> standing == Open) standings of
@@ -154,6 +156,27 @@ view messages list campaign =
         ]
 
 
+{-| The way to the armory, once there is renown: how much is left of it, and
+marked when some training can be paid for.
+-}
+viewArmoryButton : Messages msg -> Campaign -> Html msg
+viewArmoryButton messages campaign =
+    let
+        renown : Campaign.Renown
+        renown =
+            Campaign.renown campaign
+    in
+    if renown.earned == 0 then
+        Html.text ""
+
+    else
+        Html.button
+            [ Html.Events.onClick messages.openArmory
+            , Html.Attributes.classList [ ( "armory-button", True ), ( "worth-a-visit", Campaign.canTrainMore campaign ) ]
+            ]
+            [ Html.text ("Armory (" ++ String.fromInt renown.left ++ " of " ++ String.fromInt renown.earned ++ " renown left)") ]
+
+
 {-| A few lines on how to play, folded away so the list still fits the
 window.
 -}
@@ -168,6 +191,7 @@ howToPlay =
                 , "Press \"Start assault\". Your units march on the keep while the towers shoot them. You can send more while budget lasts."
                 , "Bring the keep's HP to 0 to win. You lose if your army is gone and you can't send another: each one costs too much or is at the level's limit."
                 , "Some levels come in waves. A wave ends when none of your units are left; then more towers go up and you get more budget. Unspent budget carries over."
+                , "A level pays up to 3 renown: 1 for winning, 1 for enough budget left and 1 for enough survivors, in one victory or several. Spend it in the armory, which trains your units."
                 , "Hover over a tower to see how far it reaches and what it does."
                 , "A won level shows its best: the most budget left and the most units that survived, each from any win. Units that reached the keep survived."
                 ]
@@ -247,6 +271,35 @@ viewReset messages list campaign =
             [ Html.button [ Html.Events.onClick (messages.toSelf AskToResetProgress) ] [ Html.text "Reset progress" ] ]
 
 
+{-| The renown a won level has paid, as three marks: "◆◆◇" is 2 of 3.
+-}
+viewRenown : Level -> Campaign -> Standing -> Html msg
+viewRenown level campaign standing =
+    case standing of
+        Won ->
+            let
+                reached : Campaign.GoalsReached
+                reached =
+                    Campaign.goalsReached level campaign
+
+                paid : Int
+                paid =
+                    List.length (List.filter identity [ True, reached.budgetLeft, reached.survivors ])
+
+                meaning : String
+                meaning =
+                    String.fromInt paid ++ " of 3 renown"
+            in
+            Html.span [ Html.Attributes.class "level-renown", Html.Attributes.title meaning, Html.Attributes.attribute "role" "img", Html.Attributes.attribute "aria-label" meaning ]
+                [ Html.text (String.repeat paid "◆" ++ String.repeat (3 - paid) "◇") ]
+
+        Open ->
+            Html.text ""
+
+        Locked ->
+            Html.text ""
+
+
 {-| One level's card: its number, its standing, and a button to play it
 (disabled while locked) whose text is just the level's name. A won
 level also shows its best result, and its briefing is the card's tooltip; the open level's is shown above
@@ -281,6 +334,7 @@ viewLevelChoice messages campaign ( number, ( level, standing ) ) =
         )
         [ Html.div [ Html.Attributes.class "card-top" ]
             [ Html.span [ Html.Attributes.class "number" ] [ Html.text (String.fromInt number) ]
+            , viewRenown level campaign standing
             , Html.span [ Html.Attributes.class ("standing " ++ standingClass) ] [ Html.text standingText ]
             ]
         , Html.button

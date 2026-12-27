@@ -100,7 +100,7 @@ type alias Shooting =
   - `Roll`: a random whole number from `min` to `max`, both included,
     drawn from the game's seed.
   - `Fixed`: always that amount; the seed isn't used.
-  - `ShareOfMaxHp`: that percentage of the struck unit's kind's maximum
+  - `ShareOfMaxHp`: that percentage of the struck unit's own maximum
     HP, rounded up, whatever HP it has left. At 50%, any unit falls to two
     hits, and the costliest units lose the most to each. The seed isn't
     used.

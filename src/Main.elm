@@ -2,11 +2,12 @@ port module Main exposing (Effect(..), Model, Msg(..), Screen(..), init, keyDeco
 
 {-| The app: which screen the player is on, and what the screens share (the
 campaign, the window, the frame-time readout). Each screen has its own
-state, messages and update: `LevelSelect` for the list of levels, `Session`
-for a level being played. `Main` switches between them, and talks to the
+state, messages and update: `LevelSelect` for the list of levels,
+`ArmoryScreen` for the armory, `Session` for a level being played. `Main` switches between them, and talks to the
 page: ports, subscriptions, flags.
 -}
 
+import ArmoryScreen
 import BoardView
 import Browser
 import Browser.Events
@@ -53,6 +54,8 @@ type alias Model =
 {-| What the player is looking at.
 
   - `ChoosingLevel list`: the list of levels.
+  - `InArmory seed`: the armory. It only keeps the random state the next
+    level starts from; what is trained lives in the campaign.
   - `Playing session`: a level being played. Everything that only makes
     sense while playing lives in the session, so entering or leaving a
     level builds a fresh one and nothing stale can carry over.
@@ -60,16 +63,19 @@ type alias Model =
 -}
 type Screen
     = ChoosingLevel LevelSelect.Model
+    | InArmory Random.Seed
     | Playing Session
 
 
-{-| What can happen. `OnList` and `OnLevel` wrap what a screen handles by
+{-| What can happen. `OnList`, `InArmoryDo` and `OnLevel` wrap what a screen handles by
 itself; the rest changes the screen or something the screens share.
 -}
 type Msg
     = ChooseLevel Level
     | ReturnToLevelSelect
+    | OpenArmory
     | OnList LevelSelect.Msg
+    | InArmoryDo ArmoryScreen.Msg
     | OnLevel Session.Msg
     | FrameElapsed Float
     | ToggleFrameTimeReadout
@@ -121,7 +127,7 @@ init json =
     in
     case List.filter (\level -> Just (Level.name level) == flags.testLevel) Levels.all of
         level :: _ ->
-            ( { campaignStart | screen = Playing (Session.start level seed) }, Cmd.none )
+            ( { campaignStart | screen = Playing (Session.start (Campaign.upgrades campaignStart.campaign) level seed) }, Cmd.none )
 
         [] ->
             ( campaignStart, Cmd.none )
@@ -204,7 +210,7 @@ recordVictory model =
                             model.campaign
                                 |> Campaign.recordWin (Game.level (Session.game session))
                                 |> Campaign.recordBest (Game.level (Session.game session))
-                                    { budgetLeft = Game.budget (Session.game session), survivors = Game.survivors (Session.game session) }
+                                    { budgetLeft = Game.savings (Session.game session), survivors = Game.survivors (Session.game session) }
                     }
 
                 Over Defeat ->
@@ -222,6 +228,9 @@ recordVictory model =
         ChoosingLevel _ ->
             model
 
+        InArmory _ ->
+            model
+
 
 updateModel : Msg -> Model -> Model
 updateModel msg model =
@@ -236,6 +245,31 @@ updateModel msg model =
 
         ( ReturnToLevelSelect, Playing session ) ->
             { model | screen = ChoosingLevel (LevelSelect.init (Game.seed (Session.game session))) }
+
+        ( ReturnToLevelSelect, InArmory seed ) ->
+            { model | screen = ChoosingLevel (LevelSelect.init seed) }
+
+        ( OpenArmory, ChoosingLevel list ) ->
+            { model | screen = InArmory list.seed }
+
+        ( OpenArmory, Playing session ) ->
+            -- Only once the game is over: opening it mid-assault would drop
+            -- the assault.
+            case Game.status (Session.game session) of
+                Over _ ->
+                    { model | screen = InArmory (Game.seed (Session.game session)) }
+
+                Planning ->
+                    model
+
+                BetweenWaves ->
+                    model
+
+                Assault _ ->
+                    model
+
+        ( InArmoryDo armoryMsg, InArmory _ ) ->
+            { model | campaign = ArmoryScreen.update armoryMsg model.campaign }
 
         ( OnList listMsg, ChoosingLevel list ) ->
             let
@@ -257,6 +291,9 @@ updateModel msg model =
             { model | frameReadout = FrameReadout.toggle model.frameReadout }
 
         ( WindowResized width height, ChoosingLevel _ ) ->
+            { model | window = { width = width, height = height } }
+
+        ( WindowResized width height, InArmory _ ) ->
             { model | window = { width = width, height = height } }
 
         ( WindowResized width height, Playing session ) ->
@@ -282,6 +319,30 @@ updateModel msg model =
         ( ToggleFrameTimeReadout, ChoosingLevel _ ) ->
             model
 
+        ( ChooseLevel _, InArmory _ ) ->
+            model
+
+        ( OpenArmory, InArmory _ ) ->
+            model
+
+        ( OnList _, InArmory _ ) ->
+            model
+
+        ( InArmoryDo _, ChoosingLevel _ ) ->
+            model
+
+        ( InArmoryDo _, Playing _ ) ->
+            model
+
+        ( OnLevel _, InArmory _ ) ->
+            model
+
+        ( FrameElapsed _, InArmory _ ) ->
+            model
+
+        ( ToggleFrameTimeReadout, InArmory _ ) ->
+            model
+
 
 {-| Start playing a level from the list or from "Next level", if the
 campaign has unlocked it, from the random state `seed`.
@@ -289,7 +350,7 @@ campaign has unlocked it, from the random state `seed`.
 chooseLevel : Level -> Random.Seed -> Model -> Model
 chooseLevel level seed model =
     if Campaign.canPlay level model.campaign then
-        { model | screen = Playing (Session.start level seed) }
+        { model | screen = Playing (Session.start (Campaign.upgrades model.campaign) level seed) }
 
     else
         model
@@ -330,6 +391,12 @@ telemetry msg before after =
 
                 ( Playing _, ChoosingLevel _ ) ->
                     []
+
+                ( Playing _, InArmory _ ) ->
+                    []
+
+                ( InArmory _, _ ) ->
+                    []
     in
     case msg of
         ChooseLevel _ ->
@@ -347,12 +414,41 @@ telemetry msg before after =
                 ( _, ChoosingLevel _ ) ->
                     []
 
+                ( InArmory _, _ ) ->
+                    []
+
+                ( _, InArmory _ ) ->
+                    []
+
+        OpenArmory ->
+            case ( before.screen, after.screen ) of
+                ( ChoosingLevel _, InArmory _ ) ->
+                    [ Event "armory.opened" [ ( "renown_left", Whole (Campaign.renown after.campaign).left ) ] ]
+
+                ( Playing session, InArmory _ ) ->
+                    [ Session.left session, Event "armory.opened" [ ( "renown_left", Whole (Campaign.renown after.campaign).left ) ] ]
+
+                ( InArmory _, _ ) ->
+                    []
+
+                ( _, ChoosingLevel _ ) ->
+                    []
+
+                ( _, Playing _ ) ->
+                    []
+
+        InArmoryDo armoryMsg ->
+            ArmoryScreen.telemetry armoryMsg before.campaign after.campaign
+
         ReturnToLevelSelect ->
             case before.screen of
                 Playing session ->
                     [ Session.left session ]
 
                 ChoosingLevel _ ->
+                    []
+
+                InArmory _ ->
                     []
 
         OnList listMsg ->
@@ -364,6 +460,12 @@ telemetry msg before after =
                     []
 
                 ( ChoosingLevel _, Playing _ ) ->
+                    []
+
+                ( ChoosingLevel _, InArmory _ ) ->
+                    []
+
+                ( InArmory _, _ ) ->
                     []
 
         OnLevel levelMsg ->
@@ -427,6 +529,9 @@ wantsAnimationFrames model =
         ChoosingLevel _ ->
             False
 
+        InArmory _ ->
+            False
+
 
 {-| Keyboard shortcuts: F toggles the frame-time readout. Other keys, F with
 Ctrl/Cmd/Alt (so the browser's Find still works), and auto-repeat from a held
@@ -469,7 +574,11 @@ view model =
     case model.screen of
         ChoosingLevel list ->
             Html.main_ [ Html.Attributes.class "layout" ]
-                [ Hud.title, LevelSelect.view { chooseLevel = ChooseLevel, toSelf = OnList } list model.campaign ]
+                [ Hud.title, LevelSelect.view { chooseLevel = ChooseLevel, openArmory = OpenArmory, toSelf = OnList } list model.campaign ]
+
+        InArmory _ ->
+            Html.main_ [ Html.Attributes.class "layout" ]
+                [ Hud.title, ArmoryScreen.view { returnToLevelSelect = ReturnToLevelSelect, toSelf = InArmoryDo } model.campaign ]
 
         Playing session ->
             -- The HUD in a side panel and the board filling the rest of
@@ -507,6 +616,7 @@ viewHud model session =
         , changeSpeed = OnLevel << ChangeSpeed
         , restart = OnLevel RestartGame
         , returnToLevelSelect = ReturnToLevelSelect
+        , openArmory = OpenArmory
         , chooseLevel = ChooseLevel
         , toggleFrameTimeReadout = ToggleFrameTimeReadout
         , aimCommand = OnLevel << AimCommand

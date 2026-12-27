@@ -43,7 +43,7 @@ suite =
                 in
                 ( ( stats.name, stats.cost, stats.maxHp )
                 , ( stats.speed, stats.keepDamage )
-                , Maybe.map .range (Unit.healing Priest)
+                , Maybe.map .range (Unit.healing (Unit.stats Priest))
                 )
                     |> Expect.equal
                         ( ( "War priest", 30, 50 )
@@ -52,13 +52,13 @@ suite =
                         )
         , Test.test "the heal is sensible: at least 1 HP, a cooldown of at least one tick, and less than a footman's HP" <|
             \_ ->
-                Unit.healing Priest
+                Unit.healing (Unit.stats Priest)
                     |> Maybe.map (\numbers -> numbers.amount >= 1 && Ticks.toInt numbers.cooldownTicks >= 1 && numbers.amount < (Unit.stats Footman).maxHp)
                     |> Expect.equal (Just True)
         , Test.test "only the priest heals" <|
             \_ ->
                 Unit.all
-                    |> List.filter (\kind -> Unit.healing kind /= Nothing)
+                    |> List.filter (\kind -> Unit.healing (Unit.stats kind) /= Nothing)
                     |> Expect.equal [ Priest ]
         , Test.test "a hurt footman beside a priest gains the heal amount on the first tick" <|
             \_ ->
@@ -167,7 +167,7 @@ suite =
 
 heal : { range : Length.Length, amount : Int, cooldownTicks : Ticks.Ticks }
 heal =
-    Unit.healing Priest
+    Unit.healing (Unit.stats Priest)
         |> Maybe.withDefault { range = Length.meters 0, amount = 0, cooldownTicks = Ticks.fromInt 1 }
 
 
