@@ -143,8 +143,10 @@ seeds 1–5 and all 20 of seeds 1–20):
   level.
 - **Gates stop every unit, and everyone at a gate attacks it.** Units stop
   at the near edge of the gate's tile, stand in a clump (no collision),
-  and keep getting shot. A fallen gate disappears. Gates can't be
-  repaired. Catapults (Phase 4) can hit a gate from up to 3.5 m.
+  and keep getting shot. A fallen gate disappears, except on
+  Crossroads, where it is rebuilt 15 s after it falls (`gateRepair`). A
+  standing gate is never repaired. Catapults (Phase 4) can hit a gate from
+  up to 3.5 m.
 - **Deploying is allowed both before and during the assault.** Orders queue
   up and enter their lane one by one, 0.75 m apart.
 - **Units on a lane don't collide.** Faster footmen walk through a slower ram.
@@ -522,7 +524,9 @@ Open, for the owner:
 - **Breakers first, wait, then footmen** won five single-assault levels
   first try, each down one road. Nothing there makes waiting cost anything.
   The owner (2026-12-26): waiting is the strategy, but they want to hear what
-  it could cost. Still open.
+  it could cost. *Partly answered 2026-12-26: Crossroads' gate is rebuilt
+  15 s after it falls (DECISIONS, "Gates that are rebuilt"). On the other
+  levels waiting still costs nothing.*
 - **Catapults alone won Out of Reach** with 70 of 250 left. *Fixed
   2026-12-26: its keep went from 60 to 110 HP (DECISIONS, Phase 11).*
 - **The player never needed Rally.**

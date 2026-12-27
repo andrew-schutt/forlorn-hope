@@ -47,6 +47,7 @@ input (both marked).
 | 2026-12-26 | **Adds** the project rule `NoUncheckedLevel`, with four tests: only `Game.Levels` may use `Level.builtIn` | The owner asked for the levels in a module of their own; before, the private constructor guaranteed this | "An idiomatic-Elm pass" |
 | 2026-12-26 | `progress.mjs` plays with a fixed seed (2026, as test levels do) instead of the page's random one. It checks the same things | Two Roads' par army loses on about 1 seed in 55 (36 of 2,000), so the check failed by chance; it stopped a deploy on `main` | "Phase 9" |
 | 2026-12-26 | `tools/check.sh` **also** runs the tests of `tools/deps/outdated.mjs` | New script, new tests | "Dependencies kept current" |
+| 2026-12-26 | The invariant "a gate gained HP, or a broken gate stood again" **now allows a rebuilt gate**, only when its time has come, at full HP, on a level that rebuilds. Two invariants added: no gate is both standing and broken, and no unit is inside a standing gate | The rule of the game changed: Crossroads' gate is rebuilt | "Gates that are rebuilt" |
 
 ## Where the project departs from the seed
 
@@ -1248,9 +1249,9 @@ input (both marked).
   shots at the nearest unit.", "Scalds every unit close to it at once.",
   "Stops units until it falls. Rams break it fastest."), on every level.
 
-## Trial: gates that are rebuilt (2026-12-26)
+## Gates that are rebuilt (2026-12-26)
 
-**A trial, on branch `rebuilt-gates`; the owner decides after playing it.**
+**Built as a trial on branch `rebuilt-gates`; the owner decided to keep it.**
 The Phase 11 player review won five levels with one plan: breakers first,
 wait, then footmen. The owner: waiting is the strategy, but what could it
 cost? On Crossroads the gate is now rebuilt at full HP 15 s after it falls.
