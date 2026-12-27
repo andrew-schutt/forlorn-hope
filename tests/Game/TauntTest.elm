@@ -97,7 +97,7 @@ leg, offering footmen, rams and shieldbearers.
 -}
 oneTowerDefinition : Level.Definition
 oneTowerDefinition =
-    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.level
+    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.twoRoads
         |> Level.definition
         |> (\definition -> { definition | units = [ Footman, Ram, Shieldbearer ] })
 
@@ -117,7 +117,7 @@ duel oneTower fieldUnits =
 
 north : Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 at : UnitKind -> Float -> UnitSetup

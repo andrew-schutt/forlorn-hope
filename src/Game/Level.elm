@@ -52,7 +52,6 @@ module Game.Level exposing
     , lanes
     , lastKeep
     , laterWave
-    , level
     , longWay
     , lookout
     , name
@@ -71,6 +70,7 @@ module Game.Level exposing
     , theReserve
     , tileAt
     , towers
+    , twoRoads
     , unitLimit
     , units
     , watch
@@ -353,7 +353,7 @@ levels here.
 -}
 all : List Level
 all =
-    [ approach, level, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil, tarRoad, lookout, gauntlet, reinforcements, crossroads, theReserve, watch, lastKeep ]
+    [ approach, twoRoads, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil, tarRoad, lookout, gauntlet, reinforcements, crossroads, theReserve, watch, lastKeep ]
 
 
 {-| The built-in levels grouped by what they teach, in campaign order, for
@@ -361,7 +361,7 @@ the list of levels. A test checks they hold `all`, each level once.
 -}
 chapters : List { title : String, levels : List Level }
 chapters =
-    [ { title = "Learning the siege", levels = [ approach, level, longWay, killZone, gatehouse ] }
+    [ { title = "Learning the siege", levels = [ approach, twoRoads, longWay, killZone, gatehouse ] }
     , { title = "Your new troops", levels = [ drawingFire, shieldWall, sappersRoad, outOfReach ] }
     , { title = "Their new defences", levels = [ heavyBolts, boilingOil, tarRoad, lookout ] }
     , { title = "The hard road", levels = [ gauntlet, reinforcements, crossroads, theReserve, watch, lastKeep ] }
@@ -413,8 +413,8 @@ Phase 11 moved the tower at (11, 6) to (12, 2): with the roads even and
 rams hitting the keep for 10, footmen split across both roads beat any
 army committed to one (DECISIONS, Phase 11).
 -}
-level : Level
-level =
+twoRoads : Level
+twoRoads =
     Level
         { name = "Two Roads"
         , briefing = "Two lanes, six towers. Choose where to strike."

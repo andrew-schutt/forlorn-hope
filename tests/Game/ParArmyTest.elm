@@ -42,16 +42,16 @@ suite =
         , Test.describe "Two Roads: read the defence and commit to the weaker road"
             [ Test.test "the par army (24 footmen) down the South road, which more towers watch, wins on none of 20 seeds" <|
                 \_ ->
-                    Siege.winsOver seeds Level.level (List.repeat 24 ( Footman, "South" ))
+                    Siege.winsOver seeds Level.twoRoads (List.repeat 24 ( Footman, "South" ))
                         |> Expect.equal 0
             , Test.test "4 rams then 12 footmen win on at least 18 of 20 seeds on the North road, and on none split across both roads or down the South road" <|
                 \_ ->
                     -- Phase 11: with rams hitting the keep for 10, Two Roads'
                     -- old army (4 rams, 8 footmen) can't take a 120 HP keep;
                     -- the moved tower makes the North road the weaker one.
-                    ( Siege.winsOver seeds Level.level (List.repeat 4 ( Ram, "North" ) ++ List.repeat 12 ( Footman, "North" )) >= 18
-                    , Siege.winsOver seeds Level.level (List.concat (List.repeat 2 [ ( Ram, "North" ), ( Ram, "South" ) ]) ++ List.concat (List.repeat 6 [ ( Footman, "North" ), ( Footman, "South" ) ]))
-                    , Siege.winsOver seeds Level.level (List.repeat 4 ( Ram, "South" ) ++ List.repeat 12 ( Footman, "South" ))
+                    ( Siege.winsOver seeds Level.twoRoads (List.repeat 4 ( Ram, "North" ) ++ List.repeat 12 ( Footman, "North" )) >= 18
+                    , Siege.winsOver seeds Level.twoRoads (List.concat (List.repeat 2 [ ( Ram, "North" ), ( Ram, "South" ) ]) ++ List.concat (List.repeat 6 [ ( Footman, "North" ), ( Footman, "South" ) ]))
+                    , Siege.winsOver seeds Level.twoRoads (List.repeat 4 ( Ram, "South" ) ++ List.repeat 12 ( Footman, "South" ))
                     )
                         |> Expect.equal ( True, 0, 0 )
             ]
@@ -691,9 +691,9 @@ suite =
                     |> Expect.equal ( Assault Stalled, True )
         , Test.test "orders for a lane the level doesn't have are skipped, not paid for" <|
             \_ ->
-                Siege.playOut Level.level [ ( Ram, "Nowhere" ) ] (Random.initialSeed 3)
+                Siege.playOut Level.twoRoads [ ( Ram, "Nowhere" ) ] (Random.initialSeed 3)
                     |> Game.budget
-                    |> Expect.equal (Level.budget Level.level)
+                    |> Expect.equal (Level.budget Level.twoRoads)
         ]
 
 
@@ -770,7 +770,7 @@ parArmies =
       , loses = ( "5 footmen, half the budget", [ List.repeat 5 ( Footman, "Road" ) ] )
       }
     , { description = "Two Roads (teaches choosing a lane)"
-      , level = Level.level
+      , level = Level.twoRoads
       , wins = ( "24 footmen, the whole budget, on the North lane", [ List.repeat 24 ( Footman, "North" ) ] )
       , loses = ( "24 footmen split across both lanes", [ List.concat (List.repeat 12 [ ( Footman, "North" ), ( Footman, "South" ) ]) ] )
       }

@@ -809,7 +809,7 @@ example `TowerOnLane { column = 4, row = 7 }` or `LaneDoesNotReachKeep "North"`.
 at (4, 7) stands on a lane."
 
 `Level.all` lists the built-in levels in campaign order: `Level.approach`
-("The Approach"), `Level.level` ("Two Roads", the original level; tests
+("The Approach"), `Level.twoRoads` ("Two Roads", the original level; tests
 use it as their default), `Level.longWay` ("The Long Way"),
 `Level.killZone` ("Kill Zone"), `Level.gatehouse` ("The Gatehouse",
 the first level with a gate), and the Phase 4 levels, one per new unit:

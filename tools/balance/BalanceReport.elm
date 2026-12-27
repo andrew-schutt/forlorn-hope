@@ -139,7 +139,7 @@ levels =
             ]
       }
     , { name = "Two Roads"
-      , level = Level.level
+      , level = Level.twoRoads
       , armies =
             [ ( "24 footmen, North", List.repeat 24 ( Footman, "North" ) )
             , ( "24 footmen, South", List.repeat 24 ( Footman, "South" ) )

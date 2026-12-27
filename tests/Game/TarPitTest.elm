@@ -68,7 +68,7 @@ suite =
                 Levels.build onePitDefinition <|
                     \onePit ->
                         -- A footman walks 1 m in 37.5 ticks on open road; 75 on tar.
-                        Levels.build (Level.keepTowers (always False) Level.level |> offerAll) <|
+                        Levels.build (Level.keepTowers (always False) Level.twoRoads |> offerAll) <|
                             \openRoad ->
                                 ( walkedIn 75 onePit Footman 3.5, walkedIn 37 openRoad Footman 3.5 )
                                     |> Tuple.mapBoth (\m -> round (m * 100)) (\m -> round (m * 100))
@@ -159,7 +159,7 @@ allTarDefinition =
 
 withTarPits : List Tile -> Level.Definition
 withTarPits tiles =
-    Level.keepTowers (always False) Level.level
+    Level.keepTowers (always False) Level.twoRoads
         |> Level.definition
         |> (\definition -> { definition | units = Unit.all, tarPits = tiles })
 
@@ -179,7 +179,7 @@ duel level fieldUnits =
 
 north : Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 at : UnitKind -> Float -> UnitSetup

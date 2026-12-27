@@ -29,7 +29,7 @@ suite =
             \_ ->
                 Levels.build limitedDefinition <|
                     \limited ->
-                        ( Game.remaining Ram (fresh limited), Game.remaining Footman (Game.init Level.level (Random.initialSeed 1)) )
+                        ( Game.remaining Ram (fresh limited), Game.remaining Footman (Game.init Level.twoRoads (Random.initialSeed 1)) )
                             |> Expect.equal ( Just 2, Nothing )
         , Test.test "each unit bought counts down, and at the limit no more can be bought" <|
             \_ ->
@@ -128,7 +128,7 @@ suite =
 -}
 limitedDefinition : Level.Definition
 limitedDefinition =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition -> { definition | units = [ Footman, Ram ], unitLimits = { noLimits | ram = Just 2, footman = Just 1 } })
 
 

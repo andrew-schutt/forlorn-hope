@@ -52,7 +52,7 @@ import re
 # Gauntlet's 60 HP, a dozen priests reaching it would end the game before
 # the frames are read.
 campaign = {
-    "units": "startCampaign [ Level.withBudget 5000 (Level.keepTowers (always False) Level.level) ] ",
+    "units": "startCampaign [ Level.withBudget 5000 (Level.keepTowers (always False) Level.twoRoads) ] ",
     "priests": "startCampaign [ Level.definition Level.gauntlet |> (\\definition -> Level.fromDefinition { definition | budget = 7000, keepHp = 1000000, towers = List.take 1 definition.towers }) |> Result.withDefault Level.gauntlet ] ",
     "last-keep": "startCampaign [ Level.definition Level.lastKeep |> (\\definition -> Level.fromDefinition { definition | budget = 7000, keepHp = 1000000, waves = [], towers = definition.towers ++ List.concatMap Level.waveSites definition.waves }) |> Result.withDefault Level.lastKeep ] ",
 }[os.environ["MODE"]]

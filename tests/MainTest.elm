@@ -138,12 +138,12 @@ suite =
                         |> Expect.equal True
             , Test.test "not while the assault is stalled: every unit is gone but money is left" <|
                 \_ ->
-                    withGame (\game -> Game.assaultUnderWay { level = Level.level, seed = Game.seed game, budget = 50, keepHp = 60, units = [], waiting = [], shots = [] } |> Game.steps 1) assaultUnderWay
+                    withGame (\game -> Game.assaultUnderWay { level = Level.twoRoads, seed = Game.seed game, budget = 50, keepHp = 60, units = [], waiting = [], shots = [] } |> Game.steps 1) assaultUnderWay
                         |> (\model -> ( gameOf model |> Maybe.map Game.status, Main.wantsAnimationFrames model ))
                         |> Expect.equal ( Just (Game.Assault Game.Stalled), False )
             , Test.test "while stalled, if the frame-time readout is shown" <|
                 \_ ->
-                    withGame (\game -> Game.assaultUnderWay { level = Level.level, seed = Game.seed game, budget = 50, keepHp = 60, units = [], waiting = [], shots = [] } |> Game.steps 1) assaultUnderWay
+                    withGame (\game -> Game.assaultUnderWay { level = Level.twoRoads, seed = Game.seed game, budget = 50, keepHp = 60, units = [], waiting = [], shots = [] } |> Game.steps 1) assaultUnderWay
                         |> updates [ ToggleFrameTimeReadout ]
                         |> Main.wantsAnimationFrames
                         |> Expect.equal True
@@ -155,10 +155,10 @@ suite =
                         ended : Game.Game
                         ended =
                             Game.assaultUnderWay
-                                { level = Level.level
+                                { level = Level.twoRoads
                                 , seed = Random.initialSeed 1
                                 , budget = 0
-                                , keepHp = Level.keepHp Level.level
+                                , keepHp = Level.keepHp Level.twoRoads
                                 , units = []
                                 , waiting = []
                                 , shots = []
@@ -290,7 +290,7 @@ pauseAndSpeed =
         , Test.test "a level chosen from the list starts at normal speed" <|
             \_ ->
                 assaultUnderWay
-                    |> updates [ ChangeSpeed Clock.Double, ReturnToLevelSelect, ChooseLevel Level.level ]
+                    |> updates [ ChangeSpeed Clock.Double, ReturnToLevelSelect, ChooseLevel Level.twoRoads ]
                     |> sessionOf
                     |> Maybe.map (.clock >> Clock.speed)
                     |> Expect.equal (Just Clock.Normal)
@@ -437,7 +437,7 @@ waves =
                             [ \_ -> firstWave |> viewHas [ rule ] []
                             , \_ -> firstWave |> updates [ ChangeSpeed Clock.Double ] |> viewHas [ rule ] []
                             , \_ -> lastWave |> viewHas [ Selector.text "Wave 2 of 2", Selector.text "Assault in progress." ] [ rule ]
-                            , \_ -> initial |> updates [ DeployToLane (northOf Level.level), StartAssault ] |> viewHas [ Selector.text "Assault in progress." ] [ rule ]
+                            , \_ -> initial |> updates [ DeployToLane (northOf Level.twoRoads), StartAssault ] |> viewHas [ Selector.text "Assault in progress." ] [ rule ]
                             ]
                             ()
         , Test.test "the selected unit's HP, speed and keep damage are shown" <|
@@ -446,7 +446,7 @@ waves =
         , Test.test "at a victory, the HUD says what is left of the budget and how many units survived" <|
             \_ ->
                 initial
-                    |> withGame (nearlyWonWith 25 Level.level)
+                    |> withGame (nearlyWonWith 25 Level.twoRoads)
                     |> updates [ FrameElapsed 50 ]
                     |> viewHas [ Selector.text "Victory! The keep has fallen. 25 budget left, 1 unit survived." ] []
         , Test.test "starting wave 1 with nothing ordered still asks for frames, so the break can begin" <|
@@ -532,7 +532,7 @@ budget.
 -}
 waveLevelDefinition : Level.Definition
 waveLevelDefinition =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition ->
                 { definition
                     | name = "Two Waves"
@@ -545,7 +545,7 @@ waveLevelDefinition =
 -}
 reserveLevelDefinition : Level.Definition
 reserveLevelDefinition =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition ->
                 { definition
                     | name = "Reserve Roads"
@@ -558,7 +558,7 @@ reserveLevelDefinition =
 -}
 budgetOnlyWaveLevelDefinition : Level.Definition
 budgetOnlyWaveLevelDefinition =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition ->
                 { definition
                     | name = "Budget Only"
@@ -597,7 +597,7 @@ firstLane level =
 -}
 weakGateLevelDefinition : Level.Definition
 weakGateLevelDefinition =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition -> { definition | name = "Weak Gate", gates = [ { tile = { column = 4, row = 7 }, hp = 2 } ] })
 
 
@@ -606,10 +606,10 @@ weakGateLevelDefinition =
 defeated : Game.Game
 defeated =
     Game.assaultUnderWay
-        { level = Level.level
+        { level = Level.twoRoads
         , seed = Random.initialSeed 1
         , budget = 0
-        , keepHp = Level.keepHp Level.level
+        , keepHp = Level.keepHp Level.twoRoads
         , units = []
         , waiting = []
         , shots = []
@@ -626,7 +626,7 @@ ramsOnlyDefinition =
     let
         base : Level.Definition
         base =
-            Level.definition Level.level
+            Level.definition Level.twoRoads
     in
     { base | units = [ Ram ] }
 
@@ -638,12 +638,12 @@ laneAfterFirst given =
 
 north : Level.Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
 
 
 initial : Main.Model
 initial =
-    playing Level.level
+    playing Level.twoRoads
 
 
 {-| The flags `main.js` passes, in the smallest window at 1x.
@@ -792,7 +792,7 @@ rangeRings =
                 let
                     won : Main.Model
                     won =
-                        initial |> withGame (nearlyWon Level.level) |> updates [ FrameElapsed 50 ]
+                        initial |> withGame (nearlyWon Level.twoRoads) |> updates [ FrameElapsed 50 ]
                 in
                 ( won |> gameOf |> Maybe.map Game.status, ringed Nothing won, ringed (Just { column = 3, row = 6 }) won )
                     |> Expect.equal ( Just (Game.Over Game.Victory), Just [], Just [ { column = 3, row = 6 } ] )
@@ -811,7 +811,7 @@ six archers.
 -}
 lookoutLevelDefinition : Level.Definition
 lookoutLevelDefinition =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition ->
                 { definition
                     | towers =
@@ -877,7 +877,7 @@ theWindow =
                     |> Expect.equal [ False, False, False, True ]
         , Test.test "without developer controls the F key still shows the frame-time readout" <|
             \_ ->
-                playing Level.level
+                playing Level.twoRoads
                     |> updates [ ToggleFrameTimeReadout ]
                     |> viewHas [ Selector.text "Frame time: waiting for frames…" ] [ Selector.text "Hide frame time (F)" ]
         , Test.test "a missing or malformed test level is ignored: the app starts on the list of levels" <|
@@ -909,31 +909,31 @@ theWindow =
                     |> Expect.equal ( { width = 1600, height = 900 }, True )
         , Test.test "a resize forgets the hovered tile: the board moved under the mouse, and the next mouse move picks again" <|
             \_ ->
-                playing Level.level
+                playing Level.twoRoads
                     |> updates [ PointAtTile (Just { column = 7, row = 4 }), WindowResized 1600 900 ]
                     |> sessionOf
                     |> Maybe.map .hoveredTile
                     |> Expect.equal (Just Nothing)
         , Test.test "the canvas takes the window less the side panel: 1600 x 900 gives 1240 x 900" <|
             \_ ->
-                playing Level.level
+                playing Level.twoRoads
                     |> Main.update (WindowResized 1600 900)
                     |> Tuple.first
                     |> canvasWrapperWidths
         , Test.test "the canvas follows the window main.js passes at the start" <|
             \_ ->
-                Main.init (encodeFlags { flags | testLevel = Just (Level.name Level.level) })
+                Main.init (encodeFlags { flags | testLevel = Just (Level.name Level.twoRoads) })
                     |> Tuple.first
                     |> canvasWrapperWidths
         , Test.test "the side panel is as wide as Render.Layout says, so the canvas's size and the panel agree" <|
             \_ ->
-                Main.view (playing Level.level)
+                Main.view (playing Level.twoRoads)
                     |> Query.fromHtml
                     |> Query.find [ Selector.class "hud" ]
                     |> Query.has [ Selector.style "width" "360px" ]
         , Test.test "a phone held sideways (844 x 390) gets the narrow 260 px panel, and a canvas of 584 x 390" <|
             \_ ->
-                playing Level.level
+                playing Level.twoRoads
                     |> Main.update (WindowResized 844 390)
                     |> Tuple.first
                     |> Main.view
@@ -946,7 +946,7 @@ theWindow =
                         ]
         , Test.test "a phone held upright (390 x 844) puts the board across the top (390 x 234) and the HUD below at full width" <|
             \_ ->
-                playing Level.level
+                playing Level.twoRoads
                     |> Main.update (WindowResized 390 844)
                     |> Tuple.first
                     |> Main.view
@@ -1084,7 +1084,7 @@ assaultUnderWay : Main.Model
 assaultUnderWay =
     List.foldl (\msg model -> Main.update msg model |> Tuple.first)
         initial
-        (List.map DeployToLane (Level.lanes Level.level) ++ [ StartAssault, FrameElapsed 50 ])
+        (List.map DeployToLane (Level.lanes Level.twoRoads) ++ [ StartAssault, FrameElapsed 50 ])
 
 
 stepsDirectly : Int -> Main.Model -> ( Main.Model, Cmd Msg )
@@ -1375,7 +1375,7 @@ theQueue =
                     |> Expect.all
                         [ runs >> Query.count (Expect.equal 1)
                         , runs >> Query.index 0 >> Query.has [ Selector.text "3 × Ram → North" ]
-                        , gameOf >> Maybe.map Game.budget >> Expect.equal (Just (Level.budget Level.level - 90))
+                        , gameOf >> Maybe.map Game.budget >> Expect.equal (Just (Level.budget Level.twoRoads - 90))
                         ]
         , Test.test "on a level with one lane, the queue doesn't name it" <|
             \_ ->
@@ -1407,7 +1407,7 @@ theQueue =
                             |> withGame
                                 (\game ->
                                     Game.assaultUnderWay
-                                        { level = Level.level, seed = Game.seed game, budget = 50, keepHp = 1, units = [ { kind = Footman, lane = north, progress = Level.laneLength north, hp = 30 } ], waiting = [ { kind = Ram, lane = north }, { kind = Ram, lane = north } ], shots = [] }
+                                        { level = Level.twoRoads, seed = Game.seed game, budget = 50, keepHp = 1, units = [ { kind = Footman, lane = north, progress = Level.laneLength north, hp = 30 } ], waiting = [ { kind = Ram, lane = north }, { kind = Ram, lane = north } ], shots = [] }
                                 )
                             |> updates [ FrameElapsed 20 ]
                 in
@@ -1423,7 +1423,7 @@ theQueue =
 -}
 rallyLevelDefinition : Level.Definition
 rallyLevelDefinition =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition -> { definition | name = "Rally Roads", commands = [ Rally ] })
 
 
@@ -1449,7 +1449,7 @@ pointingAtTheBoard =
                 at =
                     Point3d.meters 3.5 6.5 1.5
                         |> Point3d.Projection.toScreenSpace
-                            (Render.Camera.forLevel Level.level viewport)
+                            (Render.Camera.forLevel Level.twoRoads viewport)
                             (Rectangle2d.from (Point2d.xy Quantity.zero viewport.height) (Point2d.xy viewport.width Quantity.zero))
                         |> Point2d.toPixels
             in
@@ -1678,7 +1678,7 @@ levelList =
                     |> viewHas [ Selector.text "You command the siege" ] []
         , Test.test "while playing, the status line is a polite live region, so screen readers announce its changes" <|
             \_ ->
-                Main.view (playing Level.level)
+                Main.view (playing Level.twoRoads)
                     |> Query.fromHtml
                     |> Query.find [ Selector.class "status" ]
                     |> Query.has
@@ -1714,7 +1714,7 @@ levelList =
                 builtInWith [ "The Approach" ]
                     |> Expect.all
                         [ viewHas
-                            [ Selector.text "Next: Two Roads", Selector.text (Level.briefing Level.level) ]
+                            [ Selector.text "Next: Two Roads", Selector.text (Level.briefing Level.twoRoads) ]
                             [ Selector.text (Level.briefing Level.longWay), Selector.text (Level.briefing Level.reinforcements) ]
                         , Main.view
                             >> Query.fromHtml

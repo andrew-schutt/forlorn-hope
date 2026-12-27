@@ -99,7 +99,7 @@ crossroads =
     let
         base : Definition
         base =
-            Level.definition Level.level
+            Level.definition Level.twoRoads
     in
     { base
         | name = "Crossroads"

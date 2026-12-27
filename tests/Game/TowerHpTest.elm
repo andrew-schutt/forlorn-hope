@@ -29,11 +29,11 @@ suite =
                     |> Expect.equal []
         , Test.test "towers start the assault standing, at full HP and ready to fire" <|
             \_ ->
-                Game.init Level.level (Random.initialSeed 0)
+                Game.init Level.twoRoads (Random.initialSeed 0)
                     |> Game.startAssault
                     |> Game.towers
                     |> List.map .condition
-                    |> Expect.equal (List.map (\site -> Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero }) (Level.towers Level.level))
+                    |> Expect.equal (List.map (\site -> Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero }) (Level.towers Level.twoRoads))
         , Test.test "a destroyed tower never fires" <|
             \_ ->
                 duel [ ramAt 3 ]
@@ -114,7 +114,7 @@ towerTile =
 -}
 oneTower : Level
 oneTower =
-    Level.keepTowers (\site -> site.tile == towerTile) Level.level
+    Level.keepTowers (\site -> site.tile == towerTile) Level.twoRoads
 
 
 archer : Tower.Stats
@@ -155,7 +155,7 @@ ramAt meters =
 
 north : Lane
 north =
-    Level.lanes Level.level
+    Level.lanes Level.twoRoads
         |> List.filter (\lane -> Level.laneName lane == "North")
         |> List.head
         |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })

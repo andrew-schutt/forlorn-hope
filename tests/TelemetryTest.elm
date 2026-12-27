@@ -120,7 +120,7 @@ howALevelEnds =
         [ Test.test "the frame that wins the level sends level.won, once" <|
             \_ ->
                 twoRoads
-                    |> withGame (nearlyWon Level.level)
+                    |> withGame (nearlyWon Level.twoRoads)
                     |> sentAll [ FrameElapsed 50, FrameElapsed 50 ]
                     |> Expect.equal [ event "level.won" (inTwoRoads [ ( "wave", Whole 1 ) ]) ]
         , Test.test "the frame that loses the level sends level.lost" <|
@@ -132,7 +132,7 @@ howALevelEnds =
         , Test.test "leaving after a win says the level was won" <|
             \_ ->
                 twoRoads
-                    |> withGame (nearlyWon Level.level)
+                    |> withGame (nearlyWon Level.twoRoads)
                     |> updates [ FrameElapsed 50 ]
                     |> sent ReturnToLevelSelect
                     |> Expect.equal [ event "level.left" (inTwoRoads [ ( "stage", Text "won" ), ( "wave", Whole 1 ) ]) ]
@@ -262,7 +262,7 @@ playing level =
 
 twoRoads : Main.Model
 twoRoads =
-    playing Level.level
+    playing Level.twoRoads
 
 
 underWay : Main.Model
@@ -272,7 +272,7 @@ underWay =
 
 north : Level.Lane
 north =
-    Level.firstLane Level.level
+    Level.firstLane Level.twoRoads
 
 
 {-| A footman one centimeter from the keep, which has 1 HP left: the next
@@ -298,10 +298,10 @@ nearlyWon level game =
 defeatedOnNextTick : Game.Game
 defeatedOnNextTick =
     Game.assaultUnderWay
-        { level = Level.level
+        { level = Level.twoRoads
         , seed = Random.initialSeed 1
         , budget = 0
-        , keepHp = Level.keepHp Level.level
+        , keepHp = Level.keepHp Level.twoRoads
         , units = []
         , waiting = []
         , shots = []
@@ -310,11 +310,11 @@ defeatedOnNextTick =
 
 poorDefinition : Level.Definition
 poorDefinition =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition -> { definition | name = "Poor Roads", budget = 5 })
 
 
 rallyDefinition : Level.Definition
 rallyDefinition =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition -> { definition | name = "Rally Roads", commands = [ Rally ] })

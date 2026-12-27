@@ -17,7 +17,7 @@ suite =
     let
         base : Level.Definition
         base =
-            Level.definition Level.level
+            Level.definition Level.twoRoads
     in
     Test.describe "Support.Levels"
         [ Test.test "build runs the test on the level the definition makes" <|
@@ -47,7 +47,7 @@ suite =
                     |> Expect.equal [ ( [ "broken" ], Just ("The fixture level \"Broken\" was rejected: " ++ Level.describeProblem Level.KeepHpBelowOne) ) ]
         , Test.test "the small campaign is three accepted levels, each different from Two Roads and from each other" <|
             \_ ->
-                List.map Level.name (Level.level :: Levels.threeLevels)
+                List.map Level.name (Level.twoRoads :: Levels.threeLevels)
                     |> Expect.equal [ "Two Roads", "First", "Second", "Third" ]
         ]
 

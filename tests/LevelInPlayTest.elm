@@ -27,7 +27,7 @@ suite =
                             |> Expect.equal ( ( otherLevel, otherLevel ), { columns = 17, rows = 11 } )
         , Test.test "a change to the game on the same level is kept" <|
             \_ ->
-                LevelInPlay.start Level.level (Random.initialSeed 4)
+                LevelInPlay.start Level.twoRoads (Random.initialSeed 4)
                     |> LevelInPlay.mapGame Game.startAssault
                     |> LevelInPlay.game
                     |> Game.status
@@ -39,7 +39,7 @@ suite =
                         let
                             play : LevelInPlay.LevelInPlay
                             play =
-                                LevelInPlay.start Level.level (Random.initialSeed 4)
+                                LevelInPlay.start Level.twoRoads (Random.initialSeed 4)
                         in
                         play
                             |> LevelInPlay.mapGame (\_ -> Game.init otherLevel (Random.initialSeed 4))
@@ -56,7 +56,7 @@ otherLevelDefinition =
     let
         base : Level.Definition
         base =
-            Level.definition Level.level
+            Level.definition Level.twoRoads
     in
     { base | size = { columns = 17, rows = 11 } }
 

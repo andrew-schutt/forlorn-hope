@@ -33,7 +33,7 @@ suite =
             (List.map (\( name, viewport ) -> Test.describe name (pickingOn standard (keepHighCorners standard) viewport)) viewports)
         , Test.fuzz2 (Fuzz.intRange 400 4000) (Fuzz.intRange 300 2400) "on any window from 400 x 300 to 4000 x 2400, Two Roads' picture is framed: on screen, filling 94% of the binding side, centred, all to 1%" <|
             \width height ->
-                framing Level.level (Render.Layout.boardViewport { width = width, height = height })
+                framing Level.twoRoads (Render.Layout.boardViewport { width = width, height = height })
         , Test.describe "every shipped level, on every window shape: the camera frames the board and its structures"
             (List.concatMap (\level -> List.map (framingTest level) (( "1280 x 720", smallest ) :: viewports)) Level.all)
         , Test.test "today's board: screen y grows downwards (the middle of the top half is north of the middle of the bottom half)" <|
@@ -70,7 +70,7 @@ suite =
                 let
                     game : Game.Game
                     game =
-                        Game.init Level.level (Random.initialSeed 1)
+                        Game.init Level.twoRoads (Random.initialSeed 1)
                             |> Game.startAssault
                             |> Game.setTowerHp { column = 3, row = 6 } 0
                 in

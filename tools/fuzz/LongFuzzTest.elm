@@ -114,7 +114,7 @@ wave tests set their runs (30), so `--fuzz` can't raise them.
 -}
 waveLevel : Level.Definition
 waveLevel =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition ->
                 { definition
                     | name = "Two Roads, three waves"

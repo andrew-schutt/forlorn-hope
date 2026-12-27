@@ -106,7 +106,7 @@ suite =
                     over : Game
                     over =
                         Game.assaultUnderWay
-                            { level = Level.level, seed = Random.initialSeed 1, budget = 0, keepHp = 1, units = [], waiting = [], shots = [] }
+                            { level = Level.twoRoads, seed = Random.initialSeed 1, budget = 0, keepHp = 1, units = [], waiting = [], shots = [] }
                             |> Game.steps 1
                 in
                 ( Game.status over, Game.takeBack 0 { kind = Footman, lane = north } over == over )
@@ -120,14 +120,14 @@ suite =
 
 planned : List ( UnitKind, Lane ) -> Game
 planned orders =
-    List.foldl (\( kind, lane ) -> Game.deploy kind lane) (Game.init Level.level (Random.initialSeed 1)) orders
+    List.foldl (\( kind, lane ) -> Game.deploy kind lane) (Game.init Level.twoRoads (Random.initialSeed 1)) orders
 
 
 {-| Two Roads with at most 4 rams.
 -}
 fourRamsDefinition : Level.Definition
 fourRamsDefinition =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition -> { definition | name = "Four Rams", unitLimits = { noLimits | ram = Just 4 } })
 
 
@@ -140,10 +140,10 @@ describe order =
 -}
 waveLevel : Level.Level
 waveLevel =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition -> { definition | name = "Two Waves", waves = [ { budget = 50, reserve = [], towers = [] } ] })
         |> Level.fromDefinition
-        |> Result.withDefault Level.level
+        |> Result.withDefault Level.twoRoads
 
 
 north : Lane
@@ -158,7 +158,7 @@ south =
 
 laneNamed : String -> Lane
 laneNamed name =
-    Level.lanes Level.level
+    Level.lanes Level.twoRoads
         |> List.filter (\lane -> Level.laneName lane == name)
         |> List.head
         |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })

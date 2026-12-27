@@ -92,7 +92,7 @@ named name =
     let
         base : Level.Definition
         base =
-            Level.definition Level.level
+            Level.definition Level.twoRoads
     in
     Level.fromDefinition { base | name = name }
-        |> Result.withDefault Level.level
+        |> Result.withDefault Level.twoRoads

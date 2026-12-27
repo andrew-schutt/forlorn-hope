@@ -28,13 +28,13 @@ deploying =
             \_ ->
                 newGame
                     |> Expect.all
-                        [ Game.budget >> Expect.equal (Level.budget Level.level)
+                        [ Game.budget >> Expect.equal (Level.budget Level.twoRoads)
                         , Game.status >> Expect.equal Planning
                         , Game.waiting >> Expect.equal []
                         ]
         , Test.test "the starting budget comes from the level" <|
             \_ ->
-                Game.init (Level.withBudget 55 Level.level) (Random.initialSeed 1)
+                Game.init (Level.withBudget 55 Level.twoRoads) (Random.initialSeed 1)
                     |> Game.budget
                     |> Expect.equal 55
         , Test.test "deploying spends the unit's cost" <|
@@ -42,7 +42,7 @@ deploying =
                 newGame
                     |> Game.deploy Ram north
                     |> Game.budget
-                    |> Expect.equal (Level.budget Level.level - (Unit.stats Ram).cost)
+                    |> Expect.equal (Level.budget Level.twoRoads - (Unit.stats Ram).cost)
         , Test.test "deploying while planning queues the order; nothing walks yet" <|
             \_ ->
                 newGame
@@ -85,9 +85,9 @@ deploying =
                     over : Game
                     over =
                         Game.assaultUnderWay
-                            { level = Level.level
+                            { level = Level.twoRoads
                             , seed = Random.initialSeed 7
-                            , budget = Level.budget Level.level
+                            , budget = Level.budget Level.twoRoads
                             , keepHp = 1
                             , units = [ { kind = Footman, lane = north, progress = Level.laneLength north, hp = 1 } ]
                             , waiting = []
@@ -137,7 +137,7 @@ startingTheAssault =
                 let
                     level : Level
                     level =
-                        Level.keepTowers (always False) Level.level
+                        Level.keepTowers (always False) Level.twoRoads
                 in
                 Game.assaultUnderWay
                     { level = level
@@ -218,14 +218,14 @@ walking =
 -}
 newGame : Game
 newGame =
-    Game.init Level.level (Random.initialSeed 7)
+    Game.init Level.twoRoads (Random.initialSeed 7)
 
 
 {-| The real level without towers, for tests about walking and spawning.
 -}
 quietGame : Game
 quietGame =
-    Game.init (Level.keepTowers (always False) Level.level) (Random.initialSeed 7)
+    Game.init (Level.keepTowers (always False) Level.twoRoads) (Random.initialSeed 7)
 
 
 units : Game -> List Unit
@@ -237,7 +237,7 @@ units =
 -}
 gameWithBudget : Int -> Game
 gameWithBudget amount =
-    Game.init (Level.withBudget amount Level.level) (Random.initialSeed 7)
+    Game.init (Level.withBudget amount Level.twoRoads) (Random.initialSeed 7)
 
 
 metersPerTick : UnitKind -> Float
@@ -257,7 +257,7 @@ south =
 
 laneNamed : String -> Lane
 laneNamed name =
-    Level.lanes Level.level
+    Level.lanes Level.twoRoads
         |> List.filter (\lane -> Level.laneName lane == name)
         |> List.head
         |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })

@@ -427,7 +427,7 @@ after applying some change to that model.
 -}
 startWith : (Main.Model -> Main.Model) -> Program
 startWith prepare =
-    onCampaign [ Level.level ] (Main.update (ChooseLevel Level.level) >> Tuple.first >> prepare)
+    onCampaign [ Level.twoRoads ] (Main.update (ChooseLevel Level.twoRoads) >> Tuple.first >> prepare)
 
 
 {-| A unit sent down every lane and the assault started, so something is
@@ -437,7 +437,7 @@ assaultUnderWay : Main.Model -> Main.Model
 assaultUnderWay model =
     List.foldl (\msg current -> Main.update msg current |> Tuple.first)
         model
-        (List.map DeployToLane (Level.lanes Level.level) ++ [ StartAssault ])
+        (List.map DeployToLane (Level.lanes Level.twoRoads) ++ [ StartAssault ])
 
 
 {-| Start the app on a campaign of the given levels, after applying some
@@ -513,7 +513,7 @@ gatedLevelDefinition =
     let
         base : Level.Definition
         base =
-            Level.definition Level.level
+            Level.definition Level.twoRoads
     in
     { base | name = "Gated", gates = [ { tile = { column = 4, row = 7 }, hp = 300 } ] }
 
@@ -526,14 +526,14 @@ ramLimitedDefinition =
     let
         base : Level.Definition
         base =
-            Level.definition Level.level
+            Level.definition Level.twoRoads
     in
     { base | name = "Limited", unitLimits = { noLimits | ram = Just 2 } }
 
 
 gatedLane : Level.Lane
 gatedLane =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
 
 
 {-| The button for a level on the list, and whether it is disabled.
@@ -619,7 +619,7 @@ onScreen window tile =
             Render.Layout.boardViewport window
     in
     Point3d.meters center.x center.y 0
-        |> Point3d.Projection.toScreenSpace (Render.Camera.forLevel Level.level viewport)
+        |> Point3d.Projection.toScreenSpace (Render.Camera.forLevel Level.twoRoads viewport)
             (Rectangle2d.from
                 (Point2d.xy Quantity.zero viewport.height)
                 (Point2d.xy viewport.width Quantity.zero)

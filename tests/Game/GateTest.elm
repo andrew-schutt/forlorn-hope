@@ -139,7 +139,7 @@ suite =
             \_ ->
                 Levels.accept (fuzzLevel 150)
                     |> Result.map (\level -> ( Level.units level, List.length (Level.towers level), List.map .tile (Level.gates level) ))
-                    |> Expect.equal (Ok ( Unit.all, List.length (Level.towers Level.level), [ gateTile ] ))
+                    |> Expect.equal (Ok ( Unit.all, List.length (Level.towers Level.twoRoads), [ gateTile ] ))
         , Test.fuzz2 armyFuzzer (Fuzz.intRange 0 900) "on every tick, no unit is past a standing gate and every standing gate has HP left" <|
             \army ticks ->
                 Levels.build (fuzzLevel 400) <|
@@ -223,7 +223,7 @@ gated hp =
 
 towerless : Level.Definition
 towerless =
-    Level.definition (Level.keepTowers (always False) Level.level)
+    Level.definition (Level.keepTowers (always False) Level.twoRoads)
 
 
 {-| Runs the test on an assault on the gated level, the gate at this HP,
@@ -290,7 +290,7 @@ offered, and budget for any army the fuzzer makes.
 -}
 fuzzLevel : Int -> Level.Definition
 fuzzLevel hp =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition -> { definition | units = Unit.all, budget = 1000, gates = [ { tile = gateTile, hp = hp } ] })
 
 
@@ -316,7 +316,7 @@ south =
 
 laneNamed : String -> Lane
 laneNamed name =
-    Level.lanes Level.level
+    Level.lanes Level.twoRoads
         |> List.filter (\lane -> Level.laneName lane == name)
         |> List.head
         |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })

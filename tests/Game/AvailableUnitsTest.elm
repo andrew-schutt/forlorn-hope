@@ -96,7 +96,7 @@ suite =
 -}
 ramsOnlyDefinition : Level.Definition
 ramsOnlyDefinition =
-    Level.keepTowers (always False) Level.level
+    Level.keepTowers (always False) Level.twoRoads
         |> Level.definition
         |> (\definition -> { definition | units = [ Ram ] })
 

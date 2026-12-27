@@ -315,7 +315,7 @@ hurryWithin hurry =
 -}
 rallyLevelDefinition : Level.Definition
 rallyLevelDefinition =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition -> { definition | name = "Rally Roads", towers = [], units = Unit.all, commands = [ Rally ] })
 
 
@@ -366,7 +366,7 @@ south =
 
 laneNamed : String -> Lane
 laneNamed name =
-    Level.lanes Level.level
+    Level.lanes Level.twoRoads
         |> List.filter (\lane -> Level.laneName lane == name)
         |> List.head
         |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })

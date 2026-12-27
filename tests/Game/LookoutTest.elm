@@ -246,7 +246,7 @@ spreadOut =
 -}
 withTowers : List ( Tile, TowerKind ) -> Level.Definition
 withTowers towers =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition ->
                 { definition
                     | units = Unit.all
@@ -289,7 +289,7 @@ assault fieldUnits level =
 
 north : Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 ramAt : Float -> UnitSetup

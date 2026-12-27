@@ -39,7 +39,7 @@ suite =
         , Test.test "after selecting an offered unit, one not offered keeps it" <|
             \_ ->
                 -- Two Roads offers footmen and rams, not scouts.
-                UnitChoice.forLevel Level.level
+                UnitChoice.forLevel Level.twoRoads
                     |> UnitChoice.select Ram
                     |> UnitChoice.select Scout
                     |> UnitChoice.selected

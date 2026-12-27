@@ -197,7 +197,7 @@ offeringEveryUnit definition =
 -}
 quietLevelDefinition : Level.Definition
 quietLevelDefinition =
-    Level.keepTowers (\_ -> False) Level.level
+    Level.keepTowers (\_ -> False) Level.twoRoads
         |> Level.definition
         |> offeringEveryUnit
 
@@ -206,7 +206,7 @@ quietLevelDefinition =
 -}
 archerLevelDefinition : Level.Definition
 archerLevelDefinition =
-    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.level
+    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.twoRoads
         |> Level.definition
         |> offeringEveryUnit
 
@@ -233,7 +233,7 @@ south =
 
 laneNamed : String -> Lane
 laneNamed name =
-    Level.lanes Level.level
+    Level.lanes Level.twoRoads
         |> List.filter (\lane -> Level.laneName lane == name)
         |> List.head
         |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })

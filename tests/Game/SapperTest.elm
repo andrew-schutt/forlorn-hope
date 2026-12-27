@@ -212,7 +212,7 @@ oneTowerDefinition =
 -}
 towerOnly : Tile -> Level.Definition
 towerOnly tile =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition -> { definition | units = Unit.all, towers = [ { tile = tile, kind = Archer } ] })
 
 
@@ -231,7 +231,7 @@ duel oneTower fieldUnits =
 
 north : Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 at : UnitKind -> Float -> UnitSetup

@@ -65,7 +65,7 @@ offering every unit, with money for one of each.
 -}
 quietLevelDefinition : Level.Definition
 quietLevelDefinition =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition -> { definition | towers = [], gates = [], units = Unit.all, budget = 1000, unitLimits = Level.noLimits })
 
 

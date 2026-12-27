@@ -136,7 +136,7 @@ suite =
                             |> Expect.equal ( Just everywhere, ( Nothing, Just everywhere ) )
         , Test.test "a level whose waves hold nothing in reserve has no target and answers nothing" <|
             \_ ->
-                [ Level.level, Level.reinforcements ]
+                [ Level.twoRoads, Level.reinforcements ]
                     |> List.map (\level -> ( Game.reserveTarget (start level), Game.reserveAnswered (toBreak (start level)) ))
                     |> Expect.equal [ ( Nothing, Nothing ), ( Nothing, Nothing ) ]
         , onReserveLevel "restarting forgets what was sent" <|
@@ -201,7 +201,7 @@ fixed tile and holds a ballista and an archer in reserve.
 -}
 reserveLevelDefinition : Level.Definition
 reserveLevelDefinition =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition ->
                 { definition
                     | name = "Reserve Roads"

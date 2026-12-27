@@ -54,7 +54,7 @@ suite =
                 Game.assaultUnderWay setup
                     |> Game.towers
                     |> List.map (\tower -> { tile = tower.tile, kind = tower.kind, condition = tower.condition })
-                    |> Expect.equal (List.map (\site -> { tile = site.tile, kind = site.kind, condition = Game.Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } }) (Level.towers Level.level))
+                    |> Expect.equal (List.map (\site -> { tile = site.tile, kind = site.kind, condition = Game.Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } }) (Level.towers Level.twoRoads))
         , Test.test "unit HP is kept between 1 and the unit's maximum" <|
             \_ ->
                 Game.assaultUnderWay
@@ -84,7 +84,7 @@ suite =
                 ( Game.assaultUnderWay { setup | keepHp = 0 } |> Game.keepHp
                 , Game.assaultUnderWay { setup | keepHp = 9999 } |> Game.keepHp
                 )
-                    |> Expect.equal ( 1, Level.keepHp Level.level )
+                    |> Expect.equal ( 1, Level.keepHp Level.twoRoads )
         , Test.test "a negative budget becomes zero" <|
             \_ ->
                 Game.assaultUnderWay { setup | budget = -5 }
@@ -131,9 +131,9 @@ suite =
                     |> Expect.equal [ 1, 1, 3, Ticks.toInt Game.shotLifetimeTicks ]
         , Test.test "the budget is at most the level's starting budget (budgets only go down)" <|
             \_ ->
-                Game.assaultUnderWay { setup | budget = Level.budget Level.level + 1 }
+                Game.assaultUnderWay { setup | budget = Level.budget Level.twoRoads + 1 }
                     |> Game.budget
-                    |> Expect.equal (Level.budget Level.level)
+                    |> Expect.equal (Level.budget Level.twoRoads)
         , Test.test "at most maxUnitsOnField units are put on the field; the first ones given are kept" <|
             \_ ->
                 Game.assaultUnderWay
@@ -177,10 +177,10 @@ suite =
 
 setup : Game.Setup
 setup =
-    { level = Level.level
+    { level = Level.twoRoads
     , seed = Random.initialSeed 5
     , budget = 100
-    , keepHp = Level.keepHp Level.level
+    , keepHp = Level.keepHp Level.twoRoads
     , units = []
     , waiting = []
     , shots = []
@@ -220,7 +220,7 @@ unitSetupFuzzer =
 
 laneFuzzer : Fuzzer Lane
 laneFuzzer =
-    Fuzz.oneOfValues (nowhere :: Level.lanes Level.level)
+    Fuzz.oneOfValues (nowhere :: Level.lanes Level.twoRoads)
 
 
 north : Lane
@@ -240,7 +240,7 @@ nowhere =
 
 laneNamed : String -> Lane
 laneNamed name =
-    Level.lanes Level.level
+    Level.lanes Level.twoRoads
         |> List.filter (\lane -> Level.laneName lane == name)
         |> List.head
         |> Maybe.withDefault nowhere

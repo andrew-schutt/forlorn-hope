@@ -107,24 +107,24 @@ suite =
                     |> Expect.equal [ ( Archer, False ), ( Ballista, False ), ( Cauldron, False ), ( Lookout, True ) ]
         , Test.test "while planning, the towers are the level's, every one standing at full HP and ready" <|
             \_ ->
-                Game.init Level.level (Random.initialSeed 0)
+                Game.init Level.twoRoads (Random.initialSeed 0)
                     |> Game.towers
                     |> List.map (\tower -> { tile = tower.tile, kind = tower.kind, condition = tower.condition })
                     |> Expect.equal
-                        (Level.towers Level.level
+                        (Level.towers Level.twoRoads
                             |> List.map (\site -> { tile = site.tile, kind = site.kind, condition = Game.Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } })
                         )
         , Test.test "starting the assault doesn't change the towers" <|
             \_ ->
-                Game.init Level.level (Random.initialSeed 0)
+                Game.init Level.twoRoads (Random.initialSeed 0)
                     |> Game.startAssault
                     |> Game.towers
-                    |> Expect.equal (Game.towers (Game.init Level.level (Random.initialSeed 0)))
+                    |> Expect.equal (Game.towers (Game.init Level.twoRoads (Random.initialSeed 0)))
         , Test.test "each tower on the field is the kind its site in the level names" <|
             \_ ->
-                Game.init Level.level (Random.initialSeed 0)
+                Game.init Level.twoRoads (Random.initialSeed 0)
                     |> Game.startAssault
                     |> Game.towers
                     |> List.map (\tower -> ( tower.tile, tower.kind ))
-                    |> Expect.equal (List.map (\site -> ( site.tile, site.kind )) (Level.towers Level.level))
+                    |> Expect.equal (List.map (\site -> ( site.tile, site.kind )) (Level.towers Level.twoRoads))
         ]

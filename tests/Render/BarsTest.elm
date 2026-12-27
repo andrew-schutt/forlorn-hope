@@ -53,7 +53,7 @@ suite =
                     |> Expect.equal [ True ]
         , Test.test "a damaged tower has a bar over its tile, as full as its share of HP left, above the tower" <|
             \_ ->
-                Game.init Level.level (Random.initialSeed 1)
+                Game.init Level.twoRoads (Random.initialSeed 1)
                     |> Game.startAssault
                     |> Game.setTowerHp { column = 7, row = 4 } 37
                     |> Render.Bars.bars
@@ -61,7 +61,7 @@ suite =
                     |> Expect.equal [ ( tileCenter { column = 7, row = 4 }, 0.37, True ) ]
         , Test.test "rubble has no bar" <|
             \_ ->
-                Game.init Level.level (Random.initialSeed 1)
+                Game.init Level.twoRoads (Random.initialSeed 1)
                     |> Game.startAssault
                     |> Game.setTowerHp { column = 7, row = 4 } 0
                     |> Render.Bars.bars
@@ -114,7 +114,7 @@ withFootmen hps =
     let
         level : Level
         level =
-            Level.keepTowers (always False) Level.level
+            Level.keepTowers (always False) Level.twoRoads
 
         south : Level.Lane
         south =
@@ -160,7 +160,7 @@ gatedDefinition =
     let
         base : Level.Definition
         base =
-            Level.definition (Level.keepTowers (always False) Level.level)
+            Level.definition (Level.keepTowers (always False) Level.twoRoads)
     in
     { base | name = "Gated", gates = [ { tile = { column = 4, row = 7 }, hp = 300 } ] }
 

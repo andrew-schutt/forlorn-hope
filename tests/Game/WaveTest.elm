@@ -56,7 +56,7 @@ suite =
                                 |> Expect.equal [ Just 1, Just 2, Nothing ]
             , Test.test "a single-assault level has no later wave" <|
                 \_ ->
-                    ( Level.waveAfter Level.firstWave Level.level, Level.isLastWave Level.firstWave Level.level )
+                    ( Level.waveAfter Level.firstWave Level.twoRoads, Level.isLastWave Level.firstWave Level.twoRoads )
                         |> Expect.equal ( Nothing, True )
             ]
         , Test.test "the test level has two waves, the second adding a ballista at (1, 4) and 60 budget" <|
@@ -67,7 +67,7 @@ suite =
                             |> Expect.equal ( "Two Waves", [ { budget = 60, reserve = [], towers = [ { tile = newTowerTile, kind = Ballista } ] } ] )
         , Test.test "a level without waves is wave 1 of 1 throughout" <|
             \_ ->
-                ( Game.wave (Game.init Level.level seed), Game.waveCount (Game.init Level.level seed) )
+                ( Game.wave (Game.init Level.twoRoads seed), Game.waveCount (Game.init Level.twoRoads seed) )
                     |> Expect.equal ( 1, 1 )
         , Test.test "a wave level starts at wave 1 of 2, planning, with the first wave's towers only" <|
             \_ ->
@@ -334,7 +334,7 @@ newTowerTile =
 
 firstWaveTiles : List Tile
 firstWaveTiles =
-    List.map .tile (Level.towers Level.level)
+    List.map .tile (Level.towers Level.twoRoads)
 
 
 {-| Two Roads with a second wave: a ballista at (1, 4), off both lanes,
@@ -360,7 +360,7 @@ gatedWaveLevelDefinition =
 
 withWaves : (Level.Definition -> Level.Definition) -> Level.Definition
 withWaves change =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition ->
                 { definition
                     | name = "Two Waves"
@@ -390,7 +390,7 @@ north =
 
 laneNamed : String -> Lane
 laneNamed name =
-    Level.lanes Level.level
+    Level.lanes Level.twoRoads
         |> List.filter (\lane -> Level.laneName lane == name)
         |> List.head
         |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })

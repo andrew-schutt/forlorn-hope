@@ -57,8 +57,8 @@ suite =
                 List.drop 5 Level.all |> List.head |> Expect.equal (Just Level.drawingFire)
         , Test.test "a level offers no commands unless its definition lists them" <|
             \_ ->
-                ( Level.commands Level.level
-                , Level.definition Level.level
+                ( Level.commands Level.twoRoads
+                , Level.definition Level.twoRoads
                     |> (\definition -> { definition | commands = [ Rally ] })
                     |> Level.fromDefinition
                     |> Result.map Level.commands

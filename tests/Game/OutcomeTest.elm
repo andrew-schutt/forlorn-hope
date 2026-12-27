@@ -22,7 +22,7 @@ suite =
                 battle { emptyBattle | units = [ footmanNearKeep ] }
                     |> Game.steps 2
                     |> Expect.all
-                        [ Game.keepHp >> Expect.equal (Level.keepHp Level.level - (Unit.stats Footman).keepDamage)
+                        [ Game.keepHp >> Expect.equal (Level.keepHp Level.twoRoads - (Unit.stats Footman).keepDamage)
                         , Game.units >> Expect.equal []
                         ]
         , Test.test "a ram hits the keep no harder than a footman (Phase 11: rams are for gates)" <|
@@ -98,7 +98,7 @@ suite =
                         |> Expect.equal (Assault Running)
             , Test.test "planning and finished games are never stalled" <|
                 \_ ->
-                    [ Game.init Level.level (Random.initialSeed 1)
+                    [ Game.init Level.twoRoads (Random.initialSeed 1)
                     , battle { emptyBattle | budget = 0 } |> Game.steps 1
                     ]
                         |> List.map Game.status
@@ -107,7 +107,7 @@ suite =
         , Test.describe "survivors: units no tower killed"
             [ Test.test "nobody while planning, and units waiting to enter don't count" <|
                 \_ ->
-                    ( Game.survivors (Game.init Level.level (Random.initialSeed 1) |> Game.deploy Footman north)
+                    ( Game.survivors (Game.init Level.twoRoads (Random.initialSeed 1) |> Game.deploy Footman north)
                     , Game.survivors (battle { emptyBattle | units = [ footmanAt 0 ], waiting = [ { kind = Footman, lane = north } ] })
                     )
                         |> Expect.equal ( 0, 1 )
@@ -142,11 +142,11 @@ suite =
                     |> Expect.equal over
         , Test.test "the keep starts the assault at the level's keep HP" <|
             \_ ->
-                Game.init Level.level (Random.initialSeed 1)
+                Game.init Level.twoRoads (Random.initialSeed 1)
                     |> Game.startAssault
                     |> Expect.all
                         [ Game.status >> Expect.equal (Assault Stalled)
-                        , Game.keepHp >> Expect.equal (Level.keepHp Level.level)
+                        , Game.keepHp >> Expect.equal (Level.keepHp Level.twoRoads)
                         ]
         ]
 
@@ -181,7 +181,7 @@ survivorsStruck game =
 -}
 quiet : Level
 quiet =
-    Level.keepTowers (always False) Level.level
+    Level.keepTowers (always False) Level.twoRoads
 
 
 {-| An assault on the quiet level with nothing on the field yet.
@@ -225,7 +225,7 @@ footmanNearKeep =
 
 north : Lane
 north =
-    Level.lanes Level.level
+    Level.lanes Level.twoRoads
         |> List.filter (\lane -> Level.laneName lane == "North")
         |> List.head
         |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })

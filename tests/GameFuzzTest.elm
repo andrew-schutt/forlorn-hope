@@ -266,7 +266,7 @@ type alias WaveCampaign =
 waveCampaignFuzzer : Fuzzer WaveCampaign
 waveCampaignFuzzer =
     Fuzz.map2 WaveCampaign
-        (Fuzz.listOfLength 3 (Fuzz.listOfLengthBetween 0 12 (Fuzz.pair (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.level)))))
+        (Fuzz.listOfLength 3 (Fuzz.listOfLengthBetween 0 12 (Fuzz.pair (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.twoRoads)))))
         (Fuzz.listOfLengthBetween 0 4 actionFuzzer)
 
 
@@ -336,7 +336,7 @@ campaignFuzzer fuzzLevel =
             , Level.keepTowers (\site -> List.member site.tile (everyOther (List.map .tile (Level.towers level)))) level
             ]
         )
-        (Fuzz.listOfLength 25 (Fuzz.pair (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.level))))
+        (Fuzz.listOfLength 25 (Fuzz.pair (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.twoRoads))))
         (Fuzz.listOfLengthBetween 0 6 actionFuzzer)
 
 
@@ -411,12 +411,12 @@ actionsFuzzer =
 actionFuzzer : Fuzzer Action
 actionFuzzer =
     Fuzz.oneOf
-        [ Fuzz.map2 Deploy (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.level))
+        [ Fuzz.map2 Deploy (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.twoRoads))
         , Fuzz.constant Start
         , Fuzz.map Tick (Fuzz.intRange 0 300)
         , Fuzz.map2 Use (Fuzz.oneOfValues Command.all) (Fuzz.map2 Tile (Fuzz.intRange -1 15) (Fuzz.intRange -1 9))
         , Fuzz.map TakeBack (Fuzz.intRange -1 20)
-        , Fuzz.map3 TakeBackNamed (Fuzz.intRange -1 20) (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.level))
+        , Fuzz.map3 TakeBackNamed (Fuzz.intRange -1 20) (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.twoRoads))
         ]
 
 
@@ -539,7 +539,7 @@ games for over an hour to decide.
 -}
 fuzzLevelDefinition : Level.Definition
 fuzzLevelDefinition =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition -> { definition | units = Unit.all, tarPits = [ { column = 4, row = 7 }, { column = 5, row = 2 } ], commands = Command.all, keepHp = 80 })
 
 

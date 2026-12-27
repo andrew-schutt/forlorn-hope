@@ -15,7 +15,7 @@ suite =
     Test.describe "Render.Structures"
         [ Test.test "only the tower the game says is destroyed is drawn as rubble" <|
             \_ ->
-                Game.init Level.level (Random.initialSeed 1)
+                Game.init Level.twoRoads (Random.initialSeed 1)
                     |> Game.startAssault
                     |> Game.setTowerHp { column = 3, row = 6 } 0
                     |> Game.towers
@@ -24,7 +24,7 @@ suite =
                     |> Expect.equal [ { column = 3, row = 6 } ]
         , Test.test "while planning nothing is rubble" <|
             \_ ->
-                Game.init Level.level (Random.initialSeed 1)
+                Game.init Level.twoRoads (Random.initialSeed 1)
                     |> Game.towers
                     |> List.filter Render.Structures.isRubble
                     |> Expect.equal []
@@ -33,7 +33,7 @@ suite =
                 let
                     planning : Game.Game
                     planning =
-                        Game.init Level.level (Random.initialSeed 1)
+                        Game.init Level.twoRoads (Random.initialSeed 1)
 
                     healthAt : List Game.Tower -> Tile -> List Float
                     healthAt towers tile =

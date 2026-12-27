@@ -159,7 +159,7 @@ catapult =
 
 setup : Game.Setup
 setup =
-    { level = Level.level
+    { level = Level.twoRoads
     , seed = Random.initialSeed 42
     , budget = 0
     , keepHp = 100
@@ -191,7 +191,7 @@ onTowerLevel =
 
 towerLevel : Level.Definition
 towerLevel =
-    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.level
+    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.twoRoads
         |> Level.definition
         |> offeringEveryUnit
 
@@ -210,7 +210,7 @@ gateLevel =
 
 gateLevelWithHp : Int -> List Tile -> Level.Definition
 gateLevelWithHp hp towerTiles =
-    Level.definition Level.level
+    Level.definition Level.twoRoads
         |> (\definition ->
                 { definition
                     | towers = List.map (\tile -> { tile = tile, kind = Archer }) towerTiles
@@ -242,7 +242,7 @@ south =
 
 laneNamed : String -> Lane
 laneNamed name =
-    Level.lanes Level.level
+    Level.lanes Level.twoRoads
         |> List.filter (\lane -> Level.laneName lane == name)
         |> List.head
         |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })

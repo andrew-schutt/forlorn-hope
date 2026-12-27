@@ -208,7 +208,7 @@ first leg, made a cauldron; every unit on offer.
 -}
 oneCauldronDefinition : Level.Definition
 oneCauldronDefinition =
-    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.level
+    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.twoRoads
         |> Level.definition
         |> (\definition ->
                 { definition
@@ -233,7 +233,7 @@ duel oneCauldron fieldUnits =
 
 north : Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 at : UnitKind -> Float -> UnitSetup

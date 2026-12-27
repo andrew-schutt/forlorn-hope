@@ -40,10 +40,10 @@ suite =
                         ]
         , Test.fuzz (Fuzz.floatRange -5 30) "every point along a lane lies on one of that lane's tiles" <|
             \meters ->
-                Level.lanes Level.level
+                Level.lanes Level.twoRoads
                     |> List.map
                         (\lane ->
-                            Board.tileAt (Level.size Level.level) (Level.pointOnLane lane (Length.meters meters))
+                            Board.tileAt (Level.size Level.twoRoads) (Level.pointOnLane lane (Length.meters meters))
                                 |> Maybe.map (\tile -> List.member tile (Level.laneTiles lane))
                         )
                     |> List.all ((==) (Just True))
@@ -53,7 +53,7 @@ suite =
 
 north : Lane
 north =
-    Level.lanes Level.level
+    Level.lanes Level.twoRoads
         |> List.filter (\lane -> Level.laneName lane == "North")
         |> List.head
         |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
