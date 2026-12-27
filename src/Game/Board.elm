@@ -1,4 +1,4 @@
-module Game.Board exposing (Size, Tile, allTiles, contains, tileAt, tileCenter)
+module Game.Board exposing (Size, Tile, allTiles, contains, isNeighbor, tileAt, tileCenter)
 
 {-| The board: a flat grid of square tiles, one meter on a side. Each level
 says how big its board is.
@@ -45,6 +45,13 @@ allTiles size =
 contains : Size -> Tile -> Bool
 contains size { column, row } =
     column >= 0 && column < size.columns && row >= 0 && row < size.rows
+
+
+{-| Whether two tiles share an edge.
+-}
+isNeighbor : Tile -> Tile -> Bool
+isNeighbor one other =
+    abs (one.column - other.column) + abs (one.row - other.row) == 1
 
 
 {-| The world position of a tile's center, on the ground.

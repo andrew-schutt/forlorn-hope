@@ -22,7 +22,9 @@ only way elm-test prints a computed string.
 -}
 
 import Expect
+import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Unit as Unit exposing (UnitKind)
 import Random
 import Support.Siege as Siege exposing (Army)
@@ -60,7 +62,7 @@ suite : Test
 suite =
     Test.test "army search" <|
         \_ ->
-            Level.all
+            Levels.all
                 |> List.filter (\level -> onlyLevel == "" || Level.name level == onlyLevel)
                 |> List.map report
                 |> String.join "\n"
@@ -260,7 +262,7 @@ armyGenerator level money bought =
 
         laneNames : List String
         laneNames =
-            List.map Level.laneName (Level.lanes level)
+            List.map Lane.name (Level.lanes level)
     in
     Random.map4
         (\kinds weights oneLane groupLanes ->

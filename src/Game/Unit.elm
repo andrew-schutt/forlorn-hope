@@ -91,13 +91,13 @@ type alias Stats =
 {-| A unit kind's special ability; at most one per kind.
 
   - `Taunt`: towers that shoot one unit at a time must shoot this unit
-    when it is in range (`Game.chooseTargets`).
+    when it is in range (`Battle.chooseTargets`).
   - `Sap`: stops beside the first standing tower next to its lane and hits
     it for `towerDamage` every `attackCooldownTicks` until it falls.
   - `Shell`: a ranged attack on towers and gates, fired while walking or
     stopped.
   - `Heal`: heals every other living unit within reach, walking or
-    stopped, whenever one of them is hurt (`Game.healUnits`).
+    stopped, whenever one of them is hurt (`Battle.healUnits`).
 
 -}
 type Ability
@@ -194,7 +194,7 @@ towerDamage kind =
 
 {-| This kind's ranged attack, if it has one.
 
-@test-helper: the game reads it from the unit's `Game.AbilityState`; tests read a kind's numbers here.
+@test-helper: the game reads it from the unit's `Battle.AbilityState`; tests read a kind's numbers here.
 
 -}
 ranged : UnitKind -> Maybe Ranged
@@ -218,7 +218,7 @@ ranged kind =
 
 {-| This kind's heal, if it has one.
 
-@test-helper: the game reads it from the unit's `Game.AbilityState`; tests read a kind's numbers here.
+@test-helper: the game reads it from the unit's `Battle.AbilityState`; tests read a kind's numbers here.
 
 -}
 healing : UnitKind -> Maybe Healing
@@ -244,22 +244,85 @@ stats : UnitKind -> Stats
 stats kind =
     case kind of
         Footman ->
-            { name = "Footman", description = "Quick and cheap: the backbone of any assault.", cost = 10, maxHp = 30, speed = Speed.metersPerSecond 1.6, keepDamage = 10, gateDamage = 2, attackCooldownTicks = Ticks.fromInt 60, ability = NoAbility }
+            { name = "Footman"
+            , description = "Quick and cheap: the backbone of any assault."
+            , cost = 10
+            , maxHp = 30
+            , speed = Speed.metersPerSecond 1.6
+            , keepDamage = 10
+            , gateDamage = 2
+            , attackCooldownTicks = Ticks.fromInt 60
+            , ability = NoAbility
+            }
 
         Ram ->
-            { name = "Ram", description = "Slow and tough. Breaks gates faster than anything else.", cost = 30, maxHp = 120, speed = Speed.metersPerSecond 0.8, keepDamage = 10, gateDamage = 30, attackCooldownTicks = Ticks.fromInt 60, ability = NoAbility }
+            { name = "Ram"
+            , description = "Slow and tough. Breaks gates faster than anything else."
+            , cost = 30
+            , maxHp = 120
+            , speed = Speed.metersPerSecond 0.8
+            , keepDamage = 10
+            , gateDamage = 30
+            , attackCooldownTicks = Ticks.fromInt 60
+            , ability = NoAbility
+            }
 
         Scout ->
-            { name = "Scout", description = "Fast and fragile. Sent after footmen, scouts catch up and draw the towers' fire.", cost = 5, maxHp = 15, speed = Speed.metersPerSecond 2.4, keepDamage = 3, gateDamage = 1, attackCooldownTicks = Ticks.fromInt 60, ability = NoAbility }
+            { name = "Scout"
+            , description = "Fast and fragile. Sent after footmen, scouts catch up and draw the towers' fire."
+            , cost = 5
+            , maxHp = 15
+            , speed = Speed.metersPerSecond 2.4
+            , keepDamage = 3
+            , gateDamage = 1
+            , attackCooldownTicks = Ticks.fromInt 60
+            , ability = NoAbility
+            }
 
         Shieldbearer ->
-            { name = "Shieldbearer", description = "Towers in range must shoot a shieldbearer before anything else.", cost = 20, maxHp = 70, speed = Speed.metersPerSecond 1.2, keepDamage = 10, gateDamage = 3, attackCooldownTicks = Ticks.fromInt 60, ability = Taunt }
+            { name = "Shieldbearer"
+            , description = "Towers in range must shoot a shieldbearer before anything else."
+            , cost = 20
+            , maxHp = 70
+            , speed = Speed.metersPerSecond 1.2
+            , keepDamage = 10
+            , gateDamage = 3
+            , attackCooldownTicks = Ticks.fromInt 60
+            , ability = Taunt
+            }
 
         Sapper ->
-            { name = "Sapper", description = "Stops at the first tower beside its road and tears it down, then walks on.", cost = 25, maxHp = 60, speed = Speed.metersPerSecond 1.4, keepDamage = 5, gateDamage = 1, attackCooldownTicks = Ticks.fromInt 30, ability = Sap { towerDamage = 25 } }
+            { name = "Sapper"
+            , description = "Stops at the first tower beside its road and tears it down, then walks on."
+            , cost = 25
+            , maxHp = 60
+            , speed = Speed.metersPerSecond 1.4
+            , keepDamage = 5
+            , gateDamage = 1
+            , attackCooldownTicks = Ticks.fromInt 30
+            , ability = Sap { towerDamage = 25 }
+            }
 
         Catapult ->
-            { name = "Catapult", description = "Slow. Shells towers and gates from beyond an archer's reach.", cost = 45, maxHp = 80, speed = Speed.metersPerSecond 0.6, keepDamage = 20, gateDamage = 5, attackCooldownTicks = Ticks.fromInt 60, ability = Shell { range = Length.meters 3.5, damage = 25, cooldownTicks = Ticks.fromInt 90 } }
+            { name = "Catapult"
+            , description = "Slow. Shells towers and gates from beyond an archer's reach."
+            , cost = 45
+            , maxHp = 80
+            , speed = Speed.metersPerSecond 0.6
+            , keepDamage = 20
+            , gateDamage = 5
+            , attackCooldownTicks = Ticks.fromInt 60
+            , ability = Shell { range = Length.meters 3.5, damage = 25, cooldownTicks = Ticks.fromInt 90 }
+            }
 
         Priest ->
-            { name = "War priest", description = "Heals the units just ahead and behind (within 1 m) by 6 HP a second.", cost = 30, maxHp = 50, speed = Speed.metersPerSecond 1.2, keepDamage = 5, gateDamage = 1, attackCooldownTicks = Ticks.fromInt 60, ability = Heal { range = Length.meters 1, amount = 6, cooldownTicks = Ticks.fromInt 60 } }
+            { name = "War priest"
+            , description = "Heals the units just ahead and behind (within 1 m) by 6 HP a second."
+            , cost = 30
+            , maxHp = 50
+            , speed = Speed.metersPerSecond 1.2
+            , keepDamage = 5
+            , gateDamage = 1
+            , attackCooldownTicks = Ticks.fromInt 60
+            , ability = Heal { range = Length.meters 1, amount = 6, cooldownTicks = Ticks.fromInt 60 }
+            }

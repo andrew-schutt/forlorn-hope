@@ -8,6 +8,7 @@ import Fuzz
 import Game
 import Game.Board as Board exposing (Tile)
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.World exposing (WorldCoordinates)
 import Length exposing (Meters)
 import Pixels exposing (Pixels)
@@ -33,9 +34,9 @@ suite =
             (List.map (\( name, viewport ) -> Test.describe name (pickingOn standard (keepHighCorners standard) viewport)) viewports)
         , Test.fuzz2 (Fuzz.intRange 400 4000) (Fuzz.intRange 300 2400) "on any window from 400 x 300 to 4000 x 2400, Two Roads' picture is framed: on screen, filling 94% of the binding side, centred, all to 1%" <|
             \width height ->
-                framing Level.level (Render.Layout.boardViewport { width = width, height = height })
+                framing Levels.twoRoads (Render.Layout.boardViewport { width = width, height = height })
         , Test.describe "every shipped level, on every window shape: the camera frames the board and its structures"
-            (List.concatMap (\level -> List.map (framingTest level) (( "1280 x 720", smallest ) :: viewports)) Level.all)
+            (List.concatMap (\level -> List.map (framingTest level) (( "1280 x 720", smallest ) :: viewports)) Levels.all)
         , Test.test "today's board: screen y grows downwards (the middle of the top half is north of the middle of the bottom half)" <|
             \_ ->
                 case ( pickStandard (Point2d.pixels 460 220), pickStandard (Point2d.pixels 460 500) ) of
@@ -64,13 +65,13 @@ suite =
                 Picking.tileAt standard groundLevelCamera oldViewport (Point2d.pixels 480 598)
                     |> Expect.equal (Just { column = 8, row = 4 })
         , Test.describe "every shipped level, pointing at what stands on it (the Phase 11 player review: pointing at a tower's top did nothing)"
-            (List.map standingOn Level.all)
+            (List.map standingOn Levels.all)
         , Test.test "pointing at the top of a destroyed tower points at the ground behind it, since only rubble is left" <|
             \_ ->
                 let
                     game : Game.Game
                     game =
-                        Game.init Level.level (Random.initialSeed 1)
+                        Game.init Levels.twoRoads (Random.initialSeed 1)
                             |> Game.startAssault
                             |> Game.setTowerHp { column = 3, row = 6 } 0
                 in

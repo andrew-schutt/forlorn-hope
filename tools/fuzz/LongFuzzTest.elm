@@ -19,7 +19,7 @@ of game on every shipped level:
   - **Siege:** on each level with gates, only the roads that have one,
     no towers, gates that can't break (100 000 HP) and a budget for 600
     of the cheapest unit. Units pile up in front of the gates, so the
-    field reaches its cap of `Game.maxUnitsOnField` and units wait to
+    field reaches its cap of `Battle.maxUnitsOnField` and units wait to
     enter: the late-game states the roadmap asked to explore. (With an
     open road too, units on it took the keep before the field filled.)
 
@@ -30,12 +30,15 @@ predictable.
 
 import Expect
 import Game
+import Game.Battle as Battle
+import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Tower as Tower
 import Game.Unit as Unit
 import Random
+import Support.Fixtures as Fixtures
 import Support.Invariants as Invariants exposing (Campaign)
-import Support.Levels as Levels
 import Test exposing (Test)
 import Test.Distribution
 
@@ -48,7 +51,7 @@ suite =
                 gateLevels
                     |> List.filter
                         (\level ->
-                            Levels.accept (siege level)
+                            Fixtures.accept (siege level)
                                 |> Result.map
                                     (\sieged ->
                                         List.isEmpty (Level.towers sieged)
@@ -62,12 +65,12 @@ suite =
                     |> Expect.equal []
         , Test.test "the wave level is accepted and built as meant" <|
             \_ ->
-                Levels.accept waveLevel
+                Fixtures.accept waveLevel
                     |> Result.map (\level -> ( List.length (Level.waves level), Level.units level ))
                     |> Expect.equal (Ok ( 2, Unit.all ))
         , Test.describe "waves: invariants hold in every state, across the breaks, in many games"
-            (Levels.describe "Two Roads, three waves" waveLevel (\level -> [ wavesHold level ])
-                :: List.map wavesHold (List.filter (\level -> not (List.isEmpty (Level.waves level))) Level.all)
+            (Fixtures.describe "Two Roads, three waves" waveLevel (\level -> [ wavesHold level ])
+                :: List.map wavesHold (List.filter (\level -> not (List.isEmpty (Level.waves level))) Levels.all)
             )
         , Test.describe "rich games: invariants hold in every state"
             (List.map
@@ -77,12 +80,12 @@ suite =
                             Invariants.firstProblem (rich level) campaign
                                 |> Expect.equal Nothing
                 )
-                Level.all
+                Levels.all
             )
         , Test.describe "sieges: invariants hold in every state, and the field fills"
             (List.map
                 (\level ->
-                    Levels.describe (Level.name level) (siege level) <|
+                    Fixtures.describe (Level.name level) (siege level) <|
                         \sieged ->
                             [ Test.fuzzWith { runs = 20, distribution = fills sieged } (Invariants.campaignFuzzer 9000 sieged) "as a siege" <|
                                 \campaign ->
@@ -105,7 +108,7 @@ wavesHold level =
 
 gateLevels : List Level
 gateLevels =
-    List.filter (\level -> not (List.isEmpty (Level.gates level))) Level.all
+    List.filter (\level -> not (List.isEmpty (Level.gates level))) Levels.all
 
 
 {-| `GameFuzzTest`'s three-wave level (Two Roads with every unit, two tar
@@ -114,7 +117,7 @@ wave tests set their runs (30), so `--fuzz` can't raise them.
 -}
 waveLevel : Level.Definition
 waveLevel =
-    Level.definition Level.level
+    Level.definition Levels.twoRoads
         |> (\definition ->
                 { definition
                     | name = "Two Roads, three waves"
@@ -140,7 +143,7 @@ siege level =
                 { definition
                     | budget = cheapest level * 600
                     , gates = List.map (\gate -> { gate | hp = 100000 }) definition.gates
-                    , lanes = List.filter (\lane -> List.any (\gate -> List.member gate.tile (Level.laneTiles (Level.laneFrom lane))) definition.gates) definition.lanes
+                    , lanes = List.filter (\lane -> List.any (\gate -> List.member gate.tile (Lane.tiles (Lane.fromDefinition lane))) definition.gates) definition.lanes
                 }
            )
 
@@ -170,4 +173,4 @@ reachesCap level campaign =
         |> Game.steps campaign.ticksPerWave
         |> Game.units
         |> List.length
-        |> (\onField -> onField >= Game.maxUnitsOnField)
+        |> (\onField -> onField >= Battle.maxUnitsOnField)

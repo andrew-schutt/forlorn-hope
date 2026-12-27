@@ -1,9 +1,9 @@
 module Render.Rings exposing (entities, hurried, reach)
 
 {-| Rings on the ground. Towers' range rings: a thin circle around a
-tower, as wide as its reach (which towers get one is `Main.rangeRings`'
+tower, as wide as its reach (which towers get one is `BoardView.rangeRings`'
 choice). A command's reach while the player aims it (`reach`, from
-`Main.aimRing`), and a small mark under each unit a rally has hurried
+`BoardView.aimRing`), and a small mark under each unit a rally has hurried
 (`hurried`), both in the rally's light blue, apart from the towers'
 cream and yellow.
 

@@ -7,6 +7,7 @@ the level setting that offers them.
 import Expect
 import Game.Command as Command exposing (Command(..), Effect(..))
 import Game.Level as Level
+import Game.Levels as Levels
 import Game.Ticks as Ticks
 import Length
 import Test exposing (Test)
@@ -46,19 +47,19 @@ suite =
                     |> Expect.equal []
         , Test.test "rally is offered from Drawing Fire (level 6, the first of \"Your new troops\") to the last level, and not before" <|
             \_ ->
-                Level.all
+                Levels.all
                     |> List.map (\level -> ( Level.name level, Level.commands level ))
                     |> Expect.equal
-                        (List.map (\level -> ( Level.name level, [] )) (List.take 5 Level.all)
-                            ++ List.map (\level -> ( Level.name level, [ Rally ] )) (List.drop 5 Level.all)
+                        (List.map (\level -> ( Level.name level, [] )) (List.take 5 Levels.all)
+                            ++ List.map (\level -> ( Level.name level, [ Rally ] )) (List.drop 5 Levels.all)
                         )
         , Test.test "Drawing Fire is the sixth level" <|
             \_ ->
-                List.drop 5 Level.all |> List.head |> Expect.equal (Just Level.drawingFire)
+                List.drop 5 Levels.all |> List.head |> Expect.equal (Just Levels.drawingFire)
         , Test.test "a level offers no commands unless its definition lists them" <|
             \_ ->
-                ( Level.commands Level.level
-                , Level.definition Level.level
+                ( Level.commands Levels.twoRoads
+                , Level.definition Levels.twoRoads
                     |> (\definition -> { definition | commands = [ Rally ] })
                     |> Level.fromDefinition
                     |> Result.map Level.commands

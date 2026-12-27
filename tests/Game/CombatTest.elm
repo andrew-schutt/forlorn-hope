@@ -2,9 +2,12 @@ module Game.CombatTest exposing (suite)
 
 import Expect
 import Fuzz
-import Game exposing (Game, Unit, UnitSetup)
+import Game exposing (Game, UnitSetup)
+import Game.Battle as Battle exposing (Unit)
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
@@ -62,20 +65,20 @@ suite =
                 duel [ ramAt 3 ]
                     |> Expect.all
                         [ Game.steps 1 >> liveShots >> Expect.equal 1
-                        , Game.steps (Ticks.toInt Game.shotLifetimeTicks + 1) >> liveShots >> Expect.equal 0
+                        , Game.steps (Ticks.toInt Battle.shotLifetimeTicks + 1) >> liveShots >> Expect.equal 0
                         ]
         , Test.test "live bolts are capped: a new bolt replaces the oldest when the cap is reached" <|
             \_ ->
                 let
                     full : Game
                     full =
-                        Game.assaultUnderWay { duelSetup | units = [ ramAt 3 ], shots = List.repeat Game.maxShots oldShot }
+                        Game.assaultUnderWay { duelSetup | units = [ ramAt 3 ], shots = List.repeat Battle.maxShots oldShot }
                 in
                 Game.steps 1 full
                     |> Game.shots
                     |> Expect.all
-                        [ List.length >> Expect.equal Game.maxShots
-                        , List.filter (\shot -> shot.from == oldShot.from) >> List.length >> Expect.equal (Game.maxShots - 1)
+                        [ List.length >> Expect.equal Battle.maxShots
+                        , List.filter (\shot -> shot.from == oldShot.from) >> List.length >> Expect.equal (Battle.maxShots - 1)
                         ]
         , Test.fuzz Fuzz.int "the same seed always gives the same damage" <|
             \seed ->
@@ -102,11 +105,11 @@ suite =
                     |> Expect.greaterThan 1
         , Test.test "starting the assault readies every tower in the level" <|
             \_ ->
-                Game.init Level.level (Random.initialSeed 0)
+                Game.init Levels.twoRoads (Random.initialSeed 0)
                     |> Game.startAssault
                     |> Game.towers
                     |> List.map (\tower -> ( tower.tile, tower.condition ))
-                    |> Expect.equal (List.map (\site -> ( site.tile, Game.Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } )) (Level.towers Level.level))
+                    |> Expect.equal (List.map (\site -> ( site.tile, Battle.Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } )) (Level.towers Levels.twoRoads))
         ]
 
 
@@ -118,7 +121,7 @@ suite =
 -}
 oneTower : Level
 oneTower =
-    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.level
+    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Levels.twoRoads
 
 
 {-| The archer tower's damage roll. (If its damage weren't a roll, the
@@ -178,22 +181,22 @@ ramAt meters =
     { kind = Ram, lane = north, progress = Length.meters meters, hp = (Unit.stats Ram).maxHp }
 
 
-oldShot : Game.Shot
+oldShot : Battle.Shot
 oldShot =
     let
         point : Point2d Meters WorldCoordinates
         point =
-            Level.pointOnLane north (Length.meters 3)
+            Lane.pointAt north (Length.meters 3)
     in
-    { from = point, to = point, ticksLeft = Game.shotLifetimeTicks }
+    { from = point, to = point, ticksLeft = Battle.shotLifetimeTicks }
 
 
 north : Lane
 north =
-    Level.lanes Level.level
-        |> List.filter (\lane -> Level.laneName lane == "North")
+    Level.lanes Levels.twoRoads
+        |> List.filter (\lane -> Lane.name lane == "North")
         |> List.head
-        |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
+        |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })
 
 
 units : Game -> List Unit

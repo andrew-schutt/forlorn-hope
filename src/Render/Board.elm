@@ -13,6 +13,7 @@ show through as grid lines.
 
 import Color exposing (Color)
 import Game.Board as Board exposing (Tile)
+import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
 import Game.World exposing (WorldCoordinates)
 import Length exposing (Meters)
@@ -44,11 +45,11 @@ meshes level =
     let
         laneTiles : List Tile
         laneTiles =
-            List.concatMap Level.laneTiles (Level.lanes level)
+            List.concatMap Lane.tiles (Level.lanes level)
 
         spawnTiles : List Tile
         spawnTiles =
-            List.map (Level.laneDefinition >> .start) (Level.lanes level)
+            List.map (Lane.definition >> .start) (Level.lanes level)
 
         -- A tar pit on a spawn tile is still drawn as the spawn, so the
         -- player can see where units enter.

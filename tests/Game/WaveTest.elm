@@ -10,17 +10,20 @@ defeat needs the last wave spent.
 -}
 
 import Expect
-import Game exposing (Game, Outcome(..), Progress(..), Status(..), TowerCondition(..))
+import Game exposing (Game, Outcome(..), Progress(..), Status(..))
+import Game.Battle exposing (TowerCondition(..))
 import Game.Board exposing (Tile)
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level, noLimits)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level, noLimits)
+import Game.Levels as Levels
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
 import Length
 import Quantity
 import Random
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Support.Siege as Siege
 import Test exposing (Test)
 
@@ -31,7 +34,7 @@ suite =
         [ Test.describe "wave facts from the level (one source for the game and the HUD)"
             [ Test.test "wave numbers: the first assault is wave 1 and brings no later wave; the wave after it is wave 2, the first later wave; after the last there is none" <|
                 \_ ->
-                    Levels.build waveLevelDefinition <|
+                    Fixtures.build waveLevelDefinition <|
                         \waveLevel ->
                             let
                                 second : Maybe ( Level.WaveNumber, Level.Wave )
@@ -49,36 +52,36 @@ suite =
                                     )
             , Test.test "firstWaveOf: archers stand from wave 1, the ballista only from wave 2, a kind the level lacks never" <|
                 \_ ->
-                    Levels.build waveLevelDefinition <|
+                    Fixtures.build waveLevelDefinition <|
                         \waveLevel ->
                             [ Archer, Ballista, Cauldron ]
                                 |> List.map (\kind -> Level.firstWaveOf kind waveLevel)
                                 |> Expect.equal [ Just 1, Just 2, Nothing ]
             , Test.test "a single-assault level has no later wave" <|
                 \_ ->
-                    ( Level.waveAfter Level.firstWave Level.level, Level.isLastWave Level.firstWave Level.level )
+                    ( Level.waveAfter Level.firstWave Levels.twoRoads, Level.isLastWave Level.firstWave Levels.twoRoads )
                         |> Expect.equal ( Nothing, True )
             ]
         , Test.test "the test level has two waves, the second adding a ballista at (1, 4) and 60 budget" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         ( Level.name waveLevel, Level.waves waveLevel )
                             |> Expect.equal ( "Two Waves", [ { budget = 60, reserve = [], towers = [ { tile = newTowerTile, kind = Ballista } ] } ] )
         , Test.test "a level without waves is wave 1 of 1 throughout" <|
             \_ ->
-                ( Game.wave (Game.init Level.level seed), Game.waveCount (Game.init Level.level seed) )
+                ( Game.wave (Game.init Levels.twoRoads seed), Game.waveCount (Game.init Levels.twoRoads seed) )
                     |> Expect.equal ( 1, 1 )
         , Test.test "a wave level starts at wave 1 of 2, planning, with the first wave's towers only" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         Game.init waveLevel seed
                             |> (\game -> ( ( Game.wave game, Game.waveCount game ), Game.status game, Game.towers game |> List.map .tile ))
                             |> Expect.equal ( ( 1, 2 ), Planning, firstWaveTiles )
         , Test.test "while units are on the field, wave 1 goes on" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         started waveLevel [ ( Footman, "North" ) ]
                             |> Game.steps 30
@@ -86,7 +89,7 @@ suite =
                             |> Expect.equal ( 1, Assault Running )
         , Test.test "when the field clears, the break before wave 2 begins: between waves, wave 2" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         started waveLevel []
                             |> Game.steps 1
@@ -94,14 +97,14 @@ suite =
                             |> Expect.equal ( 2, BetweenWaves )
         , Test.test "starting wave 1 with nothing ordered isn't a stall: the next tick starts the break" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         started waveLevel []
                             |> (\game -> ( Game.status game, Game.steps 1 game |> Game.wave ))
                             |> Expect.equal ( Assault Running, 2 )
         , Test.test "the field clearing in wave 1 with money left is a break, not a stall" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         started waveLevel [ ( Footman, "North" ) ]
                             |> runToBreak
@@ -109,7 +112,7 @@ suite =
                             |> Expect.equal ( BetweenWaves, 2 )
         , Test.test "at the break, the wave's budget is added to what was left" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         started waveLevel [ ( Footman, "North" ), ( Footman, "North" ) ]
                             |> runToBreak
@@ -121,7 +124,7 @@ suite =
                     |> Expect.equal [ { column = 3, row = 6 }, { column = 7, row = 4 } ]
         , Test.test "at the break, the new tower stands at full HP and ready, and the first wave's towers keep their damage and rubble" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         started waveLevel []
                             |> Game.setTowerHp { column = 3, row = 6 } 40
@@ -146,7 +149,7 @@ suite =
                                 )
         , Test.test "at the break, every standing tower is ready to fire again" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         started waveLevel [ ( Footman, "North" ), ( Footman, "North" ) ]
                             |> runToBreak
@@ -164,7 +167,7 @@ suite =
                             |> Expect.equal []
         , Test.test "at the break, the keep has the HP wave 1 left it" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         -- A footman a step from the keep hits it for 10, then the
                         -- field is clear.
@@ -173,13 +176,13 @@ suite =
                             battle =
                                 setup waveLevel
                         in
-                        Game.assaultUnderWay { battle | units = [ { kind = Footman, lane = north, progress = Level.laneLength north |> Quantity.minus (Length.meters 0.01), hp = 30 } ] }
+                        Game.assaultUnderWay { battle | units = [ { kind = Footman, lane = north, progress = Lane.length north |> Quantity.minus (Length.meters 0.01), hp = 30 } ] }
                             |> runToBreak
                             |> (\game -> ( Game.wave game, Game.keepHp game ))
                             |> Expect.equal ( 2, Level.keepHp waveLevel - 10 )
         , Test.test "at the break, nothing is on the field, waiting or in the air" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         started waveLevel [ ( Footman, "North" ) ]
                             |> runToBreak
@@ -187,7 +190,7 @@ suite =
                             |> Expect.equal ( 0, 0, 0 )
         , Test.test "the break waits for the player: ticks change nothing" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         let
                             atBreak : Game
@@ -198,7 +201,7 @@ suite =
                             |> Expect.equal atBreak
         , Test.test "during the break the player orders units for wave 2, paying for them, and starting sends them in" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         started waveLevel []
                             |> Game.steps 1
@@ -210,7 +213,7 @@ suite =
                                 ]
         , Test.test "wave 2 starts with the towers and keep HP of the break" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         let
                             atBreak : Game
@@ -224,7 +227,7 @@ suite =
                             |> Expect.equal ( Game.towers atBreak, Game.keepHp atBreak )
         , Test.test "unit limits count wave 1's units too" <|
             \_ ->
-                Levels.build limitedWaveLevelDefinition <|
+                Fixtures.build limitedWaveLevelDefinition <|
                     \limitedWaveLevel ->
                         Game.init limitedWaveLevel seed
                             |> deployNamed Ram "North"
@@ -235,20 +238,20 @@ suite =
                             |> Expect.equal (Just 1)
         , Test.test "the keep falling in wave 1 wins at once: no break" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         let
                             battle : Game.Setup
                             battle =
                                 setup waveLevel
                         in
-                        Game.assaultUnderWay { battle | keepHp = 10, units = [ { kind = Footman, lane = north, progress = Level.laneLength north |> Quantity.minus (Length.meters 0.01), hp = 30 } ] }
+                        Game.assaultUnderWay { battle | keepHp = 10, units = [ { kind = Footman, lane = north, progress = Lane.length north |> Quantity.minus (Length.meters 0.01), hp = 30 } ] }
                             |> Game.steps 1
                             |> (\game -> ( Game.status game, Game.wave game ))
                             |> Expect.equal ( Over Victory, 1 )
         , Test.test "in the last wave, the field clearing with nothing affordable is a defeat" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         started waveLevel []
                             |> Game.steps 1
@@ -259,7 +262,7 @@ suite =
                             |> Expect.equal (Over Defeat)
         , Test.test "in the last wave, the field clearing with money left is a stall, as on a single-assault level" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         started waveLevel []
                             |> Game.steps 1
@@ -270,7 +273,7 @@ suite =
                             |> Expect.equal ( Assault Stalled, 2 )
         , Test.test "a gate broken in wave 1 stays broken at the break and in wave 2" <|
             \_ ->
-                Levels.build gatedWaveLevelDefinition <|
+                Fixtures.build gatedWaveLevelDefinition <|
                     \gatedWaveLevel ->
                         let
                             atBreak : Game
@@ -287,28 +290,28 @@ suite =
                             |> Expect.equal ( ( 1, 2 ), [], [] )
         , Test.test "Siege.playOutWaves buys each army in its own wave: the second army's units are bought in the break and fight wave 2" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         Siege.playOutWaves waveLevel [ [ ( Footman, "North" ) ], [ ( Ram, "South" ), ( Ram, "South" ) ] ] seed
                             |> (\game -> ( Game.wave game, Game.budget game ))
                             |> Expect.equal ( 2, Level.budget waveLevel - 10 + 60 - 60 )
         , Test.test "Siege.playOutWaves with nothing in wave 1 still reaches wave 2 and buys its army (it used to stop at the empty start)" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         Siege.playOutWaves waveLevel [ [], [ ( Footman, "North" ) ] ] seed
                             |> (\game -> ( Game.wave game, Game.budget game ))
                             |> Expect.equal ( 2, Level.budget waveLevel + 60 - 10 )
         , Test.test "Siege.playOut on a wave level starts wave 2 with nothing and stops when it stalls" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         Siege.playOut waveLevel [ ( Footman, "North" ) ] seed
                             |> (\game -> ( Game.wave game, Game.status game ))
                             |> Expect.equal ( 2, Assault Stalled )
         , Test.test "restart goes back to wave 1, with the level's budget and first-wave towers" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         started waveLevel []
                             |> Game.steps 1
@@ -334,7 +337,7 @@ newTowerTile =
 
 firstWaveTiles : List Tile
 firstWaveTiles =
-    List.map .tile (Level.towers Level.level)
+    List.map .tile (Level.towers Levels.twoRoads)
 
 
 {-| Two Roads with a second wave: a ballista at (1, 4), off both lanes,
@@ -360,7 +363,7 @@ gatedWaveLevelDefinition =
 
 withWaves : (Level.Definition -> Level.Definition) -> Level.Definition
 withWaves change =
-    Level.definition Level.level
+    Level.definition Levels.twoRoads
         |> (\definition ->
                 { definition
                     | name = "Two Waves"
@@ -390,10 +393,10 @@ north =
 
 laneNamed : String -> Lane
 laneNamed name =
-    Level.lanes Level.level
-        |> List.filter (\lane -> Level.laneName lane == name)
+    Level.lanes Levels.twoRoads
+        |> List.filter (\lane -> Lane.name lane == name)
         |> List.head
-        |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+        |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 deployNamed : UnitKind -> String -> Game -> Game

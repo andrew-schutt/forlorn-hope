@@ -7,17 +7,20 @@ destroyed (fuzzed in `GameTest`).
 -}
 
 import Expect
-import Game exposing (Game, TowerCondition(..), UnitAction(..), UnitSetup)
+import Game exposing (Game, UnitSetup)
+import Game.Battle exposing (TowerCondition(..), UnitAction(..))
 import Game.Board exposing (Tile)
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Quantity
 import Random
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 
 
@@ -26,9 +29,9 @@ suite =
     Test.describe "the sapper"
         [ Test.test "the test levels offer every unit and have their one tower" <|
             \_ ->
-                Levels.build oneTowerDefinition <|
+                Fixtures.build oneTowerDefinition <|
                     \oneTower ->
-                        Levels.build (towerOnly { column = 13, row = 6 }) <|
+                        Fixtures.build (towerOnly { column = 13, row = 6 }) <|
                             \besideKeep ->
                                 [ oneTower, besideKeep ]
                                     |> List.map (\level -> ( Level.units level, List.map .tile (Level.towers level) ))
@@ -56,31 +59,31 @@ stopsBesideTowers =
     Test.describe "where a sapper stops"
         [ Test.test "level with a tower that shares an edge with a lane tile: at that tile's center" <|
             \_ ->
-                Level.sapStop north { column = 3, row = 6 }
+                Lane.sapStop north { column = 3, row = 6 }
                     |> Expect.equal (Just (Length.meters 3))
         , Test.test "at the first such tile in walking order, if the tower touches several" <|
             \_ ->
                 -- (9, 6) touches (8, 6), 9 m along, and (9, 5), 11 m along.
-                Level.sapStop north { column = 9, row = 6 }
+                Lane.sapStop north { column = 9, row = 6 }
                     |> Expect.equal (Just (Length.meters 9))
         , Test.test "not for a tower that only touches the lane at a corner" <|
             \_ ->
                 -- (9, 8) touches (8, 7) only diagonally.
-                Level.sapStop north { column = 9, row = 8 }
+                Lane.sapStop north { column = 9, row = 8 }
                     |> Expect.equal Nothing
         , Test.test "not for a tower two tiles from the lane" <|
             \_ ->
-                Level.sapStop north { column = 3, row = 2 }
+                Lane.sapStop north { column = 3, row = 2 }
                     |> Expect.equal Nothing
         , Test.test "not beside the last tile, where a sapper has already reached the keep" <|
             \_ ->
                 -- (13, 6) touches only the North lane's last tile, (13, 5).
-                Level.sapStop north { column = 13, row = 6 }
+                Lane.sapStop north { column = 13, row = 6 }
                     |> Expect.equal Nothing
         , Test.test "not beside the spawn tile, where a stopped sapper would block the lane" <|
             \_ ->
                 -- (0, 6) touches only the spawn tile (0, 7).
-                Level.sapStop north { column = 0, row = 6 }
+                Lane.sapStop north { column = 0, row = 6 }
                     |> Expect.equal Nothing
         ]
 
@@ -90,7 +93,7 @@ sapping =
     Test.describe "sapping"
         [ Test.test "a sapper walking past a standing tower beside its lane stops level with it and saps it" <|
             \_ ->
-                Levels.build oneTowerDefinition <|
+                Fixtures.build oneTowerDefinition <|
                     \oneTower ->
                         let
                             after : Game
@@ -103,7 +106,7 @@ sapping =
                             |> Expect.equal [ ( 3, Just towerTile ) ]
         , Test.test "it hits on arriving, then again each time its cooldown runs out, for its tower damage" <|
             \_ ->
-                Levels.build oneTowerDefinition <|
+                Fixtures.build oneTowerDefinition <|
                     \oneTower ->
                         let
                             arrived : Game
@@ -117,7 +120,7 @@ sapping =
                                 )
         , Test.test "the tower is destroyed when its HP runs out, and the sapper walks on" <|
             \_ ->
-                Levels.build oneTowerDefinition <|
+                Fixtures.build oneTowerDefinition <|
                     \oneTower ->
                         duel oneTower [ sapperAt 3 ]
                             |> Game.setTowerHp towerTile sapperDamage
@@ -130,7 +133,7 @@ sapping =
                                 ]
         , Test.test "a destroyed tower is not sapped: the sapper walks past it" <|
             \_ ->
-                Levels.build oneTowerDefinition <|
+                Fixtures.build oneTowerDefinition <|
                     \oneTower ->
                         duel oneTower [ sapperAt 2.9 ]
                             |> Game.setTowerHp towerTile 0
@@ -140,7 +143,7 @@ sapping =
                             |> Expect.equal [ ( Walking, True ) ]
         , Test.test "other units walk past towers without stopping" <|
             \_ ->
-                Levels.build oneTowerDefinition <|
+                Fixtures.build oneTowerDefinition <|
                     \oneTower ->
                         -- 30 ticks: even the catapult (0.6 m/s) gets past 3 m.
                         duel oneTower (List.map (\kind -> at kind 2.9) (List.filter (\kind -> kind /= Sapper) Unit.all))
@@ -151,7 +154,7 @@ sapping =
                             |> Expect.equal (List.filter (\kind -> kind /= Sapper) Unit.all)
         , Test.test "a sapper passing a tower beside the last tile walks into the keep and leaves the tower whole" <|
             \_ ->
-                Levels.build (towerOnly { column = 13, row = 6 }) <|
+                Fixtures.build (towerOnly { column = 13, row = 6 }) <|
                     \besideKeep ->
                         Game.assaultUnderWay
                             { level = besideKeep
@@ -171,7 +174,7 @@ sapping =
                                 ]
         , Test.test "two sappers at one tower both hit it" <|
             \_ ->
-                Levels.build oneTowerDefinition <|
+                Fixtures.build oneTowerDefinition <|
                     \oneTower ->
                         duel oneTower [ sapperAt 3, sapperAt 3 ]
                             |> Game.steps 1
@@ -179,7 +182,7 @@ sapping =
                             |> Expect.equal (Just (archer.maxHp - 2 * sapperDamage))
         , Test.test "sappers left alone destroy the tower and then reach the keep" <|
             \_ ->
-                Levels.build oneTowerDefinition <|
+                Fixtures.build oneTowerDefinition <|
                     \oneTower ->
                         -- Enough sappers to outlast the one tower's fire.
                         duel oneTower (List.repeat 4 (sapperAt 2))
@@ -212,7 +215,7 @@ oneTowerDefinition =
 -}
 towerOnly : Tile -> Level.Definition
 towerOnly tile =
-    Level.definition Level.level
+    Level.definition Levels.twoRoads
         |> (\definition -> { definition | units = Unit.all, towers = [ { tile = tile, kind = Archer } ] })
 
 
@@ -231,7 +234,7 @@ duel oneTower fieldUnits =
 
 north : Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Levels.twoRoads |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 at : UnitKind -> Float -> UnitSetup

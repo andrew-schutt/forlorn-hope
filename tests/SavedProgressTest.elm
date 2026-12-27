@@ -9,6 +9,7 @@ import Expect
 import Fuzz
 import Game.Campaign as Campaign
 import Game.Level as Level
+import Game.Levels as Levels
 import Json.Decode as Decode
 import Json.Encode as Encode
 import SavedProgress
@@ -28,7 +29,7 @@ suite =
                 SavedProgress.encode { won = names, bests = Dict.empty }
                     |> readBack
                     |> Expect.equal (Ok { won = names, bests = Dict.empty })
-        , Test.fuzz (Fuzz.pair (Fuzz.intRange 0 (List.length Level.all)) (Fuzz.intRange 0 100)) "saving the built-in campaign then loading it gives the same campaign, best results included" <|
+        , Test.fuzz (Fuzz.pair (Fuzz.intRange 0 (List.length Levels.all)) (Fuzz.intRange 0 100)) "saving the built-in campaign then loading it gives the same campaign, best results included" <|
             \( wins, survivors ) ->
                 let
                     win : Level.Level -> Campaign.Campaign -> Campaign.Campaign
@@ -37,12 +38,12 @@ suite =
 
                     played : Campaign.Campaign
                     played =
-                        List.foldl win (Campaign.start Level.all) (List.take wins Level.all)
+                        List.foldl win (Campaign.start Levels.all) (List.take wins Levels.all)
                 in
                 Campaign.progress played
                     |> SavedProgress.encode
                     |> readBack
-                    |> Result.map (\saved -> Campaign.restore saved (Campaign.start Level.all))
+                    |> Result.map (\saved -> Campaign.restore saved (Campaign.start Levels.all))
                     |> Expect.equal (Ok played)
         , Test.test "a save from before best results (Phases 9 and 10) still loads its wins" <|
             \_ ->
@@ -59,6 +60,11 @@ suite =
                         [ Ok { won = [ "A", "B" ], bests = Dict.empty }
                         , Ok { won = [ "A", "B" ], bests = Dict.singleton "B" { budgetLeft = 3, survivors = 4 } }
                         ]
+        , Test.test "a best result of 0 is a result: a win that spent the whole budget, or lost every unit, reads back" <|
+            \_ ->
+                SavedProgress.encode { won = [ "A" ], bests = Dict.singleton "A" { budgetLeft = 0, survivors = 0 } }
+                    |> readBack
+                    |> Expect.equal (Ok { won = [ "A" ], bests = Dict.singleton "A" { budgetLeft = 0, survivors = 0 } })
         , Test.test "another version isn't read: a later format can't be misread" <|
             \_ ->
                 """{"version":2,"won":["The Approach"]}"""

@@ -4,11 +4,11 @@ module Render.Shots exposing (entities)
 a catapult) to what it hit, over the bolt's lifetime. Every bolt is drawn
 the same way, falling from tower height to unit height, so a catapult's
 shot looks like an arrow (see OPEN-QUESTIONS). The number of bolts is capped by the
-simulation (`Game.maxShots`).
+simulation (`Battle.maxShots`).
 -}
 
 import Color
-import Game exposing (Shot)
+import Game.Battle as Battle exposing (Shot)
 import Game.Ticks as Ticks
 import Game.World exposing (WorldCoordinates)
 import Length
@@ -29,7 +29,7 @@ shotEntity shot =
     let
         travelled : Float
         travelled =
-            1 - toFloat (Ticks.toInt shot.ticksLeft) / toFloat (Ticks.toInt Game.shotLifetimeTicks)
+            1 - toFloat (Ticks.toInt shot.ticksLeft) / toFloat (Ticks.toInt Battle.shotLifetimeTicks)
 
         { x, y } =
             Point2d.toMeters (Point2d.interpolateFrom shot.from shot.to travelled)

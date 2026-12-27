@@ -6,13 +6,16 @@ no timer (or who has no ability) has no cooldown to read.
 -}
 
 import Expect
-import Game exposing (AbilityState(..), Game)
+import Game exposing (Game)
+import Game.Battle exposing (AbilityState(..))
+import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Random
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 
 
@@ -21,7 +24,7 @@ suite =
     Test.describe "a unit's ability and its timer"
         [ Test.test "set up on the field, only the catapult and the priest have a timer, and it starts ready" <|
             \_ ->
-                Levels.build quietLevelDefinition <|
+                Fixtures.build quietLevelDefinition <|
                     \quietLevel ->
                         onTheField quietLevel
                             |> Game.units
@@ -29,7 +32,7 @@ suite =
                             |> Expect.equal expected
         , Test.test "sent from the orders, only the catapult and the priest have a timer, and it starts ready" <|
             \_ ->
-                Levels.build quietLevelDefinition <|
+                Fixtures.build quietLevelDefinition <|
                     \quietLevel ->
                         List.foldl (\kind -> Game.deploy kind (firstLane quietLevel)) (Game.init quietLevel (Random.initialSeed 1)) Unit.all
                             |> Game.startAssault
@@ -65,7 +68,7 @@ offering every unit, with money for one of each.
 -}
 quietLevelDefinition : Level.Definition
 quietLevelDefinition =
-    Level.definition Level.level
+    Level.definition Levels.twoRoads
         |> (\definition -> { definition | towers = [], gates = [], units = Unit.all, budget = 1000, unitLimits = Level.noLimits })
 
 
@@ -85,10 +88,10 @@ onTheField level =
 {-| The level's first lane. Two Roads has two, so the fallback (a lane the
 level doesn't have, where nothing can be sent) would show up as no units.
 -}
-firstLane : Level -> Level.Lane
+firstLane : Level -> Lane.Lane
 firstLane level =
     List.head (Level.lanes level)
-        |> Maybe.withDefault (Level.laneFrom { name = "Nowhere", start = { column = 0, row = 0 }, legs = [] })
+        |> Maybe.withDefault (Lane.fromDefinition { name = "Nowhere", start = { column = 0, row = 0 }, legs = [] })
 
 
 {-| Step until every order has entered the field (at most 2 000 ticks).

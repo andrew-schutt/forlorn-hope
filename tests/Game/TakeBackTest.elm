@@ -8,11 +8,14 @@ field) can't take back the wrong one.
 -}
 
 import Expect
-import Game exposing (Game, Order)
-import Game.Level as Level exposing (Lane, noLimits)
+import Game exposing (Game)
+import Game.Battle exposing (Order)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (noLimits)
+import Game.Levels as Levels
 import Game.Unit as Unit exposing (UnitKind(..))
 import Random
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 
 
@@ -36,7 +39,7 @@ suite =
                     |> Expect.equal ( [ "Ram North", "Footman North" ], (Unit.stats Footman).cost )
         , Test.test "a taken-back unit no longer counts against the level's limit" <|
             \_ ->
-                Levels.build fourRamsDefinition <|
+                Fixtures.build fourRamsDefinition <|
                     \limited ->
                         let
                             fourRams : Game
@@ -106,7 +109,7 @@ suite =
                     over : Game
                     over =
                         Game.assaultUnderWay
-                            { level = Level.level, seed = Random.initialSeed 1, budget = 0, keepHp = 1, units = [], waiting = [], shots = [] }
+                            { level = Levels.twoRoads, seed = Random.initialSeed 1, budget = 0, keepHp = 1, units = [], waiting = [], shots = [] }
                             |> Game.steps 1
                 in
                 ( Game.status over, Game.takeBack 0 { kind = Footman, lane = north } over == over )
@@ -120,30 +123,30 @@ suite =
 
 planned : List ( UnitKind, Lane ) -> Game
 planned orders =
-    List.foldl (\( kind, lane ) -> Game.deploy kind lane) (Game.init Level.level (Random.initialSeed 1)) orders
+    List.foldl (\( kind, lane ) -> Game.deploy kind lane) (Game.init Levels.twoRoads (Random.initialSeed 1)) orders
 
 
 {-| Two Roads with at most 4 rams.
 -}
 fourRamsDefinition : Level.Definition
 fourRamsDefinition =
-    Level.definition Level.level
+    Level.definition Levels.twoRoads
         |> (\definition -> { definition | name = "Four Rams", unitLimits = { noLimits | ram = Just 4 } })
 
 
 describe : Order -> String
 describe order =
-    (Unit.stats order.kind).name ++ " " ++ Level.laneName order.lane
+    (Unit.stats order.kind).name ++ " " ++ Lane.name order.lane
 
 
 {-| Two Roads with a second wave that brings only money.
 -}
 waveLevel : Level.Level
 waveLevel =
-    Level.definition Level.level
+    Level.definition Levels.twoRoads
         |> (\definition -> { definition | name = "Two Waves", waves = [ { budget = 50, reserve = [], towers = [] } ] })
         |> Level.fromDefinition
-        |> Result.withDefault Level.level
+        |> Result.withDefault Levels.twoRoads
 
 
 north : Lane
@@ -158,7 +161,7 @@ south =
 
 laneNamed : String -> Lane
 laneNamed name =
-    Level.lanes Level.level
-        |> List.filter (\lane -> Level.laneName lane == name)
+    Level.lanes Levels.twoRoads
+        |> List.filter (\lane -> Lane.name lane == name)
         |> List.head
-        |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+        |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })

@@ -80,7 +80,7 @@ const baseUrl = process.env.URL || "http://localhost:5173/";
 const firstPort = Number(process.env.PORT || "9500");
 if (shotsDir) mkdirSync(shotsDir, { recursive: true });
 
-// The background colour of the canvas (Main.scene) and of the page.
+// The background colour of the canvas (BoardView.scene) and of the page.
 const background = [29, 31, 36];
 const minFill = 0.9;
 

@@ -3,10 +3,11 @@ module LevelInPlayTest exposing (suite)
 import Expect
 import Game
 import Game.Level as Level
+import Game.Levels as Levels
 import LevelInPlay
 import Random
 import Render.Board
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 
 
@@ -16,7 +17,7 @@ suite =
         [ fixturesAccepted
         , Test.test "starting a level builds that level's board, not the default one" <|
             \_ ->
-                Levels.build otherLevelDefinition <|
+                Fixtures.build otherLevelDefinition <|
                     \otherLevel ->
                         let
                             play : LevelInPlay.LevelInPlay
@@ -27,19 +28,19 @@ suite =
                             |> Expect.equal ( ( otherLevel, otherLevel ), { columns = 17, rows = 11 } )
         , Test.test "a change to the game on the same level is kept" <|
             \_ ->
-                LevelInPlay.start Level.level (Random.initialSeed 4)
+                LevelInPlay.start Levels.twoRoads (Random.initialSeed 4)
                     |> LevelInPlay.mapGame Game.startAssault
                     |> LevelInPlay.game
                     |> Game.status
                     |> Expect.equal (Game.Assault Game.Stalled)
         , Test.test "a change that would swap in a game on another level is ignored, so the board always matches" <|
             \_ ->
-                Levels.build otherLevelDefinition <|
+                Fixtures.build otherLevelDefinition <|
                     \otherLevel ->
                         let
                             play : LevelInPlay.LevelInPlay
                             play =
-                                LevelInPlay.start Level.level (Random.initialSeed 4)
+                                LevelInPlay.start Levels.twoRoads (Random.initialSeed 4)
                         in
                         play
                             |> LevelInPlay.mapGame (\_ -> Game.init otherLevel (Random.initialSeed 4))
@@ -56,16 +57,16 @@ otherLevelDefinition =
     let
         base : Level.Definition
         base =
-            Level.definition Level.level
+            Level.definition Levels.twoRoads
     in
     { base | size = { columns = 17, rows = 11 } }
 
 
 {-| Every fixture level here is accepted by `Level.fromDefinition`. Each
-test builds its level with `Support.Levels.build`, which fails the test on
+test builds its level with `Support.Fixtures.build`, which fails the test on
 a rejected definition; this names the fixture on its own.
 -}
 fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
-        \_ -> Levels.accepted [ otherLevelDefinition ]
+        \_ -> Fixtures.accepted [ otherLevelDefinition ]

@@ -15,7 +15,8 @@ import Block3d
 import Color
 import Cylinder3d
 import Direction3d
-import Game exposing (TowerCondition(..))
+import Game exposing (Game)
+import Game.Battle as Battle exposing (TowerCondition(..))
 import Game.Board as Board exposing (Tile)
 import Game.Hp as Hp
 import Game.Level as Level exposing (Keep, Level)
@@ -33,7 +34,7 @@ import Scene3d.Material as Material
 planning) and its standing gates. A gate being rebuilt shows its
 posts with an open gateway, so the player can see it will close.
 -}
-entity : Game.Game -> Entity WorldCoordinates
+entity : Game -> Entity WorldCoordinates
 entity game =
     let
         level : Level
@@ -209,7 +210,7 @@ gate tile height =
 @test-helper: tests check the drawing follows the game's tower state.
 
 -}
-isRubble : Game.Tower -> Bool
+isRubble : Battle.Tower -> Bool
 isRubble given =
     given.condition == Destroyed
 
@@ -219,7 +220,7 @@ isRubble given =
 @test-helper: tests check the drawing follows the game's tower HP.
 
 -}
-towerHealth : Game.Tower -> Float
+towerHealth : Battle.Tower -> Float
 towerHealth { condition } =
     case condition of
         Standing { hp } ->

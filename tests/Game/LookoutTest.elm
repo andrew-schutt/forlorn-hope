@@ -7,16 +7,19 @@ one helps nobody.
 -}
 
 import Expect exposing (Expectation)
-import Game exposing (Game, TowerCondition(..), UnitSetup)
+import Game exposing (Game, UnitSetup)
+import Game.Battle exposing (TowerCondition(..))
 import Game.Board exposing (Tile)
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (Role(..), TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Random
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 
 
@@ -31,7 +34,7 @@ suite =
                 , [ ( shooter, Archer ), ( twoAway, Lookout ) ]
                 , [ ( shooter, Archer ), ( knightsMove, Lookout ) ]
                 ]
-                    |> List.filter (\towers -> (Levels.accept (withTowers towers) |> Result.map towersOf) /= Ok towers)
+                    |> List.filter (\towers -> (Fixtures.accept (withTowers towers) |> Result.map towersOf) /= Ok towers)
                     |> Expect.equal []
         , Test.test "its numbers: range 2 m, and towers near it fire 25% faster" <|
             \_ ->
@@ -111,11 +114,11 @@ spedUp =
         [ Test.test "the test levels are accepted and have the towers they say" <|
             \_ ->
                 [ spreadOut, [ ( far, Lookout ), ( twoAway, Lookout ), ( near, Archer ) ] ]
-                    |> List.filter (\towers -> (Levels.accept (withTowers towers) |> Result.map towersOf) /= Ok towers)
+                    |> List.filter (\towers -> (Fixtures.accept (withTowers towers) |> Result.map towersOf) /= Ok towers)
                     |> Expect.equal []
         , Test.test "while planning: the shooters within 2 m, exactly 2 m included, and not those a knight's move or 3 m away" <|
             \_ ->
-                Levels.build (withTowers spreadOut) <|
+                Fixtures.build (withTowers spreadOut) <|
                     \level ->
                         Game.init level (Random.initialSeed 1)
                             |> Game.spedUpBy far
@@ -246,7 +249,7 @@ spreadOut =
 -}
 withTowers : List ( Tile, TowerKind ) -> Level.Definition
 withTowers towers =
-    Level.definition Level.level
+    Level.definition Levels.twoRoads
         |> (\definition ->
                 { definition
                     | units = Unit.all
@@ -264,14 +267,14 @@ towersOf level =
 -}
 duel : List ( Tile, TowerKind ) -> List UnitSetup -> (Game -> Expectation) -> Expectation
 duel towers fieldUnits test =
-    Levels.build (withTowers towers) (\level -> test (assault fieldUnits level))
+    Fixtures.build (withTowers towers) (\level -> test (assault fieldUnits level))
 
 
 {-| An assault with these towers and units, or why the layout was rejected.
 -}
 battle : List ( Tile, TowerKind ) -> List UnitSetup -> Result String Game
 battle towers fieldUnits =
-    Levels.accept (withTowers towers) |> Result.map (assault fieldUnits)
+    Fixtures.accept (withTowers towers) |> Result.map (assault fieldUnits)
 
 
 assault : List UnitSetup -> Level -> Game
@@ -289,7 +292,7 @@ assault fieldUnits level =
 
 north : Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Levels.twoRoads |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 ramAt : Float -> UnitSetup

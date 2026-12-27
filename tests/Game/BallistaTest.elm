@@ -12,9 +12,12 @@ DECISIONS, Phase 5).
 
 import Expect
 import Fuzz exposing (Fuzzer)
-import Game exposing (Game, Unit, UnitSetup)
+import Game exposing (Game, UnitSetup)
+import Game.Battle as Battle exposing (Unit)
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (Damage(..), Targeting(..), TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
@@ -22,7 +25,7 @@ import Length
 import Point2d
 import Quantity
 import Random
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 
 
@@ -32,7 +35,7 @@ suite =
         [ fixturesAccepted
         , Test.test "the test level has its one tower, a ballista, and offers every unit" <|
             \_ ->
-                Levels.build oneBallistaDefinition <|
+                Fixtures.build oneBallistaDefinition <|
                     \oneBallista ->
                         ( Level.units oneBallista, List.map (\site -> ( site.tile, site.kind )) (Level.towers oneBallista) )
                             |> Expect.equal ( Unit.all, [ ( { column = 3, row = 6 }, Ballista ) ] )
@@ -56,7 +59,7 @@ suite =
                     (\kind ->
                         Test.test ("a bolt on a " ++ (Unit.stats kind).name ++ " at full HP") <|
                             \_ ->
-                                Levels.build oneBallistaDefinition <|
+                                Fixtures.build oneBallistaDefinition <|
                                     \oneBallista ->
                                         struckHp oneBallista [ at kind 3 (Unit.stats kind).maxHp ]
                                             |> Expect.equal [ ( kind, (Unit.stats kind).maxHp // 2 ) ]
@@ -64,19 +67,19 @@ suite =
             )
         , Test.test "a bolt does 60 to a ram (an archer's best hit is 12) but only 15 to a footman" <|
             \_ ->
-                Levels.build oneBallistaDefinition <|
+                Fixtures.build oneBallistaDefinition <|
                     \oneBallista ->
                         ( struckHp oneBallista [ at Ram 3 120 ], struckHp oneBallista [ at Footman 3 30 ] )
                             |> Expect.equal ( [ ( Ram, 60 ) ], [ ( Footman, 15 ) ] )
         , Test.test "the bolt's damage goes by the kind's maximum HP, not the HP left: a wounded ram still loses 60" <|
             \_ ->
-                Levels.build oneBallistaDefinition <|
+                Fixtures.build oneBallistaDefinition <|
                     \oneBallista ->
                         struckHp oneBallista [ at Ram 3 100 ]
                             |> Expect.equal [ ( Ram, 40 ) ]
         , Test.test "two bolts kill a ram at full HP, and a footman" <|
             \_ ->
-                Levels.build oneBallistaDefinition <|
+                Fixtures.build oneBallistaDefinition <|
                     \oneBallista ->
                         -- Two seconds of walking keeps both in range: the ram to
                         -- 4.6 m, the footman (from 1 m) to 4.2 m.
@@ -85,7 +88,7 @@ suite =
                             |> Expect.equal ( [], [] )
         , Test.test "it shoots a ram in range even when a footman is nearer" <|
             \_ ->
-                Levels.build oneBallistaDefinition <|
+                Fixtures.build oneBallistaDefinition <|
                     \oneBallista ->
                         -- Tower at (3.5, 6.5). Progress 3 m is (3.5, 7.5), 1 m away;
                         -- progress 1 m is (1.5, 7.5), about 2.2 m away.
@@ -93,19 +96,19 @@ suite =
                             |> Expect.equal [ ( Ram, True ), ( Footman, False ) ]
         , Test.test "it goes by HP left, not by kind: a wounded ram with less HP than a footman isn't the target" <|
             \_ ->
-                Levels.build oneBallistaDefinition <|
+                Fixtures.build oneBallistaDefinition <|
                     \oneBallista ->
                         struck oneBallista [ at Ram 1 20, at Footman 3 30 ]
                             |> Expect.equal [ ( Ram, False ), ( Footman, True ) ]
         , Test.test "with two units on equal HP, it shoots the nearer one" <|
             \_ ->
-                Levels.build oneBallistaDefinition <|
+                Fixtures.build oneBallistaDefinition <|
                     \oneBallista ->
                         struck oneBallista [ at Footman 1 30, at Footman 3 30 ]
                             |> Expect.equal [ ( Footman, False ), ( Footman, True ) ]
         , Test.test "it reaches a unit beyond the archer's range" <|
             \_ ->
-                Levels.build oneBallistaDefinition <|
+                Fixtures.build oneBallistaDefinition <|
                     \oneBallista ->
                         -- Progress 0.3 m is (0.8, 7.5), about 2.9 m away: beyond
                         -- 2.5 m, within the ballista's reach.
@@ -113,19 +116,19 @@ suite =
                             |> Expect.equal [ ( Footman, True ) ]
         , Test.test "a shieldbearer in range taunts it: shot instead of a ram with more HP" <|
             \_ ->
-                Levels.build oneBallistaDefinition <|
+                Fixtures.build oneBallistaDefinition <|
                     \oneBallista ->
                         struck oneBallista [ at Ram 1 (Unit.stats Ram).maxHp, at Shieldbearer 3 (Unit.stats Shieldbearer).maxHp ]
                             |> Expect.equal [ ( Ram, False ), ( Shieldbearer, True ) ]
         , Test.test "with several shieldbearers in range, it shoots the one with the most HP" <|
             \_ ->
-                Levels.build oneBallistaDefinition <|
+                Fixtures.build oneBallistaDefinition <|
                     \oneBallista ->
                         struck oneBallista [ at Shieldbearer 3 40, at Shieldbearer 1.5 70, at Ram 2 120 ]
                             |> Expect.equal [ ( Shieldbearer, False ), ( Shieldbearer, True ), ( Ram, False ) ]
         , Test.fuzz unitsFuzzer "without a shieldbearer in range, the unit hit has the most HP of the units in range" <|
             \fieldUnits ->
-                Levels.build oneBallistaDefinition <|
+                Fixtures.build oneBallistaDefinition <|
                     \oneBallista ->
                         let
                             before : Game
@@ -135,13 +138,14 @@ suite =
                             targets : List Unit
                             targets =
                                 Game.units before |> List.filter inRange
-
-                            mostHp : Int
-                            mostHp =
-                                targets |> List.map (.hp >> Hp.left) |> List.maximum |> Maybe.withDefault 0
                         in
                         case hitUnits before (Game.steps 1 before) of
                             [ target ] ->
+                                let
+                                    mostHp : Int
+                                    mostHp =
+                                        targets |> List.map (.hp >> Hp.left) |> List.maximum |> Maybe.withDefault 0
+                                in
                                 ( Hp.left target.hp, List.isEmpty targets ) |> Expect.equal ( mostHp, False )
 
                             others ->
@@ -177,7 +181,7 @@ first leg, made a ballista; every unit on offer.
 -}
 oneBallistaDefinition : Level.Definition
 oneBallistaDefinition =
-    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.level
+    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Levels.twoRoads
         |> Level.definition
         |> (\definition ->
                 { definition
@@ -202,7 +206,7 @@ duel oneBallista fieldUnits =
 
 north : Lane
 north =
-    Level.lanes Level.level |> List.head |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Levels.twoRoads |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 at : UnitKind -> Float -> Int -> UnitSetup
@@ -257,7 +261,7 @@ inRange : Unit -> Bool
 inRange unit =
     let
         { x, y } =
-            Point2d.toMeters (Game.unitPosition unit)
+            Point2d.toMeters (Battle.unitPosition unit)
     in
     sqrt ((x - 3.5) ^ 2 + (y - 6.5) ^ 2) <= Length.inMeters ballista.range
 
@@ -280,10 +284,10 @@ unitsFuzzer =
 
 
 {-| Every fixture level here is accepted by `Level.fromDefinition`. Each
-test builds its level with `Support.Levels.build`, which fails the test on
+test builds its level with `Support.Fixtures.build`, which fails the test on
 a rejected definition; this names the fixture on its own.
 -}
 fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
-        \_ -> Levels.accepted [ oneBallistaDefinition ]
+        \_ -> Fixtures.accepted [ oneBallistaDefinition ]

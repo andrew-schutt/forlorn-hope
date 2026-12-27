@@ -8,8 +8,11 @@ anything out of range, and these tests hold it to that.
 import Expect
 import Fuzz exposing (Fuzzer)
 import Game exposing (Progress(..), Status(..))
+import Game.Battle as Battle
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level
+import Game.Levels as Levels
 import Game.Ticks as Ticks
 import Game.Tower as Tower
 import Game.Unit as Unit exposing (UnitKind(..))
@@ -35,7 +38,7 @@ suite =
                     |> Expect.all
                         [ Game.status >> Expect.equal (Assault Running)
                         , Game.units
-                            >> List.map (\unit -> ( unit.id, ( unit.kind, Level.laneName unit.lane ), ( Length.inMeters unit.progress, Hp.left unit.hp ) ))
+                            >> List.map (\unit -> ( unit.id, ( unit.kind, Lane.name unit.lane ), ( Length.inMeters unit.progress, Hp.left unit.hp ) ))
                             >> Expect.equal
                                 [ ( 1, ( Ram, "North" ), ( 2, 50 ) )
                                 , ( 2, ( Footman, "South" ), ( 1, 20 ) )
@@ -54,7 +57,7 @@ suite =
                 Game.assaultUnderWay setup
                     |> Game.towers
                     |> List.map (\tower -> { tile = tower.tile, kind = tower.kind, condition = tower.condition })
-                    |> Expect.equal (List.map (\site -> { tile = site.tile, kind = site.kind, condition = Game.Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } }) (Level.towers Level.level))
+                    |> Expect.equal (List.map (\site -> { tile = site.tile, kind = site.kind, condition = Battle.Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } }) (Level.towers Levels.twoRoads))
         , Test.test "unit HP is kept between 1 and the unit's maximum" <|
             \_ ->
                 Game.assaultUnderWay
@@ -78,13 +81,13 @@ suite =
                     }
                     |> Game.units
                     |> List.map (.progress >> Length.inMeters)
-                    |> Expect.equal [ 0, Length.inMeters (Level.laneLength north) ]
+                    |> Expect.equal [ 0, Length.inMeters (Lane.length north) ]
         , Test.test "keep HP is kept between 1 and the level's keep HP, so the assault isn't already won" <|
             \_ ->
                 ( Game.assaultUnderWay { setup | keepHp = 0 } |> Game.keepHp
                 , Game.assaultUnderWay { setup | keepHp = 9999 } |> Game.keepHp
                 )
-                    |> Expect.equal ( 1, Level.keepHp Level.level )
+                    |> Expect.equal ( 1, Level.keepHp Levels.twoRoads )
         , Test.test "a negative budget becomes zero" <|
             \_ ->
                 Game.assaultUnderWay { setup | budget = -5 }
@@ -108,54 +111,54 @@ suite =
                     -- each one can be told apart by where it starts.
                     start : Int -> Point2d Meters WorldCoordinates
                     start i =
-                        Level.pointOnLane north (Length.meters (toFloat i / 10))
+                        Lane.pointAt north (Length.meters (toFloat i / 10))
 
-                    bolt : Int -> Game.Shot
+                    bolt : Int -> Battle.Shot
                     bolt i =
                         { from = start i, to = start i, ticksLeft = Ticks.fromInt 3 }
                 in
-                Game.assaultUnderWay { setup | shots = List.map bolt (List.range 1 (Game.maxShots + 5)) }
+                Game.assaultUnderWay { setup | shots = List.map bolt (List.range 1 (Battle.maxShots + 5)) }
                     |> Game.shots
                     |> List.map .from
-                    |> Expect.equal (List.map start (List.range 6 (Game.maxShots + 5)))
+                    |> Expect.equal (List.map start (List.range 6 (Battle.maxShots + 5)))
         , Test.test "a bolt's remaining life is kept between 1 tick and a new bolt's lifetime" <|
             \_ ->
                 let
-                    bolt : Int -> Game.Shot
+                    bolt : Int -> Battle.Shot
                     bolt ticksLeft =
-                        { from = Level.pointOnLane north (Length.meters 0), to = Level.pointOnLane north (Length.meters 0), ticksLeft = Ticks.fromInt ticksLeft }
+                        { from = Lane.pointAt north (Length.meters 0), to = Lane.pointAt north (Length.meters 0), ticksLeft = Ticks.fromInt ticksLeft }
                 in
                 Game.assaultUnderWay { setup | shots = List.map bolt [ -4, 0, 3, 9999 ] }
                     |> Game.shots
                     |> List.map (.ticksLeft >> Ticks.toInt)
-                    |> Expect.equal [ 1, 1, 3, Ticks.toInt Game.shotLifetimeTicks ]
+                    |> Expect.equal [ 1, 1, 3, Ticks.toInt Battle.shotLifetimeTicks ]
         , Test.test "the budget is at most the level's starting budget (budgets only go down)" <|
             \_ ->
-                Game.assaultUnderWay { setup | budget = Level.budget Level.level + 1 }
+                Game.assaultUnderWay { setup | budget = Level.budget Levels.twoRoads + 1 }
                     |> Game.budget
-                    |> Expect.equal (Level.budget Level.level)
+                    |> Expect.equal (Level.budget Levels.twoRoads)
         , Test.test "at most maxUnitsOnField units are put on the field; the first ones given are kept" <|
             \_ ->
                 Game.assaultUnderWay
                     { setup
                         | units =
-                            List.range 1 (Game.maxUnitsOnField + 50)
+                            List.range 1 (Battle.maxUnitsOnField + 50)
                                 |> List.map (\i -> { kind = Footman, lane = north, progress = Length.meters 1, hp = i })
                     }
                     |> Game.units
                     |> List.map (.hp >> Hp.left)
-                    |> Expect.equal (List.range 1 Game.maxUnitsOnField |> List.map (min (Unit.stats Footman).maxHp))
+                    |> Expect.equal (List.range 1 Battle.maxUnitsOnField |> List.map (min (Unit.stats Footman).maxHp))
         , Test.fuzz setupFuzzer "whatever it is given, the result obeys the game's invariants" <|
             \given ->
                 Game.assaultUnderWay given
                     |> Expect.all
                         [ Game.budget >> Expect.all [ Expect.atLeast 0, Expect.atMost (Level.budget given.level) ]
                         , Game.shots
-                            >> List.all (\shot -> Ticks.toInt shot.ticksLeft >= 1 && Ticks.toInt shot.ticksLeft <= Ticks.toInt Game.shotLifetimeTicks)
+                            >> List.all (\shot -> Ticks.toInt shot.ticksLeft >= 1 && Ticks.toInt shot.ticksLeft <= Ticks.toInt Battle.shotLifetimeTicks)
                             >> Expect.equal True
                             >> Expect.onFail "a bolt's remaining life is out of range"
                         , Game.keepHp >> Expect.all [ Expect.atLeast 1, Expect.atMost (Level.keepHp given.level) ]
-                        , Game.shots >> List.length >> Expect.atMost Game.maxShots
+                        , Game.shots >> List.length >> Expect.atMost Battle.maxShots
                         , Game.units
                             >> List.all (\unit -> Hp.left unit.hp >= 1 && Hp.left unit.hp <= (Unit.stats unit.kind).maxHp)
                             >> Expect.equal True
@@ -163,7 +166,7 @@ suite =
                         , Game.units
                             >> List.all
                                 (\unit ->
-                                    Length.inMeters unit.progress >= 0 && Length.inMeters unit.progress <= Length.inMeters (Level.laneLength unit.lane)
+                                    Length.inMeters unit.progress >= 0 && Length.inMeters unit.progress <= Length.inMeters (Lane.length unit.lane)
                                 )
                             >> Expect.equal True
                             >> Expect.onFail "a unit is off its lane"
@@ -177,10 +180,10 @@ suite =
 
 setup : Game.Setup
 setup =
-    { level = Level.level
+    { level = Levels.twoRoads
     , seed = Random.initialSeed 5
     , budget = 100
-    , keepHp = Level.keepHp Level.level
+    , keepHp = Level.keepHp Levels.twoRoads
     , units = []
     , waiting = []
     , shots = []
@@ -198,15 +201,15 @@ setupFuzzer =
                 , waiting = waiting
                 , shots =
                     List.map
-                        (\ticksLeft -> { from = Level.pointOnLane north (Length.meters 0), to = Level.pointOnLane north (Length.meters 0), ticksLeft = Ticks.fromInt ticksLeft })
+                        (\ticksLeft -> { from = Lane.pointAt north (Length.meters 0), to = Lane.pointAt north (Length.meters 0), ticksLeft = Ticks.fromInt ticksLeft })
                         shotLives
             }
         )
         Fuzz.int
         Fuzz.int
         (Fuzz.listOfLengthBetween 0 10 unitSetupFuzzer)
-        (Fuzz.listOfLengthBetween 0 5 (Fuzz.map2 Game.Order (Fuzz.oneOfValues Unit.all) laneFuzzer))
-        (Fuzz.listOfLengthBetween 0 (Game.maxShots * 2) Fuzz.int)
+        (Fuzz.listOfLengthBetween 0 5 (Fuzz.map2 Battle.Order (Fuzz.oneOfValues Unit.all) laneFuzzer))
+        (Fuzz.listOfLengthBetween 0 (Battle.maxShots * 2) Fuzz.int)
 
 
 unitSetupFuzzer : Fuzzer Game.UnitSetup
@@ -220,7 +223,7 @@ unitSetupFuzzer =
 
 laneFuzzer : Fuzzer Lane
 laneFuzzer =
-    Fuzz.oneOfValues (nowhere :: Level.lanes Level.level)
+    Fuzz.oneOfValues (nowhere :: Level.lanes Levels.twoRoads)
 
 
 north : Lane
@@ -235,12 +238,12 @@ south =
 
 nowhere : Lane
 nowhere =
-    Level.laneFrom { name = "Nowhere", start = { column = 0, row = 0 }, legs = [ ( Level.East, 3 ) ] }
+    Lane.fromDefinition { name = "Nowhere", start = { column = 0, row = 0 }, legs = [ ( Lane.East, 3 ) ] }
 
 
 laneNamed : String -> Lane
 laneNamed name =
-    Level.lanes Level.level
-        |> List.filter (\lane -> Level.laneName lane == name)
+    Level.lanes Levels.twoRoads
+        |> List.filter (\lane -> Lane.name lane == name)
         |> List.head
         |> Maybe.withDefault nowhere

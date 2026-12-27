@@ -6,11 +6,13 @@ each stays on its own road, and a tower beside the crossing shoots both.
 
 import Expect
 import Game exposing (Game)
-import Game.Level as Level exposing (Definition, Heading(..), Level)
+import Game.Lane as Lane exposing (Heading(..))
+import Game.Level as Level exposing (Definition, Level)
+import Game.Levels as Levels
 import Game.Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
 import Random
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Support.Siege as Siege exposing (Army)
 import Test exposing (Test)
 
@@ -20,13 +22,13 @@ suite =
     Test.describe "lanes that cross"
         [ Test.test "a column down each road does the keep exactly the damage the two do on their own" <|
             \_ ->
-                Levels.build { crossroads | towers = [] } <|
+                Fixtures.build { crossroads | towers = [] } <|
                     \level ->
                         ( damageDone level (along ++ down), damageDone level along + damageDone level down )
                             |> Expect.equal ( 200, 200 )
         , Test.test "and takes no longer than the slower of the two on its own" <|
             \_ ->
-                Levels.build { crossroads | towers = [] } <|
+                Fixtures.build { crossroads | towers = [] } <|
                     \level ->
                         ticksToFinish level (along ++ down)
                             |> Expect.equal (max (ticksToFinish level along) (ticksToFinish level down))
@@ -37,9 +39,9 @@ suite =
                     alone level =
                         [ "Along", "Down" ] |> List.map (\road -> damageDone level [ ( Footman, road ) ])
                 in
-                Levels.build crossroads <|
+                Fixtures.build crossroads <|
                     \guarded ->
-                        Levels.build { crossroads | towers = [] } <|
+                        Fixtures.build { crossroads | towers = [] } <|
                             \open ->
                                 ( alone guarded, alone open )
                                     |> Expect.equal ( [ 0, 0 ], [ 10, 10 ] )
@@ -72,7 +74,7 @@ ticksToFinish level army =
             List.foldl
                 (\( kind, laneName ) game ->
                     Level.lanes level
-                        |> List.filter (\lane -> Level.laneName lane == laneName)
+                        |> List.filter (\lane -> Lane.name lane == laneName)
                         |> List.foldl (Game.deploy kind) game
                 )
                 (Game.init level (Random.initialSeed 1))
@@ -99,7 +101,7 @@ crossroads =
     let
         base : Definition
         base =
-            Level.definition Level.level
+            Level.definition Levels.twoRoads
     in
     { base
         | name = "Crossroads"

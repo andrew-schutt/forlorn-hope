@@ -1,10 +1,13 @@
 module GameTest exposing (suite)
 
 import Expect
-import Game exposing (Game, Status(..), Unit)
+import Game exposing (Game, Status(..))
+import Game.Battle as Battle exposing (Unit)
 import Game.Clock as Clock
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Random
@@ -28,13 +31,13 @@ deploying =
             \_ ->
                 newGame
                     |> Expect.all
-                        [ Game.budget >> Expect.equal (Level.budget Level.level)
+                        [ Game.budget >> Expect.equal (Level.budget Levels.twoRoads)
                         , Game.status >> Expect.equal Planning
                         , Game.waiting >> Expect.equal []
                         ]
         , Test.test "the starting budget comes from the level" <|
             \_ ->
-                Game.init (Level.withBudget 55 Level.level) (Random.initialSeed 1)
+                Game.init (Level.withBudget 55 Levels.twoRoads) (Random.initialSeed 1)
                     |> Game.budget
                     |> Expect.equal 55
         , Test.test "deploying spends the unit's cost" <|
@@ -42,7 +45,7 @@ deploying =
                 newGame
                     |> Game.deploy Ram north
                     |> Game.budget
-                    |> Expect.equal (Level.budget Level.level - (Unit.stats Ram).cost)
+                    |> Expect.equal (Level.budget Levels.twoRoads - (Unit.stats Ram).cost)
         , Test.test "deploying while planning queues the order; nothing walks yet" <|
             \_ ->
                 newGame
@@ -70,7 +73,7 @@ deploying =
         , Test.test "deploying to a lane that isn't in the level does nothing" <|
             \_ ->
                 newGame
-                    |> Game.deploy Footman (Level.laneFrom { name = "Nowhere", start = { column = 0, row = 0 }, legs = [ ( Level.East, 3 ) ] })
+                    |> Game.deploy Footman (Lane.fromDefinition { name = "Nowhere", start = { column = 0, row = 0 }, legs = [ ( Lane.East, 3 ) ] })
                     |> Expect.equal newGame
         , Test.test "canAfford compares the unit's cost with the budget" <|
             \_ ->
@@ -85,11 +88,11 @@ deploying =
                     over : Game
                     over =
                         Game.assaultUnderWay
-                            { level = Level.level
+                            { level = Levels.twoRoads
                             , seed = Random.initialSeed 7
-                            , budget = Level.budget Level.level
+                            , budget = Level.budget Levels.twoRoads
                             , keepHp = 1
-                            , units = [ { kind = Footman, lane = north, progress = Level.laneLength north, hp = 1 } ]
+                            , units = [ { kind = Footman, lane = north, progress = Lane.length north, hp = 1 } ]
                             , waiting = []
                             , shots = []
                             }
@@ -113,7 +116,7 @@ deploying =
                     |> Game.deploy Footman south
                     |> Game.steps 1
                     |> units
-                    |> List.map (\unit -> ( unit.kind, Level.laneName unit.lane ))
+                    |> List.map (\unit -> ( unit.kind, Lane.name unit.lane ))
                     |> Expect.equal [ ( Footman, "South" ) ]
         ]
 
@@ -130,27 +133,27 @@ startingTheAssault =
                     |> Game.startAssault
                     |> Game.steps 1
                     |> units
-                    |> List.map (\unit -> ( unit.kind, Level.laneName unit.lane ))
+                    |> List.map (\unit -> ( unit.kind, Lane.name unit.lane ))
                     |> Expect.equal [ ( Footman, "North" ), ( Ram, "South" ) ]
         , Test.test "while the field holds maxUnitsOnField units, waiting orders keep waiting" <|
             \_ ->
                 let
                     level : Level
                     level =
-                        Level.keepTowers (always False) Level.level
+                        Level.keepTowers (always False) Levels.twoRoads
                 in
                 Game.assaultUnderWay
                     { level = level
                     , seed = Random.initialSeed 1
                     , budget = 0
                     , keepHp = Level.keepHp level
-                    , units = List.repeat Game.maxUnitsOnField { kind = Footman, lane = north, progress = Length.meters 5, hp = 30 }
+                    , units = List.repeat Battle.maxUnitsOnField { kind = Footman, lane = north, progress = Length.meters 5, hp = 30 }
                     , waiting = [ { kind = Footman, lane = south } ]
                     , shots = []
                     }
                     |> Game.steps 1
                     |> Expect.all
-                        [ units >> List.length >> Expect.equal Game.maxUnitsOnField
+                        [ units >> List.length >> Expect.equal Battle.maxUnitsOnField
                         , Game.waiting >> Expect.equal [ { kind = Footman, lane = south } ]
                         ]
         , Test.test "a second unit on the same lane waits until the first has walked the spawn spacing" <|
@@ -158,7 +161,7 @@ startingTheAssault =
                 let
                     ticksToClear : Int
                     ticksToClear =
-                        ceiling (Length.inMeters Game.spawnSpacing / metersPerTick Footman)
+                        ceiling (Length.inMeters Battle.spawnSpacing / metersPerTick Footman)
                 in
                 quietGame
                     |> Game.deploy Footman north
@@ -218,14 +221,14 @@ walking =
 -}
 newGame : Game
 newGame =
-    Game.init Level.level (Random.initialSeed 7)
+    Game.init Levels.twoRoads (Random.initialSeed 7)
 
 
 {-| The real level without towers, for tests about walking and spawning.
 -}
 quietGame : Game
 quietGame =
-    Game.init (Level.keepTowers (always False) Level.level) (Random.initialSeed 7)
+    Game.init (Level.keepTowers (always False) Levels.twoRoads) (Random.initialSeed 7)
 
 
 units : Game -> List Unit
@@ -237,7 +240,7 @@ units =
 -}
 gameWithBudget : Int -> Game
 gameWithBudget amount =
-    Game.init (Level.withBudget amount Level.level) (Random.initialSeed 7)
+    Game.init (Level.withBudget amount Levels.twoRoads) (Random.initialSeed 7)
 
 
 metersPerTick : UnitKind -> Float
@@ -257,7 +260,7 @@ south =
 
 laneNamed : String -> Lane
 laneNamed name =
-    Level.lanes Level.level
-        |> List.filter (\lane -> Level.laneName lane == name)
+    Level.lanes Levels.twoRoads
+        |> List.filter (\lane -> Lane.name lane == name)
         |> List.head
-        |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
+        |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })

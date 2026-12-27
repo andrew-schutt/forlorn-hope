@@ -6,17 +6,20 @@ that can't hit back yet.
 -}
 
 import Expect exposing (Expectation)
-import Game exposing (Game, TowerCondition(..), UnitSetup)
+import Game exposing (Game, UnitSetup)
+import Game.Battle exposing (TowerCondition(..))
 import Game.Board exposing (Tile)
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level
+import Game.Levels as Levels
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Quantity
 import Random
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 
 
@@ -26,7 +29,7 @@ suite =
         [ Test.test "the test levels are accepted, offer every unit and have their gate and towers" <|
             \_ ->
                 [ towerLevel, gateLevel [], gateLevel [ { column = 3, row = 5 } ], gateLevelWithHp 7 [] ]
-                    |> List.map (Levels.accept >> Result.map (\level -> ( Level.units level, List.map .tile (Level.towers level), List.map .hp (Level.gates level) )))
+                    |> List.map (Fixtures.accept >> Result.map (\level -> ( Level.units level, List.map .tile (Level.towers level), List.map .hp (Level.gates level) )))
                     |> Expect.equal
                         [ Ok ( Unit.all, [ { column = 3, row = 6 } ], [] )
                         , Ok ( Unit.all, [], [ gateStartHp ] )
@@ -159,7 +162,7 @@ catapult =
 
 setup : Game.Setup
 setup =
-    { level = Level.level
+    { level = Levels.twoRoads
     , seed = Random.initialSeed 42
     , budget = 0
     , keepHp = 100
@@ -179,7 +182,7 @@ these units on the field.
 -}
 battle : Level.Definition -> List UnitSetup -> (Game -> Expectation) -> Expectation
 battle definition units test =
-    Levels.build definition (\level -> test (Game.assaultUnderWay { setup | level = level, units = units }))
+    Fixtures.build definition (\level -> test (Game.assaultUnderWay { setup | level = level, units = units }))
 
 
 {-| Two Roads with only the tower at (3, 6), next to the North lane.
@@ -191,7 +194,7 @@ onTowerLevel =
 
 towerLevel : Level.Definition
 towerLevel =
-    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.level
+    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Levels.twoRoads
         |> Level.definition
         |> offeringEveryUnit
 
@@ -210,7 +213,7 @@ gateLevel =
 
 gateLevelWithHp : Int -> List Tile -> Level.Definition
 gateLevelWithHp hp towerTiles =
-    Level.definition Level.level
+    Level.definition Levels.twoRoads
         |> (\definition ->
                 { definition
                     | towers = List.map (\tile -> { tile = tile, kind = Archer }) towerTiles
@@ -242,10 +245,10 @@ south =
 
 laneNamed : String -> Lane
 laneNamed name =
-    Level.lanes Level.level
-        |> List.filter (\lane -> Level.laneName lane == name)
+    Level.lanes Levels.twoRoads
+        |> List.filter (\lane -> Lane.name lane == name)
         |> List.head
-        |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+        |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 catapultAt : Lane -> Float -> UnitSetup

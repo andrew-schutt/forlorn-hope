@@ -4,10 +4,12 @@ import Expect
 import Fuzz exposing (Fuzzer)
 import Game.Board as Board exposing (Tile)
 import Game.Command exposing (Command(..))
-import Game.Level as Level exposing (Definition, Heading(..), Lane, LaneDefinition, Problem(..), noLimits)
+import Game.Lane as Lane exposing (Heading(..), Lane)
+import Game.Level as Level exposing (Definition, Problem(..), noLimits)
+import Game.Levels as Levels
 import Game.Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 import Test.Distribution
 
@@ -25,18 +27,18 @@ theFixedLevel =
     Test.describe "the fixed level definition"
         [ Test.test "there is at least one lane" <|
             \_ ->
-                List.isEmpty (Level.lanes Level.level)
+                List.isEmpty (Level.lanes Levels.twoRoads)
                     |> Expect.equal False
         , forEachLane "starts on the spawn edge (column 0)" <|
             \lane ->
-                List.head (Level.laneTiles lane)
+                List.head (Lane.tiles lane)
                     |> Maybe.map .column
                     |> Expect.equal (Just 0)
         , forEachLane "ends next to a keep tile" <|
             \lane ->
-                case List.reverse (Level.laneTiles lane) of
+                case List.reverse (Lane.tiles lane) of
                     last :: _ ->
-                        List.any (isNeighbor last) (Level.keepTiles Level.level)
+                        List.any (isNeighbor last) (Level.keepTiles Levels.twoRoads)
                             |> Expect.equal True
 
                     [] ->
@@ -46,21 +48,21 @@ theFixedLevel =
                 let
                     tiles : List Tile
                     tiles =
-                        Level.laneTiles lane
+                        Lane.tiles lane
                 in
                 List.map2 isNeighbor tiles (List.drop 1 tiles)
                     |> List.all identity
                     |> Expect.equal True
         , forEachLane "stays on the board" <|
             \lane ->
-                List.all isOnBoard (Level.laneTiles lane)
+                List.all isOnBoard (Lane.tiles lane)
                     |> Expect.equal True
         , forEachLane "never visits a tile twice" <|
             \lane ->
                 let
                     tiles : List Tile
                     tiles =
-                        Level.laneTiles lane
+                        Lane.tiles lane
                 in
                 List.length (unique tiles)
                     |> Expect.equal (List.length tiles)
@@ -69,7 +71,7 @@ theFixedLevel =
                 let
                     all : List Tile
                     all =
-                        List.concatMap Level.laneTiles (Level.lanes Level.level)
+                        List.concatMap Lane.tiles (Level.lanes Levels.twoRoads)
                 in
                 List.length (unique all)
                     |> Expect.equal (List.length all)
@@ -78,41 +80,41 @@ theFixedLevel =
                 let
                     blocked : List Tile
                     blocked =
-                        Level.keepTiles Level.level ++ List.concatMap Level.laneTiles (Level.lanes Level.level)
+                        Level.keepTiles Levels.twoRoads ++ List.concatMap Lane.tiles (Level.lanes Levels.twoRoads)
                 in
-                Level.towers Level.level
+                Level.towers Levels.twoRoads
                     |> List.filter (\tower -> not (isOnBoard tower.tile) || List.member tower.tile blocked)
                     |> Expect.equal []
         , Test.test "every lane leg is at least one tile long" <|
             \_ ->
-                Level.lanes Level.level
-                    |> List.concatMap (Level.laneDefinition >> .legs)
+                Level.lanes Levels.twoRoads
+                    |> List.concatMap (Lane.definition >> .legs)
                     |> List.filter (\( _, count ) -> count < 1)
                     |> Expect.equal []
         , Test.test "the keep is a non-empty rectangle on the board" <|
             \_ ->
-                ( List.isEmpty (Level.keepTiles Level.level), List.all isOnBoard (Level.keepTiles Level.level) )
+                ( List.isEmpty (Level.keepTiles Levels.twoRoads), List.all isOnBoard (Level.keepTiles Levels.twoRoads) )
                     |> Expect.equal ( False, True )
         , Test.test "keepTiles covers the rectangle between its corners" <|
             \_ ->
-                Level.keepTiles Level.level
+                Level.keepTiles Levels.twoRoads
                     |> Expect.equal [ { column = 14, row = 3 }, { column = 14, row = 4 }, { column = 14, row = 5 } ]
         , Test.test "laneTiles walks the legs in order" <|
             \_ ->
-                Level.laneTiles (Level.laneFrom { name = "L", start = { column = 2, row = 2 }, legs = [ ( Level.East, 2 ), ( Level.North, 1 ), ( Level.West, 1 ) ] })
+                Lane.tiles (Lane.fromDefinition { name = "L", start = { column = 2, row = 2 }, legs = [ ( Lane.East, 2 ), ( Lane.North, 1 ), ( Lane.West, 1 ) ] })
                     |> Expect.equal [ { column = 2, row = 2 }, { column = 3, row = 2 }, { column = 4, row = 2 }, { column = 4, row = 3 }, { column = 3, row = 3 } ]
         , Test.test "laneAt finds the lane a tile belongs to" <|
             \_ ->
-                Level.lanes Level.level
+                Level.lanes Levels.twoRoads
                     |> List.all
                         (\lane ->
-                            List.all (\tile -> Level.laneAt Level.level tile == Just lane) (Level.laneTiles lane)
+                            List.all (\tile -> Level.laneAt Levels.twoRoads tile == Just lane) (Lane.tiles lane)
                         )
                     |> Expect.equal True
         , Test.test "laneAt returns Nothing for a tower tile" <|
             \_ ->
-                Level.towers Level.level
-                    |> List.filterMap (\tower -> Level.laneAt Level.level tower.tile)
+                Level.towers Levels.twoRoads
+                    |> List.filterMap (\tower -> Level.laneAt Levels.twoRoads tower.tile)
                     |> Expect.equal []
         ]
 
@@ -123,23 +125,23 @@ checkingDefinitions =
         [ Test.test "accepts the fixed level's own definition" <|
             \_ ->
                 Level.fromDefinition base
-                    |> Expect.equal (Ok Level.level)
+                    |> Expect.equal (Ok Levels.twoRoads)
         , Test.test "every built-in level passes fromDefinition, and today's level is one of them" <|
             \_ ->
-                ( Level.all |> List.filter (\builtIn -> Level.fromDefinition (Level.definition builtIn) /= Ok builtIn) |> List.length
-                , List.member Level.level Level.all
+                ( Levels.all |> List.filter (\builtIn -> Level.fromDefinition (Level.definition builtIn) /= Ok builtIn) |> List.length
+                , List.member Levels.twoRoads Levels.all
                 )
                     |> Expect.equal ( 0, True )
         , Test.test "the chapters hold every built-in level once, in campaign order, each under a title" <|
             \_ ->
-                ( List.concatMap .levels Level.chapters
-                , List.filter (\chapter -> String.isEmpty chapter.title || List.isEmpty chapter.levels) Level.chapters |> List.length
+                ( List.concatMap .levels Levels.chapters
+                , List.filter (\chapter -> String.isEmpty chapter.title || List.isEmpty chapter.levels) Levels.chapters |> List.length
                 )
-                    |> Expect.equal ( Level.all, 0 )
+                    |> Expect.equal ( Levels.all, 0 )
         , Test.test "a level's chapter is the one that holds it; a level in none has none" <|
             \_ ->
-                ( List.map Level.chapter [ Level.approach, Level.drawingFire, Level.heavyBolts, Level.reinforcements ]
-                , Level.fromDefinition { base | name = "Not Built In" } |> Result.map Level.chapter
+                ( List.map Levels.chapter [ Levels.approach, Levels.drawingFire, Levels.heavyBolts, Levels.reinforcements ]
+                , Level.fromDefinition { base | name = "Not Built In" } |> Result.map Levels.chapter
                 )
                     |> Expect.equal
                         ( [ Just "Learning the siege", Just "Your new troops", Just "Their new defences", Just "The hard road" ]
@@ -147,11 +149,11 @@ checkingDefinitions =
                         )
         , Test.test "every built-in level has its own name, since saved progress names the levels won" <|
             \_ ->
-                List.length (uniqueStrings (List.map Level.name Level.all))
-                    |> Expect.equal (List.length Level.all)
+                List.length (uniqueStrings (List.map Level.name Levels.all))
+                    |> Expect.equal (List.length Levels.all)
         , Test.test "a level's first unit is the first it lists, on every built-in level and an accepted definition" <|
             \_ ->
-                (Level.fromDefinition { base | units = [ Ram, Footman ] } :: List.map Ok Level.all)
+                (Level.fromDefinition { base | units = [ Ram, Footman ] } :: List.map Ok Levels.all)
                     |> List.map (Result.map (\accepted -> ( Level.firstUnit accepted, List.head (Level.units accepted) )))
                     |> List.filter (\result -> Result.map (\( first, listed ) -> Just first /= listed) result /= Ok False)
                     |> Expect.equal []
@@ -244,7 +246,7 @@ checkingDefinitions =
         , Test.test "accepts two lanes that cross at right angles, each walking straight through" <|
             \_ ->
                 Level.fromDefinition (keepInTheMiddle crossingLanes)
-                    |> Result.map (Level.lanes >> List.map Level.laneName)
+                    |> Result.map (Level.lanes >> List.map Lane.name)
                     |> Expect.equal (Ok [ "Along", "Down" ])
         , rejects "two lanes that share a tile where one of them turns" (LanesShareTiles "Along" "Turning") <|
             keepInTheMiddle [ along, { name = "Turning", start = { column = 3, row = 8 }, legs = [ ( South, 2 ), ( West, 1 ), ( South, 4 ), ( East, 5 ) ] } ]
@@ -268,10 +270,10 @@ checkingDefinitions =
                     |> Expect.equal True
         , Test.test "laneAt finds each crossing lane's own tiles, and no lane on the tile they share (a click there could mean either)" <|
             \_ ->
-                Levels.build (keepInTheMiddle crossingLanes) <|
+                Fixtures.build (keepInTheMiddle crossingLanes) <|
                     \level ->
                         [ { column = 2, row = 6 }, { column = 4, row = 6 }, { column = 3, row = 7 }, { column = 3, row = 5 }, { column = 3, row = 6 } ]
-                            |> List.map (Level.laneAt level >> Maybe.map Level.laneName)
+                            |> List.map (Level.laneAt level >> Maybe.map Lane.name)
                             |> Expect.equal [ Just "Along", Just "Along", Just "Down", Just "Down", Nothing ]
         , rejects "a lane that starts inside the board, off every edge" (LaneDoesNotStartOnEdge "North") <|
             { base | lanes = [ { north | start = { column = 1, row = 7 }, legs = [ ( East, 7 ), ( South, 2 ), ( East, 5 ) ] }, south ] }
@@ -340,7 +342,7 @@ checkingDefinitions =
                     |> Expect.equal (Ok [ { budget = 60, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Archer } ] } ])
         , Test.test "every built-in level but Reinforcements, The Reserve and The Last Keep has a single assault" <|
             \_ ->
-                Level.all
+                Levels.all
                     |> List.filter (\level -> not (List.isEmpty (Level.waves level)))
                     |> List.map Level.name
                     |> Expect.equal [ "Reinforcements", "The Reserve", "The Last Keep" ]
@@ -376,7 +378,7 @@ checkingDefinitions =
                         ]
         , Test.test "keepTowers filters every wave's towers, not just the first wave's" <|
             \_ ->
-                Level.keepTowers (always False) Level.reinforcements
+                Level.keepTowers (always False) Levels.reinforcements
                     |> (\level -> ( Level.towers level, List.concatMap .towers (Level.waves level), List.map .budget (Level.waves level) ))
                     |> Expect.equal ( [], [], [ 120 ] )
         , Test.fuzz2 Fuzz.int (Fuzz.listOfLength 6 Fuzz.bool) "withBudget and keepTowers always give a valid level" <|
@@ -390,7 +392,7 @@ checkingDefinitions =
 
                     changed : Level.Level
                     changed =
-                        Level.level
+                        Levels.twoRoads
                             |> Level.withBudget amount
                             |> Level.keepTowers (\site -> List.member site.tile keptTiles)
                 in
@@ -421,7 +423,7 @@ rejects description problem definition =
 forEachLane : String -> (Lane -> Expect.Expectation) -> Test
 forEachLane description check =
     Test.describe ("every lane " ++ description)
-        (List.map (\lane -> Test.test (Level.laneName lane) (\_ -> check lane)) (Level.lanes Level.level))
+        (List.map (\lane -> Test.test (Lane.name lane) (\_ -> check lane)) (Level.lanes Levels.twoRoads))
 
 
 isNeighbor : Tile -> Tile -> Bool
@@ -461,20 +463,20 @@ unique tiles =
 
 base : Definition
 base =
-    Level.definition Level.level
+    Level.definition Levels.twoRoads
 
 
-north : LaneDefinition
+north : Lane.Definition
 north =
     laneNamed "North"
 
 
-south : LaneDefinition
+south : Lane.Definition
 south =
     laneNamed "South"
 
 
-laneNamed : String -> LaneDefinition
+laneNamed : String -> Lane.Definition
 laneNamed name =
     base.lanes
         |> List.filter (\lane -> lane.name == name)
@@ -485,7 +487,7 @@ laneNamed name =
 {-| A level on today's board with its keep in the middle, (7, 3) to
 (7, 5), no towers, and these lanes, to try ways in from every edge.
 -}
-keepInTheMiddle : List LaneDefinition -> Definition
+keepInTheMiddle : List Lane.Definition -> Definition
 keepInTheMiddle lanes =
     { base
         | keep = { southWest = { column = 7, row = 3 }, northEast = { column = 7, row = 5 } }
@@ -502,17 +504,17 @@ withGateAt tile definition =
 {-| `along` comes in from the west and `down` from the north; they cross
 at (3, 6).
 -}
-crossingLanes : List LaneDefinition
+crossingLanes : List Lane.Definition
 crossingLanes =
     [ along, down ]
 
 
-along : LaneDefinition
+along : Lane.Definition
 along =
     { name = "Along", start = { column = 0, row = 6 }, legs = [ ( East, 7 ) ] }
 
 
-down : LaneDefinition
+down : Lane.Definition
 down =
     { name = "Down", start = { column = 3, row = 8 }, legs = [ ( South, 6 ), ( East, 4 ) ] }
 
@@ -605,7 +607,7 @@ followsTheRules definition =
                 _ ->
                     Nothing
 
-        laneIsGood : LaneDefinition -> Bool
+        laneIsGood : Lane.Definition -> Bool
         laneIsGood lane =
             let
                 tiles : List Tile
@@ -668,9 +670,9 @@ followsTheRules definition =
 
 
 {-| The tiles a lane covers, worked out one step at a time (on purpose not
-with `Level.laneTiles`, so the two can disagree).
+with `Lane.tiles`, so the two can disagree).
 -}
-walk : LaneDefinition -> List Tile
+walk : Lane.Definition -> List Tile
 walk lane =
     lane.legs
         |> List.concatMap (\( heading, count ) -> List.repeat (max 0 count) heading)
@@ -793,7 +795,7 @@ changeFuzzer =
                 , ( 1, Fuzz.map (\tiles -> [ { kind = Ballista, tiles = tiles } ]) (Fuzz.listOfLengthBetween 0 3 (Fuzz.pair (Fuzz.oneOfValues [ "North", "South", "East" ]) towerTile)) )
                 ]
 
-        mapLane : Int -> (LaneDefinition -> LaneDefinition) -> Definition -> Definition
+        mapLane : Int -> (Lane.Definition -> Lane.Definition) -> Definition -> Definition
         mapLane index f definition =
             { definition
                 | lanes =
