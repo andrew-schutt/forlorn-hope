@@ -66,7 +66,7 @@ tools/fuzz/run.sh [runs]
 ```
 
 Runs every test with `--fuzz 2000` (or the runs given) instead of the
-default 100, plus the games in `tools/fuzz/LongFuzzTest.elm`: every
+default 100, plus the long games (`tests/Support/LongGames.elm`): every
 shipped level with a budget for 240 units and 9000 ticks a wave, and a
 siege on each level with gates (no towers, gates that can't break, only
 the gated roads) that fills the field to its 200-unit cap. Both check the
@@ -75,7 +75,10 @@ same invariants as `tests/Game/AllLevelsFuzzTest.elm`
 (`.github/workflows/long-fuzz.yml`, Sundays 04:00 UTC) and by hand from
 the Actions tab. Like the balance report, the script copies its test into
 `tests/` for one run and removes it afterwards; `tools/check.sh` checks
-it still compiles.
+it still compiles. The normal check plays one of each of these games too
+(`tests/Game/LongGamesTest.elm`, about 15 s, the first 300 ticks of a wave
+checked) and that each siege fills the field, so a new level or a changed
+unit can't break the weekly run unnoticed.
 
 Fuzz tests that set their own run count (the ones with distribution
 checks, and LongFuzzTest's) ignore `--fuzz`; elm-test gives them no
