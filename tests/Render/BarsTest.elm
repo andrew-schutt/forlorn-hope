@@ -2,16 +2,19 @@ module Render.BarsTest exposing (suite)
 
 import Expect exposing (Expectation)
 import Game exposing (Game)
+import Game.Battle as Battle
 import Game.Board as Board
 import Game.Hp as Hp
+import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Unit exposing (UnitKind(..))
 import Length
 import Point2d
 import Point3d
 import Random
 import Render.Bars
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 
 
@@ -21,7 +24,7 @@ suite =
         [ fixturesAccepted
         , Test.test "while planning nothing is hurt, so there are no bars" <|
             \_ ->
-                Levels.build gatedDefinition <|
+                Fixtures.build gatedDefinition <|
                     \gatedLevel ->
                         Game.init gatedLevel (Random.initialSeed 1)
                             |> Render.Bars.bars
@@ -40,7 +43,7 @@ suite =
 
                     hurt : List { x : Float, y : Float }
                     hurt =
-                        Game.units game |> List.filter (\unit -> Hp.left unit.hp == 12) |> List.map (Game.unitPosition >> Point2d.toMeters)
+                        Game.units game |> List.filter (\unit -> Hp.left unit.hp == 12) |> List.map (Battle.unitPosition >> Point2d.toMeters)
                 in
                 Render.Bars.bars game
                     |> List.map (\bar -> ( groundOf bar, bar.fraction ))
@@ -53,7 +56,7 @@ suite =
                     |> Expect.equal [ True ]
         , Test.test "a damaged tower has a bar over its tile, as full as its share of HP left, above the tower" <|
             \_ ->
-                Game.init Level.level (Random.initialSeed 1)
+                Game.init Levels.twoRoads (Random.initialSeed 1)
                     |> Game.startAssault
                     |> Game.setTowerHp { column = 7, row = 4 } 37
                     |> Render.Bars.bars
@@ -61,7 +64,7 @@ suite =
                     |> Expect.equal [ ( tileCenter { column = 7, row = 4 }, 0.37, True ) ]
         , Test.test "rubble has no bar" <|
             \_ ->
-                Game.init Level.level (Random.initialSeed 1)
+                Game.init Levels.twoRoads (Random.initialSeed 1)
                     |> Game.startAssault
                     |> Game.setTowerHp { column = 7, row = 4 } 0
                     |> Render.Bars.bars
@@ -114,11 +117,11 @@ withFootmen hps =
     let
         level : Level
         level =
-            Level.keepTowers (always False) Level.level
+            Level.keepTowers (always False) Levels.twoRoads
 
-        south : Level.Lane
+        south : Lane.Lane
         south =
-            Level.lanes level |> List.drop 1 |> List.head |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
+            Level.lanes level |> List.drop 1 |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })
     in
     Game.assaultUnderWay
         { level = level
@@ -136,12 +139,12 @@ lane, with a ram just short of it, for the test.
 -}
 withRamAtGate : (Game -> Expectation) -> Expectation
 withRamAtGate test =
-    Levels.build gatedDefinition <|
+    Fixtures.build gatedDefinition <|
         \gatedLevel ->
             let
-                north : Level.Lane
+                north : Lane.Lane
                 north =
-                    Level.lanes gatedLevel |> List.head |> Maybe.withDefault (Level.laneFrom { name = "missing", start = { column = 0, row = 0 }, legs = [] })
+                    Level.lanes gatedLevel |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })
             in
             Game.assaultUnderWay
                 { level = gatedLevel
@@ -160,16 +163,16 @@ gatedDefinition =
     let
         base : Level.Definition
         base =
-            Level.definition (Level.keepTowers (always False) Level.level)
+            Level.definition (Level.keepTowers (always False) Levels.twoRoads)
     in
     { base | name = "Gated", gates = [ { tile = { column = 4, row = 7 }, hp = 300 } ] }
 
 
 {-| Every fixture level here is accepted by `Level.fromDefinition`. Each
-test builds its level with `Support.Levels.build`, which fails the test on
+test builds its level with `Support.Fixtures.build`, which fails the test on
 a rejected definition; this names the fixture on its own.
 -}
 fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
-        \_ -> Levels.accepted [ gatedDefinition ]
+        \_ -> Fixtures.accepted [ gatedDefinition ]

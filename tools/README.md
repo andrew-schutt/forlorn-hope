@@ -31,8 +31,8 @@ per level, spread over the cores). To check a new level, add it to the
 It plays games with `tests/Support/Siege.elm`, the same helper the
 par-army tests (`tests/Game/ParArmyTest.elm`) use.
 
-To try other numbers, edit the constants in `src/Game.elm`,
-`src/Game/Unit.elm` or `src/Game/Level.elm`, run the report, then put them
+To try other numbers, edit the constants in `src/Game/Battle.elm`,
+`src/Game/Unit.elm` or `src/Game/Levels.elm`, run the report, then put them
 back (or commit them, if that's the point).
 
 How it works: elm-test only prints computed text when a test fails, so the

@@ -1,4 +1,4 @@
-module Render.Units exposing (colorOf, entities, height, outline)
+module Render.Units exposing (Outline, colorOf, entities, facing, height, outline)
 
 {-| Attacking units, each a distinct low-poly shape of a few parts, so
 kinds can be told apart without colour (Phase 8):
@@ -30,19 +30,19 @@ import Axis3d
 import Block3d
 import Color exposing (Color)
 import Cylinder3d
+import Direction2d exposing (Direction2d)
 import Direction3d
-import Game exposing (Unit)
-import Game.Level as Level
+import Game.Battle as Battle exposing (Unit)
+import Game.Lane as Lane
 import Game.Unit exposing (UnitKind(..))
 import Game.World exposing (WorldCoordinates)
-import Length
-import Point2d
+import Length exposing (Meters)
+import Point2d exposing (Point2d)
 import Point3d
 import Quantity
 import Render.Rings
 import Scene3d exposing (Entity)
 import Scene3d.Material as Material
-import Vector2d
 import Vector3d
 
 
@@ -113,56 +113,120 @@ gold =
     Color.rgb255 236 196 70
 
 
-parts : UnitKind -> List Part
-parts kind =
-    let
-        own : Color
-        own =
-            colorOf kind
-    in
+{-| How a kind is drawn, and the size of the box around it (`outline`).
+-}
+type alias Look =
+    { entity : Entity WorldCoordinates
+    , outline : Outline
+    }
+
+
+{-| How long (ahead), wide (across) and tall something is, in meters.
+-}
+type alias Outline =
+    { length : Float
+    , width : Float
+    , height : Float
+    }
+
+
+{-| Each kind's look is a constant, so Elm works it out once, however many
+units of that kind are drawn in however many frames.
+-}
+lookOf : UnitKind -> Look
+lookOf kind =
     case kind of
         Footman ->
-            [ Box ( -0.1, -0.12, 0 ) ( 0.1, 0.12, 0.36 ) own
-            , Box ( -0.08, -0.08, 0.36 ) ( 0.08, 0.08, 0.48 ) steel
-            , Box ( 0.1, -0.17, 0 ) ( 0.14, -0.13, 0.72 ) wood
-            ]
+            footman
 
         Ram ->
-            [ Box ( -0.3, -0.18, 0 ) ( 0.28, 0.18, 0.14 ) wood
-            , Box ( -0.38, -0.11, 0.14 ) ( 0.38, 0.11, 0.36 ) own
-            , Box ( 0.38, -0.13, 0.12 ) ( 0.48, 0.13, 0.38 ) iron
-            ]
+            ram
 
         Scout ->
-            [ Box ( -0.07, -0.07, 0 ) ( 0.07, 0.07, 0.34 ) own
-            , Box ( -0.11, 0.08, 0 ) ( -0.08, 0.11, 0.66 ) wood
-            , Box ( -0.11, 0.09, 0.48 ) ( 0.12, 0.1, 0.64 ) own
-            ]
+            scout
 
         Shieldbearer ->
-            [ Box ( -0.14, -0.13, 0 ) ( 0.1, 0.13, 0.44 ) steel
-            , Box ( -0.08, -0.08, 0.44 ) ( 0.08, 0.08, 0.56 ) steel
-            , Box ( 0.11, -0.24, 0.04 ) ( 0.25, 0.24, 0.5 ) own
-            ]
+            shieldbearer
 
         Sapper ->
-            [ Box ( -0.13, -0.13, 0 ) ( 0.11, 0.13, 0.26 ) own
-            , Box ( 0.13, -0.03, 0 ) ( 0.17, 0.01, 0.44 ) wood
-            , Box ( 0.03, -0.04, 0.42 ) ( 0.27, 0.02, 0.48 ) iron
-            ]
+            sapper
 
         Catapult ->
-            [ Box ( -0.3, -0.22, 0 ) ( 0.3, 0.22, 0.16 ) own
-            , Tilted { pivotX = 0.12, pivotZ = 0.16, degrees = 40 } ( 0.08, -0.04, 0.16 ) ( 0.16, 0.04, 0.66 ) wood
-            , Tilted { pivotX = 0.12, pivotZ = 0.16, degrees = 40 } ( 0.04, -0.09, 0.6 ) ( 0.2, 0.09, 0.7 ) iron
-            ]
+            catapult
 
         Priest ->
-            [ Post { x = 0, y = 0, radius = 0.13, bottom = 0, top = 0.5 } own
-            , Box ( -0.07, -0.07, 0.5 ) ( 0.07, 0.07, 0.62 ) own
-            , Box ( 0.06, 0.13, 0 ) ( 0.09, 0.16, 0.78 ) gold
-            , Box ( 0.03, 0.1, 0.78 ) ( 0.12, 0.19, 0.84 ) gold
-            ]
+            priest
+
+
+look : List Part -> Look
+look parts =
+    { entity = Scene3d.group (List.map partEntity parts)
+    , outline = outlineOf parts
+    }
+
+
+footman : Look
+footman =
+    look
+        [ Box ( -0.1, -0.12, 0 ) ( 0.1, 0.12, 0.36 ) (colorOf Footman)
+        , Box ( -0.08, -0.08, 0.36 ) ( 0.08, 0.08, 0.48 ) steel
+        , Box ( 0.1, -0.17, 0 ) ( 0.14, -0.13, 0.72 ) wood
+        ]
+
+
+ram : Look
+ram =
+    look
+        [ Box ( -0.3, -0.18, 0 ) ( 0.28, 0.18, 0.14 ) wood
+        , Box ( -0.38, -0.11, 0.14 ) ( 0.38, 0.11, 0.36 ) (colorOf Ram)
+        , Box ( 0.38, -0.13, 0.12 ) ( 0.48, 0.13, 0.38 ) iron
+        ]
+
+
+scout : Look
+scout =
+    look
+        [ Box ( -0.07, -0.07, 0 ) ( 0.07, 0.07, 0.34 ) (colorOf Scout)
+        , Box ( -0.11, 0.08, 0 ) ( -0.08, 0.11, 0.66 ) wood
+        , Box ( -0.11, 0.09, 0.48 ) ( 0.12, 0.1, 0.64 ) (colorOf Scout)
+        ]
+
+
+shieldbearer : Look
+shieldbearer =
+    look
+        [ Box ( -0.14, -0.13, 0 ) ( 0.1, 0.13, 0.44 ) steel
+        , Box ( -0.08, -0.08, 0.44 ) ( 0.08, 0.08, 0.56 ) steel
+        , Box ( 0.11, -0.24, 0.04 ) ( 0.25, 0.24, 0.5 ) (colorOf Shieldbearer)
+        ]
+
+
+sapper : Look
+sapper =
+    look
+        [ Box ( -0.13, -0.13, 0 ) ( 0.11, 0.13, 0.26 ) (colorOf Sapper)
+        , Box ( 0.13, -0.03, 0 ) ( 0.17, 0.01, 0.44 ) wood
+        , Box ( 0.03, -0.04, 0.42 ) ( 0.27, 0.02, 0.48 ) iron
+        ]
+
+
+catapult : Look
+catapult =
+    look
+        [ Box ( -0.3, -0.22, 0 ) ( 0.3, 0.22, 0.16 ) (colorOf Catapult)
+        , Tilted { pivotX = 0.12, pivotZ = 0.16, degrees = 40 } ( 0.08, -0.04, 0.16 ) ( 0.16, 0.04, 0.66 ) wood
+        , Tilted { pivotX = 0.12, pivotZ = 0.16, degrees = 40 } ( 0.04, -0.09, 0.6 ) ( 0.2, 0.09, 0.7 ) iron
+        ]
+
+
+priest : Look
+priest =
+    look
+        [ Post { x = 0, y = 0, radius = 0.13, bottom = 0, top = 0.5 } (colorOf Priest)
+        , Box ( -0.07, -0.07, 0.5 ) ( 0.07, 0.07, 0.62 ) (colorOf Priest)
+        , Box ( 0.06, 0.13, 0 ) ( 0.09, 0.16, 0.78 ) gold
+        , Box ( 0.03, 0.1, 0.78 ) ( 0.12, 0.19, 0.84 ) gold
+        ]
 
 
 unitEntity : Unit -> Entity WorldCoordinates
@@ -170,40 +234,37 @@ unitEntity unit =
     let
         at : { x : Float, y : Float }
         at =
-            Point2d.toMeters (Game.unitPosition unit)
+            Point2d.toMeters (Battle.unitPosition unit)
     in
     Scene3d.group
-        [ Scene3d.group (List.map partEntity (parts unit.kind))
-            |> Scene3d.rotateAround Axis3d.z (Angle.radians (heading unit))
+        [ (lookOf unit.kind).entity
+            |> Scene3d.rotateAround Axis3d.z (Direction2d.toAngle (facing unit))
             |> Scene3d.translateBy (Vector3d.meters at.x at.y 0)
         , case unit.hurry of
-            Game.Hurried _ ->
-                Render.Rings.hurried (Game.unitPosition unit)
+            Battle.Hurried _ ->
+                Render.Rings.hurried (Battle.unitPosition unit)
 
-            Game.NotHurried ->
+            Battle.NotHurried ->
                 Scene3d.nothing
         ]
 
 
-{-| Which way the unit walks, as an angle from east (anticlockwise), from
-its lane's direction just around where it is.
+{-| Which way a unit faces: the way its lane runs just around where it is.
+
+@test-helper: tests check units turn with their lane.
+
 -}
-heading : Unit -> Float
-heading unit =
+facing : Unit -> Direction2d WorldCoordinates
+facing unit =
     let
-        near : Float -> Point2d.Point2d Length.Meters WorldCoordinates
+        near : Float -> Point2d Meters WorldCoordinates
         near offset =
-            Level.pointOnLane unit.lane (unit.progress |> Quantity.plus (Length.meters offset) |> Quantity.max Quantity.zero)
-
-        direction : { x : Float, y : Float }
-        direction =
-            Vector2d.from (near -0.05) (near 0.05) |> Vector2d.toMeters
+            Lane.pointAt unit.lane (unit.progress |> Quantity.plus (Length.meters offset))
     in
-    if direction.x == 0 && direction.y == 0 then
-        0
-
-    else
-        atan2 direction.y direction.x
+    -- The two points are the same only on a lane with no length, which no
+    -- level can have.
+    Direction2d.from (near -0.05) (near 0.05)
+        |> Maybe.withDefault Direction2d.positiveX
 
 
 partEntity : Part -> Entity WorldCoordinates
@@ -239,12 +300,17 @@ drawn, in meters: the box around all its parts.
 `height`.
 
 -}
-outline : UnitKind -> { length : Float, width : Float, height : Float }
+outline : UnitKind -> Outline
 outline kind =
+    (lookOf kind).outline
+
+
+outlineOf : List Part -> Outline
+outlineOf parts =
     let
         corners : List ( Float, Float, Float )
         corners =
-            List.concatMap partCorners (parts kind)
+            List.concatMap partCorners parts
 
         span : (( Float, Float, Float ) -> Float) -> Float
         span coordinate =

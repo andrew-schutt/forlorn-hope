@@ -1,4 +1,4 @@
-module Support.LevelsTest exposing (suite)
+module Support.FixturesTest exposing (suite)
 
 {-| The test fixtures' own tests: a fixture level that `Level.fromDefinition`
 rejects must fail the test using it, not quietly become another level.
@@ -6,8 +6,9 @@ rejects must fail the test using it, not quietly become another level.
 
 import Expect
 import Game.Level as Level
+import Game.Levels as Levels
 import Random
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 import Test.Runner
 
@@ -17,37 +18,37 @@ suite =
     let
         base : Level.Definition
         base =
-            Level.definition Level.level
+            Level.definition Levels.twoRoads
     in
-    Test.describe "Support.Levels"
+    Test.describe "Support.Fixtures"
         [ Test.test "build runs the test on the level the definition makes" <|
             \_ ->
-                Levels.build { base | name = "Renamed" } (Level.name >> Expect.equal "Renamed")
+                Fixtures.build { base | name = "Renamed" } (Level.name >> Expect.equal "Renamed")
         , Test.test "build fails the test when the definition is rejected, naming the fixture and its problems" <|
             \_ ->
-                Levels.build { base | name = "Broken", keepHp = 0 } (\_ -> Expect.pass)
+                Fixtures.build { base | name = "Broken", keepHp = 0 } (\_ -> Expect.pass)
                     |> Test.Runner.getFailureReason
                     |> Maybe.map .description
                     |> Expect.equal (Just ("The fixture level \"Broken\" was rejected: " ++ Level.describeProblem Level.KeepHpBelowOne))
         , Test.test "build fails the test when the definition is rejected, even if the test would pass on any level" <|
             \_ ->
-                Levels.build { base | keepHp = 0 } (\_ -> Expect.pass)
+                Fixtures.build { base | keepHp = 0 } (\_ -> Expect.pass)
                     |> Test.Runner.getFailureReason
                     |> (/=) Nothing
                     |> Expect.equal True
         , Test.test "describe builds its tests with the level the definition makes" <|
             \_ ->
-                Levels.describe "renamed" { base | name = "Renamed" } (\level -> [ Test.test "named" (\_ -> Level.name level |> Expect.equal "Renamed") ])
+                Fixtures.describe "renamed" { base | name = "Renamed" } (\level -> [ Test.test "named" (\_ -> Level.name level |> Expect.equal "Renamed") ])
                     |> outcomes
                     |> Expect.equal [ ( [ "named", "renamed" ], Nothing ) ]
         , Test.test "describe is one failing test, naming the fixture and its problems, when the definition is rejected" <|
             \_ ->
-                Levels.describe "broken" { base | name = "Broken", keepHp = 0 } (\_ -> [ Test.test "never built" (\_ -> Expect.pass) ])
+                Fixtures.describe "broken" { base | name = "Broken", keepHp = 0 } (\_ -> [ Test.test "never built" (\_ -> Expect.pass) ])
                     |> outcomes
                     |> Expect.equal [ ( [ "broken" ], Just ("The fixture level \"Broken\" was rejected: " ++ Level.describeProblem Level.KeepHpBelowOne) ) ]
         , Test.test "the small campaign is three accepted levels, each different from Two Roads and from each other" <|
             \_ ->
-                List.map Level.name (Level.level :: Levels.threeLevels)
+                List.map Level.name (Levels.twoRoads :: Fixtures.threeLevels)
                     |> Expect.equal [ "Two Roads", "First", "Second", "Third" ]
         ]
 

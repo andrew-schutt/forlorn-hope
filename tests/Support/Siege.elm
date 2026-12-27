@@ -5,8 +5,10 @@ balance report (`tools/balance`).
 -}
 
 import Game exposing (Game, Outcome(..), Progress(..), Status(..))
+import Game.Battle as Battle
 import Game.Board as Board
 import Game.Command as Command
+import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
 import Game.Unit as Unit exposing (UnitKind)
 import Length
@@ -164,13 +166,13 @@ crowdTile given game =
                 Command.Hasten hasten ->
                     hasten.radius
 
-        units : List Game.Unit
+        units : List Battle.Unit
         units =
             Game.units game
 
-        crowd : Game.Unit -> ( Int, Float )
+        crowd : Battle.Unit -> ( Int, Float )
         crowd unit =
-            ( units |> List.filter (\other -> Point2d.distanceFrom (Game.unitPosition unit) (Game.unitPosition other) |> Quantity.lessThanOrEqualTo reach) |> List.length
+            ( units |> List.filter (\other -> Point2d.distanceFrom (Battle.unitPosition unit) (Battle.unitPosition other) |> Quantity.lessThanOrEqualTo reach) |> List.length
             , Length.inMeters unit.progress
             )
     in
@@ -178,12 +180,12 @@ crowdTile given game =
         |> List.map (\unit -> ( crowd unit, unit ))
         |> List.sortWith (\( a, _ ) ( b, _ ) -> compare b a)
         |> List.head
-        |> Maybe.andThen (\( _, unit ) -> Board.tileAt (Level.size (Game.level game)) (Game.unitPosition unit))
+        |> Maybe.andThen (\( _, unit ) -> Board.tileAt (Level.size (Game.level game)) (Battle.unitPosition unit))
 
 
 deployTo : UnitKind -> String -> Game -> Game
 deployTo kind laneName game =
-    case List.filter (\lane -> Level.laneName lane == laneName) (Level.lanes (Game.level game)) of
+    case List.filter (\lane -> Lane.name lane == laneName) (Level.lanes (Game.level game)) of
         lane :: _ ->
             Game.deploy kind lane game
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prints the balance report for the numbers currently in src/.
-# To try other numbers, edit the constants in src/Game.elm, src/Game/Unit.elm
-# or src/Game/Level.elm, run this, then put them back.
+# To try other numbers, edit the constants in src/Game/Battle.elm,
+# src/Game/Unit.elm or src/Game/Levels.elm, run this, then put them back.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 

@@ -8,14 +8,17 @@ above their kind's maximum HP.
 
 import Expect
 import Game exposing (Game, UnitSetup)
+import Game.Battle as Battle
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Quantity
 import Random
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 
 
@@ -24,9 +27,9 @@ suite =
     Test.describe "the war priest"
         [ Test.test "the test levels offer every unit and have the towers they say" <|
             \_ ->
-                Levels.build quietLevelDefinition <|
+                Fixtures.build quietLevelDefinition <|
                     \quietLevel ->
-                        Levels.build archerLevelDefinition <|
+                        Fixtures.build archerLevelDefinition <|
                             \archerLevel ->
                                 [ quietLevel, archerLevel ]
                                     |> List.map (\level -> ( Level.units level, List.map .tile (Level.towers level) ))
@@ -59,7 +62,7 @@ suite =
                     |> Expect.equal [ Priest ]
         , Test.test "a hurt footman beside a priest gains the heal amount on the first tick" <|
             \_ ->
-                Levels.build quietLevelDefinition <|
+                Fixtures.build quietLevelDefinition <|
                     \quietLevel ->
                         quiet quietLevel [ priestAt 2, footmanAt 2.5 10 ]
                             |> Game.steps 1
@@ -67,7 +70,7 @@ suite =
                             |> Expect.equal [ 50, 10 + heal.amount ]
         , Test.test "nobody is healed above their kind's max HP" <|
             \_ ->
-                Levels.build quietLevelDefinition <|
+                Fixtures.build quietLevelDefinition <|
                     \quietLevel ->
                         quiet quietLevel [ priestAt 2, footmanAt 2.5 (footmanMax - 1) ]
                             |> Game.steps 1
@@ -75,7 +78,7 @@ suite =
                             |> Expect.equal [ 50, footmanMax ]
         , Test.test "a priest never heals itself" <|
             \_ ->
-                Levels.build quietLevelDefinition <|
+                Fixtures.build quietLevelDefinition <|
                     \quietLevel ->
                         quiet quietLevel [ { kind = Priest, lane = north, progress = Length.meters 2, hp = 20 } ]
                             |> Game.steps (Ticks.toInt heal.cooldownTicks * 3)
@@ -83,7 +86,7 @@ suite =
                             |> Expect.equal [ 20 ]
         , Test.test "a unit more than 1 m away isn't healed" <|
             \_ ->
-                Levels.build quietLevelDefinition <|
+                Fixtures.build quietLevelDefinition <|
                     \quietLevel ->
                         quiet quietLevel [ priestAt 2, footmanAt 3.3 10 ]
                             |> Game.steps 1
@@ -91,7 +94,7 @@ suite =
                             |> Expect.equal [ 50, 10 ]
         , Test.test "a unit on another lane, far away, isn't healed" <|
             \_ ->
-                Levels.build quietLevelDefinition <|
+                Fixtures.build quietLevelDefinition <|
                     \quietLevel ->
                         quiet quietLevel [ priestAt 2, { kind = Footman, lane = south, progress = Length.meters 2, hp = 10 } ]
                             |> Game.steps 1
@@ -99,7 +102,7 @@ suite =
                             |> Expect.equal [ 50, 10 ]
         , Test.test "one heal reaches every hurt unit in range at once, behind and ahead" <|
             \_ ->
-                Levels.build quietLevelDefinition <|
+                Fixtures.build quietLevelDefinition <|
                     \quietLevel ->
                         quiet quietLevel [ footmanAt 1.5 10, priestAt 2, footmanAt 2.5 12, { kind = Ram, lane = north, progress = Length.meters 2.8, hp = 40 } ]
                             |> Game.steps 1
@@ -107,7 +110,7 @@ suite =
                             |> Expect.equal [ 10 + heal.amount, 50, 12 + heal.amount, 40 + heal.amount ]
         , Test.test "two priests' heals stack, and they heal each other" <|
             \_ ->
-                Levels.build quietLevelDefinition <|
+                Fixtures.build quietLevelDefinition <|
                     \quietLevel ->
                         quiet quietLevel
                             [ { kind = Priest, lane = north, progress = Length.meters 2, hp = 20 }
@@ -119,7 +122,7 @@ suite =
                             |> Expect.equal [ 20 + heal.amount, 20 + heal.amount, 5 + 2 * heal.amount ]
         , Test.test "it heals again only after its cooldown: twice in cooldown + 1 ticks, once in cooldown ticks" <|
             \_ ->
-                Levels.build quietLevelDefinition <|
+                Fixtures.build quietLevelDefinition <|
                     \quietLevel ->
                         ( quiet quietLevel [ priestAt 2, footmanAt 2.3 2 ] |> Game.steps (Ticks.toInt heal.cooldownTicks) |> hps
                         , quiet quietLevel [ priestAt 2, footmanAt 2.3 2 ] |> Game.steps (Ticks.toInt heal.cooldownTicks + 1) |> hps
@@ -127,16 +130,16 @@ suite =
                             |> Expect.equal ( [ 50, 2 + heal.amount ], [ 50, 2 + 2 * heal.amount ] )
         , Test.test "with nobody hurt it doesn't spend its heal: it stays ready" <|
             \_ ->
-                Levels.build quietLevelDefinition <|
+                Fixtures.build quietLevelDefinition <|
                     \quietLevel ->
                         quiet quietLevel [ priestAt 2, footmanAt 2.3 footmanMax ]
                             |> Game.steps 10
                             |> Game.units
                             |> List.map .ability
-                            |> Expect.equal [ Game.Heals heal Ticks.zero, Game.NoTimedAbility ]
+                            |> Expect.equal [ Battle.Heals heal Ticks.zero, Battle.NoTimedAbility ]
         , Test.test "it keeps walking while it heals" <|
             \_ ->
-                Levels.build quietLevelDefinition <|
+                Fixtures.build quietLevelDefinition <|
                     \quietLevel ->
                         quiet quietLevel [ priestAt 2, footmanAt 2.2 5 ]
                             |> Game.steps 30
@@ -145,7 +148,7 @@ suite =
                             |> Expect.equal [ True, True ]
         , Test.test "a heal comes before the towers fire: a footman at 8 HP beside a priest survives an archer's hit (8-12) that kills it alone" <|
             \_ ->
-                Levels.build archerLevelDefinition <|
+                Fixtures.build archerLevelDefinition <|
                     \archerLevel ->
                         -- The archer shoots the nearest unit, the footman. Healed
                         -- first, it has 8 + amount (more than 12, for any heal of
@@ -197,7 +200,7 @@ offeringEveryUnit definition =
 -}
 quietLevelDefinition : Level.Definition
 quietLevelDefinition =
-    Level.keepTowers (\_ -> False) Level.level
+    Level.keepTowers (\_ -> False) Levels.twoRoads
         |> Level.definition
         |> offeringEveryUnit
 
@@ -206,7 +209,7 @@ quietLevelDefinition =
 -}
 archerLevelDefinition : Level.Definition
 archerLevelDefinition =
-    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.level
+    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Levels.twoRoads
         |> Level.definition
         |> offeringEveryUnit
 
@@ -233,10 +236,10 @@ south =
 
 laneNamed : String -> Lane
 laneNamed name =
-    Level.lanes Level.level
-        |> List.filter (\lane -> Level.laneName lane == name)
+    Level.lanes Levels.twoRoads
+        |> List.filter (\lane -> Lane.name lane == name)
         |> List.head
-        |> Maybe.withDefault (Level.laneFrom { name = "", start = { column = 0, row = 0 }, legs = [] })
+        |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 priestAt : Float -> UnitSetup

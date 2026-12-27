@@ -9,16 +9,19 @@ still runs them.
 
 import Expect
 import Fuzz exposing (Fuzzer)
-import Game exposing (Game, Status(..), Unit)
+import Game exposing (Game, Status(..))
+import Game.Battle as Battle exposing (Unit)
 import Game.Board exposing (Tile)
 import Game.Command as Command exposing (Command)
 import Game.Hp as Hp
-import Game.Level as Level exposing (Lane, Level)
+import Game.Lane as Lane exposing (Lane)
+import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Tower
 import Game.Unit as Unit exposing (UnitKind)
 import Quantity
 import Random
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 import Test.Distribution
 
@@ -27,8 +30,8 @@ suite : Test
 suite =
     Test.describe "Game"
         [ fixturesAccepted
-        , Levels.describe "on the fuzzed level" fuzzLevelDefinition (\fuzzLevel -> [ invariants fuzzLevel ])
-        , Levels.describe "on the fuzzed wave level" waveFuzzLevelDefinition (\waveFuzzLevel -> [ waveInvariants waveFuzzLevel ])
+        , Fixtures.describe "on the fuzzed level" fuzzLevelDefinition (\fuzzLevel -> [ invariants fuzzLevel ])
+        , Fixtures.describe "on the fuzzed wave level" waveFuzzLevelDefinition (\waveFuzzLevel -> [ waveInvariants waveFuzzLevel ])
         ]
 
 
@@ -69,7 +72,7 @@ invariants fuzzLevel =
         , Test.fuzz actionsFuzzer "live tower bolts never exceed the cap" <|
             \actions ->
                 history fuzzLevel actions
-                    |> List.all (\game -> liveShots game <= Game.maxShots)
+                    |> List.all (\game -> liveShots game <= Battle.maxShots)
                     |> Expect.equal True
         , Test.fuzzWith { runs = 100, distribution = endingDistribution } (campaignFuzzer fuzzLevel) "in games played to the end: keep HP, unit HP and budget never go negative, and once over the game stays over" <|
             \campaign ->
@@ -165,7 +168,7 @@ waveInvariants waveFuzzLevel =
             eachPair progressNeverDecreases
                 >> Expect.equal True
         , check "live tower bolts never exceed the cap" <|
-            List.all (\game -> liveShots game <= Game.maxShots)
+            List.all (\game -> liveShots game <= Battle.maxShots)
                 >> Expect.equal True
         , check "once over, the game stays over" <|
             List.map isOver
@@ -233,7 +236,7 @@ reserveTiles game =
                     True
 
                 Just (Game.Beside lane) ->
-                    Level.laneName lane == road
+                    Lane.name lane == road
 
                 Nothing ->
                     False
@@ -266,7 +269,7 @@ type alias WaveCampaign =
 waveCampaignFuzzer : Fuzzer WaveCampaign
 waveCampaignFuzzer =
     Fuzz.map2 WaveCampaign
-        (Fuzz.listOfLength 3 (Fuzz.listOfLengthBetween 0 12 (Fuzz.pair (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.level)))))
+        (Fuzz.listOfLength 3 (Fuzz.listOfLengthBetween 0 12 (Fuzz.pair (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Levels.twoRoads)))))
         (Fuzz.listOfLengthBetween 0 4 actionFuzzer)
 
 
@@ -336,7 +339,7 @@ campaignFuzzer fuzzLevel =
             , Level.keepTowers (\site -> List.member site.tile (everyOther (List.map .tile (Level.towers level)))) level
             ]
         )
-        (Fuzz.listOfLength 25 (Fuzz.pair (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.level))))
+        (Fuzz.listOfLength 25 (Fuzz.pair (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Levels.twoRoads))))
         (Fuzz.listOfLengthBetween 0 6 actionFuzzer)
 
 
@@ -372,7 +375,7 @@ tower fall.
 destroysATower : Campaign -> Bool
 destroysATower campaign =
     Game.towers (List.foldl apply (campaignStart campaign) (campaignActions campaign))
-        |> List.any (\tower -> tower.condition == Game.Destroyed)
+        |> List.any (\tower -> tower.condition == Battle.Destroyed)
 
 
 endsIn : Game.Outcome -> Campaign -> Bool
@@ -411,12 +414,12 @@ actionsFuzzer =
 actionFuzzer : Fuzzer Action
 actionFuzzer =
     Fuzz.oneOf
-        [ Fuzz.map2 Deploy (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.level))
+        [ Fuzz.map2 Deploy (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Levels.twoRoads))
         , Fuzz.constant Start
         , Fuzz.map Tick (Fuzz.intRange 0 300)
         , Fuzz.map2 Use (Fuzz.oneOfValues Command.all) (Fuzz.map2 Tile (Fuzz.intRange -1 15) (Fuzz.intRange -1 9))
         , Fuzz.map TakeBack (Fuzz.intRange -1 20)
-        , Fuzz.map3 TakeBackNamed (Fuzz.intRange -1 20) (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.level))
+        , Fuzz.map3 TakeBackNamed (Fuzz.intRange -1 20) (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Levels.twoRoads))
         ]
 
 
@@ -484,12 +487,12 @@ towersNeverRecover before after =
         |> List.all
             (\later ->
                 case ( List.filter (\earlier -> earlier.tile == later.tile) (Game.towers before), later.condition ) of
-                    ( { condition } :: _, Game.Standing now ) ->
+                    ( { condition } :: _, Battle.Standing now ) ->
                         case condition of
-                            Game.Standing earlier ->
+                            Battle.Standing earlier ->
                                 Hp.left now.hp <= Hp.left earlier.hp
 
-                            Game.Destroyed ->
+                            Battle.Destroyed ->
                                 False
 
                     _ ->
@@ -539,7 +542,7 @@ games for over an hour to decide.
 -}
 fuzzLevelDefinition : Level.Definition
 fuzzLevelDefinition =
-    Level.definition Level.level
+    Level.definition Levels.twoRoads
         |> (\definition -> { definition | units = Unit.all, tarPits = [ { column = 4, row = 7 }, { column = 5, row = 2 } ], commands = Command.all, keepHp = 80 })
 
 
@@ -549,11 +552,11 @@ units =
 
 
 {-| Every fixture level here is accepted by `Level.fromDefinition`. The
-tests that use them are made with `Support.Levels.describe`, which turns
+tests that use them are made with `Support.Fixtures.describe`, which turns
 them into one failing test on a rejected definition; this names each
 fixture on its own.
 -}
 fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
-        \_ -> Levels.accepted [ fuzzLevelDefinition, waveFuzzLevelDefinition ]
+        \_ -> Fixtures.accepted [ fuzzLevelDefinition, waveFuzzLevelDefinition ]

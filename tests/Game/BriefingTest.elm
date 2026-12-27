@@ -6,7 +6,9 @@ buttons, and Reinforcements says what wave 2 brings.
 -}
 
 import Expect
+import Game.Lane as Lane
 import Game.Level as Level
+import Game.Levels as Levels
 import Game.Unit as Unit
 import Test exposing (Test)
 
@@ -16,7 +18,7 @@ suite =
     Test.describe "level briefings"
         [ Test.test "no briefing names a kind of unit (the units' own descriptions carry the hints)" <|
             \_ ->
-                Level.all
+                Levels.all
                     |> List.filterMap
                         (\level ->
                             case List.filter (\word -> List.member word unitWords) (words (Level.briefing level)) of
@@ -29,13 +31,13 @@ suite =
                     |> Expect.equal []
         , Test.test "a briefing calls a road north, south, east or west only if the level has a lane of that name" <|
             \_ ->
-                Level.all
+                Levels.all
                     |> List.filterMap
                         (\level ->
                             let
                                 laneNames : List String
                                 laneNames =
-                                    List.map (Level.laneName >> String.toLower) (Level.lanes level)
+                                    List.map (Lane.name >> String.toLower) (Level.lanes level)
                             in
                             case List.filter (\word -> List.member word [ "north", "south", "east", "west" ] && not (List.member word laneNames)) (words (Level.briefing level)) of
                                 [] ->
@@ -47,28 +49,28 @@ suite =
                     |> Expect.equal []
         , Test.test "The Gatehouse's briefing names both lanes as their buttons do" <|
             \_ ->
-                Level.lanes Level.gatehouse
-                    |> List.map (\lane -> ( Level.laneName lane, String.contains (Level.laneName lane) (Level.briefing Level.gatehouse) ))
+                Level.lanes Levels.gatehouse
+                    |> List.map (\lane -> ( Lane.name lane, String.contains (Lane.name lane) (Level.briefing Levels.gatehouse) ))
                     |> Expect.equal [ ( "Open", True ), ( "Gated", True ) ]
         , Test.test "Reinforcements' briefing says what wave 2 brings: its budget, and how many towers" <|
             \_ ->
-                Level.waveAfter Level.firstWave Level.reinforcements
+                Level.waveAfter Level.firstWave Levels.reinforcements
                     |> Maybe.map
                         (\( _, wave ) ->
-                            ( String.contains (String.fromInt wave.budget) (Level.briefing Level.reinforcements)
-                            , String.contains (numberWord (List.length wave.towers)) (Level.briefing Level.reinforcements)
+                            ( String.contains (String.fromInt wave.budget) (Level.briefing Levels.reinforcements)
+                            , String.contains (numberWord (List.length wave.towers)) (Level.briefing Levels.reinforcements)
                             )
                         )
                     |> Expect.equal (Just ( True, True ))
         , Test.test "The Reserve's briefing says where the reserve goes, and what wave 2 adds to spend" <|
             \_ ->
                 [ "reserve", "the road you used most", "200 more" ]
-                    |> List.filter (\phrase -> not (String.contains phrase (Level.briefing Level.theReserve)))
+                    |> List.filter (\phrase -> not (String.contains phrase (Level.briefing Levels.theReserve)))
                     |> Expect.equal []
         , Test.test "The Last Keep's briefing names each road's defence, where the reserve goes, and what wave 2 adds to spend" <|
             \_ ->
                 [ "gate West", "oil South", "lookout East", "reserve beside your busiest road", "200 more" ]
-                    |> List.filter (\phrase -> not (String.contains phrase (Level.briefing Level.lastKeep)))
+                    |> List.filter (\phrase -> not (String.contains phrase (Level.briefing Levels.lastKeep)))
                     |> Expect.equal []
         ]
 

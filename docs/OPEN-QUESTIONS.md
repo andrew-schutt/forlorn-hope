@@ -11,7 +11,7 @@ entry says what was chosen for now and why.
   makes picking easy to test. No other reason. There is no upper limit on
   board size yet; a very large board would be slow to build and too small
   on screen to play.
-- **Nineteen built-in levels** (`Game.Level.all`), in campaign order: The
+- **Nineteen built-in levels** (`Game.Levels.all`), in campaign order: The
   Approach, Two Roads, The Long Way, Kill Zone, The Gatehouse, Drawing
   Fire, Shield Wall, Sappers' Road, Out of Reach, Heavy Bolts, Boiling
   Oil, Tar Road, The Lookout, The Gauntlet, Reinforcements (two
@@ -41,16 +41,16 @@ entry says what was chosen for now and why.
   levels come from elsewhere (the editor in the roadmap's Phase 6); adding
   it now would change what today's tests accept (a budget of 0).
 - **A level's unit list is a plain list the rules keep non-empty** (Phase 2
-  review, 2.3). `Main.startSession` still has a fallback for an empty list
-  that can't happen. A non-empty type would remove it, but `Definition` is
-  meant to be plain data a person writes, so the check stays in
-  `fromDefinition`.
+  review, 2.3), because `Definition` is meant to be plain data a person
+  writes. The `Level` made from it holds a first unit and the rest
+  (Phase 11), so nothing that reads a level needs a fallback.
 - **Level rules are a placeholder set.** `Level.fromDefinition` enforces
-  them (see STATE.md). Lanes must start on the west edge, have at least
-  one leg, end next to the keep, and may not share tiles. The keep may
+  them (see STATE.md). Lanes must start on an edge of the board (any of
+  the four, since Phase 11), have at least one leg, end next to the keep,
+  and may share a tile only where they cross at right angles. The keep may
   stand anywhere on the board (decided after the Phase 1 review: the
-  roadmap leaves placement open, so the rule wasn't added). Open: spawns
-  on other edges, lanes that merge, towers that share a tile with
+  roadmap leaves placement open, so the rule wasn't added). Open: lanes
+  that merge, towers that share a tile with
   something, a maximum board size.
 - **High-DPI screens draw at their resolution, up to 2×** (Phase 8). The
   pixel ratio is read once at the start: dragging the window to a screen
@@ -72,7 +72,8 @@ entry says what was chosen for now and why.
   owner's request, between Phases 11 and 12; DECISIONS, "Phones and
   touch"): a layout for phones either way up, larger buttons on touch
   screens, and tapping a tower shows what hovering does.
-- **No score or stars.** A level is won or not.
+- **No score or stars.** A level is won or not. Since Phase 11 the list
+  shows a won level's best result: budget left and units alive.
 - **Levels are beaten in order.** Won levels can be replayed. There is no
   way to skip a level; "Reset progress" (on the list, once something is
   won, with a question first) forgets every win.
@@ -106,8 +107,9 @@ seeds 1–5 and all 20 of seeds 1–20):
 
 ## Player and units
 
-- **Budget: 200 (set per level), paid when a unit is ordered.** There is no refund, income,
-  or way to cancel an order.
+- **The budget is set per level (100 to 330 to start), paid when a unit is
+  ordered.** Taking back an order still in the queue refunds it (Phase 10).
+  The only income is each later wave's budget (Phase 6).
 - **Seven unit types**, with numbers picked by feel and then tuned with the
   balance tool:
   | Unit | Cost | HP | Speed | Keep damage | Gate damage | Special |
@@ -151,8 +153,8 @@ seeds 1–5 and all 20 of seeds 1–20):
   per second". Units enter 0.75 m apart, so a priest reaches only the
   unit just ahead of it and just behind it unless the column bunches up
   (at a gate everyone stands on one spot). Healing has no visual effect
-  yet: the player sees it only as units surviving longer. Units have no
-  HP bars either.
+  yet: the player sees it only as units surviving longer. Since Phase 8
+  a hurt unit has a health bar, so its refilling can be seen.
 - **A unit that reaches the keep hits it once and is gone.** It doesn't
   stay to keep attacking.
 - **Simulation runs at 60 ticks per second** (fixed timestep), capped at 5
@@ -177,7 +179,7 @@ seeds 1–5 and all 20 of seeds 1–20):
 - **Targeting is a rule per tower kind:** the archer shoots the nearest
   unit in range (ties to the lowest id), the ballista the one with the
   most HP left (ties to the nearer). A shieldbearer in range taunts both:
-  the tower picks among shieldbearers only (`Game.chooseTargets`). The
+  the tower picks among shieldbearers only (`Battle.chooseTargets`). The
   cauldron hits every unit in reach, and the taunt changes nothing.
   "First along the path", "lowest HP" and similar rules are open.
 - **The ballista's, the cauldron's and the lookout's 100 HP are
@@ -197,18 +199,18 @@ seeds 1–5 and all 20 of seeds 1–20):
   the catapult and lands at the tower's foot. A `Shot` that says who
   fired would let the renderer draw an arc. Low priority.
 - **Towers have HP (archer tower: 100) and can be destroyed** by sappers
-  and catapults (Phase 4), through `Game.damageTowers`. A damaged tower
+  and catapults (Phase 4), through `Battle.damageTowers`. A damaged tower
   is drawn shorter; a destroyed one never fires and is drawn as rubble.
   100 HP was a Phase 3 placeholder and is now what the Phase 4 levels
   were balanced against.
 
 ## Winning and losing
 
-- **Win: keep HP reaches 0** (keep HP 120). "Enough units reach the keep" is
+- **Win: keep HP reaches 0** (30 to 150 HP, set per level). "Enough units reach the keep" is
   the same idea expressed through keep damage.
 - **Lose: nothing left to fight with.** That means, during the assault, no
-  units on the field, none waiting, and too little budget for the cheapest
-  unit the level offers. With budget left the game waits for you (the HUD
+  units on the field, none waiting, and no unit the level offers
+  that the player can still buy: each is too dear or at its limit. With budget left the game waits for you (the HUD
   says your units are spent and to send more or restart); there is no time
   limit, and "give up" is the restart button.
 - **Balance was tuned with a simulation** over a few fixed armies, now kept
@@ -345,8 +347,8 @@ seeds 1–5 and all 20 of seeds 1–20):
   The level rules allow it and no built-in level does it; a level that
   wants it needs a visual cue first.
 
-- **Restart is always available**, with no confirmation. It keeps the
-  selected unit and the frame-time readout, clears any pause, and gives the
+- **Restart is always available**, with no confirmation. It goes back
+  to the level's first unit, keeps the frame-time readout, clears any pause, and gives the
   new game the old game's current seed, so each replay rolls differently.
 - **Frame-time readout:** F key or button. It shows the average, fps and
   worst of the last 60 frames.
@@ -354,9 +356,10 @@ seeds 1–5 and all 20 of seeds 1–20):
   huge budget and tight spawn spacing put 200 units on the field. Headless
   Chrome on an Apple M4 GPU (Metal) held 60 fps (16.7 ms average, 18 ms
   worst). Software rendering (SwiftShader) managed 47 fps. Normal play can't
-  reach 200 units (the shipped budgets buy at most 30, on Drawing Fire). Since Phase 1 each level
+  reach 200 units (the largest shipped budget, all waves together, is 380, and the
+  cheapest unit costs 5: at most 76). Since Phase 1 each level
   sets its own budget, so the game caps the field at 200 units
-  (`Game.maxUnitsOnField`); further orders wait. `tools/browser/stress.sh`
+  (`Battle.maxUnitsOnField`); further orders wait. `tools/browser/stress.sh`
   applies the stress settings temporarily and restores `src/` afterwards.
   A built-in dev-only mode is open.
 - **No menus, no settings, no sound.** (Pause and 2x speed arrived in
@@ -369,10 +372,11 @@ seeds 1–5 and all 20 of seeds 1–20):
   for every tower, twice a tick; catapults and the keep check do similar
   per-unit lane work; `attackGates`, `sapTowers` and `fireCatapults`
   rebuild the unit list by appending, which grows with the square of the
-  units. None has failed a measurement: `stress.sh` holds 16.6–16.7 ms
-  at 1× and 2× with 200 units or 177 priests. The heal step shows the
-  fix if it's ever needed (positions once per tick, `::` then one
-  `List.reverse`).
+  units. None has failed a measurement: `stress.sh` held 16.6–16.7 ms
+  at 1× and 2× with 200 units or 177 priests. **Partly done:** lanes keep their
+  path since Phase 11, and none of the three appends any more
+  (2026-12-26, `Battle.everyUnit`). Positions are still worked out per
+  tower; the heal step shows the fix (once per tick) if it's ever needed.
 - **Units, bars, rings and structures are separate draw calls.**
   elm-3d-scene reuses one shared mesh per primitive and only places it,
   so each is cheap, but since Phase 8 a unit is 3 or 4 draw calls and a
@@ -406,12 +410,12 @@ seeds 1–5 and all 20 of seeds 1–20):
   so it waits until a measurement says it's needed. Re-measure when Phases
   4–5 add per-tick work. *Re-measured after the sapper (2026-12-10):
   160 sappers on the field, each looking for its next tower every tick
-  (which rebuilds lane tiles in `Level.sapStop`), held 16.7 ms average,
+  (which rebuilds lane tiles in `Lane.sapStop`), held 16.7 ms average,
   19 ms worst. After the catapult, 96 catapults each choosing a target
   every tick: the same. Still not needed. After Phase 5 (tar lookups
   every tick on tar levels, cauldron pours, the lookout scan): 16.7 ms
   average, 19 ms worst. Still not needed.* **Done in Phase 11's
-  groundwork:** a level builds each lane once (`Level.laneFrom`), holding
+  groundwork:** a level builds each lane once (`Lane.fromDefinition`), holding
   its tiles, path and length, and units and orders carry that.
 - **Lanes are identified by their whole record** (`{ name, start, legs }`).
   `DeployToLane`, orders and units each carry a copy, and `Game.deploy`
@@ -466,7 +470,8 @@ there. Record the results here.
   none is a bug today). **Now planned** in the roadmap's "Elm
   groundwork" steps: the selected unit (Phase 9), stalled and the
   ability cooldowns (Phase 10), the wave number (Phase 11):
-  - `Main.runningStatusText` and `Main.viewDefenders` work out wave facts
+  - The status line and the defenders list (then in `Main`, now in `Hud`)
+    work out wave facts
     from `Level.waves` themselves, with a different indexing from
     `Game.step` (review 4.3). A `Game.comingWave` and a `Game.Level`
     function for "first wave each tower kind appears in" would give one
@@ -483,7 +488,7 @@ there. Record the results here.
     all-levels fuzz test's "the wave left 1 to the level's count" rather
     than by a type; `abilityCooldown` and a lookout's cooldown exist for
     kinds that never use them (2.4). **`abilityCooldown` done in Phase
-    10's groundwork** (`Game.AbilityState`: only catapults and priests
+    10's groundwork** (`Battle.AbilityState`: only catapults and priests
     have a timer). A lookout's `Standing` still has a cooldown it never
     uses; the wave number is Phase 11's.
   - Real games number units from 0, the test fixture from 1 (1.1); STATE
@@ -566,10 +571,10 @@ Independent review (`reviews/2026-12-13-phase9-ship-it.md`), deferred:
   Phase 10's Elm groundwork, with the "can't happen" `Maybe.withDefault
   False` in the between-waves status line (2.2) and the older notes on
   `Unit.abilityCooldown` and `Attacking { gate }` (2.5). **Done in Phase
-  10's groundwork:** `Hud` and `LevelSelect` (Main is 847 lines), and
+  10's groundwork:** `Hud` and `LevelSelect` (Main was 847 lines then), and
   `abilityCooldown`. Still open: the between-waves line's
-  `Maybe.withDefault False` (now in `Hud.runningStatusText`) and
-  `Attacking { gate }` naming a gate by its tile.
+  `Maybe.withDefault False` (now in `Hud.statusText`). `Attacking { gate }`
+  named a gate by its tile; it holds a `GateId` since Phase 11.
 
 Player review (`reviews/2026-12-13-phase9-ship-it-player.md`): 14 of 15
 won, 11 at the first try. For Phases 10 (wording, decisions in the

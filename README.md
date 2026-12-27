@@ -5,9 +5,11 @@ siege force; the computer holds the towers. Get enough units through to the keep
 
 Written in Elm, rendered with `ianmackenzie/elm-3d-scene` (pure Elm on WebGL).
 
-**Play it:** https://andrew-schutt.github.io/forlorn-hope/ (desktop browsers;
-your progress is saved in the browser). It is deployed from CI after every
-change to `main` that passes all the checks.
+**Play it:** https://andrew-schutt.github.io/forlorn-hope/ (desktop
+and phone browsers; your progress is saved in the browser). It is deployed from CI after every
+change to `main` that passes all the checks. (That address now
+forwards to andrew-schutt.com, where play is recorded unless you turn it off;
+see "Recording the hosted game" below.)
 
 ## Requirements
 
@@ -33,9 +35,13 @@ change to `main` that passes all the checks.
 | Tools check (balance report runs; browser scripts parse) | `npm run check:tools` |
 | Play every level in parallel, results as JSON (needs `npm run dev`) | `node tools/browser/levels.mjs` (see `tools/README.md`) |
 
-The definition of done for every step is the four checks: compile with
+**New here?** Start with [`CONTRIBUTING.md`](CONTRIBUTING.md): where things
+live, how a change goes, and how to add a unit, tower or level.
+
+The definition of done is that `npm run check` passes. At its core are four
+checks from the original brief: compile with
 `--optimize`, `elm-test`, `elm-review` with the pinned rule set, and
-`elm-format --validate`. `npm run check` runs those four and also, with the
+`elm-format --validate`. It also runs, with the
 owner's approval after the Step 0 review, the tests for the custom review rule
 and a `vite build`, so a broken dev-server setup can't pass as done. Since
 2026-12-10, also with the owner's approval, it runs `tools/check.sh` so the
@@ -73,7 +79,8 @@ solver resolved them without conflict.
 `elm-watch` was the first choice (no bundler), but version 1.x only compiles —
 it does not serve pages; a built-in server only exists in the 2.0 beta. Vite
 with `vite-plugin-elm` gives compile-on-save and a dev server in one tool, and
-the JavaScript side stays a one-line `Elm.Main.init` (see `main.js`).
+the JavaScript side stays small: `main.js` starts the app, keeps the saved
+progress in `localStorage`, and passes on what the game reports about play.
 
 ## Seeing how the game is played (Rastro)
 
@@ -116,12 +123,15 @@ and put the first line of the old file back, with the new commit. Then run
 ## Layout
 
 - `src/Game.elm`, `src/Game/*` — the pure, deterministic simulation:
-  `Game` (phases, units, towers, the keep, the tick), `Game.Clock` (fixed
-  timestep), `Game.Level` (the level data and lane paths),
+  `Game` (planning, waves, money, orders and who wins), `Game.Battle` (the
+  units, towers, gates and keep on the field, and what a tick does to them),
+  `Game.Clock` (fixed timestep), `Game.Level` (what a level is, and the
+  rules it must keep), `Game.Levels` (the built-in levels), `Game.Lane` (a
+  road: its tiles, path and geometry),
   `Game.Campaign` (which levels are won, open or locked), `Game.Board`
   (tiles), `Game.Unit` and `Game.Tower` (unit and tower stats),
-  `Game.Command` (the commander's abilities: rally), `Game.Ticks` (tick
-  counts),
+  `Game.Command` (the commander's abilities: rally), `Game.Hp` (HP and its
+  maximum), `Game.Ticks` (tick counts),
   `Game.World` (the world coordinate
   type). The `NoRenderingInGame` review rule keeps these modules free of
   rendering, browser and HTML imports.
@@ -134,20 +144,28 @@ and put the first line of the old file back, with the new commit. Then run
 - `src/FrameReadout.elm` — the HUD's frame-time readout.
 - `src/UnitChoice.elm` — which of the level's units the deploy buttons
   send; always one the level offers.
+- `src/Aim.elm` — whether the next board click uses a command.
 - `src/Hud.elm` — the side panel while a level is played: status line,
   unit and deploy buttons, defenders, assault controls, hover text.
 - `src/LevelSelect.elm` — the list of levels, by chapter, and resetting
-  progress.
-- `src/Main.elm` — wires it together: model, messages, update,
-  subscriptions, and the board's scene. `Hud` and `LevelSelect` take a
-  record of the messages they send, which `Main` fills with its `Msg`s.
+  progress, with its own state and messages.
+- `src/SavedProgress.elm` — writing the campaign's progress for the browser
+  to keep, and reading it back.
+- `src/Telemetry.elm` — what the game reports about play, and the port it
+  leaves by.
+- `src/Session.elm` — a level being played: its state, what the player can
+  do, and what each of those does.
+- `src/BoardView.elm` — the 3D board, and which tile the mouse is on.
+- `src/Flags.elm` — what `main.js` passes at the start.
+- `src/Main.elm` — which screen the player is on, what the screens share, and
+  the page: ports, subscriptions.
 - `tests/` — `elm-test` unit and fuzz tests, plus `elm-program-test` tests
   that drive `Main` through its HUD and mouse events. `tests/Support/` holds
   helpers shared by tests and the balance report (`Siege` plays whole
-  games; `Levels` turns fixture level definitions into levels, failing
+  games; `Fixtures` turns fixture level definitions into levels, failing
   the test if one is rejected, and makes small test campaigns).
-- `review/` — the pinned `elm-review` configuration, plus the project rule
-  and its tests.
+- `review/` — the pinned `elm-review` configuration, plus the project rules
+  and their tests.
 - `docs/ROADMAP.md` — the phased plan for what to build next.
 - `docs/STATE.md` — plain-English guide to the state and messages.
 - `docs/OPEN-QUESTIONS.md` — design decisions deferred or filled with a
@@ -168,8 +186,8 @@ then send it
 to a lane with the "Deploy to …" buttons or by clicking a lane tile. When ready, press "Start assault". You
 can keep deploying during the assault. You win when the keep's HP reaches 0,
 and the list of levels then shows your best result (budget left, units
-alive). You lose when you have nothing left on the field and can't afford another
-unit. During the assault, "Pause" stops the game and "Speed up (2×)" runs
+alive). You lose when you have nothing left on the field and can't send another
+unit: each one is too dear or at the level's limit. During the assault, "Pause" stops the game and "Speed up (2×)" runs
 it twice as fast. Press F (or the button) for the frame-time readout. The
 HUD lists the level's defenders, and hovering a tower, gate or tar tile
 describes it; hovering a lookout outlines the towers it speeds up. Some
@@ -209,3 +227,5 @@ lookout falls.
   `Game.*` under `src/`) that match anything (`_`, a plain name, or a
   tuple of those), so a new case of a custom type is a compile error
   wherever it isn't handled.
+- A third, `NoUncheckedLevel`, keeps `Level.builtIn`, which makes a level
+  without checking it, to `Game.Levels`.
