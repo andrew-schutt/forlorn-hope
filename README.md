@@ -120,6 +120,19 @@ pnpm --filter dashboard exec esbuild "$PWD/packages/elm/dist/index.js" --bundle 
 and put the first line of the old file back, with the new commit. Then run
 `tools/browser/recording.mjs` (its first lines say how).
 
+## Keeping dependencies current
+
+Every Monday, on GitHub:
+
+- **Dependabot** opens pull requests for outdated npm packages and GitHub
+  Actions (`.github/dependabot.yml`), once a version is a week old. Merge one
+  when its checks are green; after one for the deploy actions, check that the
+  deploy on `main` works.
+- **The "outdated" workflow** checks the Elm packages and the bundled Rastro,
+  which Dependabot can't, and keeps one issue open while any is behind.
+
+To check now: `npm outdated`, and `node tools/deps/outdated.mjs`.
+
 ## Layout
 
 - `src/Game.elm`, `src/Game/*` — the pure, deterministic simulation:

@@ -1,0 +1,41 @@
+# Dependabot opens pull requests for outdated npm packages and GitHub
+# Actions, every Monday. They go through the same checks as any other, and
+# nothing merges by itself. Versions wait a week after release, so a bad one
+# can be withdrawn first. (Security fixes, which don't wait, are a setting of
+# the repository: Settings, Advanced Security, Dependabot security updates.)
+#
+# Elm isn't here: Dependabot runs the Elm 0.19.0 compiler, which refuses this
+# project's elm.json. .github/workflows/outdated.yml covers it.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      # One pull request for the small ones; a major version gets its own.
+      npm-small:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/setup
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      # Apart, because only a push to main runs the deploy: a pull request's
+      # checks can't show that these three still work.
+      deploy-actions:
+        patterns:
+          - actions/configure-pages
+          - actions/upload-pages-artifact
+          - actions/deploy-pages
+      check-actions:
+        patterns: ["*"]

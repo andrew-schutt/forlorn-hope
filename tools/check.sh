@@ -20,6 +20,8 @@ for script in tools/browser/*.mjs tools/browser/scenarios/*.js; do
 done
 # The browser scripts' shared helpers, tested with a stand-in for Chrome.
 node --test tools/browser/cdp.test.mjs tools/browser/shard.test.mjs > /dev/null
+# What is outdated, on made-up versions (no network).
+node --test tools/deps/outdated.test.mjs > /dev/null
 for script in tools/*.sh tools/*/*.sh; do
   bash -n "$script"
 done

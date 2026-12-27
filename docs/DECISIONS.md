@@ -45,6 +45,8 @@ input (both marked).
 | 2026-12-26 | CI runs the same checks **split over several machines**, and `layout.mjs` doesn't draw the board while it clicks through the HUD. No check, test, level, window size or fuzz count changed. `tools/check.sh` **also** runs tests for the split and for the deploy guard, and the guard checks more | The owner asked for faster publishing without dropping or loosening a check | "Publishing faster" |
 | 2026-12-26 | **Adds** two review rules from the installed elm-review-common: `NoMissingTypeExpose` (a public function can't mention a type its module keeps private) and `NoPrematureLetComputation` (a value is worked out in the branch that needs it) | The first catches types a caller can hold but not name; the second is also a small saving. Proposed in the idiomatic-Elm review; the owner answered "make the changes that improve the codebase" | "An idiomatic-Elm pass" |
 | 2026-12-26 | **Adds** the project rule `NoUncheckedLevel`, with four tests: only `Game.Levels` may use `Level.builtIn` | The owner asked for the levels in a module of their own; before, the private constructor guaranteed this | "An idiomatic-Elm pass" |
+| 2026-12-26 | `progress.mjs` plays with a fixed seed (2026, as test levels do) instead of the page's random one. It checks the same things | Two Roads' par army loses on about 1 seed in 55 (36 of 2,000), so the check failed by chance; it stopped a deploy on `main` | "Phase 9" |
+| 2026-12-26 | `tools/check.sh` **also** runs the tests of `tools/deps/outdated.mjs` | New script, new tests | "Dependencies kept current" |
 
 ## Where the project departs from the seed
 
@@ -1785,3 +1787,20 @@ it. What a reader of the older entries should know:
 - **Unit shapes are constants** (`Render.Units.lookOf`), because measuring
   showed health bars recomputing them for every hurt unit in every frame:
   200 hurt units went from 1.3 ms to 0.3 ms a frame to describe.
+
+## Dependencies kept current (2026-12-26)
+
+The owner asked for the check for outdated dependencies to be automated.
+
+- **Dependabot opens the pull requests** for npm packages and GitHub Actions:
+  it is GitHub's own, and CI already tests every pull request. Nothing merges
+  by itself.
+- **Elm packages get a report, not a pull request.** Dependabot's Elm support
+  runs the 0.19.0 compiler, which refuses an `elm.json` for 0.19.3. The report
+  covers direct packages only: `elm install` picks the indirect ones.
+- **The bundled Rastro is reported when its own code changes** (`elm`,
+  `browser` and `core` in that repo), not on every commit there.
+- **A week's wait after a release,** so a bad one can be withdrawn first.
+  Security fixes don't wait, but they are a separate repository setting, off
+  as of this entry.
+

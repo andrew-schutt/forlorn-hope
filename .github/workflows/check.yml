@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: node tools/ci/check-part.mjs ${{ matrix.part }}
 
@@ -70,14 +70,14 @@ jobs:
     env:
       CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with:
           dev-server: "true"
       - name: Play every level with its par army
         run: node tools/browser/levels.mjs --shard ${{ matrix.shard }}/${{ strategy.job-total }} --speed 2 --jobs 2 --timeout 400 --out levels-results.json --shots level-shots
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: levels-${{ matrix.shard }}
           path: |
@@ -100,14 +100,14 @@ jobs:
     env:
       CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with:
           dev-server: "true"
       - name: Check the whole board is on screen (layout.mjs)
         run: node tools/browser/layout.mjs --shard ${{ matrix.shard }}/${{ strategy.job-total }} --jobs 2 --shots layout-shots
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: layout-${{ matrix.shard }}
           path: |
@@ -125,7 +125,7 @@ jobs:
     env:
       CHROME: ${{ github.workspace }}/tools/ci/chrome.sh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with:
           dev-server: "true"
@@ -146,7 +146,7 @@ jobs:
         if: success() || failure()
         run: node tools/browser/focus.mjs
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser
           path: dev-server.log
@@ -191,12 +191,12 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.elm
           key: elm-${{ runner.os }}-${{ hashFiles('elm.json', 'review/elm.json') }}
@@ -216,9 +216,9 @@ jobs:
             sleep 1
           done
           URL=http://localhost:4173/forlorn-hope/ node tools/browser/progress.mjs
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
