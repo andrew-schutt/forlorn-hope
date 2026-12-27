@@ -17,6 +17,7 @@ import Game.Tower exposing (TowerKind(..))
 import Game.Unit as Unit exposing (Ability(..), Stats, UnitKind(..))
 import Length
 import Random
+import Set
 import Speed
 import Support.Armory exposing (everyTraining, trainedIn, upgradesFuzzer)
 import Support.Fixtures as Fixtures
@@ -261,6 +262,19 @@ inBattle =
                             |> Game.startAssault
                             |> biggestRise 1200
                             |> Expect.equal 9
+        , Test.test "healing range: a priest with loud prayers heals a footman pulling ahead of it, out of reach of the usual 1 m" <|
+            \_ ->
+                onLevel withArcher <|
+                    \level ->
+                        [ OneStep Latter, Untrained ]
+                            |> List.map
+                                (\given ->
+                                    Game.initWith (trainedIn Priest given) level (Random.initialSeed 1)
+                                        |> deployAll [ Footman, Priest ]
+                                        |> Game.startAssault
+                                        |> biggestRise 1200
+                                )
+                            |> Expect.equal [ 6, 0 ]
         , Test.test "a ballista takes half of the upgraded maximum: 60 more HP off a ram with a covered roof is 70, not 60" <|
             \_ ->
                 onLevel (\definition -> { definition | towers = [ { tile = { column = 3, row = 5 }, kind = Ballista } ] }) <|
@@ -268,6 +282,32 @@ inBattle =
                         sent (OneStep Latter) Ram level
                             |> untilChanged (Game.units >> List.map (.hp >> Hp.left))
                             |> Expect.equal [ 70 ]
+        , Test.test "the player reads what each upgrade adds, and the number before and after" <|
+            \_ ->
+                [ ( Ram, First, Former ), ( Ram, Second, Latter ), ( Shieldbearer, First, Latter ), ( Sapper, First, Former ), ( Catapult, First, Former ), ( Catapult, First, Latter ), ( Catapult, Second, Former ), ( Priest, First, Former ), ( Priest, First, Latter ) ]
+                    |> List.map (\( kind, step, choice ) -> Armory.describe kind (Armory.upgrade kind step choice).change)
+                    |> Expect.equal
+                        [ "+15 damage to gates (30 → 45)"
+                        , "Less time between strikes (1 s → 0.75 s)"
+                        , "+0.3 speed (1.2 → 1.5)"
+                        , "+10 damage to towers (25 → 35)"
+                        , "+10 damage a shell (25 → 35)"
+                        , "Shells reach further (3.5 m → 4.25 m)"
+                        , "Less time between shells (1.5 s → 1.1 s)"
+                        , "+3 HP a heal (6 → 9)"
+                        , "Heals further away (1 m → 1.5 m)"
+                        ]
+        , Test.test "no two of a kind's upgrades change the same number, so a before and after is right whatever else is chosen" <|
+            \_ ->
+                Unit.all
+                    |> List.filter
+                        (\kind ->
+                            everyUpgrade
+                                |> List.filter (\( of_, _, _ ) -> of_ == kind)
+                                |> List.map (\( of_, step, choice ) -> Tuple.first (promised (Armory.upgrade of_ step choice).change))
+                                |> (\changed -> Set.size (Set.fromList changed) /= 4)
+                        )
+                    |> Expect.equal []
         , Test.test "restarting keeps the army's training" <|
             \_ ->
                 onLevel identity <|

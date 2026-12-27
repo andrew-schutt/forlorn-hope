@@ -199,5 +199,5 @@ viewChoice messages campaign kind step chosen choice =
         , Html.Events.onClick (messages.toSelf (Train kind step choice))
         ]
         [ Html.span [ Html.Attributes.class "upgrade-name" ] [ Html.text given.name ]
-        , Html.span [ Html.Attributes.class "upgrade-effect" ] [ Html.text (Armory.describe given.change) ]
+        , Html.span [ Html.Attributes.class "upgrade-effect" ] [ Html.text (Armory.describe kind given.change) ]
         ]

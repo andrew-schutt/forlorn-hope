@@ -303,7 +303,9 @@ that the page doesn't scroll, the HUD fits its panel (below 1280×720 it
 may scroll up and down inside its own area, but not sideways), the canvas lies inside the window and draws at the device's
 resolution, and the board drawn on it isn't cut off at any edge, fills at
 least 90% of its width or height, and sits within 3% of its middle. The
-last two read the pixels of a screenshot. Prints a line per level and
+last two read the pixels of a screenshot. The army has both steps of every
+upgrade (since 2026-12-26), so each unit's description is as long as it
+gets. Prints a line per level and
 size and exits 1 if any check failed. Run it after changing the HUD, the
 CSS or the camera.
 

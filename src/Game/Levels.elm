@@ -18,7 +18,7 @@ import Game.Unit exposing (UnitKind(..))
 
 
 {-| Every level built into the game, in campaign order. Built-in levels are
-written with the `Level` constructor directly, not through `fromDefinition`,
+written with `Level.builtIn`, not through `fromDefinition`,
 so a test checks that each one in this list would pass it. Add new built-in
 levels here.
 -}

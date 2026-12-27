@@ -119,7 +119,7 @@ type alias Ranged =
 
 
 {-| A heal: `amount` HP to every other living unit within `range`, never
-above its kind's max HP, then `cooldownTicks` until the next.
+above its own max HP, then `cooldownTicks` until the next.
 -}
 type alias Healing =
     { range : Length
@@ -192,14 +192,12 @@ towerDamage given =
             0
 
 
-{-| This kind's ranged attack, if it has one.
-
-@test-helper: the game reads it from the unit's `Battle.AbilityState`; tests read a kind's numbers here.
-
+{-| The ranged attack in these stats, if there is one. The battle reads a
+unit's own `Battle.AbilityState`; this is for showing the numbers.
 -}
-ranged : UnitKind -> Maybe Ranged
-ranged kind =
-    case (stats kind).ability of
+ranged : Stats -> Maybe Ranged
+ranged given =
+    case given.ability of
         Shell attack ->
             Just attack
 
@@ -216,14 +214,11 @@ ranged kind =
             Nothing
 
 
-{-| This kind's heal, if it has one.
-
-@test-helper: the game reads it from the unit's `Battle.AbilityState`; tests read a kind's numbers here.
-
+{-| The heal in these stats, if there is one, as `ranged`.
 -}
-healing : UnitKind -> Maybe Healing
-healing kind =
-    case (stats kind).ability of
+healing : Stats -> Maybe Healing
+healing given =
+    case given.ability of
         Heal heal ->
             Just heal
 

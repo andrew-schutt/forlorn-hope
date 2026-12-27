@@ -6,6 +6,7 @@ import Dict
 import Expect
 import FrameReadout
 import Game exposing (Game)
+import Game.Armory exposing (Choice(..), Training(..))
 import Game.Battle as Battle
 import Game.Board exposing (Tile)
 import Game.Campaign as Campaign exposing (Standing(..))
@@ -35,6 +36,7 @@ import Render.Camera
 import Render.Layout
 import SavedProgress
 import Session exposing (Msg(..))
+import Support.Armory exposing (trainedIn)
 import Support.Fixtures as Fixtures exposing (first, second, third, threeLevels)
 import Support.Progress exposing (saved, withReached)
 import Test exposing (Test)
@@ -939,6 +941,17 @@ theWindow =
                 Main.init (encodeFlags { flags | testLevel = Just (Level.name Levels.twoRoads) })
                     |> Tuple.first
                     |> canvasWrapperWidths
+        , Test.test "a test level (?level=) is played with the training in the save" <|
+            \_ ->
+                Encode.object
+                    [ ( "testLevel", Encode.string (Level.name Levels.twoRoads) )
+                    , ( "savedProgress", SavedProgress.encode (saved [ "The Approach", "Two Roads", "The Long Way" ] Dict.empty |> (\progress -> { progress | upgrades = trainedIn Footman (OneStep Former) })) )
+                    ]
+                    |> Main.init
+                    |> Tuple.first
+                    |> gameOf
+                    |> Maybe.map (Game.unitStats Footman >> .maxHp)
+                    |> Expect.equal (Just 40)
         , Test.test "the side panel is as wide as Render.Layout says, so the canvas's size and the panel agree" <|
             \_ ->
                 Main.view (playing Levels.twoRoads)
@@ -1664,7 +1677,7 @@ savingProgress =
                     |> Expect.all
                         [ gameOf >> Maybe.map (\game -> ( Game.status game, List.length (Game.waiting game) )) >> Expect.equal (Just ( Game.Over Game.Victory, 1 ))
                         , .campaign >> Campaign.best first >> Expect.equal (Just { budgetLeft = 35, survivors = 2 })
-                        , viewHas [ Selector.text "Victory! The keep has fallen. 35 budget left, 2 units survived." ] []
+                        , viewHas [ Selector.text "Victory! The keep has fallen. 35 budget left, 2 units survived.", Selector.text "Budget: 35" ] []
                         ]
         , Test.test "a level won before results were recorded shows no best" <|
             \_ ->

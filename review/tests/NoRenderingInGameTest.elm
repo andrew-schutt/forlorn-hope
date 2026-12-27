@@ -78,6 +78,17 @@ a = 1
                         [ forbidden "Hud"
                         , forbidden "LevelSelect"
                         ]
+        , Test.test "reports the other screens and the port (ArmoryScreen, Session, BoardView, Telemetry; added in Phase 12)" <|
+            \_ ->
+                """module Game.Units exposing (a)
+import ArmoryScreen
+import Session
+import BoardView
+import Telemetry
+a = 1
+"""
+                    |> Review.Test.run rule
+                    |> Review.Test.expectErrors (List.map forbidden [ "ArmoryScreen", "Session", "BoardView", "Telemetry" ])
         , Test.test "allows geometry and units in Game modules" <|
             \_ ->
                 """module Game.Units exposing (a)

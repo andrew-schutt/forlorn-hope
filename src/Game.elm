@@ -38,6 +38,7 @@ module Game exposing
     , takeBack
     , towers
     , unitStats
+    , unitUpgrades
     , units
     , waiting
     , wave
@@ -265,6 +266,13 @@ level (Game game) =
 unitStats : UnitKind -> Game -> Unit.Stats
 unitStats kind (Game game) =
     Armory.stats game.upgrades kind
+
+
+{-| The names of the upgrades a kind has in this game.
+-}
+unitUpgrades : UnitKind -> Game -> List String
+unitUpgrades kind (Game game) =
+    Armory.names game.upgrades kind
 
 
 {-| The wave being planned or fought, from 1.

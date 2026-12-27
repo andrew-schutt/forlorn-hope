@@ -1371,6 +1371,34 @@ the owner when the phase started, on 2026-12-26. Their answers:
   `progress.mjs` checks the armory in the real page. `progress.mjs`'s
   expected save after a reset has the two new parts, both empty.
 
+**After the code review** (`docs/reviews/2026-12-26-phase12-part1-armory.md`):
+
+- **A trained kind always stays in the armory,** even if a level added later
+  locks the levels it came from, so its renown is never stuck.
+- **Upgrades show the number before and after** ("30 → 45"), and the HUD
+  names the selected unit's training: nine upgrades change a number the
+  unit's description doesn't show. To make room, the planning hint and the
+  goals line got shorter, and the hint is 12 px in windows up to 800 px high.
+- **"Budget:" shows the savings after a victory,** the figure the victory
+  text and the goal use.
+- **`level.won` also reports `budget_left` and `survivors`,** to show whether
+  the goals are well set. The privacy page says so.
+- **Checks made stronger:** `NoRenderingInGame` also forbids `ArmoryScreen`,
+  `Session`, `BoardView` and `Telemetry` in `Game.*`; `layout.mjs` plays
+  with a fully trained army.
+- **Left as they are, on purpose:**
+  - *An upgrade's type doesn't say which kinds can use it* (2.1). A type per
+    kind would mean seven near-copies of the same code; `ArmoryTest` checks
+    that every upgrade changes its own unit by exactly what it says.
+  - *`Game` and `Battle` each hold the upgrades, and a unit holds its
+    ability's numbers twice* (2.2, 2.3). Each copy is set in one place and
+    never changed, and the fuzz invariants compare units with the game's
+    training. Part two changes `Battle` for tower ranks: look again then.
+  - *The armory view uses two `Maybe`s for a kind's steps* (2.4). Local to
+    drawing; the campaign checks every choice again.
+  - *A level's budget goal can be more than it ever pays* (2.5). `GoalTest`
+    proves every built-in goal reachable, and there are no other levels.
+
 ## Telemetry for Rastro (2026-12-18)
 
 - **The owner approved a second port under hard rule 5 (2026-12-16).**

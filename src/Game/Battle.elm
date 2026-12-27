@@ -1060,7 +1060,7 @@ siegeTarget range battle unit =
 when it is ready and some other living unit within its reach is hurt,
 heals every other living unit within reach by its amount, walking or
 stopped. A priest never heals itself, heals from several priests add up,
-and nobody goes above their kind's max HP. Who is in reach is worked out
+and nobody goes above their own max HP. Who is in reach is worked out
 from where everyone stands before any heal lands. With nobody near hurt,
 a ready priest stays ready.
 -}

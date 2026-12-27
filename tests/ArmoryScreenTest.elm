@@ -12,6 +12,7 @@ import Game.Armory exposing (Choice(..), Step(..))
 import Game.Campaign as Campaign
 import Game.Lane as Lane
 import Game.Level as Level
+import Game.Levels as Levels
 import Game.Unit exposing (UnitKind(..))
 import Html.Attributes
 import Length
@@ -67,6 +68,23 @@ opening =
             \_ ->
                 page (won 1 { budgetLeft = 1000, survivors = 0 })
                     |> ProgramTest.expectViewHas [ Selector.class "level-renown", Selector.text "◆◆◇" ]
+        , Test.test "the list marks the armory as worth a visit only when a step can be paid for" <|
+            \_ ->
+                [ won 1 { budgetLeft = 0, survivors = 0 }, wonWithEveryGoal 1 ]
+                    |> List.map (Main.view >> Query.fromHtml >> Query.findAll [ Selector.class "worth-a-visit" ])
+                    |> List.map2 (\expected found -> Query.count (Expect.equal expected) found) [ 0, 1 ]
+                    |> (\expectations -> Expect.all (List.map always expectations) ())
+        , Test.test "between waves the armory can't be opened: it would drop the game" <|
+            \_ ->
+                let
+                    betweenWaves : Main.Model
+                    betweenWaves =
+                        Main.startCampaign [ Levels.reinforcements ] seed
+                            |> updates [ ChooseLevel Levels.reinforcements ]
+                            |> withGame (Game.init Levels.reinforcements seed |> Game.startAssault |> Game.steps 1)
+                in
+                ( game betweenWaves |> Maybe.map Game.status, updates [ OpenArmory ] betweenWaves |> inArmory )
+                    |> Expect.equal ( Just Game.BetweenWaves, False )
         , Test.test "a visit to the armory keeps the random state the next level starts from" <|
             \_ ->
                 let
@@ -191,6 +209,12 @@ onTheLevel =
                     |> updates [ OpenArmory, InArmoryDo (Train Footman First Former), ReturnToLevelSelect, ChooseLevel first ]
                     |> page
                     |> ProgramTest.expectViewHas [ Selector.text "40 HP, speed 1.6" ]
+        , Test.test "the panel names the selected unit's training, which its numbers may not show" <|
+            \_ ->
+                wonWithEveryGoal 1
+                    |> updates [ OpenArmory, InArmoryDo (Train Ram First Former), ReturnToLevelSelect, ChooseLevel first, OnLevel (SelectUnitType Ram) ]
+                    |> page
+                    |> ProgramTest.expectViewHas [ Selector.text "Trained: Iron head." ]
         , Test.test "the panel says what the level pays renown for, and ticks what is already reached" <|
             \_ ->
                 won 1 { budgetLeft = 20, survivors = 0 }

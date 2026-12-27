@@ -1,4 +1,4 @@
-module Game.Armory exposing (Change(..), Choice(..), Step(..), Training(..), Upgrade, Upgrades, choose, cost, describe, price, stats, training, undo, untrained, upgrade, withTraining)
+module Game.Armory exposing (Change(..), Choice(..), Step(..), Training(..), Upgrade, Upgrades, choose, cost, describe, names, price, stats, training, undo, untrained, upgrade, withTraining)
 
 {-| What the player's army has been trained in: up to two steps per unit
 kind, each a choice of one of two upgrades. It says what every upgrade does
@@ -11,9 +11,9 @@ army whatever it is trained in.
 -}
 
 import Game.Clock as Clock
-import Game.Ticks as Ticks
+import Game.Ticks as Ticks exposing (Ticks)
 import Game.Unit as Unit exposing (UnitKind(..))
-import Length
+import Length exposing (Length)
 import Quantity
 import Speed
 
@@ -301,68 +301,110 @@ upgrade kind step choice =
             Tuple.second options
 
 
-{-| What an upgrade does, for the player.
+{-| What an upgrade does for this kind, for the player: what it adds, and the
+number before and after, as in "+15 damage to gates (30 → 45)". Both numbers
+are for the kind without its other step, which never changes the same one.
 -}
-describe : Change -> String
-describe change =
+describe : UnitKind -> Change -> String
+describe kind change =
+    let
+        before : Unit.Stats
+        before =
+            Unit.stats kind
+
+        after : Unit.Stats
+        after =
+            apply change before
+
+        from : (Unit.Stats -> String) -> String
+        from read =
+            " (" ++ read before ++ " → " ++ read after ++ ")"
+    in
     case change of
         MoreHp more ->
-            "+" ++ String.fromInt more ++ " HP"
+            "+" ++ String.fromInt more ++ " HP" ++ from (.maxHp >> String.fromInt)
 
         MoreSpeed more ->
-            "+" ++ String.fromFloat more ++ " speed"
+            "+" ++ String.fromFloat more ++ " speed" ++ from (.speed >> Speed.inMetersPerSecond >> twoDecimals)
 
         MoreKeepDamage more ->
-            "+" ++ String.fromInt more ++ " damage to the keep"
+            "+" ++ String.fromInt more ++ " damage to the keep" ++ from (.keepDamage >> String.fromInt)
 
         MoreGateDamage more ->
-            "+" ++ String.fromInt more ++ " damage to gates"
+            "+" ++ String.fromInt more ++ " damage to gates" ++ from (.gateDamage >> String.fromInt)
 
-        FasterStrikes fewer ->
-            "Strikes " ++ seconds fewer ++ " s sooner"
+        FasterStrikes _ ->
+            "Less time between strikes" ++ from (.attackCooldownTicks >> seconds)
 
         MoreTowerDamage more ->
-            "+" ++ String.fromInt more ++ " damage to towers"
+            "+" ++ String.fromInt more ++ " damage to towers" ++ from (Unit.towerDamage >> String.fromInt)
 
         MoreShellDamage more ->
-            "+" ++ String.fromInt more ++ " damage a shell"
+            "+" ++ String.fromInt more ++ " damage a shell" ++ from (shellNumber (.damage >> String.fromInt))
 
-        MoreShellRange more ->
-            "Shells reach " ++ String.fromFloat more ++ " m further"
+        MoreShellRange _ ->
+            "Shells reach further" ++ from (shellNumber (.range >> meters))
 
-        FasterReload fewer ->
-            "Shells come " ++ seconds fewer ++ " s sooner"
+        FasterReload _ ->
+            "Less time between shells" ++ from (shellNumber (.cooldownTicks >> seconds))
 
         MoreHealing more ->
-            "Heals " ++ String.fromInt more ++ " HP more"
+            "+" ++ String.fromInt more ++ " HP a heal" ++ from (healNumber (.amount >> String.fromInt))
 
-        MoreHealingRange more ->
-            "Heals " ++ String.fromFloat more ++ " m further"
+        MoreHealingRange _ ->
+            "Heals further away" ++ from (healNumber (.range >> meters))
 
 
-seconds : Int -> String
+shellNumber : (Unit.Ranged -> String) -> Unit.Stats -> String
+shellNumber read given =
+    Unit.ranged given |> Maybe.map read |> Maybe.withDefault "none"
+
+
+healNumber : (Unit.Healing -> String) -> Unit.Stats -> String
+healNumber read given =
+    Unit.healing given |> Maybe.map read |> Maybe.withDefault "none"
+
+
+seconds : Ticks -> String
 seconds ticks =
-    String.fromFloat (toFloat (round (toFloat ticks * Clock.tickMs / 10)) / 100)
+    twoDecimals (toFloat (Ticks.toInt ticks) * Clock.tickMs / 1000) ++ " s"
+
+
+meters : Length -> String
+meters length =
+    twoDecimals (Length.inMeters length) ++ " m"
+
+
+twoDecimals : Float -> String
+twoDecimals number =
+    String.fromFloat (toFloat (round (number * 100)) / 100)
+
+
+{-| The names of the upgrades a kind has, in the order of their steps.
+-}
+names : Upgrades -> UnitKind -> List String
+names upgrades kind =
+    List.map .name (taken upgrades kind)
+
+
+taken : Upgrades -> UnitKind -> List Upgrade
+taken upgrades kind =
+    case training kind upgrades of
+        Untrained ->
+            []
+
+        OneStep first ->
+            [ upgrade kind First first ]
+
+        TwoSteps first second ->
+            [ upgrade kind First first, upgrade kind Second second ]
 
 
 {-| A kind's numbers with its upgrades counted.
 -}
 stats : Upgrades -> UnitKind -> Unit.Stats
 stats upgrades kind =
-    let
-        given : List Upgrade
-        given =
-            case training kind upgrades of
-                Untrained ->
-                    []
-
-                OneStep first ->
-                    [ upgrade kind First first ]
-
-                TwoSteps first second ->
-                    [ upgrade kind First first, upgrade kind Second second ]
-    in
-    List.foldl (\one -> apply one.change) (Unit.stats kind) given
+    List.foldl (\one -> apply one.change) (Unit.stats kind) (taken upgrades kind)
 
 
 apply : Change -> Unit.Stats -> Unit.Stats

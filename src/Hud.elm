@@ -92,7 +92,7 @@ view messages context =
         , viewStats context.game
         , viewUnitsAndLanes messages context
         , viewQueue messages context.game
-        , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (UnitText.summary (Game.unitStats (UnitChoice.selected context.unitChoice) context.game)) ]
+        , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (unitText (UnitChoice.selected context.unitChoice) context.game) ]
         , viewCommands messages context
         , viewDefenders (Game.level context.game)
         , viewControls messages context
@@ -142,8 +142,8 @@ viewGoals { game, campaign } =
             else
                 Html.span [ Html.Attributes.class "goal" ] [ Html.text text ]
     in
-    Html.p [ Html.Attributes.class "goals", Html.Attributes.title "Each pays 1 renown, once. They can be reached in different victories." ]
-        (Html.span [] [ Html.text "Renown for:" ]
+    Html.p [ Html.Attributes.class "goals", Html.Attributes.title "Each pays 1 renown, once. They can be reached in different victories. Orders still waiting and the money for waves never needed count as budget left." ]
+        (Html.span [] [ Html.text "Renown:" ]
             :: List.map goal
                 [ ( Campaign.standing level campaign == Just Campaign.Won, "winning" )
                 , ( reached.budgetLeft, String.fromInt (Level.goals level).budgetLeft ++ " budget left" )
@@ -163,7 +163,7 @@ viewStats game =
             Html.p [ Html.Attributes.class "stat" ] [ Html.text text ]
     in
     Html.div [ Html.Attributes.class "row" ]
-        [ stat ("Budget: " ++ String.fromInt (Game.budget game))
+        [ stat ("Budget: " ++ String.fromInt (budgetShown game))
         , stat ("Keep HP: " ++ String.fromInt (Game.keepHp game))
         , if Game.waveCount game > 1 then
             stat ("Wave " ++ String.fromInt (Game.wave game) ++ " of " ++ String.fromInt (Game.waveCount game))
@@ -190,6 +190,35 @@ viewStats game =
             Over _ ->
                 viewBattleCounts game
         ]
+
+
+{-| The budget to spend, or after a victory what was saved, so it agrees with
+the victory text.
+-}
+budgetShown : Game -> Int
+budgetShown game =
+    case Game.status game of
+        Over Victory ->
+            Game.savings game
+
+        Over Defeat ->
+            Game.budget game
+
+        Planning ->
+            Game.budget game
+
+        BetweenWaves ->
+            Game.budget game
+
+        Assault _ ->
+            Game.budget game
+
+
+{-| What the unit does, its numbers in this game, and its training.
+-}
+unitText : UnitKind -> Game -> String
+unitText kind game =
+    UnitText.summary (Game.unitStats kind game) ++ UnitText.trainedIn (Game.unitUpgrades kind game)
 
 
 viewOrderCount : Game -> Html msg
@@ -547,7 +576,7 @@ runningStatusText : Clock -> Game -> String
 runningStatusText clock game =
     case Game.status game of
         Planning ->
-            "Planning: pick a unit, send it to a lane (button or click the lane), then start the assault. You can keep sending units once it's under way."
+            "Planning: send units to a lane, then start the assault. You can keep sending units once it's under way."
 
         BetweenWaves ->
             let

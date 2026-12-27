@@ -104,3 +104,7 @@ Build meshes once (`LevelInPlay`), never in a view.
 5. Set its `goals` with `tools/balance/search.sh "<level>"`, and write an
    army for each in `tests/Game/GoalTest.elm`.
 6. Play it: `npm run dev`, then `node tools/browser/levels.mjs`.
+
+**Don't rename a level that has been published** without converting old
+saves: saves know levels by name, so the old name's win would keep paying
+renown and the renamed level would pay again.

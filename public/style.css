@@ -94,7 +94,7 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
    without a scroll, with room left for a few lines of queue. */
 @media (max-height: 800px) and (not (pointer: coarse)) {
   .playing:not(.board-above) .hud { font-size: 12px; gap: 3px; padding: 4px 12px; }
-  .playing:not(.board-above) .hud .status { font-size: 13px; }
+  .playing:not(.board-above) .hud .status { font-size: 12px; }
   .playing:not(.board-above) .hud h1 { margin-bottom: calc(-1.2em - 3px); }
   .playing:not(.board-above) .hud .row { gap: 3px 14px; }
   .playing:not(.board-above) .hud button { padding: 3px 6px; }

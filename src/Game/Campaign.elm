@@ -281,7 +281,9 @@ upgrades (Campaign campaign) =
 
 
 {-| The unit kinds the player has met: those offered on any level they may
-play. Only these can be trained.
+play, and any already trained, so that training is always there to be given up
+(a level added in a later version can lock the levels a kind came from). Only
+these can be trained.
 -}
 knownKinds : Campaign -> List UnitKind
 knownKinds campaign =
@@ -292,7 +294,7 @@ knownKinds campaign =
                 |> List.filter (\( _, given ) -> given /= Locked)
                 |> List.concatMap (Tuple.first >> Level.units)
     in
-    List.filter (\kind -> List.member kind offered) Unit.all
+    List.filter (\kind -> List.member kind offered || Armory.training kind (upgrades campaign) /= Armory.Untrained) Unit.all
 
 
 {-| Whether `train` would change anything: the kind is known, the choice

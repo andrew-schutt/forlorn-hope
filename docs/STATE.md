@@ -1,8 +1,9 @@
 # Game state, in plain English
 
 This file explains the `Model` (the app's state) and `Msg` (the events that
-change it) in `src/Main.elm`, the state and messages of its two screens in
-`src/LevelSelect.elm` (the list of levels) and `src/Session.elm` (a level
+change it) in `src/Main.elm`, the state and messages of its three screens in
+`src/LevelSelect.elm` (the list of levels), `src/ArmoryScreen.elm` (training
+the army) and `src/Session.elm` (a level
 being played), and the simulation state in `src/Game.elm`
 (money, orders, waves, who wins) and `src/Game/Battle.elm` (what is on the
 field, and what a tick does to it), for a reader who knows TypeScript but not Elm. A level is
@@ -109,8 +110,8 @@ A new `Session` (`Session.start upgrades level seed`) is a new game on the
 level from that seed, with the campaign's training (Phase 12), a running clock, nothing hovered, the level's first
 unit selected, and nothing aimed.
 
-`Aim` (Phase 10) is `NotAiming | Aiming Command`. `Aim.inForce aim
-game` is the aim that counts right now: a command picked but no longer
+`Aim` (Phase 10) is `NotAiming | Aiming Command`. `Aim.inForce game
+aim` is the aim that counts right now: a command picked but no longer
 usable (no assault, no units on the field, too dear, cooling down) counts
 as `NotAiming`, so the board goes back to sending units. After every
 message and frame `Session.dropLapsedAim` also clears it for good, so it can't come back
@@ -133,7 +134,10 @@ it.
   `level` is the open one. `Campaign.start` keeps only the first copy of a
   level listed twice, since a second copy could never be won. Progress is
   saved (Phase 9): `Campaign.progress`, a `Progress`
-  `{ won : List String, bests : Dict String Best }`, is what goes into
+  `{ won : List String, bests : Dict String Best, reached : Dict String
+  GoalsReached, upgrades : Upgrades }` (the last two since Phase 12: goals
+  reached, and the army's training; both are kept inside the campaign too),
+  is what goes into
   `localStorage`, `Campaign.restore` rebuilds the campaign from it, and
   `Campaign.reset` forgets it. A `Best` is `{ budgetLeft, survivors }`, each
   the most in any victory on that level (Phase 11). `Campaign.recordBest`
@@ -145,7 +149,7 @@ it.
   soon as every level before them is won.
 - `LevelInPlay` (in `src/LevelInPlay.elm`) is opaque: a `Game` and the
   board meshes built for its level. It can only be made by
-  `LevelInPlay.start level seed`, which builds both, and its game can only
+  `LevelInPlay.start upgrades level seed`, which builds both, and its game can only
   be changed with `LevelInPlay.mapGame`, which ignores a change that would
   leave a game on another level. So the board drawn is always the level
   being played.
@@ -191,9 +195,11 @@ it.
   number } | { kind: "shell", range, damage, cooldownTicks } | { kind:
   "heal", range, amount, cooldownTicks }`. One ability per kind: the
   shieldbearer taunts, the sapper saps, the catapult shells, the war
-  priest heals (`Unit.healing`); the others have none. `Unit.taunts`, `Unit.saps`, `Unit.towerDamage` and
-  `Unit.ranged` read it, and the game rules use only those, never a
-  check on the kind's name. Towers work the same way: `TowerKind` (in
+  priest heals; the others have none. `Unit.taunts`, `Unit.saps`, `Unit.towerDamage`,
+  `Unit.ranged` and `Unit.healing` read it from a unit's `stats`. The battle
+  uses the first three, and for shells and heals the unit's own
+  `AbilityState` (below), never a check on the kind's name; the last two
+  give the armory its numbers. Towers work the same way: `TowerKind` (in
   `Game.Tower`) is `Archer | Ballista | Cauldron | Lookout`, and
   `Tower.stats` gives its `name`, a one-line `description` for the HUD,
   `range`, `maxHp` and `role`. A shooter
@@ -209,7 +215,7 @@ it.
   type Damage
       = Roll { min : Int, max : Int } -- archer: 8-12, random, drawn from the seed
       | Fixed Int -- cauldron: 15 to each unit hit; no seed
-      | ShareOfMaxHp { percent : Int } -- ballista: 50% of the struck kind's max HP, rounded up; no seed
+      | ShareOfMaxHp { percent : Int } -- ballista: 50% of the struck unit's own max HP (its training counted), rounded up; no seed
 
   type Targeting
       = Nearest -- archer
@@ -252,7 +258,8 @@ lanes, units and keep HP from there, and the renderer draws it:
   site whose tower the game says is `Destroyed` is drawn as rubble, a
   damaged tower is drawn shorter (`Render.Structures.towerHealth`), and
   each standing gate is drawn lower as it loses HP (a fallen gate isn't
-  drawn). The towers drawn are exactly `Game.towers`: before the first
+  drawn, unless the level rebuilds it: then its two posts stand with an open
+  gateway until it is back). The towers drawn are exactly `Game.towers`: before the first
   assault, the level's towers, all standing at full HP; during a break
   between waves, the battle's (damaged, rubble, and the next wave's new
   towers); then the battle's. `Game.gates` likewise gives the level's
@@ -573,7 +580,7 @@ type ReserveTarget = EveryLane | Beside Lane
     are never more than `maxShots` (32); when a new one would exceed that,
     the oldest is dropped.
   - `keepHp` starts at the level's keep HP (`keepHp` in each level of
-    `Game.Level`, from 30 to 150) and never goes below 0. Between waves it carries over as it was.
+    `Game.Levels`, from 40 to 150) and never goes below 0. Between waves it carries over as it was.
 - `Unit` is `{ id, kind, stats, lane, progress : Length, hp : Hp, action : UnitAction, ability : AbilityState, hurry : Hurry }`.
   `stats` (Phase 12) are the unit's own numbers: its kind's, with the army's
   training counted when it entered the field. Everything a unit does reads
@@ -627,7 +634,9 @@ type ReserveTarget = EveryLane | Beside Lane
   the gate tile's near edge (`Lane.gateStop`: half a tile before its
   center) and attacks it. It hits for its kind's `gateDamage` whenever its
   `cooldown` runs out (`attackCooldownTicks`). When the gate falls, its
-  attackers walk on. No unit is ever past a standing gate (fuzz-tested).
+  attackers walk on. No unit is ever inside a standing gate (fuzz-tested).
+  A unit can be past one only where gates are rebuilt (Crossroads): the gate
+  went up again behind it.
   A walking sapper also stops for the first standing tower beside its lane
   (`Lane.sapStop`: the center of the first lane tile, after the spawn
   tile, that shares an edge with the tower) and saps it for its
@@ -646,6 +655,7 @@ type ReserveTarget = EveryLane | Beside Lane
 | `isInAssault` | true while an assault is under way, running or stalled: the only time Pause and the speed control apply |
 | `level`, `budget`, `seed` | the fields of the same name |
 | `unitStats kind` | a kind's numbers in this game, training counted: what the HUD shows |
+| `unitUpgrades kind` | the names of the upgrades the kind has in this game, for the HUD's "Trained: …" |
 | `savings` | what a victory now would leave unspent (Phase 12): the budget, plus the cost of orders still waiting, plus the budget of waves still to come. A level's budget goal and best result count this |
 | `keepHp` | the level's value before the first assault, the battle's afterwards (between waves too) |
 | `brokenGates` | the gates being rebuilt, each `{ gate, left }`: the gate as it will stand (full HP) and the ticks until then, 0 when it is only waiting for units in its gateway to pass. Always empty on a level whose `gateRepair` is `StaysBroken` |
@@ -766,6 +776,11 @@ order; step 10 is `Game`'s own (the unexported `step` and `decide`):
    stands before any heal lands. With nobody near hurt it stays ready.
    This comes before the towers fire, so a heal can save a unit from
    this tick's arrow.
+6c. Rebuild gates (`Battle.rebuildGates`), only on a level whose `gateRepair`
+   is `RebuiltAfter ticks` (Crossroads). A gate that fell this tick joins
+   the battle's `broken` list with that many ticks to go; those already on
+   it count down. One at 0 stands again at full HP once no unit is in its
+   gateway, and leaves the list.
 7. Fire the towers, in level order. Destroyed towers and spotters (the
    lookout) do nothing here. Each standing shooter counts down its
    cooldown. A ready tower hits its target
@@ -783,7 +798,7 @@ order; step 10 is `Game`'s own (the unexported `step` and `decide`):
    shooters the lookout on that tile is speeding up, by the same reach
    test (`Battle.speedUp`), for the HUD. A ready tower with nobody in
    range stays ready. Archer tower: 2.5 m, 8–12, 40 ticks. Ballista:
-   3.5 m, half the struck kind's max HP rounded up, 120 ticks. Cauldron:
+   3.5 m, half the struck unit's own max HP rounded up, 120 ticks. Cauldron:
    1.5 m, 15 to each, 150 ticks.
 8. Remove units at 0 HP. HP is clamped at 0, never negative.
 9. Let waiting units enter (one per clear lane, while the field has room).
@@ -927,10 +942,10 @@ and a locked level's isn't shown at all. It also says "N of M won" (counting lev
 names that don't count yet), and
 "Every level won" once they are.
 
-Reading a level: `definition`, `name`, `briefing`, `units`, `firstUnit`, `size`, `lanes`, `keep`, `keepHp`, `budget`, `gates`,
+Reading a level: `definition`, `name`, `briefing`, `units`, `firstUnit`, `size`, `lanes`, `firstLane`, `keep`, `keepHp`, `budget`, `gates`, `gateRepair`,
 `towers`, `tarPits`, `waves` (the assaults after the first), `waveAfter`,
-`laterWave` and `firstWaveOf` (wave numbers), `commands`, `goals`, `unitLimit`, `keepTiles`, `laneAt`,
-and the HUD's lines `gateDescription` and `tarPitDescription`. `describeProblem` turns a `Problem` into a
+`laterWave` and `firstWaveOf` and `isLastWave` (wave numbers), `commands`, `goals`, `unitLimit`, `keepTiles`, `laneAt`,
+and the HUD's lines `gateDescription`, `tarPitDescription` and `reserveDescription`. `describeProblem` turns a `Problem` into a
 sentence. Two changes can't make a level invalid, so they're
 offered for tests and later for level variants: `withBudget` (a negative
 amount becomes 0) and `keepTowers` (keep only the towers that pass a test,
@@ -961,7 +976,9 @@ victory, less what the training costs. So it can't be paid twice, a replay
 can only add to it, and giving a step up returns it. The goals reached are
 stored as yes or no, apart from the best results, so making a goal harder in
 a later version takes nothing back. `Campaign.knownKinds` are the kinds
-offered on won and open levels: only those can be trained.
+offered on won and open levels, and any already trained (so training can
+always be given up): only those can be trained. `Armory.describe kind change`
+gives the number before and after, "+10 HP (30 → 40)".
 
 ## `Game.Clock`: the fixed timestep
 

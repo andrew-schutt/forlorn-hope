@@ -38,11 +38,14 @@
 //      in view after ordering an army in several runs, which the HUD lists
 //      (Phase 11: Crossroads' queue pushed it off the bottom).
 //
+// The army has both steps of every upgrade (Phase 12), whose names make each
+// unit's description as long as it gets.
+//
 // It prints one line per level and size and exits 0 only if every check
 // passed (1 otherwise, 2 for bad usage). Needs `npm run dev` running and
 // Node 22+. env: URL (default http://localhost:5173/), PORT (first DevTools
 // port, default 9500), GL, CHROME (see cdp.mjs).
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openBrowser, sleep } from "./cdp.mjs";
 import { parseShard, takeShard } from "./shard.mjs";
@@ -90,6 +93,18 @@ const minFill = 0.9;
 // board. At 1280 x 720 and up it must fit with no scroll, as before.
 const phoneSized = (window) => window.width < 1280 || window.height < 720;
 const maxOffCentre = 0.03;
+
+// A save with every level won well enough to pay for all training.
+const trainedSave = () => {
+  const names = JSON.parse(readFileSync(new URL("./par-armies.json", import.meta.url), "utf8")).map((level) => level.name);
+  const kinds = ["footman", "ram", "scout", "shieldbearer", "sapper", "catapult", "priest"];
+  return JSON.stringify({
+    version: 1,
+    won: names,
+    best: Object.fromEntries(names.map((name) => [name, { budgetLeft: 9999, survivors: 999 }])),
+    army: Object.fromEntries(kinds.map((kind) => [kind, ["former", "former"]])),
+  });
+};
 
 async function gameLevels(port) {
   const browser = await openBrowser(port);
@@ -223,6 +238,8 @@ async function check(level, size, port) {
   const browser = await openBrowser(port);
   try {
     await browser.send("Emulation.setDeviceMetricsOverride", { width: size.width, height: size.height, deviceScaleFactor: size.ratio, mobile: false });
+    await browser.send("Page.enable");
+    await browser.send("Page.addScriptToEvaluateOnNewDocument", { source: `localStorage.setItem("forlorn-hope.progress", ${JSON.stringify(trainedSave())});` });
     await browser.send("Page.navigate", { url: `${baseUrl}?level=${encodeURIComponent(level)}` });
     let found = false;
     for (let i = 0; i < 75 && !found; i++) {
@@ -230,6 +247,7 @@ async function check(level, size, port) {
       found = await browser.evaluate(`Boolean(document.querySelector(".board canvas")) && (document.querySelector(".hud")?.innerText || "").includes(${JSON.stringify(level)})`);
     }
     if (!found) throw new Error(`the page didn't open "${level}" with a board (is this the dev server?)`);
+    if (!(await browser.evaluate(`document.querySelector(".unit-description").textContent.includes("Trained:")`))) failures.push("the army isn't trained, so the longest unit descriptions weren't checked");
     // Let a few frames draw.
     await browser.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 200))))`);
     const m = await browser.evaluate(measure);

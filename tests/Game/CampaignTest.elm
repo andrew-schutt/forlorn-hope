@@ -415,6 +415,38 @@ training =
                 [ campaign, Campaign.recordWin Levels.approach campaign ]
                     |> List.map Campaign.knownKinds
                     |> Expect.equal [ [ Footman ], [ Footman, Ram ] ]
+        , Test.test "training for a kind whose levels are locked again (a level added before them) can still be given up" <|
+            \_ ->
+                let
+                    allButKillZone : List String
+                    allButKillZone =
+                        List.map Level.name Levels.all |> List.filter ((/=) "Kill Zone")
+
+                    campaign : Campaign
+                    campaign =
+                        Campaign.start Levels.all
+                            |> Campaign.restore { won = allButKillZone, bests = Dict.empty, reached = Dict.empty, upgrades = trainedIn Priest (OneStep Former) }
+                in
+                ( Campaign.knownKinds campaign, Campaign.renown campaign |> .left, Campaign.giveUp Priest First campaign |> Campaign.renown |> .left )
+                    |> Expect.equal ( [ Footman, Ram, Priest ], 15, 18 )
+        , Test.test "with a first step taken, renown for the second is worth a visit" <|
+            \_ ->
+                let
+                    -- Two levels won with every goal pay 6, which both first
+                    -- steps cost; each unknown name won pays 1 more.
+                    withMore : Int -> Bool
+                    withMore more =
+                        Campaign.start [ Levels.approach, Levels.twoRoads ]
+                            |> Campaign.restore
+                                { won = [ "The Approach", "Two Roads" ] ++ List.map String.fromInt (List.range 1 more)
+                                , bests = Dict.fromList (List.map (\name -> ( name, { budgetLeft = 999, survivors = 999 } )) [ "The Approach", "Two Roads" ])
+                                , reached = Dict.empty
+                                , upgrades = Armory.withTraining Ram (OneStep Former) (trainedIn Footman (OneStep Former))
+                                }
+                            |> Campaign.canTrainMore
+                in
+                List.map withMore [ 0, 4, 5 ]
+                    |> Expect.equal [ False, False, True ]
         , Test.fuzz (Fuzz.list trainingActionFuzzer) "whatever is chosen and given up, the renown left never goes below 0 and the earned never changes" <|
             \chosen ->
                 List.foldl identity (withRenownFrom threeLevels) chosen

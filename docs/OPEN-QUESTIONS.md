@@ -120,12 +120,13 @@ For part two's retune; rams are already covered by `SpamTest`.
 - **With one step more:** footmen and scouts on Drawing Fire and Tar Road,
   shieldbearers on Tar Road, The Lookout and The Gauntlet, footmen on
   Crossroads and The Last Keep.
-- **With both steps more:** footmen on The Gatehouse, The Lookout, The
+- **With both steps more:** footmen on Shield Wall, The Gatehouse, The Lookout, The
   Reserve and The Watch; scouts on Crossroads and The Lookout; shieldbearers
   on Shield Wall, Sappers' Road, Out of Reach, Boiling Oil and Crossroads;
   sappers on Sappers' Road, Tar Road, The Lookout and Crossroads.
 
-(Measured before Shield Wall's and Boiling Oil's keeps and budgets changed.)
+(Measured again after Shield Wall's and Boiling Oil's keeps and budgets
+changed, 2026-12-26.)
 
 ## Player and units
 
@@ -231,7 +232,7 @@ For part two's retune; rams are already covered by `SpamTest`.
 
 ## Winning and losing
 
-- **Win: keep HP reaches 0** (30 to 150 HP, set per level). "Enough units reach the keep" is
+- **Win: keep HP reaches 0** (40 to 150 HP, set per level). "Enough units reach the keep" is
   the same idea expressed through keep damage.
 - **Lose: nothing left to fight with.** That means, during the assault, no
   units on the field, none waiting, and no unit the level offers
