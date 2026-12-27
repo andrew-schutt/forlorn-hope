@@ -1,0 +1,28 @@
+# Every Monday, and by hand from the Actions tab: are the Elm packages and
+# the bundled Rastro outdated? Dependabot can't check those two. The answer
+# is one issue, "Outdated Elm packages or Rastro": opened, kept up to date,
+# and closed when everything is current again.
+name: outdated
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  outdated:
+    name: Elm packages and Rastro
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: tools/deps/issue.sh
