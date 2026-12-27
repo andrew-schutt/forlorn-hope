@@ -12,6 +12,7 @@ drops it on leaving, so nothing stale can carry over.
 import Aim exposing (Aim(..))
 import Browser.Events exposing (Visibility(..))
 import Game exposing (Game, Outcome(..), Status(..))
+import Game.Armory exposing (Upgrades)
 import Game.Battle as Battle
 import Game.Board exposing (Tile)
 import Game.Clock as Clock exposing (Clock)
@@ -56,12 +57,13 @@ type Msg
     | TabVisibilityChanged Visibility
 
 
-{-| A fresh session on a level: a new game from `seed`, a running clock,
+{-| A fresh session on a level: a new game from `seed` with an army that has
+these upgrades, a running clock,
 nothing hovered, and the level's first unit selected.
 -}
-start : Level -> Random.Seed -> Session
-start level seed =
-    { play = LevelInPlay.start level seed
+start : Upgrades -> Level -> Random.Seed -> Session
+start upgrades level seed =
+    { play = LevelInPlay.start upgrades level seed
     , clock = Clock.start
     , unitChoice = UnitChoice.forLevel level
     , aim = NotAiming
@@ -307,21 +309,22 @@ left session =
 
 {-| `level.won` or `level.lost` when this message ended the game being
 played: it was not over before, and is after. A new game (a restart, or
-the next level) is never an ending.
+the next level) is never an ending. A win says how well it went, to show
+whether the goals are set well.
 -}
 outcome : Session -> Session -> List Event
 outcome session after =
     let
-        ended : String -> List Event
-        ended name =
-            [ Event name [ levelProp (game after), waveProp (game after) ] ]
+        ended : String -> List ( String, Prop ) -> List Event
+        ended name more =
+            [ Event name ([ levelProp (game after), waveProp (game after) ] ++ more) ]
     in
     case ( isOver (game session), Game.status (game after) ) of
         ( False, Over Victory ) ->
-            ended "level.won"
+            ended "level.won" [ ( "budget_left", Whole (Game.savings (game after)) ), ( "survivors", Whole (Game.survivors (game after)) ) ]
 
         ( False, Over Defeat ) ->
-            ended "level.lost"
+            ended "level.lost" []
 
         _ ->
             []

@@ -10,10 +10,14 @@ still need a cap.
 -}
 
 import Expect
+import Game exposing (Outcome(..), Status(..))
+import Game.Armory exposing (Training)
 import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
 import Game.Levels as Levels
 import Game.Unit as Unit exposing (UnitKind(..))
+import Random
+import Support.Armory exposing (everyTraining, trainedIn)
 import Support.Siege as Siege exposing (Army)
 import Test exposing (Test)
 
@@ -37,6 +41,22 @@ suite =
                 )
                 ramLevels
             )
+        , Test.describe "wins on none of 5 seeds however the rams are trained, down any lane or split"
+            (List.map
+                (\level ->
+                    Test.test (Level.name level) <|
+                        \_ ->
+                            List.map2 Tuple.pair (List.range 1 (List.length everyTraining)) everyTraining
+                                |> List.concatMap
+                                    (\( way, training ) ->
+                                        ramArmies level
+                                            |> List.map (\( name, army ) -> ( way, name, trainedWins training level army ))
+                                    )
+                                |> List.filter (\( _, _, wins ) -> wins > 0)
+                                |> Expect.equal []
+                )
+                ramLevels
+            )
         , Test.test "Kill Zone and Boiling Oil still need their ram limit: without it, rams alone win on some of 20 seeds, and no other level limits rams" <|
             \_ ->
                 let
@@ -49,6 +69,22 @@ suite =
                     |> List.map (\level -> ( Level.name level, spamWins (withoutRamLimit level) ))
                     |> Expect.equal [ ( "Kill Zone", True ), ( "Boiling Oil", True ) ]
         ]
+
+
+{-| On how many of 5 seeds this army wins with its rams trained so. A level
+with later waves gets the same army again in each, as far as money goes.
+-}
+trainedWins : Training -> Level -> Army -> Int
+trainedWins training level army =
+    List.range 1 5
+        |> List.filter
+            (\seed ->
+                (Siege.playOutTrained (trainedIn Ram training) level (List.repeat (1 + List.length (Level.waves level)) army) (Random.initialSeed seed)
+                    |> Game.status
+                )
+                    == Over Victory
+            )
+        |> List.length
 
 
 {-| The level with no limit on rams. If it were rejected this is the level

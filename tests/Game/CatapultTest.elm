@@ -39,11 +39,11 @@ suite =
         , Test.test "only the catapult has a ranged attack" <|
             \_ ->
                 Unit.all
-                    |> List.filter (\kind -> kind /= Catapult && Unit.ranged kind /= Nothing)
+                    |> List.filter (\kind -> kind /= Catapult && Unit.ranged (Unit.stats kind) /= Nothing)
                     |> Expect.equal []
         , Test.test "it outranges the archer tower" <|
             \_ ->
-                Maybe.map .range (Unit.ranged Catapult)
+                Maybe.map .range (Unit.ranged (Unit.stats Catapult))
                     |> Maybe.map (Quantity.greaterThan (Tower.stats Archer).range)
                     |> Expect.equal (Just True)
         , Test.test "it hits a tower in its range but out of the archer's, and takes no damage back" <|
@@ -156,7 +156,7 @@ archer =
 -}
 catapult : { range : Length.Length, damage : Int, cooldownTicks : Ticks.Ticks }
 catapult =
-    Unit.ranged Catapult
+    Unit.ranged (Unit.stats Catapult)
         |> Maybe.withDefault { range = Length.meters 0, damage = 0, cooldownTicks = Ticks.fromInt 0 }
 
 

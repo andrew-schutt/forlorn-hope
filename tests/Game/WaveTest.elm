@@ -79,6 +79,32 @@ suite =
                         Game.init waveLevel seed
                             |> (\game -> ( ( Game.wave game, Game.waveCount game ), Game.status game, Game.towers game |> List.map .tile ))
                             |> Expect.equal ( ( 1, 2 ), Planning, firstWaveTiles )
+        , Test.test "savings count the orders still waiting and the later waves' budgets, so an early win isn't worth less" <|
+            \_ ->
+                Fixtures.build waveLevelDefinition <|
+                    \waveLevel ->
+                        let
+                            planning : Game
+                            planning =
+                                Game.init waveLevel seed
+
+                            total : Int
+                            total =
+                                Level.budget waveLevel + 60
+
+                            ordered : Game
+                            ordered =
+                                started waveLevel (List.repeat 3 ( Footman, "North" ))
+                        in
+                        [ planning
+                        , ordered
+                        , -- One footman has entered; two wait.
+                          Game.steps 1 ordered
+                        , -- In the break wave 2's budget is in hand.
+                          Game.steps 1 (started waveLevel [])
+                        ]
+                            |> List.map Game.savings
+                            |> Expect.equal [ total, total, total - 10, total ]
         , Test.test "while units are on the field, wave 1 goes on" <|
             \_ ->
                 Fixtures.build waveLevelDefinition <|

@@ -126,7 +126,7 @@ howALevelEnds =
                 twoRoads
                     |> withGame (nearlyWon Levels.twoRoads)
                     |> sentAll [ FrameElapsed 50, FrameElapsed 50 ]
-                    |> Expect.equal [ event "level.won" (inTwoRoads [ ( "wave", Whole 1 ) ]) ]
+                    |> Expect.equal [ event "level.won" (inTwoRoads [ ( "wave", Whole 1 ), ( "budget_left", Whole 0 ), ( "survivors", Whole 1 ) ]) ]
         , Test.test "the frame that loses the level sends level.lost" <|
             \_ ->
                 twoRoads
@@ -247,6 +247,9 @@ withGame change model =
             { model | screen = Playing { session | play = LevelInPlay.mapGame change session.play } }
 
         ChoosingLevel _ ->
+            model
+
+        InArmory _ ->
             model
 
 

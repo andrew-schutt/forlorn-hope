@@ -1,4 +1,4 @@
-module Game.Unit exposing (Ability(..), Healing, Ranged, Stats, UnitKind(..), after, all, healing, ranged, saps, stats, taunts, towerDamage)
+module Game.Unit exposing (Ability(..), Healing, Ranged, Stats, UnitKind(..), after, all, describe, healing, mapHeal, mapSap, mapShell, ranged, saps, stats, taunts, towerDamage)
 
 {-| The kinds of attacking unit the player can deploy, and their numbers.
 -}
@@ -119,7 +119,7 @@ type alias Ranged =
 
 
 {-| A heal: `amount` HP to every other living unit within `range`, never
-above its kind's max HP, then `cooldownTicks` until the next.
+above its own max HP, then `cooldownTicks` until the next.
 -}
 type alias Healing =
     { range : Length
@@ -128,11 +128,11 @@ type alias Healing =
     }
 
 
-{-| Whether towers must shoot this kind first.
+{-| Whether towers must shoot a unit with these stats first.
 -}
-taunts : UnitKind -> Bool
-taunts kind =
-    case (stats kind).ability of
+taunts : Stats -> Bool
+taunts given =
+    case given.ability of
         Taunt ->
             True
 
@@ -149,11 +149,11 @@ taunts kind =
             False
 
 
-{-| Whether this kind stops to sap towers.
+{-| Whether a unit with these stats stops to sap towers.
 -}
-saps : UnitKind -> Bool
-saps kind =
-    case (stats kind).ability of
+saps : Stats -> Bool
+saps given =
+    case given.ability of
         Sap _ ->
             True
 
@@ -170,12 +170,12 @@ saps kind =
             False
 
 
-{-| Damage per hit to a tower this kind is sapping; 0 for kinds that don't
-sap.
+{-| Damage per hit to a tower a unit with these stats is sapping; 0 if it
+doesn't sap.
 -}
-towerDamage : UnitKind -> Int
-towerDamage kind =
-    case (stats kind).ability of
+towerDamage : Stats -> Int
+towerDamage given =
+    case given.ability of
         Sap sap ->
             sap.towerDamage
 
@@ -192,14 +192,12 @@ towerDamage kind =
             0
 
 
-{-| This kind's ranged attack, if it has one.
-
-@test-helper: the game reads it from the unit's `Battle.AbilityState`; tests read a kind's numbers here.
-
+{-| The ranged attack in these stats, if there is one. The battle reads a
+unit's own `Battle.AbilityState`; this is for showing the numbers.
 -}
-ranged : UnitKind -> Maybe Ranged
-ranged kind =
-    case (stats kind).ability of
+ranged : Stats -> Maybe Ranged
+ranged given =
+    case given.ability of
         Shell attack ->
             Just attack
 
@@ -216,14 +214,11 @@ ranged kind =
             Nothing
 
 
-{-| This kind's heal, if it has one.
-
-@test-helper: the game reads it from the unit's `Battle.AbilityState`; tests read a kind's numbers here.
-
+{-| The heal in these stats, if there is one, as `ranged`.
 -}
-healing : UnitKind -> Maybe Healing
-healing kind =
-    case (stats kind).ability of
+healing : Stats -> Maybe Healing
+healing given =
+    case given.ability of
         Heal heal ->
             Just heal
 
@@ -240,6 +235,100 @@ healing kind =
             Nothing
 
 
+{-| One line for the HUD on what a unit with these stats does. A healer's
+reach and strength are part of it, so it stays true when upgrades change
+them (`Game.Armory`).
+-}
+describe : Stats -> String
+describe given =
+    case given.ability of
+        Heal heal ->
+            "Heals the units just ahead and behind (within "
+                ++ String.fromFloat (Length.inMeters heal.range)
+                ++ " m) by "
+                ++ String.fromInt (heal.amount * 60 // max 1 (Ticks.toInt heal.cooldownTicks))
+                ++ " HP a second."
+
+        NoAbility ->
+            given.description
+
+        Taunt ->
+            given.description
+
+        Sap _ ->
+            given.description
+
+        Shell _ ->
+            given.description
+
+
+{-| Change a sapper's numbers. An ability that isn't sapping stays as it is.
+-}
+mapSap : ({ towerDamage : Int } -> { towerDamage : Int }) -> Ability -> Ability
+mapSap change ability =
+    case ability of
+        Sap sap ->
+            Sap (change sap)
+
+        NoAbility ->
+            ability
+
+        Taunt ->
+            ability
+
+        Shell _ ->
+            ability
+
+        Heal _ ->
+            ability
+
+
+{-| Change a ranged attack's numbers. An ability that isn't one stays as it
+is.
+-}
+mapShell : (Ranged -> Ranged) -> Ability -> Ability
+mapShell change ability =
+    case ability of
+        Shell shell ->
+            Shell (change shell)
+
+        NoAbility ->
+            ability
+
+        Taunt ->
+            ability
+
+        Sap _ ->
+            ability
+
+        Heal _ ->
+            ability
+
+
+{-| Change a heal's numbers. An ability that isn't one stays as it is.
+-}
+mapHeal : (Healing -> Healing) -> Ability -> Ability
+mapHeal change ability =
+    case ability of
+        Heal heal ->
+            Heal (change heal)
+
+        NoAbility ->
+            ability
+
+        Taunt ->
+            ability
+
+        Sap _ ->
+            ability
+
+        Shell _ ->
+            ability
+
+
+{-| A kind's numbers with no upgrades. In play, a unit's numbers come from
+`Game.Armory.stats`, which counts the army's upgrades.
+-}
 stats : UnitKind -> Stats
 stats kind =
     case kind of
@@ -293,7 +382,7 @@ stats kind =
 
         Sapper ->
             { name = "Sapper"
-            , description = "Stops at the first tower beside its road and tears it down, then walks on."
+            , description = "Stops at each tower beside its road, tears it down, then walks on."
             , cost = 25
             , maxHp = 60
             , speed = Speed.metersPerSecond 1.4
@@ -305,7 +394,7 @@ stats kind =
 
         Catapult ->
             { name = "Catapult"
-            , description = "Slow. Shells towers and gates from beyond an archer's reach."
+            , description = "Slow. Shells towers and gates from afar as it walks on."
             , cost = 45
             , maxHp = 80
             , speed = Speed.metersPerSecond 0.6
@@ -317,7 +406,7 @@ stats kind =
 
         Priest ->
             { name = "War priest"
-            , description = "Heals the units just ahead and behind (within 1 m) by 6 HP a second."
+            , description = "Heals the units just ahead and behind."
             , cost = 30
             , maxHp = 50
             , speed = Speed.metersPerSecond 1.2

@@ -7,6 +7,7 @@ one on another level, so the board drawn is always the level being played.
 -}
 
 import Game exposing (Game)
+import Game.Armory exposing (Upgrades)
 import Game.Level exposing (Level)
 import Random
 import Render.Board
@@ -19,12 +20,13 @@ type LevelInPlay
         }
 
 
-{-| A new game on a level, and its board.
+{-| A new game on a level with an army that has these upgrades, and its
+board.
 -}
-start : Level -> Random.Seed -> LevelInPlay
-start level seed =
+start : Upgrades -> Level -> Random.Seed -> LevelInPlay
+start upgrades level seed =
     LevelInPlay
-        { game = Game.init level seed
+        { game = Game.initWith upgrades level seed
         , board = Render.Board.meshes level
         }
 

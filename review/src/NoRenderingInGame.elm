@@ -8,7 +8,8 @@ Forbidden import prefixes: `Scene3d`, `WebGL`, `Browser`, `Html`, `Svg`,
 `VirtualDom`, `Math` (elm-explorations/linear-algebra, WebGL's vector math),
 `Render`, `Main`, and the app's other wiring modules, `LevelInPlay` (holds
 board meshes), `FrameReadout` (HUD), `Hud` and `LevelSelect` (the side
-panel and the list of levels, split out of `Main` in Phase 10). A prefix matches the module itself and every submodule
+panel and the list of levels, split out of `Main` in Phase 10), `ArmoryScreen`, `Session`, `BoardView` and
+`Telemetry` (a port). A prefix matches the module itself and every submodule
 (`Html` also covers `Html.Events`, `Scene3d` covers `Scene3d.Mesh`, ...).
 
 -}
@@ -41,7 +42,7 @@ contextCreator =
 
 forbiddenPrefixes : List String
 forbiddenPrefixes =
-    [ "Scene3d", "WebGL", "Browser", "Html", "Svg", "VirtualDom", "Math", "Render", "Main", "LevelInPlay", "FrameReadout", "Hud", "LevelSelect" ]
+    [ "Scene3d", "WebGL", "Browser", "Html", "Svg", "VirtualDom", "Math", "Render", "Main", "LevelInPlay", "FrameReadout", "Hud", "LevelSelect", "ArmoryScreen", "Session", "BoardView", "Telemetry" ]
 
 
 importVisitor : Node Import -> Context -> ( List (Rule.Error {}), Context )

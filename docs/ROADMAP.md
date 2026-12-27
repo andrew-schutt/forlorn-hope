@@ -25,7 +25,7 @@ This is a plan, not a contract. When a phase starts, its design questions
 | 9. Ship it | Progress that survives a reload, a better level select screen, and the game hosted online | yes | **Done** (merged through PR #4; reviews `reviews/2026-12-13-phase9-ship-it.md` and `-player.md`) |
 | 10. Decisions in the assault | Commander abilities, and briefings that describe the threat instead of the answer | yes | **Done** (merged through PR #5; reviews `reviews/2026-12-15-phase10-decisions-in-the-assault.md` and `-player.md`) |
 | 11. Campaign depth | New layouts, levels that mix mechanics, an optional goal per level, and a ram that isn't the best at everything | yes | **Done** (four new levels, a reserve that answers the road you used, best results instead of goals, the ram as a gate breaker); reviews `reviews/2026-12-25-phase11-campaign-depth.md` and `-player.md`; merged through PR #9 |
-| 12. The attacker's campaign | Renown earned by how well you win, an armory of upgrades between levels, and levels with several ways in where you choose who enters where | yes | Planned (from the owner's playtest) |
+| 12. The attacker's campaign | Renown earned by how well you win, an armory of upgrades between levels, and levels with several ways in where you choose who enters where | yes | **Part one built** (renown, the armory), not yet reviewed; part two planned |
 | 13. Juice | Units that fall, distinct shots, a heal effect, a keep that shakes; maybe sound | yes | Planned (from the audit) |
 
 Phases 7–11 and 13 come from the audit of 2026-12-12
@@ -896,7 +896,8 @@ after Phase 11**, which stays as planned.
    everything (Phase 11 looks at the ram's numbers first; this phase
    builds on what it decides). Tested by the army search (Phase 11): on
    every level, no army of a single unit kind wins, at any upgrade
-   level.
+   level. **Part one did this for rams only**; the rest moved to item 6
+   (DECISIONS, "Phase 12, part one").
 4. **Several entry points.** A level can have more than one way in
    (the west road, a north track, a south gate). The player chooses
    where each group enters, and the defence covers the entries
@@ -912,7 +913,16 @@ after Phase 11**, which stays as planned.
    to spam (tighter budgets, defences that punish an army of one
    kind), and later levels expect some upgrades without needing one
    particular build. Par armies are recorded with the upgrades they
-   assume.
+   assume. The part one player review adds: no trained army should take
+   Reinforcements, The Reserve or The Last Keep in wave 1 (OPEN-QUESTIONS,
+   "What the player review found for the retune").
+
+7. **Towers that upgrade** (the owner's idea, 2026-12-26). Each tower a
+   level places has a rank, and ranks rise slowly over the campaign, so
+   the defenders keep pace with the armory. The player must be able to
+   see a tower's rank on the board and read it in the HUD. Tuned
+   together with item 6. Ranks leave room for difficulty settings later;
+   those are not planned yet.
 
 Tests that guard it: renown never decreases and a replay pays only
 the improvement (fuzz tests); with no upgrades bought every unit's
@@ -924,22 +934,9 @@ its entries' differences matter (the same army does worse at the
 wrong entry, as Two Roads' lesson should have shown, OPEN-QUESTIONS);
 `SpamTest`; `levels.mjs` after every change.
 
-Design questions:
-
-- How is renown counted: money left, units alive, time, or a mix? Is
-  it shown as a number or as stars that pay renown?
-- Can upgrades be refunded or swapped between levels, or is a choice
-  final?
-- Must every level be winnable with no upgrades (a purist run), or may
-  later levels assume some?
-- How many upgrade steps per unit kind? Does unlocking a new kind cost
-  renown, or come free with its level?
-- Do the first levels already offer a choice of entry, or is it taught
-  partway through the campaign?
-- One Charge for everything, or a Charge per entry? Can mustered units
-  change entry before they charge?
-- Do survivors carry over as veterans as well (left out for now: the
-  owner chose renown alone)?
+Design questions: answered 2026-12-26 (DECISIONS, "Phase 12: the
+attacker's campaign"). The phase comes in two parts, each with its own
+reviews and pull request: groundwork and items 1 to 3, then items 4 to 7.
 
 ## Phase 13: Juice
 

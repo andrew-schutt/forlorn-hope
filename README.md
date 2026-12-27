@@ -141,7 +141,8 @@ To check now: `npm outdated`, and `node tools/deps/outdated.mjs`.
   `Game.Clock` (fixed timestep), `Game.Level` (what a level is, and the
   rules it must keep), `Game.Levels` (the built-in levels), `Game.Lane` (a
   road: its tiles, path and geometry),
-  `Game.Campaign` (which levels are won, open or locked), `Game.Board`
+  `Game.Campaign` (which levels are won, open or locked, and the renown
+  they paid), `Game.Armory` (the upgrades renown buys), `Game.Board`
   (tiles), `Game.Unit` and `Game.Tower` (unit and tower stats),
   `Game.Command` (the commander's abilities: rally), `Game.Hp` (HP and its
   maximum), `Game.Ticks` (tick counts),
@@ -162,6 +163,9 @@ To check now: `npm outdated`, and `node tools/deps/outdated.mjs`.
   unit and deploy buttons, defenders, assault controls, hover text.
 - `src/LevelSelect.elm` — the list of levels, by chapter, and resetting
   progress, with its own state and messages.
+- `src/ArmoryScreen.elm` — the armory, where renown trains the army.
+- `src/UnitText.elm` — a unit's description and numbers, as the HUD and the
+  armory show them.
 - `src/SavedProgress.elm` — writing the campaign's progress for the browser
   to keep, and reading it back.
 - `src/Telemetry.elm` — what the game reports about play, and the port it
@@ -199,7 +203,9 @@ then send it
 to a lane with the "Deploy to …" buttons or by clicking a lane tile. When ready, press "Start assault". You
 can keep deploying during the assault. You win when the keep's HP reaches 0,
 and the list of levels then shows your best result (budget left, units
-alive). You lose when you have nothing left on the field and can't send another
+alive). A level pays up to 3 renown: for winning, for enough budget left and
+for enough units alive (the panel shows how much). Spend it in the armory,
+between levels, on upgrades for your units; you can swap them freely. You lose when you have nothing left on the field and can't send another
 unit: each one is too dear or at the level's limit. During the assault, "Pause" stops the game and "Speed up (2×)" runs
 it twice as fast. Press F (or the button) for the frame-time readout. The
 HUD lists the level's defenders, and hovering a tower, gate or tar tile

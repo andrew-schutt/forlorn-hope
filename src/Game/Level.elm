@@ -3,6 +3,7 @@ module Game.Level exposing
     , Definition
     , GateRepair(..)
     , GateSite
+    , Goals
     , Keep
     , Level
     , Problem(..)
@@ -27,6 +28,7 @@ module Game.Level exposing
     , gateDescription
     , gateRepair
     , gates
+    , goals
     , isLastWave
     , keep
     , keepHp
@@ -97,6 +99,7 @@ type alias Checked =
     , unitLimits : UnitLimits
     , waves : List Wave
     , commands : List Command
+    , goals : Goals
     }
 
 
@@ -122,6 +125,17 @@ type alias Definition =
     , unitLimits : UnitLimits
     , waves : List Wave
     , commands : List Command
+    , goals : Goals
+    }
+
+
+{-| What a player aims for beyond winning. Each reached in a victory pays
+renown (`Game.Campaign`): at least this much budget left, or at least this
+many units that survived. They may be reached in different victories.
+-}
+type alias Goals =
+    { budgetLeft : Int
+    , survivors : Int
     }
 
 
@@ -294,6 +308,7 @@ type Problem
     | ReserveMissesLane String
     | ReserveListsLaneTwice String
     | ReserveForUnknownLane String
+    | GoalBelowOne
 
 
 
@@ -325,7 +340,8 @@ valid level has:
   - tar pits on lane tiles (a spawn tile is fine: it slows units but never
     stops them), one per tile, never under a gate;
   - unit limits only for units the level offers, each at least 1 (the
-    record allows one limit per kind).
+    record allows one limit per kind);
+  - goals of at least 1, so winning alone never reaches one.
 
 @test-helper: only tests use this so far.
 
@@ -351,6 +367,7 @@ fromDefinition given =
                     , unitLimits = given.unitLimits
                     , waves = given.waves
                     , commands = given.commands
+                    , goals = given.goals
                     }
                 )
 
@@ -491,6 +508,9 @@ describeProblem problem =
         ReserveForUnknownLane named ->
             "A reserve tower has a tile for " ++ named ++ ", which isn't a lane of the level."
 
+        GoalBelowOne ->
+            "The level's goals must each ask for at least 1."
+
 
 problems : Definition -> List Problem
 problems given =
@@ -539,6 +559,7 @@ problems given =
         , when (not (List.all isOnBoard keepArea)) KeepLeavesBoard
         , when (given.keepHp < 1) KeepHpBelowOne
         , when (given.budget < 0) NegativeBudget
+        , when (given.goals.budgetLeft < 1 || given.goals.survivors < 1) GoalBelowOne
         , List.indexedMap (\index wave -> when (wave.budget < 0) (NegativeWaveBudget (index + 2))) given.waves
             |> List.concat
         , List.concatMap (.reserve >> List.concatMap (reserveProblems (List.map .name given.lanes))) given.waves
@@ -809,6 +830,7 @@ definition (Level given) =
     , unitLimits = given.unitLimits
     , waves = given.waves
     , commands = given.commands
+    , goals = given.goals
     }
 
 
@@ -892,6 +914,13 @@ keepHp (Level given) =
 budget : Level -> Int
 budget (Level given) =
     given.budget
+
+
+{-| What to aim for beyond winning.
+-}
+goals : Level -> Goals
+goals (Level given) =
+    given.goals
 
 
 towers : Level -> List TowerSite

@@ -45,18 +45,20 @@ afterwards.
 ```sh
 tools/balance/search.sh                    # every level, 80 armies each
 tools/balance/search.sh "Kill Zone" 200    # one level, 200 armies
+tools/balance/search.sh "" 80 "former latter"   # every kind trained so
 ```
 
 Plays random armies on each level (Phase 11) and prints, per level: how
 many different armies it tried and how many won at least 4 of seeds 1–5,
 the cheapest such winner, the best five played again on seeds 1–20, and
-any army of a single kind that won. It finds cheap or one-sided wins
+any army of a single kind that won. It also prints the most budget left and
+the most survivors some army reaches, for setting a level's goals. It finds cheap or one-sided wins
 (like ram spam) before a player does, and par armies for a changed level.
 Each army keeps to the level's budget and unit limits: one to three of
 the kinds the level offers, bought in groups, all on one lane or each
 group on a lane of its own; a level with waves gets one army per wave.
 Armies are drawn from a fixed seed, so a run repeats. No commands are
-used. About 3 minutes for every level. `tools/check.sh` compiles it but
+used. About half a minute for every level on 10 cores. `tools/check.sh` compiles it but
 doesn't run it; run it by hand after changing a level or a unit.
 
 ## Long fuzz run
@@ -227,8 +229,10 @@ see. In one fresh Chrome profile it reloads the page with nothing stored,
 with something unreadable stored, and with The Approach stored as won;
 wins Two Roads through the HUD and checks both names and its best result
 are stored and still shown after a reload; resets progress and checks
-nothing is stored as won; then checks that with 1 to all levels won, each
-showing a result, the list fits a 1280 x 720 window (`SHOT=file.png` saves
+nothing is stored as won; loads a save from before the armory, trains a unit
+and checks the training is stored and survives a reload; then checks that the
+armory with every unit, and with 1 to all levels won, each
+showing a result, the list, fit a 1280 x 720 window (`SHOT=file.png` saves
 a picture). Prints a line per step and exits 1 if any failed. CI runs it for
 pull requests into `main`. It passed on the dev server and on a
 production build (`vite preview`) when it was written.
@@ -302,7 +306,9 @@ that the page doesn't scroll, the HUD fits its panel (below 1280×720 it
 may scroll up and down inside its own area, but not sideways), the canvas lies inside the window and draws at the device's
 resolution, and the board drawn on it isn't cut off at any edge, fills at
 least 90% of its width or height, and sits within 3% of its middle. The
-last two read the pixels of a screenshot. Prints a line per level and
+last two read the pixels of a screenshot. The army has both steps of every
+upgrade (since 2026-12-26), so each unit's description is as long as it
+gets. Prints a line per level and
 size and exits 1 if any check failed. Run it after changing the HUD, the
 CSS or the camera.
 

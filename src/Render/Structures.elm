@@ -2,7 +2,8 @@ module Render.Structures exposing (entity, fullHeight, gatePostHeight, isRubble,
 
 {-| The keep, the defenders' towers and the gates of a level. A tower the
 game says is destroyed is drawn as rubble, and a damaged one shorter. A gate
-is drawn lower as it loses HP, and not at all once it has fallen.
+is drawn lower as it loses HP, and not at all once it has fallen,
+unless the level rebuilds it: then its posts stand with an open gateway.
 
 `Scene3d.block` and `Scene3d.cylinder` reuse one shared mesh per primitive
 inside elm-3d-scene and only place it with a transform, so drawing many of
