@@ -607,7 +607,7 @@ reinforcements : Level
 reinforcements =
     Level.builtIn
         { name = "Reinforcements"
-        , briefing = "Two waves. Wave 1's budget can't take the keep alone. Before wave 2 the defender raises three more archers back from the road, and you get 120 more to spend."
+        , briefing = "Two waves. An untrained army can't take the keep on wave 1's budget. Before wave 2 the defender raises three more archers back from the road, and you get 120 more to spend."
         , units = ( Footman, [ Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
         , lanes = ( Lane.fromDefinition { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )

@@ -133,13 +133,16 @@ viewKind messages campaign kind =
     Html.li [ Html.Attributes.class "unit-card" ]
         [ Html.h3 [] [ Html.text stats.name ]
         , Html.p [ Html.Attributes.class "unit-numbers" ] [ Html.text (UnitText.summary stats) ]
-        , viewStep messages campaign kind First first
-        , viewStep messages campaign kind Second second
+        , viewStep messages campaign kind First first (second /= Nothing)
+        , viewStep messages campaign kind Second second False
         ]
 
 
-viewStep : Messages msg -> Campaign -> UnitKind -> Step -> Maybe Choice -> Html msg
-viewStep messages campaign kind step chosen =
+{-| One step: its two choices, and the way to give it up. `takesNext` is
+whether giving it up gives up the step after it too.
+-}
+viewStep : Messages msg -> Campaign -> UnitKind -> Step -> Maybe Choice -> Bool -> Html msg
+viewStep messages campaign kind step chosen takesNext =
     let
         label : String
         label =
@@ -160,10 +163,23 @@ viewStep messages campaign kind step chosen =
                 Just _ ->
                     Html.button
                         [ Html.Attributes.class "give-up"
-                        , Html.Attributes.attribute "aria-label" ("Give up " ++ name ++ "'s step " ++ String.fromInt (stepNumber step))
+                        , Html.Attributes.attribute "aria-label"
+                            (if takesNext then
+                                "Give up both of " ++ name ++ "'s steps"
+
+                             else
+                                "Give up " ++ name ++ "'s step " ++ String.fromInt (stepNumber step)
+                            )
                         , Html.Events.onClick (messages.toSelf (GiveUp kind step))
                         ]
-                        [ Html.text "Give up" ]
+                        [ Html.text
+                            (if takesNext then
+                                "Give up both"
+
+                             else
+                                "Give up"
+                            )
+                        ]
 
                 Nothing ->
                     Html.text ""

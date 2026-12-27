@@ -382,7 +382,7 @@ stats kind =
 
         Sapper ->
             { name = "Sapper"
-            , description = "Stops at the first tower beside its road and tears it down, then walks on."
+            , description = "Stops at each tower beside its road, tears it down, then walks on."
             , cost = 25
             , maxHp = 60
             , speed = Speed.metersPerSecond 1.4
@@ -394,7 +394,7 @@ stats kind =
 
         Catapult ->
             { name = "Catapult"
-            , description = "Slow. Shells towers and gates from beyond an archer's reach."
+            , description = "Slow. Shells towers and gates from afar as it walks on."
             , cost = 45
             , maxHp = 80
             , speed = Speed.metersPerSecond 0.6

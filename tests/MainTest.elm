@@ -344,6 +344,22 @@ defenders =
                 playing Levels.lookout
                     |> updates [ OnLevel (PointAtTile (Just { column = 4, row = 6 })) ]
                     |> viewHas [ Selector.text "Archer tower (100/100 HP): Quick, light shots at the nearest unit." ] []
+        , Test.test "hovering a tower says how hard it hits" <|
+            \_ ->
+                [ ( Levels.approach, Archer, "nearest unit. 8 to 12 damage a hit." )
+                , ( Levels.heavyBolts, Ballista, "takes half its max HP." )
+                , ( Levels.boilingOil, Cauldron, "at once. 15 damage a hit." )
+                ]
+                    |> List.map
+                        (\( level, kind, text ) _ ->
+                            playing level
+                                |> updates [ OnLevel (PointAtTile (Level.towers level |> List.filter (\site -> site.kind == kind) |> List.head |> Maybe.map .tile)) ]
+                                |> Main.view
+                                |> Query.fromHtml
+                                |> Query.find [ Selector.class "hover-info" ]
+                                |> Query.has [ Selector.text text ]
+                        )
+                    |> (\checks -> Expect.all checks ())
         , Test.test "hovering a damaged tower gives its HP left" <|
             \_ ->
                 playing Levels.lookout

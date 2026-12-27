@@ -128,6 +128,29 @@ For part two's retune; rams are already covered by `SpamTest`.
 (Measured again after Shield Wall's and Boiling Oil's keeps and budgets
 changed, 2026-12-26.)
 
+### What the player review found for the retune (2026-12-26, Phase 12)
+
+From `docs/reviews/2026-12-26-phase12-part1-armory-player.md`, for part two:
+
+- **A trained army skips the second wave.** With only Padded coats (3
+  renown), 18 footmen down the East road take The Last Keep in wave 1, both
+  times tried; untrained they leave its keep at 10 to 20 of 150. A fully
+  trained army also takes The Reserve and Reinforcements in wave 1.
+- **To ask the owner: should a win before the last wave pay that wave's
+  budget towards the "budget left" goal?** It does now, so an early win gets
+  that goal free. It was chosen so that winning early never scores lower
+  than winning late.
+- **The two extra goals often mean the same plan twice,** once cheap and
+  once with everything spent (levels 1, 5, 6, 8 and 11).
+- **The armory runs out of choices:** 57 renown, and one option on every step
+  costs 56. Footmen first was the obvious pick throughout.
+- **Two recipes win too much:** two shieldbearers and two sappers, then
+  footmen (Sappers' Road, Crossroads, The Watch); two catapults alone nearly
+  take Tar Road, untrained. Waiting costs nothing on most levels.
+- **Trained footmen alone win Drawing Fire,** which is there to teach scouts.
+- **Rally was never worth its 15** to this player.
+- **Units at a gate stack on one spot,** so they can't be counted.
+
 ## Player and units
 
 - **The budget is set per level (100 to 330 to start), paid when a unit is

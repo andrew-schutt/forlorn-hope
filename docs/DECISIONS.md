@@ -1399,6 +1399,19 @@ the owner when the phase started, on 2026-12-26. Their answers:
   - *A level's budget goal can be more than it ever pays* (2.5). `GoalTest`
     proves every built-in goal reachable, and there are no other levels.
 
+**After the player review** (`docs/reviews/2026-12-26-phase12-part1-armory-player.md`):
+
+- **A victory says what the level has paid and what there is to spend.** It
+  gives the level's total, not what this win added, so nothing new is stored.
+- **The goals line uses the level list's diamonds,** ◆ earned and ◇ not,
+  since ticks looked like progress in the current run.
+- **"Give up both"** on a first step when the second is taken too.
+- **Hovering a tower gives its damage;** the sapper's and catapult's
+  descriptions, and Reinforcements' briefing, no longer mislead.
+- **Balance is left to part two's retune,** which changes every late level
+  anyway. OPEN-QUESTIONS has the measurements ("What the player review found
+  for the retune").
+
 ## Telemetry for Rastro (2026-12-18)
 
 - **The owner approved a second port under hard rule 5 (2026-12-16).**

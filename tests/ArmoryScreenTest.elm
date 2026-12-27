@@ -85,6 +85,14 @@ opening =
                 in
                 ( game betweenWaves |> Maybe.map Game.status, updates [ OpenArmory ] betweenWaves |> inArmory )
                     |> Expect.equal ( Just Game.BetweenWaves, False )
+        , Test.test "a victory says what the level has paid and what there is to spend, even too little for a step" <|
+            \_ ->
+                Main.startCampaign threeLevels seed
+                    |> updates [ ChooseLevel first ]
+                    |> withGame (nearlyWon first)
+                    |> updates [ FrameElapsed 50 ]
+                    |> page
+                    |> ProgramTest.expectViewHas [ Selector.text "This level has paid 1 of its 3 renown. You have 1 to spend in the armory." ]
         , Test.test "a visit to the armory keeps the random state the next level starts from" <|
             \_ ->
                 let
@@ -178,6 +186,18 @@ choosing =
                     |> ProgramTest.clickButton "Padded coats"
                     |> ProgramTest.clickButton "Give up"
                     |> ProgramTest.expectViewHas [ Selector.text "3 of 3 renown left to spend", Selector.text "30 HP, speed 1.6" ]
+        , Test.test "with both steps taken, the first step's button says it gives up both; the second's doesn't" <|
+            \_ ->
+                armoryWith 3
+                    |> ProgramTest.clickButton "Padded coats"
+                    |> ProgramTest.clickButton "Sharp swords"
+                    |> ProgramTest.expectView
+                        (Query.findAll [ Selector.class "give-up" ]
+                            >> Expect.all
+                                [ Query.index 0 >> Query.has [ Selector.exactText "Give up both", Selector.attribute (Html.Attributes.attribute "aria-label" "Give up both of Footman's steps") ]
+                                , Query.index 1 >> Query.has [ Selector.exactText "Give up" ]
+                                ]
+                        )
         ]
 
 
@@ -215,14 +235,14 @@ onTheLevel =
                     |> updates [ OpenArmory, InArmoryDo (Train Ram First Former), ReturnToLevelSelect, ChooseLevel first, OnLevel (SelectUnitType Ram) ]
                     |> page
                     |> ProgramTest.expectViewHas [ Selector.text "Trained: Iron head." ]
-        , Test.test "the panel says what the level pays renown for, and ticks what is already reached" <|
+        , Test.test "the panel says what the level pays renown for, and marks what is already earned with the list's diamonds" <|
             \_ ->
                 won 1 { budgetLeft = 20, survivors = 0 }
                     |> updates [ ChooseLevel first ]
                     |> page
                     |> ProgramTest.expectView
                         (Query.find [ Selector.class "goals" ]
-                            >> Query.has [ Selector.text "✓ winning", Selector.text "✓ 20 budget left", Selector.exactText "3 survivors" ]
+                            >> Query.has [ Selector.text "◆ winning", Selector.text "◆ 20 budget left", Selector.text "◇ 3 survivors" ]
                         )
         ]
 

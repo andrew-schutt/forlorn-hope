@@ -913,7 +913,9 @@ after Phase 11**, which stays as planned.
    to spam (tighter budgets, defences that punish an army of one
    kind), and later levels expect some upgrades without needing one
    particular build. Par armies are recorded with the upgrades they
-   assume.
+   assume. The part one player review adds: no trained army should take
+   Reinforcements, The Reserve or The Last Keep in wave 1 (OPEN-QUESTIONS,
+   "What the player review found for the retune").
 
 7. **Towers that upgrade** (the owner's idea, 2026-12-26). Each tower a
    level places has a rank, and ranks rise slowly over the campaign, so

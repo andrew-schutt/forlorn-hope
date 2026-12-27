@@ -87,7 +87,7 @@ view messages context =
             , Html.Attributes.attribute "role" "status"
             , Html.Attributes.attribute "aria-live" "polite"
             ]
-            [ Html.text (statusText context.clock context.game) ]
+            [ Html.text (statusText context) ]
         , viewGoals context
         , viewStats context.game
         , viewUnitsAndLanes messages context
@@ -120,7 +120,8 @@ panelWidth arrangement =
             []
 
 
-{-| What the level pays renown for, each ticked once reached in any victory:
+{-| What the level pays renown for, marked ◆ once reached in any victory and ◇ until then, like
+the list of levels (so a mark is never about the run so far):
 winning, budget left and survivors.
 -}
 viewGoals : Context -> Html msg
@@ -137,12 +138,12 @@ viewGoals { game, campaign } =
         goal : ( Bool, String ) -> Html msg
         goal ( done, text ) =
             if done then
-                Html.span [ Html.Attributes.class "goal reached" ] [ Html.text ("✓ " ++ text) ]
+                Html.span [ Html.Attributes.class "goal reached" ] [ Html.text ("◆ " ++ text) ]
 
             else
-                Html.span [ Html.Attributes.class "goal" ] [ Html.text text ]
+                Html.span [ Html.Attributes.class "goal" ] [ Html.text ("◇ " ++ text) ]
     in
-    Html.p [ Html.Attributes.class "goals", Html.Attributes.title "Each pays 1 renown, once. They can be reached in different victories. Orders still waiting and the money for waves never needed count as budget left." ]
+    Html.p [ Html.Attributes.class "goals", Html.Attributes.title "◆ is earned already, in this or an earlier victory; ◇ is not. Each pays 1 renown, once. They can be reached in different victories. Orders still waiting and the money for waves never needed count as budget left." ]
         (Html.span [] [ Html.text "Renown:" ]
             :: List.map goal
                 [ ( Campaign.standing level campaign == Just Campaign.Won, "winning" )
@@ -559,8 +560,8 @@ commandButton messages game aim command =
         [ Html.text label ]
 
 
-statusText : Clock -> Game -> String
-statusText clock game =
+statusText : Context -> String
+statusText ({ clock } as context) =
     case Clock.pausedBecause clock of
         Just Clock.TabHidden ->
             "Paused (the tab was hidden)."
@@ -569,11 +570,11 @@ statusText clock game =
             "Paused."
 
         Nothing ->
-            runningStatusText clock game
+            runningStatusText context
 
 
-runningStatusText : Clock -> Game -> String
-runningStatusText clock game =
+runningStatusText : Context -> String
+runningStatusText { clock, game, campaign } =
     case Game.status game of
         Planning ->
             "Planning: send units to a lane, then start the assault. You can keep sending units once it's under way."
@@ -633,7 +634,11 @@ runningStatusText clock game =
                 ++ String.fromInt (Game.savings game)
                 ++ " budget left, "
                 ++ countOf (Game.survivors game) "unit" "units"
-                ++ " survived."
+                ++ " survived. This level has paid "
+                ++ String.fromInt (Campaign.paid (Game.level game) campaign)
+                ++ " of its 3 renown. You have "
+                ++ String.fromInt (Campaign.renown campaign).left
+                ++ " to spend in the armory."
 
         Over Defeat ->
             "Defeat: the assault is spent and the keep still stands."
@@ -739,8 +744,8 @@ hoverText game tile =
                             ++ String.fromInt stats.maxHp
                             ++ " HP): "
                             ++ (case stats.role of
-                                    Tower.Shoots _ ->
-                                        stats.description
+                                    Tower.Shoots shooter ->
+                                        stats.description ++ damageText shooter.damage
 
                                     Tower.Spots _ ->
                                         "speeding up " ++ countOf (List.length (Game.spedUpBy tile game)) "tower" "towers" ++ ", outlined in white."
@@ -776,6 +781,22 @@ hoverText game tile =
 
             else
                 Nothing
+
+
+{-| What a tower's hit takes, unless its description already says (the
+ballista's half).
+-}
+damageText : Tower.Damage -> String
+damageText damage =
+    case damage of
+        Tower.Roll { min, max } ->
+            " " ++ String.fromInt min ++ " to " ++ String.fromInt max ++ " damage a hit."
+
+        Tower.Fixed amount ->
+            " " ++ String.fromInt amount ++ " damage a hit."
+
+        Tower.ShareOfMaxHp _ ->
+            ""
 
 
 {-| When a broken gate stands again, or what holds it open.

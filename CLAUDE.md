@@ -32,7 +32,8 @@ merged through PRs #4 and #5. Phones came next (a layout for either way
 up, touch), merged through PR #8. Phase 11 (campaign depth: levels 16–19,
 the reserve, best results, a gate-breaking ram, a random seed) is done,
 reviewed and merged through PR #9. Phase 12 comes in two parts: part one
-(renown, the armory) is built on `phase-12-armory` and not yet reviewed;
+(renown, the armory) is built and reviewed on `phase-12-armory`, not yet
+merged;
 part two (entry points, Hold and Charge, tower ranks, the retune) and
 Phase 13 are not started. The repo is public, and `main` is protected: changes reach it
 through a pull request whose CI is green.

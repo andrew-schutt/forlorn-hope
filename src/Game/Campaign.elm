@@ -1,4 +1,4 @@
-module Game.Campaign exposing (Best, Campaign, GoalsReached, Progress, Renown, Standing(..), best, canPlay, canTrain, canTrainMore, freshProgress, giveUp, goalsReached, knownKinds, levels, next, progress, recordBest, recordWin, renown, reset, restore, standing, start, train, upgrades, wonNames)
+module Game.Campaign exposing (Best, Campaign, GoalsReached, Progress, Renown, Standing(..), best, canPlay, canTrain, canTrainMore, freshProgress, giveUp, goalsReached, knownKinds, levels, next, paid, progress, recordBest, recordWin, renown, reset, restore, standing, start, train, upgrades, wonNames)
 
 {-| The campaign: levels played in order. The first level is open; winning a
 level opens the next one. Progress is saved between visits as the won
@@ -257,20 +257,29 @@ adding a level to the campaign takes nothing away.
 renown : Campaign -> Renown
 renown (Campaign campaign) =
     let
-        paidBy : String -> Int
-        paidBy name =
-            let
-                goals : GoalsReached
-                goals =
-                    reachedOn name campaign.reached
-            in
-            1 + List.length (List.filter identity [ goals.budgetLeft, goals.survivors ])
-
         earned : Int
         earned =
-            List.sum (List.map paidBy (wonNames (Campaign campaign)))
+            List.sum (List.map (\name -> paidFor (reachedOn name campaign.reached)) (wonNames (Campaign campaign)))
     in
     { earned = earned, left = earned - Armory.cost campaign.upgrades }
+
+
+{-| The renown this level has paid, of the 3 it can.
+-}
+paid : Level -> Campaign -> Int
+paid level campaign =
+    if standing level campaign == Just Won then
+        paidFor (goalsReached level campaign)
+
+    else
+        0
+
+
+{-| What a win with these goals reached has paid.
+-}
+paidFor : GoalsReached -> Int
+paidFor goals =
+    1 + List.length (List.filter identity [ goals.budgetLeft, goals.survivors ])
 
 
 {-| What the army is trained in.
