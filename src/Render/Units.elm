@@ -1,4 +1,4 @@
-module Render.Units exposing (colorOf, entities, height, outline)
+module Render.Units exposing (colorOf, entities, facing, height, outline)
 
 {-| Attacking units, each a distinct low-poly shape of a few parts, so
 kinds can be told apart without colour (Phase 8):
@@ -30,19 +30,19 @@ import Axis3d
 import Block3d
 import Color exposing (Color)
 import Cylinder3d
+import Direction2d exposing (Direction2d)
 import Direction3d
 import Game exposing (Unit)
 import Game.Level as Level
 import Game.Unit exposing (UnitKind(..))
 import Game.World exposing (WorldCoordinates)
-import Length
-import Point2d
+import Length exposing (Meters)
+import Point2d exposing (Point2d)
 import Point3d
 import Quantity
 import Render.Rings
 import Scene3d exposing (Entity)
 import Scene3d.Material as Material
-import Vector2d
 import Vector3d
 
 
@@ -174,7 +174,7 @@ unitEntity unit =
     in
     Scene3d.group
         [ Scene3d.group (List.map partEntity (parts unit.kind))
-            |> Scene3d.rotateAround Axis3d.z (Angle.radians (heading unit))
+            |> Scene3d.rotateAround Axis3d.z (Direction2d.toAngle (facing unit))
             |> Scene3d.translateBy (Vector3d.meters at.x at.y 0)
         , case unit.hurry of
             Game.Hurried _ ->
@@ -185,25 +185,22 @@ unitEntity unit =
         ]
 
 
-{-| Which way the unit walks, as an angle from east (anticlockwise), from
-its lane's direction just around where it is.
+{-| Which way a unit faces: the way its lane runs just around where it is.
+
+@test-helper: tests check units turn with their lane.
+
 -}
-heading : Unit -> Float
-heading unit =
+facing : Unit -> Direction2d WorldCoordinates
+facing unit =
     let
-        near : Float -> Point2d.Point2d Length.Meters WorldCoordinates
+        near : Float -> Point2d Meters WorldCoordinates
         near offset =
-            Level.pointOnLane unit.lane (unit.progress |> Quantity.plus (Length.meters offset) |> Quantity.max Quantity.zero)
-
-        direction : { x : Float, y : Float }
-        direction =
-            Vector2d.from (near -0.05) (near 0.05) |> Vector2d.toMeters
+            Level.pointOnLane unit.lane (unit.progress |> Quantity.plus (Length.meters offset))
     in
-    if direction.x == 0 && direction.y == 0 then
-        0
-
-    else
-        atan2 direction.y direction.x
+    -- The two points are the same only on a lane with no length, which no
+    -- level can have.
+    Direction2d.from (near -0.05) (near 0.05)
+        |> Maybe.withDefault Direction2d.positiveX
 
 
 partEntity : Part -> Entity WorldCoordinates

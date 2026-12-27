@@ -59,6 +59,11 @@ suite =
                         [ Ok { won = [ "A", "B" ], bests = Dict.empty }
                         , Ok { won = [ "A", "B" ], bests = Dict.singleton "B" { budgetLeft = 3, survivors = 4 } }
                         ]
+        , Test.test "a best result of 0 is a result: a win that spent the whole budget, or lost every unit, reads back" <|
+            \_ ->
+                SavedProgress.encode { won = [ "A" ], bests = Dict.singleton "A" { budgetLeft = 0, survivors = 0 } }
+                    |> readBack
+                    |> Expect.equal (Ok { won = [ "A" ], bests = Dict.singleton "A" { budgetLeft = 0, survivors = 0 } })
         , Test.test "another version isn't read: a later format can't be misread" <|
             \_ ->
                 """{"version":2,"won":["The Approach"]}"""

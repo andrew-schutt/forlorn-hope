@@ -1,8 +1,14 @@
 module Render.UnitsTest exposing (suite)
 
+import Angle
 import Color exposing (Color)
+import Direction2d
 import Expect
+import Game
+import Game.Level as Level
 import Game.Unit as Unit
+import Length
+import Random
 import Render.Board
 import Render.Units
 import Test exposing (Test)
@@ -36,7 +42,35 @@ suite =
                 Unit.all
                     |> List.filter (\kind -> Render.Units.height kind /= (Render.Units.outline kind).height)
                     |> Expect.equal []
+        , Test.test "a unit faces the way its lane runs, on every leg" <|
+            \_ ->
+                -- The Long lane starts 3 tiles east, 2 south, 4 east, 2 north;
+                -- The Reserve's East road goes 3 west, 4 north, 3 west, 2 south.
+                [ ( Level.longWay, "Long", [ 1.5, 4, 7, 10 ] ), ( Level.theReserve, "East", [ 1.5, 5, 8.5, 11 ] ) ]
+                    |> List.map (\( level, road, places ) -> List.concatMap (facingAt level road) places)
+                    |> Expect.equal [ [ 0, -90, 0, 90 ], [ 180, 90, 180, -90 ] ]
         ]
+
+
+{-| Which way a footman this many meters along a level's road faces, in
+whole degrees anticlockwise from east.
+-}
+facingAt : Level.Level -> String -> Float -> List Int
+facingAt level road meters =
+    Game.assaultUnderWay
+        { level = level
+        , seed = Random.initialSeed 1
+        , budget = 0
+        , keepHp = 100
+        , units =
+            Level.lanes level
+                |> List.filter (\lane -> Level.laneName lane == road)
+                |> List.map (\lane -> { kind = Unit.Footman, lane = lane, progress = Length.meters meters, hp = 30 })
+        , waiting = []
+        , shots = []
+        }
+        |> Game.units
+        |> List.map (Render.Units.facing >> Direction2d.toAngle >> Angle.inDegrees >> round)
 
 
 {-| A way of seeing: its name and its 3 x 3 matrix on linear RGB.
