@@ -50,7 +50,7 @@ these places, one file at a time:
 
 - `Game.Unit`: `after` (its place in the list) and `stats` (its numbers);
 - `Game.Level`: `UnitLimits` needs a field for it, read in `limitIn`;
-- `Render.Units`: `colorOf` and `parts` (its shape).
+- `Render.Units`: `colorOf` and `lookOf` (its shape).
 
 The tests then insist on what the compiler can't: a colour that can be told
 from every other unit's, also by colour-blind players, and an outline of its
