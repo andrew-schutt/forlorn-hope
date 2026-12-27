@@ -13,8 +13,10 @@ Read in this order:
 3. `src/Game/Battle.elm`: start at `tick`, which lists what happens in a
    tick, in order. Each step is a function further down the file.
 4. `src/Game.elm`: planning, waves, money, orders, and who wins.
-5. `src/Main.elm`: messages, `update` and the board's scene. `src/Hud.elm`
-   and `src/LevelSelect.elm` are the rest of what is on screen.
+5. `src/Session.elm`: a level being played, and what each thing the player
+   does changes. `src/Hud.elm` and `src/BoardView.elm` draw it.
+6. `src/Main.elm`: the two screens (`LevelSelect` and `Session`), what they
+   share, and the page around them.
 
 `Game` and `Game.*` never import drawing or browser code (a review rule
 checks it). `src/Render/*` draws and has no game rules.
@@ -69,6 +71,20 @@ there, then `halfWidthOf`, `towerTop` and `tower` in `Render.Structures`.
 
 The same, starting from `Command` in `Game.Command`: `after` and `stats`. A
 new kind of effect is a case of `Effect`, applied in `Game.Battle`.
+
+## Adding a button
+
+Something the player does on a level is a case of `Session.Msg`, handled in
+`Session.update`. The compiler then asks what `Session.telemetry` should
+report. Give `Hud.Messages` a field for it and fill that in `Main.viewHud`.
+Only a message that leaves the level, or is about the whole app, belongs in
+`Main.Msg`.
+
+## Before making something faster
+
+Measure first, and keep the change only if the numbers move. The board is
+redrawn every frame; `tools/browser/stress.sh` puts 200 units on it.
+Build meshes once (`LevelInPlay`), never in a view.
 
 ## Adding a level
 

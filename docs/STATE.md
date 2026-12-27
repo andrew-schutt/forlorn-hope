@@ -1,13 +1,15 @@
 # Game state, in plain English
 
 This file explains the `Model` (the app's state) and `Msg` (the events that
-change it) in `src/Main.elm`, and the simulation state in `src/Game.elm`
+change it) in `src/Main.elm`, the state and messages of its two screens in
+`src/LevelSelect.elm` (the list of levels) and `src/Session.elm` (a level
+being played), and the simulation state in `src/Game.elm`
 (money, orders, waves, who wins) and `src/Game/Battle.elm` (what is on the
-field, and what a tick does to it), for a reader who knows TypeScript but not Elm. The views live beside it in
-`src/Hud.elm` (the side panel) and `src/LevelSelect.elm` (the list of
-levels); each takes a record of the messages its buttons send (like a
-React component's `onPause`, `onRestart` props), which `Main` fills with
-its own `Msg`s, so `Msg` stays defined in one place. In Elm, `update` is a pure
+field, and what a tick does to it), for a reader who knows TypeScript but not Elm. A level is
+drawn by `src/Hud.elm` (the side panel) and `src/BoardView.elm` (the 3D
+board and the mouse). A screen that has buttons for something outside itself
+takes a record of messages (like a React component's `onPause`, `onRestart`
+props), which `Main` fills. In Elm, `update` is a pure
 reducer: `(msg, model) => [newModel, effect]`. A "custom type" is a
 discriminated union. A `type alias` of a record is a plain object type.
 
@@ -24,20 +26,22 @@ type alias Model =
     }
 
 type Screen
-    = ChoosingLevel LevelList      -- the list of levels
+    = ChoosingLevel LevelSelect.Model -- the list of levels
     | Playing Session              -- a level being played
 
-type alias LevelList =
+-- LevelSelect.Model
+type alias Model =
     { seed : Random.Seed           -- the seed the next level chosen starts from
     , confirmingReset : Bool       -- asking "forget your progress?" after "Reset progress"
     }
 
+-- Session.Session
 type alias Session =
     { play : LevelInPlay           -- the game, and the board meshes built for its level
     , clock : Clock                -- turns frame times into simulation ticks
     , unitChoice : UnitChoice      -- which of the level's units the deploy buttons/clicks send
     , hoveredTile : Maybe Tile     -- tile under the mouse, if any
-    , aim : Aim                -- NotAiming | Aiming Command: whether the next board click uses a command
+    , aim : Aim                    -- NotAiming | Aiming Command: whether the next board click uses a command
     }
 ```
 
@@ -55,8 +59,8 @@ seed, devControls }` (`devControls` is true on the dev server only; `seed` is
 a random number per visit, `null` on a test level), read
 once from `window.innerWidth`/`innerHeight`, `window.devicePixelRatio` and
 `localStorage` (`savedProgress`: what was stored, or `null`).
-`Main.init` takes it as raw JSON and decodes each field on its own into a
-`Flags` record, private to `Main` (tests pass raw JSON) (Phase 9): a missing or malformed field falls back to
+`Main.init` takes it as raw JSON and `Flags.decode` reads each field on its
+own (tests pass raw JSON) (Phase 9): a missing or malformed field falls back to
 its default (no test level, 1280 × 720, a ratio of 1, nothing won, the
 fixed seed 2026, no developer controls) and the
 others are kept, so a wrong shape starts the game instead of throwing. The
@@ -99,7 +103,7 @@ of levels on screen (holding the seed from the flags), the frame-time readout hi
 and a 1280 × 720 window at 1× until `init` puts in the real one.
 (`startCampaign` is also how tests start campaigns of their own levels.)
 
-A new `Session` (`Main.startSession level seed`) is a new game on the level
+A new `Session` (`Session.start level seed`) is a new game on the level
 from that seed, a running clock, nothing hovered, the level's first
 unit selected, and nothing aimed.
 
@@ -107,7 +111,7 @@ unit selected, and nothing aimed.
 game` is the aim that counts right now: a command picked but no longer
 usable (no assault, no units on the field, too dear, cooling down) counts
 as `NotAiming`, so the board goes back to sending units. After every
-message `Main.dropLapsedAim` also clears it for good, so it can't come back
+message and frame `Session.dropLapsedAim` also clears it for good, so it can't come back
 by itself when the command is allowed again.
 
 `UnitChoice` (in `src/UnitChoice.elm`, Phase 9) is opaque: the level's
@@ -278,10 +282,35 @@ progress changed (a first win, a better result, or a reset), the effect is
 
 ## `Main.Msg`: what can happen
 
+```elm
+type Msg
+    = ChooseLevel Level
+    | ReturnToLevelSelect
+    | OnList LevelSelect.Msg       -- something done on the list of levels
+    | OnLevel Session.Msg          -- something done on a level being played
+    | FrameElapsed Float
+    | ToggleFrameTimeReadout
+    | WindowResized Int Int
+```
+
+Each screen handles its own messages (since 2026-12-26), so `Main` keeps only
+those that change the screen or something both screens share. Like a reducer
+that hands `{ type: "onLevel", msg }` to the level's own reducer.
+
+`Main` handles:
+
 | Message | Sent when | What `update` does |
 | --- | --- | --- |
 | `ChooseLevel level` | a level's button on the list is clicked (locked levels' buttons are disabled), or "Next level: …" is clicked after a victory | If `Campaign.canPlay level`: a new `Session` on it (`Playing`), from the current random state (see above). A locked level, or one not in the campaign, does nothing |
 | `ReturnToLevelSelect` | "Back to levels" is clicked (always shown while playing) | Leaves the level, even mid-assault, with no confirmation, like Restart: `ChoosingLevel` with the game's random state. The session (clock, pause, hover, selection) is dropped with it |
+| `FrameElapsed ms` | every browser animation frame, while subscribed (see below) | `Clock.advance` decides how many fixed ticks to run (0–5, or 0–10 at 2× speed), and `Game.steps n` runs them. The raw delta is also recorded in the readout (if shown) |
+| `ToggleFrameTimeReadout` | the F key is pressed, or the "Show/Hide frame time (F)" button is clicked (the button exists only with `devControls`, on the dev server; the F key works everywhere) | `FrameReadout.toggle` while playing. On the list of levels it does nothing, because there is no readout to show there |
+| `WindowResized width height` | the browser window is resized (`Browser.Events.onResize`, in CSS pixels) | sets `window`, on either screen, and forgets the hovered tile (the board moved under the mouse; the next mouse move picks again). Nothing in the game changes; the canvas, the camera and mouse picking follow it at the next draw |
+
+`Session.update` handles, wrapped in `OnLevel`:
+
+| Message | Sent when | What `update` does |
+| --- | --- | --- |
 | `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)", or "Ram (cost 30, 2 left)" on a level that limits rams) is clicked. Only the units the level offers get a button | `UnitChoice.select kind`: selects it if the level offers it, and otherwise keeps the selection (Phase 9; only offered units have buttons). The HUD shows the selected unit's description |
 | `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane`. It pays and orders the unit if the level offers it, it's affordable, it's under the level's limit, the lane is one of the level's, and the game isn't over. The buttons are disabled when `Game.canDeploy` is false |
 | `StartAssault` | "Start assault" is clicked (shown while planning), or "Start wave N" (shown between waves) | `Game.startAssault` |
@@ -289,26 +318,24 @@ progress changed (a first win, a better result, or a reset), the effect is
 | `ResumeGame` | "Resume" is clicked (only shown while paused, for either reason) | `Clock.resume`: running again, with nothing carried over |
 | `ChangeSpeed speed` | "Speed up (2×)" or "Slow down (1×)" is clicked (shown during the assault, paused or not) | `Clock.setSpeed`, **only during the assault**; otherwise nothing. A paused clock stays paused. At 2× the status line reads "Assault in progress (2× speed)." |
 | `RestartGame` | "Restart" is clicked (always shown) | `Game.restart`: a fresh game on the same level, seeded from the old game's seed. `Clock.restart`: running, nothing carried over, so a pause never outlives the assault it interrupted; the speed is kept, since it is the player's choice. Choosing a level from the list starts at normal speed. The selected unit goes back to the level's first, as on a fresh level (owner's choice, Phase 8); the hovered tile and readout are kept |
-| `ToggleFrameTimeReadout` | the F key is pressed, or the "Show/Hide frame time (F)" button is clicked (the button exists only with `devControls`, on the dev server; the F key works everywhere) | `FrameReadout.toggle` while playing. On the list of levels it does nothing, because there is no readout to show there |
-| `AimCommand command` | a command's button ("Rally (cost 15)", or "Cancel rally" while aiming) is clicked; shown on levels that offer the command, disabled unless `Game.canCommand` | Toggles: the command being aimed is put down; otherwise, if `Game.canCommand`, it is picked up (`aim = Aiming command`). The line under the button then says "Click the board where your units should rally.", and the board shows the command's reach around the hovered tile (`Main.aimRing`) |
-| `UseCommandAt command tile` | a board click while a command is aimed (`Main.boardClick`) | `Game.command command tile` (it does nothing unless `canCommand`), and the aim goes. Restart also clears the aim, and so does every message after which the game no longer allows the command (out of money, no units on the field, the wave over), so a lapsed aim can't come back by itself after a refund or in the next wave (`Main.dropLapsedAim`, Phase 10 seed review) |
+| `AimCommand command` | a command's button ("Rally (cost 15)", or "Cancel rally" while aiming) is clicked; shown on levels that offer the command, disabled unless `Game.canCommand` | Toggles: the command being aimed is put down; otherwise, if `Game.canCommand`, it is picked up (`aim = Aiming command`). The line under the button then says "Click the board where your units should rally.", and the board shows the command's reach around the hovered tile (`BoardView.aimRing`) |
+| `UseCommandAt command tile` | a board click while a command is aimed (`BoardView.boardClick`) | `Game.command command tile` (it does nothing unless `canCommand`), and the aim goes. Restart also clears the aim, and so does every message after which the game no longer allows the command (out of money, no units on the field, the wave over), so a lapsed aim can't come back by itself after a refund or in the next wave (`Session.dropLapsedAim`, Phase 10 seed review) |
 | `TakeBackOrder place order` | a run's "−" button in the queue ("Take back one Ram from North") | `Game.takeBack place order`: the order at that place in `Game.waiting` leaves the queue and is refunded, if it is still the order named. The queue (Phase 10) shows the orders not on the field, in order, as runs of the same unit on the same lane ("2 × Ram → North"; no lane on a one-lane level); each run's button takes back its last order. It is shown while planning, between waves and during the assault (orders still waiting to enter) |
 | `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`); or a click or tap on the board has nothing else to do (not on a lane, no command aimed): it points at the tile tapped, or at nothing off the board, which is how a touch screen shows a tower's description and range ring | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP and description ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line is last in the panel, so when a long description wraps it pushes no button down (the Phase 8 player review saw Pause and Restart move mid-battle) |
-| `FrameElapsed ms` | every browser animation frame, while subscribed (see below) | `Clock.advance` decides how many fixed ticks to run (0–5, or 0–10 at 2× speed), and `Game.steps n` runs them. The raw delta is also recorded in the readout (if shown) |
-| `WindowResized width height` | the browser window is resized (`Browser.Events.onResize`, in CSS pixels) | sets `window`, on either screen, and forgets the hovered tile (the board moved under the mouse; the next mouse move picks again). Nothing in the game changes; the canvas, the camera and mouse picking follow it at the next draw |
-| `AskToResetProgress` | "Reset progress" is clicked (shown on the list of levels once something is won) | sets `confirmingReset`: the list asks "Forget the N levels you have won?" with "Yes, forget my progress" and "Keep my progress". Ignored while playing |
-| `ResetProgress` | "Yes, forget my progress" is clicked | only while `confirmingReset`: `Campaign.reset` (nothing won), the question goes, and the effect saves nothing won. Otherwise nothing. Ignored while playing |
-| `KeepProgress` | "Keep my progress" is clicked | the question goes; nothing changes. Ignored while playing |
 | `TabVisibilityChanged v` | the tab is hidden or shown | `Hidden` pauses the clock (`TabHidden`) **only during the assault**; if the player had already paused, the pause stays the player's. While planning, between waves or after the end, nothing moves, so it does nothing. `Visible` never does anything: the player resumes with the button |
 
-On the list of levels, every message except `ChooseLevel`,
-`WindowResized` and the three reset messages changes nothing:
-there is no game to deploy to, start, restart, resume, tick or pause, and
-no readout to toggle or feed. Animation frames aren't subscribed to there
-at all (see below). `update` has one function per screen
-(`updateLevelSelect`, `updatePlaying`), and each lists every message by
-name, with no catch-all: adding a message is a compile error until both
-screens say what it does (Phase 9).
+`LevelSelect.update` handles, wrapped in `OnList`:
+
+| Message | Sent when | What `update` does |
+| --- | --- | --- |
+| `AskToResetProgress` | "Reset progress" is clicked (shown on the list of levels once something is won) | sets `confirmingReset`: the list asks "Forget the N levels you have won?" with "Yes, forget my progress" and "Keep my progress". |
+| `ResetProgress` | "Yes, forget my progress" is clicked | only while `confirmingReset`: `Campaign.reset` (nothing won), the question goes, and the effect saves nothing won. Otherwise nothing. |
+| `KeepProgress` | "Keep my progress" is clicked | the question goes; nothing changes |
+
+`Main` looks at the message and the screen together, and lists every pair by
+name. Five pairs do nothing: a message for the screen the player isn't on,
+such as a frame that arrives just after leaving a level. A new message is a
+compile error until its screen's `update` and `telemetry` say what it does.
 
 **Winning a level.** After every message, if the level being played is
 won, `update` records the win and its result in the campaign
@@ -323,18 +350,17 @@ state changes, never every frame. Every button and the "How to play"
 summary show a gold outline when focused from the keyboard
 (`style.css`, `:focus-visible`).
 
-**Board clicks.** `Main.boardClick session tile` decides (Phase 10): while
+**Board clicks.** `BoardView.boardClick session tile` decides (Phase 10): while
 a command is aimed (and still usable, `Aim.inForce`), a click on any tile
 becomes `UseCommandAt command tile`; otherwise a click on a lane tile
 becomes `DeployToLane lane` (`Level.laneAt` of the level being played; none on a tile where two lanes
 cross, since the click could mean either). A
 click on the board that does neither becomes `PointAtTile tile`, so a tap on
 a touch screen describes the tower there, as hovering does with a mouse. A
-click off the board produces no message: the event decoder fails on
-purpose.
+click off the board points at nothing (`PointAtTile Nothing`).
 
 **Mouse positions.** These are `offsetX`/`offsetY` from the canvas, in CSS
-pixels. The decoder `Main.tileUnderMouse` passes them to
+pixels. The decoder `BoardView.tileUnderMouse` passes them to
 `Render.Picking.pointedAt`, which casts a ray from the camera and gives the
 tile of the tower or gate it meets first (`Render.Structures.solids`), or of
 the ground. While a command is aimed, only the ground counts.
@@ -346,8 +372,8 @@ ground behind the camera. The listeners sit on the wrapper `div.board`. The
 canvas fills it exactly, and `offsetX`/`offsetY` are measured from the
 canvas (the event target).
 
-**Range rings** (Phase 8). `Main.rangeRings game hoveredTile` returns a
-list of `Main.Ring` records, `{ tile, kind, radius }` (the tower's tile,
+**Range rings** (Phase 8). `BoardView.rangeRings game hoveredTile` returns a
+list of `BoardView.Ring` records, `{ tile, kind, radius }` (the tower's tile,
 its kind, and its kind's range, which `Render.Rings` scales its ring
 mesh to), and decides
 which towers get a ring on the ground as wide as their range (how far
@@ -379,9 +405,9 @@ readout is shown. So on the list of levels, while planning, between waves, while
 game ends, or while paused, the app does no per-frame work and doesn't
 redraw the 3D scene every frame.
 
-The only command `update` ever produces is the saved progress going out
-through the `saveProgress` port (see "Saved progress and the port"
-above); every other message produces `Cmd.none`.
+`update` produces two commands, both going out through a port: the saved
+progress, when it changed (see "Saved progress and the port" above), and
+what the player did, when it is worth reporting (see "Telemetry" below).
 
 ## `Game.Game`: the simulation
 
@@ -896,8 +922,9 @@ exposed so it can be fuzz-tested at both speeds.
 `Main.update` also sends `Main.telemetry msg before after` through the
 `telemetry` port (`src/Telemetry.elm`): a list of events, each a fixed
 name such as `level.won` and its details (`Text`, `Whole` or `Flag`
-values). It is a pure function of the message and the model before and
-after it, so tests call it directly, as they check `Effect`. `main.js`
+values). `Session.telemetry` and `LevelSelect.telemetry` say what each of their
+messages reports. It is a pure function of the message and the model before
+and after it, so tests call it directly, as they check `Effect`. `main.js`
 passes the events to Rastro on the dev server with `VITE_RASTRO_DIR` set,
 and on the hosted game unless the player opted out (`recording.js`);
 otherwise nothing listens. The events and why are in

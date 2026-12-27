@@ -1,8 +1,8 @@
-module LevelSelect exposing (Messages, view)
+module LevelSelect exposing (Messages, Model, Msg(..), init, telemetry, update, view)
 
 {-| The list of levels: what the game is, how to play, the levels grouped
 by chapter with their standing, and resetting saved progress. It has no
-game rules: it reads the campaign and sends `Messages`.
+game rules: `Main` holds the campaign and passes it in.
 -}
 
 import Game.Campaign as Campaign exposing (Campaign, Standing(..))
@@ -10,16 +10,97 @@ import Game.Level as Level exposing (Level)
 import Html exposing (Html)
 import Html.Attributes
 import Html.Events
+import Random
+import Telemetry exposing (Event, Prop(..))
 
 
-{-| What the list's buttons send. `Main` fills it with its own `Msg`s.
+{-| What the list remembers: `seed` is the random state the next level chosen
+starts from; `confirmingReset` is whether it is asking "forget your
+progress?" after "Reset progress" was clicked. Leaving the list forgets
+the question.
+-}
+type alias Model =
+    { seed : Random.Seed
+    , confirmingReset : Bool
+    }
+
+
+{-| What the player can do on the list without leaving it.
+-}
+type Msg
+    = AskToResetProgress
+    | ResetProgress
+    | KeepProgress
+
+
+{-| The messages the list sends: its own, wrapped by `toSelf`, and choosing
+a level, which is for `Main` since it leaves the list.
 -}
 type alias Messages msg =
     { chooseLevel : Level -> msg
-    , askToResetProgress : msg
-    , resetProgress : msg
-    , keepProgress : msg
+    , toSelf : Msg -> msg
     }
+
+
+{-| The list as it opens, asking nothing.
+-}
+init : Random.Seed -> Model
+init seed =
+    { seed = seed, confirmingReset = False }
+
+
+{-| Resetting progress takes two steps: ask, then answer.
+-}
+update : Msg -> Campaign -> Model -> ( Model, Campaign )
+update msg campaign model =
+    case msg of
+        AskToResetProgress ->
+            -- Only once something is won (the button shows only then).
+            ( { model | confirmingReset = model.confirmingReset || not (List.isEmpty (Campaign.wonNames campaign)) }, campaign )
+
+        ResetProgress ->
+            -- Only as the answer to "forget your progress?".
+            if model.confirmingReset then
+                ( { model | confirmingReset = False }, Campaign.reset campaign )
+
+            else
+                ( model, campaign )
+
+        KeepProgress ->
+            ( { model | confirmingReset = False }, campaign )
+
+
+{-| What the player just did on the list, as events, from the message and
+the list and campaign before and after it.
+-}
+telemetry : Msg -> ( Model, Campaign ) -> ( Model, Campaign ) -> List Event
+telemetry msg ( before, campaignBefore ) ( after, campaignAfter ) =
+    case msg of
+        AskToResetProgress ->
+            if after.confirmingReset && not before.confirmingReset then
+                [ Event "progress.reset_asked" [] ]
+
+            else
+                []
+
+        KeepProgress ->
+            if before.confirmingReset then
+                [ Event "progress.kept" [] ]
+
+            else
+                []
+
+        ResetProgress ->
+            let
+                forgotten : Int
+                forgotten =
+                    List.length (Campaign.wonNames campaignBefore) - List.length (Campaign.wonNames campaignAfter)
+            in
+            if forgotten > 0 then
+                [ Event "progress.reset" [ ( "levels_forgotten", Whole forgotten ) ] ]
+
+            else
+                []
 
 
 {-| The list of levels (Phase 9): what the game is, how many levels are
@@ -29,7 +110,7 @@ levels as a compact grid of cards grouped by chapter, small enough for a
 which could give away its answer; a won level's briefing is its card's
 tooltip.
 -}
-view : Messages msg -> { confirmingReset : Bool } -> Campaign -> Html msg
+view : Messages msg -> Model -> Campaign -> Html msg
 view messages list campaign =
     let
         standings : List ( Level, Standing )
@@ -84,7 +165,7 @@ howToPlay =
                 [ "Pick a level. Its briefing says what you face there."
                 , "Choose a unit, then send it down a road: press \"Deploy to … lane\" or click the road on the board. Each unit costs budget."
                 , "Press \"Start assault\". Your units march on the keep while the towers shoot them. You can send more while budget lasts."
-                , "Bring the keep's HP to 0 to win. You lose if your army is gone and you can't afford another unit."
+                , "Bring the keep's HP to 0 to win. You lose if your army is gone and you can't send another: each one costs too much or is at the level's limit."
                 , "Some levels come in waves. A wave ends when none of your units are left; then more towers go up and you get more budget. Unspent budget carries over."
                 , "Hover over a tower to see how far it reaches and what it does."
                 , "A won level shows its best: the most budget left and the most units that survived, each from any win. Units that reached the keep survived."
@@ -132,7 +213,7 @@ viewChapter messages campaign ( chapterTitle, entries ) =
 
 {-| "Reset progress", once something is won; it asks before forgetting.
 -}
-viewReset : Messages msg -> { confirmingReset : Bool } -> Campaign -> Html msg
+viewReset : Messages msg -> Model -> Campaign -> Html msg
 viewReset messages list campaign =
     let
         wonCount : Int
@@ -156,13 +237,13 @@ viewReset messages list campaign =
                            )
                     )
                 ]
-            , Html.button [ Html.Events.onClick messages.resetProgress ] [ Html.text "Yes, forget my progress" ]
-            , Html.button [ Html.Attributes.class "primary", Html.Events.onClick messages.keepProgress ] [ Html.text "Keep my progress" ]
+            , Html.button [ Html.Events.onClick (messages.toSelf ResetProgress) ] [ Html.text "Yes, forget my progress" ]
+            , Html.button [ Html.Attributes.class "primary", Html.Events.onClick (messages.toSelf KeepProgress) ] [ Html.text "Keep my progress" ]
             ]
 
     else
         Html.div [ Html.Attributes.class "reset" ]
-            [ Html.button [ Html.Events.onClick messages.askToResetProgress ] [ Html.text "Reset progress" ] ]
+            [ Html.button [ Html.Events.onClick (messages.toSelf AskToResetProgress) ] [ Html.text "Reset progress" ] ]
 
 
 {-| One level's card: its number, its standing, and a button to play it

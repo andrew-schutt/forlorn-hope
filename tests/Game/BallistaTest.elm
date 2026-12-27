@@ -137,13 +137,14 @@ suite =
                             targets : List Unit
                             targets =
                                 Game.units before |> List.filter inRange
-
-                            mostHp : Int
-                            mostHp =
-                                targets |> List.map (.hp >> Hp.left) |> List.maximum |> Maybe.withDefault 0
                         in
                         case hitUnits before (Game.steps 1 before) of
                             [ target ] ->
+                                let
+                                    mostHp : Int
+                                    mostHp =
+                                        targets |> List.map (.hp >> Hp.left) |> List.maximum |> Maybe.withDefault 0
+                                in
                                 ( Hp.left target.hp, List.isEmpty targets ) |> Expect.equal ( mostHp, False )
 
                             others ->

@@ -55,12 +55,12 @@ bars game =
 
         unitBar : Battle.Unit -> Maybe Bar
         unitBar unit =
-            let
-                at : { x : Float, y : Float }
-                at =
-                    Point2d.toMeters (Battle.unitPosition unit)
-            in
             if not (Hp.isFull unit.hp) then
+                let
+                    at : { x : Float, y : Float }
+                    at =
+                        Point2d.toMeters (Battle.unitPosition unit)
+                in
                 Just { center = Point3d.meters at.x at.y (Render.Units.height unit.kind + 0.12), width = 0.5, fraction = Hp.fraction unit.hp }
 
             else
@@ -70,12 +70,12 @@ bars game =
         towerBar tower =
             case tower.condition of
                 Standing { hp } ->
-                    let
-                        at : { x : Float, y : Float }
-                        at =
-                            over tower.tile
-                    in
                     if not (Hp.isFull hp) then
+                        let
+                            at : { x : Float, y : Float }
+                            at =
+                                over tower.tile
+                        in
                         Just { center = Point3d.meters at.x at.y (Render.Structures.fullHeight tower.kind + 0.15), width = 0.8, fraction = Hp.fraction hp }
 
                     else
@@ -86,12 +86,12 @@ bars game =
 
         gateBar : Battle.Gate -> Maybe Bar
         gateBar gate =
-            let
-                at : { x : Float, y : Float }
-                at =
-                    over gate.tile
-            in
             if not (Hp.isFull gate.hp) then
+                let
+                    at : { x : Float, y : Float }
+                    at =
+                        over gate.tile
+                in
                 Just { center = Point3d.meters at.x at.y (Render.Structures.gatePostHeight + 0.15), width = 0.8, fraction = Hp.fraction gate.hp }
 
             else

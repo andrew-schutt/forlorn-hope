@@ -1196,15 +1196,16 @@ shieldedTicks seed =
                             |> List.filter atGate
                             |> List.map .id
                             |> List.filter (\id -> hpOf after id /= Nothing)
-
-                    othersHurt : Bool
-                    othersHurt =
-                        Game.units before
-                            |> List.filter (\unit -> unit.kind /= Shieldbearer)
-                            |> List.any (\unit -> Maybe.withDefault 0 (hpOf after unit.id) < Hp.left unit.hp)
                 in
                 case shielding of
                     id :: _ ->
+                        let
+                            othersHurt : Bool
+                            othersHurt =
+                                Game.units before
+                                    |> List.filter (\unit -> unit.kind /= Shieldbearer)
+                                    |> List.any (\unit -> Maybe.withDefault 0 (hpOf after unit.id) < Hp.left unit.hp)
+                        in
                         check (ticksLeft - 1) after (( id, othersHurt ) :: found)
 
                     [] ->

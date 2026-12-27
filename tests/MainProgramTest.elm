@@ -22,6 +22,7 @@ import Rectangle2d
 import Render.Camera
 import Render.Layout
 import Render.Picking
+import Session exposing (Msg(..))
 import Support.Levels as Levels exposing (first, threeLevels)
 import Test exposing (Test)
 import Test.Html.Query as Query
@@ -278,7 +279,7 @@ hudFlows =
                         ]
         , Test.test "hiding the tab during the assault pauses it and offers Resume, which unpauses it" <|
             \_ ->
-                startWith (Main.update StartAssault >> Tuple.first >> Main.update (TabVisibilityChanged Hidden) >> Tuple.first)
+                startWith (Main.update (OnLevel StartAssault) >> Tuple.first >> Main.update (OnLevel (TabVisibilityChanged Hidden)) >> Tuple.first)
                     |> Expect.all
                         [ ProgramTest.expectViewHas [ Selector.text "Paused (the tab was hidden)." ]
                         , ProgramTest.clickButton "Resume"
@@ -415,7 +416,7 @@ mouseOverBoard =
 
 
 type alias Program =
-    ProgramTest Main.Model Msg (Cmd Msg)
+    ProgramTest Main.Model Main.Msg (Cmd Main.Msg)
 
 
 start : Program
@@ -438,7 +439,7 @@ assaultUnderWay : Main.Model -> Main.Model
 assaultUnderWay model =
     List.foldl (\msg current -> Main.update msg current |> Tuple.first)
         model
-        (List.map DeployToLane (Level.lanes Level.twoRoads) ++ [ StartAssault ])
+        (List.map (OnLevel << DeployToLane) (Level.lanes Level.twoRoads) ++ [ OnLevel StartAssault ])
 
 
 {-| Start the app on a campaign of the given levels, after applying some

@@ -147,14 +147,17 @@ and put the first line of the old file back, with the new commit. Then run
 - `src/Hud.elm` — the side panel while a level is played: status line,
   unit and deploy buttons, defenders, assault controls, hover text.
 - `src/LevelSelect.elm` — the list of levels, by chapter, and resetting
-  progress.
+  progress, with its own state and messages.
 - `src/SavedProgress.elm` — writing the campaign's progress for the browser
   to keep, and reading it back.
 - `src/Telemetry.elm` — what the game reports about play, and the port it
   leaves by.
-- `src/Main.elm` — wires it together: model, messages, update,
-  subscriptions, and the board's scene. `Hud` and `LevelSelect` take a
-  record of the messages they send, which `Main` fills with its `Msg`s.
+- `src/Session.elm` — a level being played: its state, what the player can
+  do, and what each of those does.
+- `src/BoardView.elm` — the 3D board, and which tile the mouse is on.
+- `src/Flags.elm` — what `main.js` passes at the start.
+- `src/Main.elm` — which screen the player is on, what the screens share, and
+  the page: ports, subscriptions.
 - `tests/` — `elm-test` unit and fuzz tests, plus `elm-program-test` tests
   that drive `Main` through its HUD and mouse events. `tests/Support/` holds
   helpers shared by tests and the balance report (`Siege` plays whole

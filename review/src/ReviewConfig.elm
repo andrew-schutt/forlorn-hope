@@ -16,6 +16,8 @@ import NoDebug.TodoOrToString
 import NoExposingEverything
 import NoImportingEverything
 import NoMissingTypeAnnotation
+import NoMissingTypeExpose
+import NoPrematureLetComputation
 import NoRenderingInGame
 import NoUnused.CustomTypeConstructorArgs
 import NoUnused.CustomTypeConstructors
@@ -48,6 +50,8 @@ config =
 
     -- jfmengels/elm-review-common
     , NoMissingTypeAnnotation.rule
+    , NoMissingTypeExpose.rule
+    , NoPrematureLetComputation.rule
     , NoExposingEverything.rule
     , NoImportingEverything.rule []
 

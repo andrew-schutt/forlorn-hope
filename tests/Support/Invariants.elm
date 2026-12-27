@@ -2,6 +2,7 @@ module Support.Invariants exposing
     ( Campaign, campaignFuzzer
     , firstProblem
     , reachesCombat
+    , Action
     )
 
 {-| The game's invariants, checked in every state of random games on any

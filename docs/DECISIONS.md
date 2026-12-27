@@ -43,6 +43,7 @@ input (both marked).
 | 2026-12-20 | **Adds** four phone and tablet sizes to the layout check's defaults (`layout.mjs`: 390×844, 360×640, 844×390 and 768×1024, at 2×), so CI checks them on every level. At these sizes only, the HUD may scroll up and down inside its own area; the page still mustn't scroll, and every board check applies. The five desktop sizes are checked exactly as before | The owner asked for the game to work on phones ("Phones and touch" below). A phone's screen can't hold the whole HUD beside or below the board | "Phones: a layout for either way up" |
 | 2026-12-20 | **Removes** the desktop-only note's check (`tools/browser/desktop-only.mjs` and its CI step) along with the note, **approved by the owner (2026-12-20)**, and **adds** `tools/browser/touch.mjs` in its place in CI: on a phone either way up and a touch tablet, nothing is fixed over the page, tapping a tower shows its description, and tapping roads orders units | The game works on phones now, so the note was wrong and covered the HUD. The new check failed with a fixed note put back on the page, and with taps no longer pointing at tiles (both checked) | "Phones: the desktop-only note goes" |
 | 2026-12-26 | CI runs the same checks **split over several machines**, and `layout.mjs` doesn't draw the board while it clicks through the HUD. No check, test, level, window size or fuzz count changed. `tools/check.sh` **also** runs tests for the split and for the deploy guard, and the guard checks more | The owner asked for faster publishing without dropping or loosening a check | "Publishing faster" |
+| 2026-12-26 | **Adds** two review rules from the installed elm-review-common: `NoMissingTypeExpose` (a public function can't mention a type its module keeps private) and `NoPrematureLetComputation` (a value is worked out in the branch that needs it) | The first catches types a caller can hold but not name; the second is also a small saving. Proposed in the idiomatic-Elm review; the owner answered "make the changes that improve the codebase" | "Each screen keeps its own state and messages" |
 
 ## Where the project departs from the seed
 
@@ -1723,7 +1724,7 @@ and wants it to stay difficult, so it is unchanged.
 The owner asked for a review of the whole codebase as Elm's creator might do
 it. What a reader of the older entries should know:
 
-- **Three modules are new.** `Game.Lane` came out of `Game.Level`,
+- **The first new modules:** `Game.Lane` came out of `Game.Level`,
   `Game.Battle` out of `Game`, and `Aim` out of `Hud`. Older entries, the
   roadmap and the reviews name things where they were then: `Level.laneTiles`
   is `Lane.tiles`, `Game.unitPosition` is `Battle.unitPosition`,
@@ -1734,3 +1735,17 @@ it. What a reader of the older entries should know:
   exposed, or a `Result` to unwrap at every use.
 - **`Game.Battle` exposes its record,** unlike `Game`, so that `Game` can
   build test battlefields. Nothing outside `Game` is given a whole `Battle`.
+- **Each screen is a module with its own state, messages and `update`:**
+  `LevelSelect` for the list, `Session` (with `BoardView` and `Hud` to draw
+  it) for a level. `Main` holds what they share and wraps their messages in
+  `OnList` and `OnLevel`. With one flat `Msg`, `Main` needed 22 branches
+  saying "not on this screen"; now five. Names in older entries, such as
+  `Main.boardClick`, `Main.rangeRings` and `Main.LevelList`, moved with the
+  code.
+- **`Html.Lazy` is left out on purpose.** Its documentation says to benchmark
+  first: building the whole side panel takes about 0.01 ms. Fitting the
+  camera (about 0.2 ms a frame) isn't cached either: a stored camera would be
+  a second copy of something the window and level already decide.
+- **Unit shapes are constants** (`Render.Units.lookOf`), because measuring
+  showed health bars recomputing them for every hurt unit in every frame:
+  200 hurt units went from 1.3 ms to 0.3 ms a frame to describe.

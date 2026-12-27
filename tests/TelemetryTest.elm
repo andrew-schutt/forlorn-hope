@@ -11,9 +11,11 @@ import Game.Unit exposing (UnitKind(..))
 import Json.Encode as Encode
 import Length
 import LevelInPlay
+import LevelSelect exposing (Msg(..))
 import Main exposing (Msg(..), Screen(..))
 import Quantity
 import Random
+import Session exposing (Msg(..))
 import Support.Levels as Levels exposing (first, second, threeLevels)
 import Telemetry exposing (Prop(..))
 import Test exposing (Test)
@@ -62,36 +64,36 @@ playingALevel =
         [ Test.test "selecting a unit names it" <|
             \_ ->
                 twoRoads
-                    |> sent (SelectUnitType Ram)
+                    |> sent (OnLevel (SelectUnitType Ram))
                     |> Expect.equal [ event "unit.selected" [ ( "level", Text "Two Roads" ), ( "unit", Text "Ram" ) ] ]
         , Test.test "ordering a unit names the unit and the lane, and that it was paid for" <|
             \_ ->
                 twoRoads
-                    |> sent (DeployToLane north)
+                    |> sent (OnLevel (DeployToLane north))
                     |> Expect.equal [ event "unit.ordered" (inTwoRoads [ ( "unit", Text "Footman" ), ( "lane", Text (Lane.name north) ), ( "accepted", Flag True ) ]) ]
         , Test.test "an order the player can't afford is still sent, as not accepted" <|
             \_ ->
                 Levels.build poorDefinition <|
                     \poor ->
                         playing poor
-                            |> sent (DeployToLane north)
+                            |> sent (OnLevel (DeployToLane north))
                             |> Expect.equal [ event "unit.ordered" [ ( "level", Text "Poor Roads" ), ( "unit", Text "Footman" ), ( "lane", Text (Lane.name north) ), ( "accepted", Flag False ) ] ]
         , Test.test "taking back an order names it" <|
             \_ ->
                 twoRoads
-                    |> updates [ DeployToLane north ]
-                    |> sent (TakeBackOrder 0 { kind = Footman, lane = north })
+                    |> updates [ OnLevel (DeployToLane north) ]
+                    |> sent (OnLevel (TakeBackOrder 0 { kind = Footman, lane = north }))
                     |> Expect.equal [ event "order.taken_back" (inTwoRoads [ ( "unit", Text "Footman" ), ( "lane", Text (Lane.name north) ) ]) ]
         , Test.test "starting the assault says which wave" <|
             \_ ->
                 twoRoads
-                    |> updates [ DeployToLane north ]
-                    |> sent StartAssault
+                    |> updates [ OnLevel (DeployToLane north) ]
+                    |> sent (OnLevel StartAssault)
                     |> Expect.equal [ event "assault.started" (inTwoRoads [ ( "wave", Whole 1 ) ]) ]
         , Test.test "pausing and resuming during the assault, and changing speed, are sent" <|
             \_ ->
                 underWay
-                    |> sentAll [ PauseGame, ResumeGame, ChangeSpeed Clock.Double ]
+                    |> sentAll [ OnLevel PauseGame, OnLevel ResumeGame, OnLevel (ChangeSpeed Clock.Double) ]
                     |> Expect.equal
                         [ event "game.paused" (inTwoRoads [ ( "wave", Whole 1 ) ])
                         , event "game.resumed" (inTwoRoads [ ( "wave", Whole 1 ) ])
@@ -100,7 +102,7 @@ playingALevel =
         , Test.test "pause and speed while planning do nothing, so they send nothing" <|
             \_ ->
                 twoRoads
-                    |> sentAll [ PauseGame, ResumeGame, ChangeSpeed Clock.Double ]
+                    |> sentAll [ OnLevel PauseGame, OnLevel ResumeGame, OnLevel (ChangeSpeed Clock.Double) ]
                     |> Expect.equal []
         , Test.test "leaving a level says how far the player got" <|
             \_ ->
@@ -110,7 +112,7 @@ playingALevel =
         , Test.test "restarting a level says how far the player got" <|
             \_ ->
                 twoRoads
-                    |> sent RestartGame
+                    |> sent (OnLevel RestartGame)
                     |> Expect.equal [ event "level.restarted" (inTwoRoads [ ( "stage", Text "planning" ), ( "wave", Whole 1 ) ]) ]
         ]
 
@@ -147,8 +149,8 @@ rally =
             Levels.build rallyDefinition <|
                 \rallyRoads ->
                     playing rallyRoads
-                        |> updates [ DeployToLane north, StartAssault, FrameElapsed 50 ]
-                        |> sentAll [ AimCommand Rally, UseCommandAt Rally { column = 4, row = 3 } ]
+                        |> updates [ OnLevel (DeployToLane north), OnLevel StartAssault, FrameElapsed 50 ]
+                        |> sentAll [ OnLevel (AimCommand Rally), OnLevel (UseCommandAt Rally { column = 4, row = 3 }) ]
                         |> Expect.equal
                             [ event "command.aimed" [ ( "level", Text "Rally Roads" ), ( "command", Text "Rally" ) ]
                             , event "command.used" [ ( "level", Text "Rally Roads" ), ( "command", Text "Rally" ), ( "column", Whole 4 ), ( "row", Whole 3 ), ( "accepted", Flag True ) ]
@@ -160,7 +162,7 @@ quiet =
     Test.test "frames, pointing, resizing, the tab and the frame-time readout send nothing" <|
         \_ ->
             underWay
-                |> sentAll [ FrameElapsed 50, PointAtTile (Just { column = 1, row = 1 }), PointAtTile Nothing, WindowResized 1400 900, TabVisibilityChanged Hidden, TabVisibilityChanged Visible, ToggleFrameTimeReadout ]
+                |> sentAll [ FrameElapsed 50, OnLevel (PointAtTile (Just { column = 1, row = 1 })), OnLevel (PointAtTile Nothing), WindowResized 1400 900, OnLevel (TabVisibilityChanged Hidden), OnLevel (TabVisibilityChanged Visible), ToggleFrameTimeReadout ]
                 |> Expect.equal []
 
 
@@ -173,7 +175,7 @@ progress =
                     |> updates [ ChooseLevel first ]
                     |> withGame (nearlyWon first)
                     |> updates [ FrameElapsed 50, ReturnToLevelSelect ]
-                    |> sentAll [ AskToResetProgress, KeepProgress, AskToResetProgress, ResetProgress ]
+                    |> sentAll [ OnList AskToResetProgress, OnList KeepProgress, OnList AskToResetProgress, OnList ResetProgress ]
                     |> Expect.equal
                         [ event "progress.reset_asked" []
                         , event "progress.kept" []
@@ -183,7 +185,7 @@ progress =
         , Test.test "with nothing won there is nothing to reset, so nothing is sent" <|
             \_ ->
                 campaign
-                    |> sentAll [ AskToResetProgress, ResetProgress, KeepProgress ]
+                    |> sentAll [ OnList AskToResetProgress, OnList ResetProgress, OnList KeepProgress ]
                     |> Expect.equal []
         ]
 
@@ -214,14 +216,14 @@ inTwoRoads props =
 
 {-| What one message sends, given the model it arrives at.
 -}
-sent : Msg -> Main.Model -> List Telemetry.Event
+sent : Main.Msg -> Main.Model -> List Telemetry.Event
 sent msg model =
     Main.telemetry msg model (Main.update msg model |> Tuple.first)
 
 
 {-| What a run of messages sends, in order.
 -}
-sentAll : List Msg -> Main.Model -> List Telemetry.Event
+sentAll : List Main.Msg -> Main.Model -> List Telemetry.Event
 sentAll msgs model =
     List.foldl
         (\msg ( current, events ) ->
@@ -232,7 +234,7 @@ sentAll msgs model =
         |> Tuple.second
 
 
-updates : List Msg -> Main.Model -> Main.Model
+updates : List Main.Msg -> Main.Model -> Main.Model
 updates msgs model =
     List.foldl (\msg current -> Main.update msg current |> Tuple.first) model msgs
 
@@ -268,7 +270,7 @@ twoRoads =
 
 underWay : Main.Model
 underWay =
-    twoRoads |> updates [ DeployToLane north, StartAssault, FrameElapsed 50 ]
+    twoRoads |> updates [ OnLevel (DeployToLane north), OnLevel StartAssault, FrameElapsed 50 ]
 
 
 north : Lane.Lane

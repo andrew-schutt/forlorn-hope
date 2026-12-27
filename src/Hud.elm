@@ -459,20 +459,22 @@ commandButton messages game aim command =
         stats =
             Command.stats command
 
-        cooldownTicks : Int
-        cooldownTicks =
-            Ticks.toInt (Game.commandCooldown command game)
-
         label : String
         label =
             if aim == Aiming command then
                 "Cancel " ++ String.toLower stats.name
 
-            else if cooldownTicks > 0 then
-                stats.name ++ " (ready in " ++ String.fromInt (ceiling (toFloat cooldownTicks * Clock.tickMs / 1000)) ++ " s)"
-
             else
-                stats.name ++ " (cost " ++ String.fromInt stats.cost ++ ")"
+                let
+                    cooldownTicks : Int
+                    cooldownTicks =
+                        Ticks.toInt (Game.commandCooldown command game)
+                in
+                if cooldownTicks > 0 then
+                    stats.name ++ " (ready in " ++ String.fromInt (ceiling (toFloat cooldownTicks * Clock.tickMs / 1000)) ++ " s)"
+
+                else
+                    stats.name ++ " (cost " ++ String.fromInt stats.cost ++ ")"
     in
     Html.button
         [ Html.Events.onClick (messages.aimCommand command)
@@ -646,11 +648,6 @@ or tar.
 -}
 hoverText : Game -> Tile -> Maybe String
 hoverText game tile =
-    let
-        level : Level
-        level =
-            Game.level game
-    in
     case List.filter (\tower -> tower.tile == tile) (Game.towers game) of
         tower :: _ ->
             let
@@ -680,6 +677,11 @@ hoverText game tile =
                 )
 
         [] ->
+            let
+                level : Level
+                level =
+                    Game.level game
+            in
             if List.any (\site -> site.tile == tile) (Level.gates level) then
                 case List.filter (\gate -> gate.tile == tile) (Game.gates game) of
                     gate :: _ ->

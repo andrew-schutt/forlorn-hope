@@ -1,4 +1,4 @@
-module Render.Units exposing (colorOf, entities, facing, height, outline)
+module Render.Units exposing (Outline, colorOf, entities, facing, height, outline)
 
 {-| Attacking units, each a distinct low-poly shape of a few parts, so
 kinds can be told apart without colour (Phase 8):
