@@ -19,7 +19,7 @@
     <ul>
       <li>what you click or tap, including where on the board, when, and whether by mouse, touch or keyboard</li>
       <li>what you do in the game: levels started, won (with the budget and units left), lost and left, units ordered, commands used, upgrades chosen</li>
-      <li>a random number for each visit, made afresh every time the page loads</li>
+      <li>a random number for each visit. Your browser keeps it for this tab only, so that reloading the page doesn't look like a new visit, and drops it when you close the tab (reopening a closed tab can bring it back). A new tab gets a new number</li>
     </ul>
     <p>It doesn't ask for or record your name, your email or anything you type, and it sets no cookies. The records go to a server run by the game's author, hosted by Fly.io, and are not shared or sold. As with any website, your browser's requests carry your IP address; it is not stored with the records.</p>
     <p>Your saved progress stays in your own browser.</p>
@@ -38,8 +38,12 @@
         toggle.hidden = false;
       }
       toggle.addEventListener("click", () => {
-        if (localStorage.getItem(key) === null) localStorage.setItem(key, "1");
-        else localStorage.removeItem(key);
+        if (localStorage.getItem(key) === null) {
+          localStorage.setItem(key, "1");
+          sessionStorage.removeItem("rastro.forlorn-hope.session"); // this tab's number
+        } else {
+          localStorage.removeItem(key);
+        }
         show();
       });
       try {
