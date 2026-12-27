@@ -33,11 +33,12 @@ import Game
 import Game.Battle as Battle
 import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Tower as Tower
 import Game.Unit as Unit
 import Random
+import Support.Fixtures as Fixtures
 import Support.Invariants as Invariants exposing (Campaign)
-import Support.Levels as Levels
 import Test exposing (Test)
 import Test.Distribution
 
@@ -50,7 +51,7 @@ suite =
                 gateLevels
                     |> List.filter
                         (\level ->
-                            Levels.accept (siege level)
+                            Fixtures.accept (siege level)
                                 |> Result.map
                                     (\sieged ->
                                         List.isEmpty (Level.towers sieged)
@@ -64,12 +65,12 @@ suite =
                     |> Expect.equal []
         , Test.test "the wave level is accepted and built as meant" <|
             \_ ->
-                Levels.accept waveLevel
+                Fixtures.accept waveLevel
                     |> Result.map (\level -> ( List.length (Level.waves level), Level.units level ))
                     |> Expect.equal (Ok ( 2, Unit.all ))
         , Test.describe "waves: invariants hold in every state, across the breaks, in many games"
-            (Levels.describe "Two Roads, three waves" waveLevel (\level -> [ wavesHold level ])
-                :: List.map wavesHold (List.filter (\level -> not (List.isEmpty (Level.waves level))) Level.all)
+            (Fixtures.describe "Two Roads, three waves" waveLevel (\level -> [ wavesHold level ])
+                :: List.map wavesHold (List.filter (\level -> not (List.isEmpty (Level.waves level))) Levels.all)
             )
         , Test.describe "rich games: invariants hold in every state"
             (List.map
@@ -79,12 +80,12 @@ suite =
                             Invariants.firstProblem (rich level) campaign
                                 |> Expect.equal Nothing
                 )
-                Level.all
+                Levels.all
             )
         , Test.describe "sieges: invariants hold in every state, and the field fills"
             (List.map
                 (\level ->
-                    Levels.describe (Level.name level) (siege level) <|
+                    Fixtures.describe (Level.name level) (siege level) <|
                         \sieged ->
                             [ Test.fuzzWith { runs = 20, distribution = fills sieged } (Invariants.campaignFuzzer 9000 sieged) "as a siege" <|
                                 \campaign ->
@@ -107,7 +108,7 @@ wavesHold level =
 
 gateLevels : List Level
 gateLevels =
-    List.filter (\level -> not (List.isEmpty (Level.gates level))) Level.all
+    List.filter (\level -> not (List.isEmpty (Level.gates level))) Levels.all
 
 
 {-| `GameFuzzTest`'s three-wave level (Two Roads with every unit, two tar
@@ -116,7 +117,7 @@ wave tests set their runs (30), so `--fuzz` can't raise them.
 -}
 waveLevel : Level.Definition
 waveLevel =
-    Level.definition Level.twoRoads
+    Level.definition Levels.twoRoads
         |> (\definition ->
                 { definition
                     | name = "Two Roads, three waves"

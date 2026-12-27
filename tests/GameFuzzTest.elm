@@ -16,11 +16,12 @@ import Game.Command as Command exposing (Command)
 import Game.Hp as Hp
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Tower
 import Game.Unit as Unit exposing (UnitKind)
 import Quantity
 import Random
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 import Test.Distribution
 
@@ -29,8 +30,8 @@ suite : Test
 suite =
     Test.describe "Game"
         [ fixturesAccepted
-        , Levels.describe "on the fuzzed level" fuzzLevelDefinition (\fuzzLevel -> [ invariants fuzzLevel ])
-        , Levels.describe "on the fuzzed wave level" waveFuzzLevelDefinition (\waveFuzzLevel -> [ waveInvariants waveFuzzLevel ])
+        , Fixtures.describe "on the fuzzed level" fuzzLevelDefinition (\fuzzLevel -> [ invariants fuzzLevel ])
+        , Fixtures.describe "on the fuzzed wave level" waveFuzzLevelDefinition (\waveFuzzLevel -> [ waveInvariants waveFuzzLevel ])
         ]
 
 
@@ -268,7 +269,7 @@ type alias WaveCampaign =
 waveCampaignFuzzer : Fuzzer WaveCampaign
 waveCampaignFuzzer =
     Fuzz.map2 WaveCampaign
-        (Fuzz.listOfLength 3 (Fuzz.listOfLengthBetween 0 12 (Fuzz.pair (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.twoRoads)))))
+        (Fuzz.listOfLength 3 (Fuzz.listOfLengthBetween 0 12 (Fuzz.pair (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Levels.twoRoads)))))
         (Fuzz.listOfLengthBetween 0 4 actionFuzzer)
 
 
@@ -338,7 +339,7 @@ campaignFuzzer fuzzLevel =
             , Level.keepTowers (\site -> List.member site.tile (everyOther (List.map .tile (Level.towers level)))) level
             ]
         )
-        (Fuzz.listOfLength 25 (Fuzz.pair (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.twoRoads))))
+        (Fuzz.listOfLength 25 (Fuzz.pair (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Levels.twoRoads))))
         (Fuzz.listOfLengthBetween 0 6 actionFuzzer)
 
 
@@ -413,12 +414,12 @@ actionsFuzzer =
 actionFuzzer : Fuzzer Action
 actionFuzzer =
     Fuzz.oneOf
-        [ Fuzz.map2 Deploy (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.twoRoads))
+        [ Fuzz.map2 Deploy (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Levels.twoRoads))
         , Fuzz.constant Start
         , Fuzz.map Tick (Fuzz.intRange 0 300)
         , Fuzz.map2 Use (Fuzz.oneOfValues Command.all) (Fuzz.map2 Tile (Fuzz.intRange -1 15) (Fuzz.intRange -1 9))
         , Fuzz.map TakeBack (Fuzz.intRange -1 20)
-        , Fuzz.map3 TakeBackNamed (Fuzz.intRange -1 20) (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Level.twoRoads))
+        , Fuzz.map3 TakeBackNamed (Fuzz.intRange -1 20) (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes Levels.twoRoads))
         ]
 
 
@@ -541,7 +542,7 @@ games for over an hour to decide.
 -}
 fuzzLevelDefinition : Level.Definition
 fuzzLevelDefinition =
-    Level.definition Level.twoRoads
+    Level.definition Levels.twoRoads
         |> (\definition -> { definition | units = Unit.all, tarPits = [ { column = 4, row = 7 }, { column = 5, row = 2 } ], commands = Command.all, keepHp = 80 })
 
 
@@ -551,11 +552,11 @@ units =
 
 
 {-| Every fixture level here is accepted by `Level.fromDefinition`. The
-tests that use them are made with `Support.Levels.describe`, which turns
+tests that use them are made with `Support.Fixtures.describe`, which turns
 them into one failing test on a rejected definition; this names each
 fixture on its own.
 -}
 fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
-        \_ -> Levels.accepted [ fuzzLevelDefinition, waveFuzzLevelDefinition ]
+        \_ -> Fixtures.accepted [ fuzzLevelDefinition, waveFuzzLevelDefinition ]

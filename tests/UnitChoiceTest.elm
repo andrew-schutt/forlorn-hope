@@ -6,6 +6,7 @@ module UnitChoiceTest exposing (suite)
 import Expect
 import Fuzz exposing (Fuzzer)
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Unit as Unit exposing (UnitKind(..))
 import Test exposing (Test)
 import UnitChoice
@@ -16,12 +17,12 @@ suite =
     Test.describe "UnitChoice"
         [ Test.test "a level starts with its first unit selected" <|
             \_ ->
-                Level.all
+                Levels.all
                     |> List.map (\level -> UnitChoice.selected (UnitChoice.forLevel level))
-                    |> Expect.equal (List.map Level.firstUnit Level.all)
+                    |> Expect.equal (List.map Level.firstUnit Levels.all)
         , Test.test "selecting a unit the level offers selects it, on every built-in level" <|
             \_ ->
-                Level.all
+                Levels.all
                     |> List.concatMap
                         (\level ->
                             Level.units level
@@ -32,14 +33,14 @@ suite =
         , Test.test "selecting a unit the level doesn't offer keeps the selection" <|
             \_ ->
                 -- The Approach offers footmen only.
-                UnitChoice.forLevel Level.approach
+                UnitChoice.forLevel Levels.approach
                     |> UnitChoice.select Ram
                     |> UnitChoice.selected
                     |> Expect.equal Footman
         , Test.test "after selecting an offered unit, one not offered keeps it" <|
             \_ ->
                 -- Two Roads offers footmen and rams, not scouts.
-                UnitChoice.forLevel Level.twoRoads
+                UnitChoice.forLevel Levels.twoRoads
                     |> UnitChoice.select Ram
                     |> UnitChoice.select Scout
                     |> UnitChoice.selected
@@ -67,4 +68,4 @@ suite =
 
 levelFuzzer : Fuzzer Level
 levelFuzzer =
-    Fuzz.oneOfValues Level.all
+    Fuzz.oneOfValues Levels.all

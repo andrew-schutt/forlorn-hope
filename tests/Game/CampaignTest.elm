@@ -5,7 +5,8 @@ import Expect
 import Fuzz exposing (Fuzzer)
 import Game.Campaign as Campaign exposing (Campaign, Standing(..))
 import Game.Level as Level exposing (Level)
-import Support.Levels exposing (first, second, third, threeLevels)
+import Game.Levels as Levels
+import Support.Fixtures exposing (first, second, third, threeLevels)
 import Test exposing (Test)
 
 
@@ -107,7 +108,7 @@ suite =
                 let
                     names : List String
                     names =
-                        List.map Level.name Level.all
+                        List.map Level.name Levels.all
                 in
                 List.length
                     (List.foldl

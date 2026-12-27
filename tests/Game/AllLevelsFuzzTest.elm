@@ -1,6 +1,6 @@
 module Game.AllLevelsFuzzTest exposing (suite)
 
-{-| The game's invariants on every shipped level (`Level.all`), not just
+{-| The game's invariants on every shipped level (`Levels.all`), not just
 the fuzz level in `GameFuzzTest` (Phase 7, from the 2026-12-12 audit).
 The games and the rules are in `Support.Invariants`; each wave runs 3000
 ticks, long enough to finish.
@@ -15,6 +15,7 @@ only such a test can check a distribution.)
 
 import Expect
 import Game.Level as Level
+import Game.Levels as Levels
 import Support.Invariants as Invariants
 import Test exposing (Test)
 
@@ -24,7 +25,7 @@ suite =
     Test.describe "every shipped level, under random armies"
         [ Test.test "covers all nineteen shipped levels" <|
             \_ ->
-                List.length Level.all
+                List.length Levels.all
                     |> Expect.equal 19
         , Test.describe "invariants hold in every state"
             (List.map
@@ -34,7 +35,7 @@ suite =
                             Invariants.firstProblem level campaign
                                 |> Expect.equal Nothing
                 )
-                Level.all
+                Levels.all
             )
         , Test.describe "games reach combat"
             (List.map
@@ -42,6 +43,6 @@ suite =
                     Test.fuzzWith { runs = 50, distribution = Invariants.reachesCombat level } (Invariants.campaignFuzzer 3000 level) (Level.name level) <|
                         \_ -> Expect.pass
                 )
-                Level.all
+                Levels.all
             )
         ]

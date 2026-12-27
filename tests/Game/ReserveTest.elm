@@ -15,12 +15,13 @@ import Game.Board exposing (Tile)
 import Game.Hp as Hp
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level exposing (Level, noLimits)
+import Game.Levels as Levels
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
 import Length
 import Random
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 
 
@@ -118,7 +119,7 @@ suite =
                     |> Expect.equal ( [ Just everywhere, Nothing, Nothing ], [ Nothing, Nothing, Nothing ] )
         , Test.test "with two waves holding reserves, the second goes by every unit sent so far, not only the last wave's" <|
             \_ ->
-                Levels.build twoReservesDefinition <|
+                Fixtures.build twoReservesDefinition <|
                     \level ->
                         let
                             secondBreak : Game
@@ -132,13 +133,13 @@ suite =
                             |> Expect.equal ( 3, Just [ "South" ], True )
         , Test.test "a later wave's reserve has a target from wave 1, across a wave that has none" <|
             \_ ->
-                Levels.build lateReserveDefinition <|
+                Fixtures.build lateReserveDefinition <|
                     \level ->
                         ( target (start level), toBreak (start level) |> (\broken -> ( answered broken, target broken )) )
                             |> Expect.equal ( Just everywhere, ( Nothing, Just everywhere ) )
         , Test.test "a level whose waves hold nothing in reserve has no target and answers nothing" <|
             \_ ->
-                [ Level.twoRoads, Level.reinforcements ]
+                [ Levels.twoRoads, Levels.reinforcements ]
                     |> List.map (\level -> ( Game.reserveTarget (start level), Game.reserveAnswered (toBreak (start level)) ))
                     |> Expect.equal [ ( Nothing, Nothing ), ( Nothing, Nothing ) ]
         , onReserveLevel "restarting forgets what was sent" <|
@@ -155,7 +156,7 @@ suite =
                     |> Expect.equal [ ( 1, [ Archer ] ) ]
         , Test.test "every built-in reserve tower really stands beside the road it answers: it covers more of that road than of any other" <|
             \_ ->
-                Level.all
+                Levels.all
                     |> List.concatMap
                         (\level ->
                             List.concatMap .reserve (Level.waves level)
@@ -190,7 +191,7 @@ watchesMost level kind road tile =
 onReserveLevel : String -> (Game -> Expect.Expectation) -> Test
 onReserveLevel description check =
     Test.test description <|
-        \_ -> Levels.build reserveLevelDefinition (start >> check)
+        \_ -> Fixtures.build reserveLevelDefinition (start >> check)
 
 
 planned : Tile
@@ -203,7 +204,7 @@ fixed tile and holds a ballista and an archer in reserve.
 -}
 reserveLevelDefinition : Level.Definition
 reserveLevelDefinition =
-    Level.definition Level.twoRoads
+    Level.definition Levels.twoRoads
         |> (\definition ->
                 { definition
                     | name = "Reserve Roads"

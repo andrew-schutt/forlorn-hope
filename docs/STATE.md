@@ -97,7 +97,7 @@ The frame-time readout stays at the top because it is the player's
 preference across levels: switched on in one level, it is still on in the
 next. It is drawn and fed with frames only while playing.
 
-Initial state: `Main.startCampaign Level.all (Random.initialSeed seed)`.
+Initial state: `Main.startCampaign Levels.all (Random.initialSeed seed)`.
 That is a new campaign over every built-in level with nothing won, the list
 of levels on screen (holding the seed from the flags), the frame-time readout hidden,
 and a 1280 × 720 window at 1× until `init` puts in the real one.
@@ -454,7 +454,7 @@ type ReserveTarget = EveryLane | Beside Lane
 
 - `level` is fixed for the whole game. Tests can run the same rules on a
   modified level, for example one without towers, by passing it to `init`.
-  See "`Game.Level`" below for how levels are made.
+  See "`Game.Level` and `Game.Levels`" below for how levels are made.
 - `seed` is the simulation's random state, used for tower damage rolls. It
   is advanced explicitly every time a number is drawn and stored back, so the
   same seed and the same inputs always give the same game.
@@ -770,9 +770,12 @@ order; step 10 is `Game`'s own (the unexported `step` and `decide`):
    to buy any unit the level offers (each is too dear or at its limit),
    it is `Over Defeat`. Otherwise the assault goes on.
 
-## `Game.Level`: levels
+## `Game.Level` and `Game.Levels`: levels
 
-A `Level` is **opaque**, like `Game`. The only way to make one is
+`Game.Level` says what a level is and what rules it must keep;
+`Game.Levels` holds the built-in ones, as data.
+
+A `Level` is **opaque**, like `Game`. The way to make one is
 `Level.fromDefinition`, which takes a `Definition` (plain data) and returns
 either `Ok level` or `Err problems`. In TS terms:
 `(d: Definition) => { ok: true, level: Level } | { ok: false, problems: Problem[] }`.
@@ -852,27 +855,29 @@ Each broken rule is reported as a `Problem`, naming the lane or tile, for
 example `TowerOnLane { column = 4, row = 7 }` or `LaneDoesNotReachKeep "North"`. `Level.describeProblem` turns one into a sentence, such as "A tower
 at (4, 7) stands on a lane."
 
-`Level.all` lists the built-in levels in campaign order: `Level.approach`
-("The Approach"), `Level.twoRoads` ("Two Roads", the original level; tests
-use it as their default), `Level.longWay` ("The Long Way"),
-`Level.killZone` ("Kill Zone"), `Level.gatehouse` ("The Gatehouse",
+`Levels.all` lists the built-in levels in campaign order: `Levels.approach`
+("The Approach"), `Levels.twoRoads` ("Two Roads", the original level; tests
+use it as their default), `Levels.longWay` ("The Long Way"),
+`Levels.killZone` ("Kill Zone"), `Levels.gatehouse` ("The Gatehouse",
 the first level with a gate), and the Phase 4 levels, one per new unit:
-`Level.drawingFire` ("Drawing Fire", scouts), `Level.shieldWall` ("Shield
-Wall", shieldbearers), `Level.sappersRoad` ("Sappers' Road", sappers) and
-`Level.outOfReach` ("Out of Reach", catapults), then the Phase 5 levels,
-one per new defender: `Level.heavyBolts` ("Heavy Bolts", ballistas) and
-`Level.boilingOil` ("Boiling Oil", cauldrons), `Level.tarRoad` ("Tar
-Road", tar pits) and `Level.lookout` ("The Lookout", the lookout tower),
-then Phase 6's `Level.gauntlet` ("The Gauntlet", the war priest) and
-`Level.reinforcements` ("Reinforcements", the first level with two waves),
-then Phase 11's exam levels, starting with `Level.crossroads`
+`Levels.drawingFire` ("Drawing Fire", scouts), `Levels.shieldWall` ("Shield
+Wall", shieldbearers), `Levels.sappersRoad` ("Sappers' Road", sappers) and
+`Levels.outOfReach` ("Out of Reach", catapults), then the Phase 5 levels,
+one per new defender: `Levels.heavyBolts` ("Heavy Bolts", ballistas) and
+`Levels.boilingOil` ("Boiling Oil", cauldrons), `Levels.tarRoad` ("Tar
+Road", tar pits) and `Levels.lookout` ("The Lookout", the lookout tower),
+then Phase 6's `Levels.gauntlet` ("The Gauntlet", the war priest) and
+`Levels.reinforcements` ("Reinforcements", the first level with two waves),
+then Phase 11's exam levels, starting with `Levels.crossroads`
 ("Crossroads", the first whose roads cross and the first with a way in
-from the north) and `Level.theReserve` ("The Reserve", two waves, the
-first where the defender responds), `Level.watch` ("The Watch", a lookout
-on each road) and `Level.lastKeep` ("The Last Keep", two waves, a reserve
+from the north) and `Levels.theReserve` ("The Reserve", two waves, the
+first where the defender responds), `Levels.watch` ("The Watch", a lookout
+on each road) and `Levels.lastKeep` ("The Last Keep", two waves, a reserve
 and three roads).
-Built-in levels are written with the private constructor directly,
-not through `fromDefinition`; a test checks that every level in `Level.all`
+Built-in levels are made with `Level.builtIn`, not `fromDefinition`, so
+there is no result to unwrap for a level written in the code. It checks
+nothing, so only `Game.Levels` may call it (the `NoUncheckedLevel` review
+rule), and a test checks that every level in `Levels.all`
 would pass it.
 
 **A reserve** (Phase 11) is a wave's towers whose place the player decides:
@@ -884,9 +889,9 @@ taken back stops counting; one sent during the assault counts.
 `Level.waveSites wave` is every tile a wave may use, for the checks and for
 the camera, which keeps room for a reserve wherever it goes.
 
-`Level.chapters` groups the built-in levels by what they teach, in
+`Levels.chapters` groups the built-in levels by what they teach, in
 campaign order ("Learning the siege", "Your new troops", "Their new
-defences", "The hard road"), and `Level.chapter level` names a level's
+defences", "The hard road"), and `Levels.chapter level` names a level's
 chapter; the list of levels shows them that way (Phase 9). The list shows
 each level as a card with its number, standing ("Won", "Next" or
 "Locked") and a button named exactly as the level; the next level's

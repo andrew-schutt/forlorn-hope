@@ -1,10 +1,11 @@
-module Support.Levels exposing (accept, accepted, build, describe, first, second, third, threeLevels)
+module Support.Fixtures exposing (accept, accepted, build, describe, first, second, third, threeLevels)
 
 {-| Small campaigns for tests: copies of today's level under other names.
 -}
 
 import Expect exposing (Expectation)
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Test exposing (Test)
 
 
@@ -84,7 +85,7 @@ accepted definitions =
 
 {-| Today's level under another name. These are plain values, used in
 too many places to go through `build`, so they fall back to today's level
-if the definition is rejected; `Support.LevelsTest` checks that each kept
+if the definition is rejected; `Support.FixturesTest` checks that each kept
 its own name, so a rejection fails that test.
 -}
 named : String -> Level
@@ -92,7 +93,7 @@ named name =
     let
         base : Level.Definition
         base =
-            Level.definition Level.twoRoads
+            Level.definition Levels.twoRoads
     in
     Level.fromDefinition { base | name = name }
-        |> Result.withDefault Level.twoRoads
+        |> Result.withDefault Levels.twoRoads

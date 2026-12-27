@@ -43,7 +43,8 @@ input (both marked).
 | 2026-12-20 | **Adds** four phone and tablet sizes to the layout check's defaults (`layout.mjs`: 390×844, 360×640, 844×390 and 768×1024, at 2×), so CI checks them on every level. At these sizes only, the HUD may scroll up and down inside its own area; the page still mustn't scroll, and every board check applies. The five desktop sizes are checked exactly as before | The owner asked for the game to work on phones ("Phones and touch" below). A phone's screen can't hold the whole HUD beside or below the board | "Phones: a layout for either way up" |
 | 2026-12-20 | **Removes** the desktop-only note's check (`tools/browser/desktop-only.mjs` and its CI step) along with the note, **approved by the owner (2026-12-20)**, and **adds** `tools/browser/touch.mjs` in its place in CI: on a phone either way up and a touch tablet, nothing is fixed over the page, tapping a tower shows its description, and tapping roads orders units | The game works on phones now, so the note was wrong and covered the HUD. The new check failed with a fixed note put back on the page, and with taps no longer pointing at tiles (both checked) | "Phones: the desktop-only note goes" |
 | 2026-12-26 | CI runs the same checks **split over several machines**, and `layout.mjs` doesn't draw the board while it clicks through the HUD. No check, test, level, window size or fuzz count changed. `tools/check.sh` **also** runs tests for the split and for the deploy guard, and the guard checks more | The owner asked for faster publishing without dropping or loosening a check | "Publishing faster" |
-| 2026-12-26 | **Adds** two review rules from the installed elm-review-common: `NoMissingTypeExpose` (a public function can't mention a type its module keeps private) and `NoPrematureLetComputation` (a value is worked out in the branch that needs it) | The first catches types a caller can hold but not name; the second is also a small saving. Proposed in the idiomatic-Elm review; the owner answered "make the changes that improve the codebase" | "Each screen keeps its own state and messages" |
+| 2026-12-26 | **Adds** two review rules from the installed elm-review-common: `NoMissingTypeExpose` (a public function can't mention a type its module keeps private) and `NoPrematureLetComputation` (a value is worked out in the branch that needs it) | The first catches types a caller can hold but not name; the second is also a small saving. Proposed in the idiomatic-Elm review; the owner answered "make the changes that improve the codebase" | "An idiomatic-Elm pass" |
+| 2026-12-26 | **Adds** the project rule `NoUncheckedLevel`, with four tests: only `Game.Levels` may use `Level.builtIn` | The owner asked for the levels in a module of their own; before, the private constructor guaranteed this | "An idiomatic-Elm pass" |
 
 ## Where the project departs from the seed
 
@@ -1729,10 +1730,17 @@ it. What a reader of the older entries should know:
   roadmap and the reviews name things where they were then: `Level.laneTiles`
   is `Lane.tiles`, `Game.unitPosition` is `Battle.unitPosition`,
   `Level.level` is `Level.twoRoads`.
-- **The built-in levels stay in `Game.Level`,** though the file is long. They
-  are made with the private `Level` constructor, and a test checks each one
-  against the rules. In a module of their own they would need that constructor
-  exposed, or a `Result` to unwrap at every use.
+- **The built-in levels are in `Game.Levels`,** apart from what a level is
+  (`Game.Level`), at the owner's request. One module, not one per level: a
+  level is about 35 lines of data and shares no code with the others, so 19
+  files would mostly repeat the same imports. Older entries' `Level.twoRoads`
+  or `Level.all` is now `Levels.twoRoads` or `Levels.all`. The tests'
+  `Support.Levels` became `Support.Fixtures`, to keep the two apart.
+- **`Level.builtIn` makes a level without checking it,** so that a level
+  written in the code has no `Result` to unwrap. Only `Game.Levels` may use
+  it: the new `NoUncheckedLevel` rule reports it anywhere else, tests
+  included, and the test that puts every built-in level through
+  `fromDefinition` stays.
 - **`Game.Battle` exposes its record,** unlike `Game`, so that `Game` can
   build test battlefields. Nothing outside `Game` is given a whole `Battle`.
 - **Each screen is a module with its own state, messages and `update`:**

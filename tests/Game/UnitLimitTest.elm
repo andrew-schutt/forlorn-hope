@@ -10,9 +10,10 @@ import Expect
 import Game exposing (Game, Outcome(..), Progress(..), Status(..))
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level exposing (Level, noLimits)
+import Game.Levels as Levels
 import Game.Unit exposing (UnitKind(..))
 import Random
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 
 
@@ -22,19 +23,19 @@ suite =
         [ fixturesAccepted
         , Test.test "the test level offers footmen and rams, limits rams to 2 and footmen to 1" <|
             \_ ->
-                Levels.build limitedDefinition <|
+                Fixtures.build limitedDefinition <|
                     \limited ->
                         ( Level.units limited, Level.unitLimit Ram limited, Level.unitLimit Footman limited )
                             |> Expect.equal ( [ Footman, Ram ], Just 2, Just 1 )
         , Test.test "how many are left starts at the limit; a unit without a limit has none" <|
             \_ ->
-                Levels.build limitedDefinition <|
+                Fixtures.build limitedDefinition <|
                     \limited ->
-                        ( Game.remaining Ram (fresh limited), Game.remaining Footman (Game.init Level.twoRoads (Random.initialSeed 1)) )
+                        ( Game.remaining Ram (fresh limited), Game.remaining Footman (Game.init Levels.twoRoads (Random.initialSeed 1)) )
                             |> Expect.equal ( Just 2, Nothing )
         , Test.test "each unit bought counts down, and at the limit no more can be bought" <|
             \_ ->
-                Levels.build limitedDefinition <|
+                Fixtures.build limitedDefinition <|
                     \limited ->
                         fresh limited
                             |> Expect.all
@@ -45,7 +46,7 @@ suite =
                                 ]
         , Test.test "deploying past the limit does nothing: no payment, no order" <|
             \_ ->
-                Levels.build limitedDefinition <|
+                Fixtures.build limitedDefinition <|
                     \limited ->
                         let
                             atLimit : Game
@@ -57,7 +58,7 @@ suite =
                             |> Expect.equal ( Game.budget atLimit, List.length (Game.waiting atLimit) )
         , Test.test "a limit on one kind doesn't stop another" <|
             \_ ->
-                Levels.build limitedDefinition <|
+                Fixtures.build limitedDefinition <|
                     \limited ->
                         fresh limited
                             |> Game.deploy Ram (north limited)
@@ -66,7 +67,7 @@ suite =
                             |> Expect.equal True
         , Test.test "units bought during the assault count too" <|
             \_ ->
-                Levels.build limitedDefinition <|
+                Fixtures.build limitedDefinition <|
                     \limited ->
                         fresh limited
                             |> Game.deploy Ram (north limited)
@@ -76,7 +77,7 @@ suite =
                             |> Expect.equal (Just 0)
         , Test.test "units that died still count: the cap is on units used in the game, not units alive" <|
             \_ ->
-                Levels.build limitedDefinition <|
+                Fixtures.build limitedDefinition <|
                     \limited ->
                         fresh limited
                             |> Game.deploy Footman (north limited)
@@ -86,7 +87,7 @@ suite =
                             |> Expect.equal ( [], Just 0 )
         , Test.test "restarting gives the full limit again" <|
             \_ ->
-                Levels.build limitedDefinition <|
+                Fixtures.build limitedDefinition <|
                     \limited ->
                         fresh limited
                             |> Game.deploy Ram (north limited)
@@ -96,7 +97,7 @@ suite =
                             |> Expect.equal (Just 2)
         , Test.test "with money left but every affordable unit at its limit, the assault is lost once the field is empty" <|
             \_ ->
-                Levels.build limitedDefinition <|
+                Fixtures.build limitedDefinition <|
                     \limited ->
                         -- Budget 240: after 1 footman and 2 rams, 170 is left, but
                         -- nothing more may be bought. The three die to the towers.
@@ -110,7 +111,7 @@ suite =
                             |> Expect.equal ( Over Defeat, 170 )
         , Test.test "with money left and a unit still under its limit, an empty field is a stall, not a defeat" <|
             \_ ->
-                Levels.build limitedDefinition <|
+                Fixtures.build limitedDefinition <|
                     \limited ->
                         fresh limited
                             |> Game.deploy Footman (north limited)
@@ -129,7 +130,7 @@ suite =
 -}
 limitedDefinition : Level.Definition
 limitedDefinition =
-    Level.definition Level.twoRoads
+    Level.definition Levels.twoRoads
         |> (\definition -> { definition | units = [ Footman, Ram ], unitLimits = { noLimits | ram = Just 2, footman = Just 1 } })
 
 
@@ -144,10 +145,10 @@ north limited =
 
 
 {-| Every fixture level here is accepted by `Level.fromDefinition`. Each
-test builds its level with `Support.Levels.build`, which fails the test on
+test builds its level with `Support.Fixtures.build`, which fails the test on
 a rejected definition; this names the fixture on its own.
 -}
 fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
-        \_ -> Levels.accepted [ limitedDefinition ]
+        \_ -> Fixtures.accepted [ limitedDefinition ]

@@ -12,6 +12,7 @@ still need a cap.
 import Expect
 import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Unit as Unit exposing (UnitKind(..))
 import Support.Siege as Siege exposing (Army)
 import Test exposing (Test)
@@ -43,7 +44,7 @@ suite =
                     spamWins level =
                         ramArmies level |> List.any (\( _, army ) -> Siege.winsOver (List.range 1 20) level army > 0)
                 in
-                Level.all
+                Levels.all
                     |> List.filter (\level -> Level.unitLimit Ram level /= Nothing)
                     |> List.map (\level -> ( Level.name level, spamWins (withoutRamLimit level) ))
                     |> Expect.equal [ ( "Kill Zone", True ), ( "Boiling Oil", True ) ]
@@ -70,7 +71,7 @@ withoutRamLimit given =
 
 ramLevels : List Level
 ramLevels =
-    List.filter (\level -> List.member Ram (Level.units level)) Level.all
+    List.filter (\level -> List.member Ram (Level.units level)) Levels.all
 
 
 {-| As many rams as the budget buys (orders past the level's limit are

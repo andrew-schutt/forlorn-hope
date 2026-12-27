@@ -7,6 +7,7 @@ import Game.Clock as Clock
 import Game.Command exposing (Command(..))
 import Game.Lane as Lane
 import Game.Level as Level
+import Game.Levels as Levels
 import Game.Unit exposing (UnitKind(..))
 import Json.Encode as Encode
 import Length
@@ -16,7 +17,7 @@ import Main exposing (Msg(..), Screen(..))
 import Quantity
 import Random
 import Session exposing (Msg(..))
-import Support.Levels as Levels exposing (first, second, threeLevels)
+import Support.Fixtures as Fixtures exposing (first, second, threeLevels)
 import Telemetry exposing (Prop(..))
 import Test exposing (Test)
 
@@ -73,7 +74,7 @@ playingALevel =
                     |> Expect.equal [ event "unit.ordered" (inTwoRoads [ ( "unit", Text "Footman" ), ( "lane", Text (Lane.name north) ), ( "accepted", Flag True ) ]) ]
         , Test.test "an order the player can't afford is still sent, as not accepted" <|
             \_ ->
-                Levels.build poorDefinition <|
+                Fixtures.build poorDefinition <|
                     \poor ->
                         playing poor
                             |> sent (OnLevel (DeployToLane north))
@@ -123,7 +124,7 @@ howALevelEnds =
         [ Test.test "the frame that wins the level sends level.won, once" <|
             \_ ->
                 twoRoads
-                    |> withGame (nearlyWon Level.twoRoads)
+                    |> withGame (nearlyWon Levels.twoRoads)
                     |> sentAll [ FrameElapsed 50, FrameElapsed 50 ]
                     |> Expect.equal [ event "level.won" (inTwoRoads [ ( "wave", Whole 1 ) ]) ]
         , Test.test "the frame that loses the level sends level.lost" <|
@@ -135,7 +136,7 @@ howALevelEnds =
         , Test.test "leaving after a win says the level was won" <|
             \_ ->
                 twoRoads
-                    |> withGame (nearlyWon Level.twoRoads)
+                    |> withGame (nearlyWon Levels.twoRoads)
                     |> updates [ FrameElapsed 50 ]
                     |> sent ReturnToLevelSelect
                     |> Expect.equal [ event "level.left" (inTwoRoads [ ( "stage", Text "won" ), ( "wave", Whole 1 ) ]) ]
@@ -146,7 +147,7 @@ rally : Test
 rally =
     Test.test "aiming rally and using it on a tile names the command and the tile" <|
         \_ ->
-            Levels.build rallyDefinition <|
+            Fixtures.build rallyDefinition <|
                 \rallyRoads ->
                     playing rallyRoads
                         |> updates [ OnLevel (DeployToLane north), OnLevel StartAssault, FrameElapsed 50 ]
@@ -265,7 +266,7 @@ playing level =
 
 twoRoads : Main.Model
 twoRoads =
-    playing Level.twoRoads
+    playing Levels.twoRoads
 
 
 underWay : Main.Model
@@ -275,7 +276,7 @@ underWay =
 
 north : Lane.Lane
 north =
-    Level.firstLane Level.twoRoads
+    Level.firstLane Levels.twoRoads
 
 
 {-| A footman one centimeter from the keep, which has 1 HP left: the next
@@ -301,10 +302,10 @@ nearlyWon level game =
 defeatedOnNextTick : Game.Game
 defeatedOnNextTick =
     Game.assaultUnderWay
-        { level = Level.twoRoads
+        { level = Levels.twoRoads
         , seed = Random.initialSeed 1
         , budget = 0
-        , keepHp = Level.keepHp Level.twoRoads
+        , keepHp = Level.keepHp Levels.twoRoads
         , units = []
         , waiting = []
         , shots = []
@@ -313,11 +314,11 @@ defeatedOnNextTick =
 
 poorDefinition : Level.Definition
 poorDefinition =
-    Level.definition Level.twoRoads
+    Level.definition Levels.twoRoads
         |> (\definition -> { definition | name = "Poor Roads", budget = 5 })
 
 
 rallyDefinition : Level.Definition
 rallyDefinition =
-    Level.definition Level.twoRoads
+    Level.definition Levels.twoRoads
         |> (\definition -> { definition | name = "Rally Roads", commands = [ Rally ] })

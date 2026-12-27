@@ -10,11 +10,12 @@ import Game exposing (Game)
 import Game.Battle exposing (AbilityState(..))
 import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Random
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 
 
@@ -23,7 +24,7 @@ suite =
     Test.describe "a unit's ability and its timer"
         [ Test.test "set up on the field, only the catapult and the priest have a timer, and it starts ready" <|
             \_ ->
-                Levels.build quietLevelDefinition <|
+                Fixtures.build quietLevelDefinition <|
                     \quietLevel ->
                         onTheField quietLevel
                             |> Game.units
@@ -31,7 +32,7 @@ suite =
                             |> Expect.equal expected
         , Test.test "sent from the orders, only the catapult and the priest have a timer, and it starts ready" <|
             \_ ->
-                Levels.build quietLevelDefinition <|
+                Fixtures.build quietLevelDefinition <|
                     \quietLevel ->
                         List.foldl (\kind -> Game.deploy kind (firstLane quietLevel)) (Game.init quietLevel (Random.initialSeed 1)) Unit.all
                             |> Game.startAssault
@@ -67,7 +68,7 @@ offering every unit, with money for one of each.
 -}
 quietLevelDefinition : Level.Definition
 quietLevelDefinition =
-    Level.definition Level.twoRoads
+    Level.definition Levels.twoRoads
         |> (\definition -> { definition | towers = [], gates = [], units = Unit.all, budget = 1000, unitLimits = Level.noLimits })
 
 

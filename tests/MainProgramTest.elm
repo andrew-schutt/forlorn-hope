@@ -6,6 +6,7 @@ import Game exposing (Game, Outcome(..))
 import Game.Board as Board exposing (Tile)
 import Game.Lane as Lane
 import Game.Level as Level exposing (noLimits)
+import Game.Levels as Levels
 import Game.Unit exposing (UnitKind(..))
 import Html.Attributes
 import Json.Encode as Encode
@@ -23,7 +24,7 @@ import Render.Camera
 import Render.Layout
 import Render.Picking
 import Session exposing (Msg(..))
-import Support.Levels as Levels exposing (first, threeLevels)
+import Support.Fixtures as Fixtures exposing (first, threeLevels)
 import Test exposing (Test)
 import Test.Html.Query as Query
 import Test.Html.Selector as Selector
@@ -115,7 +116,7 @@ levelSelect =
                     |> ProgramTest.expectViewHas [ Selector.tag "h2", Selector.text "Second", Selector.text "Budget: 240", Selector.text "Start assault" ]
         , Test.test "a level with gates shows each gate's HP; a level without gates shows none" <|
             \_ ->
-                Levels.build gatedLevelDefinition <|
+                Fixtures.build gatedLevelDefinition <|
                     \gatedLevel ->
                         Expect.all
                             [ \_ ->
@@ -128,7 +129,7 @@ levelSelect =
                             ()
         , Test.test "once every gate has fallen, the HUD says so" <|
             \_ ->
-                Levels.build gatedLevelDefinition <|
+                Fixtures.build gatedLevelDefinition <|
                     \gatedLevel ->
                         onCampaign [ gatedLevel ]
                             (Main.update (ChooseLevel gatedLevel)
@@ -200,7 +201,7 @@ hudFlows =
                         )
         , Test.test "a unit with a limit says how many are left on its button, counting down as it's deployed" <|
             \_ ->
-                Levels.build ramLimitedDefinition <|
+                Fixtures.build ramLimitedDefinition <|
                     \ramLimited ->
                         onCampaign [ ramLimited ] (Main.update (ChooseLevel ramLimited) >> Tuple.first)
                             |> ProgramTest.ensureViewHas [ Selector.text "Ram (cost 30, 2 left)", Selector.text "Footman (cost 10)" ]
@@ -209,7 +210,7 @@ hudFlows =
                             |> ProgramTest.expectViewHas [ Selector.text "Ram (cost 30, 1 left)" ]
         , Test.test "at its limit, a unit's deploy buttons are disabled though money is left" <|
             \_ ->
-                Levels.build ramLimitedDefinition <|
+                Fixtures.build ramLimitedDefinition <|
                     \ramLimited ->
                         onCampaign [ ramLimited ] (Main.update (ChooseLevel ramLimited) >> Tuple.first)
                             |> ProgramTest.clickButton "Ram (cost 30, 2 left)"
@@ -429,7 +430,7 @@ after applying some change to that model.
 -}
 startWith : (Main.Model -> Main.Model) -> Program
 startWith prepare =
-    onCampaign [ Level.twoRoads ] (Main.update (ChooseLevel Level.twoRoads) >> Tuple.first >> prepare)
+    onCampaign [ Levels.twoRoads ] (Main.update (ChooseLevel Levels.twoRoads) >> Tuple.first >> prepare)
 
 
 {-| A unit sent down every lane and the assault started, so something is
@@ -439,7 +440,7 @@ assaultUnderWay : Main.Model -> Main.Model
 assaultUnderWay model =
     List.foldl (\msg current -> Main.update msg current |> Tuple.first)
         model
-        (List.map (OnLevel << DeployToLane) (Level.lanes Level.twoRoads) ++ [ OnLevel StartAssault ])
+        (List.map (OnLevel << DeployToLane) (Level.lanes Levels.twoRoads) ++ [ OnLevel StartAssault ])
 
 
 {-| Start the app on a campaign of the given levels, after applying some
@@ -515,7 +516,7 @@ gatedLevelDefinition =
     let
         base : Level.Definition
         base =
-            Level.definition Level.twoRoads
+            Level.definition Levels.twoRoads
     in
     { base | name = "Gated", gates = [ { tile = { column = 4, row = 7 }, hp = 300 } ] }
 
@@ -528,14 +529,14 @@ ramLimitedDefinition =
     let
         base : Level.Definition
         base =
-            Level.definition Level.twoRoads
+            Level.definition Levels.twoRoads
     in
     { base | name = "Limited", unitLimits = { noLimits | ram = Just 2 } }
 
 
 gatedLane : Lane.Lane
 gatedLane =
-    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Levels.twoRoads |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })
 
 
 {-| The button for a level on the list, and whether it is disabled.
@@ -621,7 +622,7 @@ onScreen window tile =
             Render.Layout.boardViewport window
     in
     Point3d.meters center.x center.y 0
-        |> Point3d.Projection.toScreenSpace (Render.Camera.forLevel Level.twoRoads viewport)
+        |> Point3d.Projection.toScreenSpace (Render.Camera.forLevel Levels.twoRoads viewport)
             (Rectangle2d.from
                 (Point2d.xy Quantity.zero viewport.height)
                 (Point2d.xy viewport.width Quantity.zero)
@@ -630,10 +631,10 @@ onScreen window tile =
 
 
 {-| Every fixture level here is accepted by `Level.fromDefinition`. Each
-test builds its level with `Support.Levels.build`, which fails the test on
+test builds its level with `Support.Fixtures.build`, which fails the test on
 a rejected definition; this names the fixture on its own.
 -}
 fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
-        \_ -> Levels.accepted [ gatedLevelDefinition, ramLimitedDefinition ]
+        \_ -> Fixtures.accepted [ gatedLevelDefinition, ramLimitedDefinition ]

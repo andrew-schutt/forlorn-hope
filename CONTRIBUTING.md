@@ -8,8 +8,9 @@ For someone new to this code, or new to Elm. `README.md` has the commands;
 Read in this order:
 
 1. `src/Game/Unit.elm` and `src/Game/Tower.elm`: the kinds and their numbers.
-2. `src/Game/Lane.elm` and `src/Game/Level.elm`: roads, the levels, and the
-   rules a level must keep.
+2. `src/Game/Lane.elm`, `src/Game/Level.elm` and `src/Game/Levels.elm`:
+   roads, what a level is and the rules it must keep, and the levels
+   themselves (pure data).
 3. `src/Game/Battle.elm`: start at `tick`, which lists what happens in a
    tick, in order. Each step is a function further down the file.
 4. `src/Game.elm`: planning, waves, money, orders, and who wins.
@@ -88,7 +89,7 @@ Build meshes once (`LevelInPlay`), never in a view.
 
 ## Adding a level
 
-1. Write it in `Game.Level` like the others, and add it to `all` and to a
+1. Write it in `Game.Levels` like the others, and add it to `all` and to a
    chapter in `chapters`. A test fails if a level breaks a level rule or
    the two lists disagree.
 2. Find an army that wins it with `tools/balance/run.sh` (add the level to

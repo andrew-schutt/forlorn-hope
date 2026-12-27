@@ -16,6 +16,7 @@ import Game exposing (Outcome(..), Progress(..), Status(..))
 import Game.Campaign as Campaign exposing (Campaign)
 import Game.Clock as Clock
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Html exposing (Html)
 import Html.Attributes
 import Hud
@@ -108,7 +109,7 @@ init json =
 
         campaignStart : Model
         campaignStart =
-            startCampaign Level.all seed
+            startCampaign Levels.all seed
                 |> (\model ->
                         { model
                             | window = flags.window
@@ -118,7 +119,7 @@ init json =
                         }
                    )
     in
-    case List.filter (\level -> Just (Level.name level) == flags.testLevel) Level.all of
+    case List.filter (\level -> Just (Level.name level) == flags.testLevel) Levels.all of
         level :: _ ->
             ( { campaignStart | screen = Playing (Session.start level seed) }, Cmd.none )
 

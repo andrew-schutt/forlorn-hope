@@ -5,6 +5,7 @@ import Fuzz
 import Game.Board as Board
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level
+import Game.Levels as Levels
 import Length
 import Point2d
 import Quantity
@@ -41,10 +42,10 @@ suite =
                         ]
         , Test.fuzz (Fuzz.floatRange -5 30) "every point along a lane lies on one of that lane's tiles" <|
             \meters ->
-                Level.lanes Level.twoRoads
+                Level.lanes Levels.twoRoads
                     |> List.map
                         (\lane ->
-                            Board.tileAt (Level.size Level.twoRoads) (Lane.pointAt lane (Length.meters meters))
+                            Board.tileAt (Level.size Levels.twoRoads) (Lane.pointAt lane (Length.meters meters))
                                 |> Maybe.map (\tile -> List.member tile (Lane.tiles lane))
                         )
                     |> List.all ((==) (Just True))
@@ -54,7 +55,7 @@ suite =
 
 north : Lane
 north =
-    Level.lanes Level.twoRoads
+    Level.lanes Levels.twoRoads
         |> List.filter (\lane -> Lane.name lane == "North")
         |> List.head
         |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })

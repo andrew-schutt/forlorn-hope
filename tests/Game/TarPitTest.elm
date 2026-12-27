@@ -15,11 +15,12 @@ import Game.Clock as Clock
 import Game.Hp as Hp
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Random
 import Speed
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 
 
@@ -28,9 +29,9 @@ suite =
     Test.describe "the tar pit"
         [ Test.test "the test levels have their tar pits and no towers, and offer every unit" <|
             \_ ->
-                Levels.build onePitDefinition <|
+                Fixtures.build onePitDefinition <|
                     \onePit ->
-                        Levels.build allTarDefinition <|
+                        Fixtures.build allTarDefinition <|
                             \allTar ->
                                 [ onePit, allTar ]
                                     |> List.map (\level -> ( Level.units level, List.length (Level.tarPits level), Level.towers level ))
@@ -49,35 +50,35 @@ suite =
             ]
         , Test.test "a unit on a tar pit walks half its usual step in a tick" <|
             \_ ->
-                Levels.build onePitDefinition <|
+                Fixtures.build onePitDefinition <|
                     \onePit ->
                         walkedIn 1 onePit Footman 3.6
                             |> expectAbout (metersPerTick Footman / 2)
         , Test.test "a unit off the tar pit walks its usual step" <|
             \_ ->
-                Levels.build onePitDefinition <|
+                Fixtures.build onePitDefinition <|
                     \onePit ->
                         walkedIn 1 onePit Footman 2
                             |> expectAbout (metersPerTick Footman)
         , Test.test "where it stands at the start of the tick decides: a unit just short of the pit walks a full step into it" <|
             \_ ->
-                Levels.build onePitDefinition <|
+                Fixtures.build onePitDefinition <|
                     \onePit ->
                         walkedIn 1 onePit Footman 3.49
                             |> expectAbout (metersPerTick Footman)
         , Test.test "crossing the one-tile pit takes about twice as long as crossing open road" <|
             \_ ->
-                Levels.build onePitDefinition <|
+                Fixtures.build onePitDefinition <|
                     \onePit ->
                         -- A footman walks 1 m in 37.5 ticks on open road; 75 on tar.
-                        Levels.build (Level.keepTowers (always False) Level.twoRoads |> offerAll) <|
+                        Fixtures.build (Level.keepTowers (always False) Levels.twoRoads |> offerAll) <|
                             \openRoad ->
                                 ( walkedIn 75 onePit Footman 3.5, walkedIn 37 openRoad Footman 3.5 )
                                     |> Tuple.mapBoth (\m -> round (m * 100)) (\m -> round (m * 100))
                                     |> Expect.equal ( 100, 99 )
         , Test.test "it does no damage" <|
             \_ ->
-                Levels.build onePitDefinition <|
+                Fixtures.build onePitDefinition <|
                     \onePit ->
                         duel onePit [ at Footman 3.6 ]
                             |> Game.steps 60
@@ -86,7 +87,7 @@ suite =
                             |> Expect.equal [ (Unit.stats Footman).maxHp ]
         , Test.test "units never stop on it: every kind, walking a lane that is tar from end to end, reaches the keep within twice its usual time" <|
             \_ ->
-                Levels.build allTarDefinition <|
+                Fixtures.build allTarDefinition <|
                     \allTar ->
                         Unit.all
                             |> List.filter
@@ -105,7 +106,7 @@ suite =
                             |> Expect.equal []
         , Test.fuzz unitsFuzzer "on a lane that is tar from end to end, every unit walks exactly half its usual step each tick, never backwards and never standing still, until the keep" <|
             \fieldUnits ->
-                Levels.build allTarDefinition <|
+                Fixtures.build allTarDefinition <|
                     \allTar ->
                         let
                             before : Game
@@ -161,7 +162,7 @@ allTarDefinition =
 
 withTarPits : List Tile -> Level.Definition
 withTarPits tiles =
-    Level.keepTowers (always False) Level.twoRoads
+    Level.keepTowers (always False) Levels.twoRoads
         |> Level.definition
         |> (\definition -> { definition | units = Unit.all, tarPits = tiles })
 
@@ -181,7 +182,7 @@ duel level fieldUnits =
 
 north : Lane
 north =
-    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Levels.twoRoads |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 at : UnitKind -> Float -> UnitSetup

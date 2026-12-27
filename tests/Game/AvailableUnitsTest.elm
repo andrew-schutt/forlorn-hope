@@ -10,10 +10,11 @@ import Fuzz
 import Game exposing (Outcome(..), Status(..))
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Random
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 
 
@@ -23,13 +24,13 @@ suite =
         [ fixturesAccepted
         , Test.test "the test level really offers only rams" <|
             \_ ->
-                Levels.build ramsOnlyDefinition <|
+                Fixtures.build ramsOnlyDefinition <|
                     \ramsOnly ->
                         Level.units ramsOnly
                             |> Expect.equal [ Ram ]
         , Test.test "a unit the level doesn't offer can't be deployed: nothing is ordered or paid" <|
             \_ ->
-                Levels.build ramsOnlyDefinition <|
+                Fixtures.build ramsOnlyDefinition <|
                     \ramsOnly ->
                         Game.init ramsOnly (Random.initialSeed 1)
                             |> Game.deploy Footman (north ramsOnly)
@@ -39,7 +40,7 @@ suite =
                                 ]
         , Test.test "canDeploy is false for a unit the level doesn't offer, even when affordable" <|
             \_ ->
-                Levels.build ramsOnlyDefinition <|
+                Fixtures.build ramsOnlyDefinition <|
                     \ramsOnly ->
                         let
                             game : Game.Game
@@ -50,7 +51,7 @@ suite =
                             |> Expect.equal ( False, True )
         , Test.test "with only rams offered, a budget that buys a footman but not a ram means defeat" <|
             \_ ->
-                Levels.build ramsOnlyDefinition <|
+                Fixtures.build ramsOnlyDefinition <|
                     \ramsOnly ->
                         let
                             battle : Game.Setup
@@ -63,7 +64,7 @@ suite =
                             |> Expect.equal (Over Defeat)
         , Test.test "the test fixture drops units and orders of kinds the level doesn't offer" <|
             \_ ->
-                Levels.build ramsOnlyDefinition <|
+                Fixtures.build ramsOnlyDefinition <|
                     \ramsOnly ->
                         let
                             battle : Game.Setup
@@ -81,7 +82,7 @@ suite =
                                 ]
         , Test.fuzz (Fuzz.listOfLengthBetween 0 10 (Fuzz.oneOfValues Unit.all)) "whatever the player tries, only offered units are ordered" <|
             \kinds ->
-                Levels.build ramsOnlyDefinition <|
+                Fixtures.build ramsOnlyDefinition <|
                     \ramsOnly ->
                         kinds
                             |> List.foldl (\kind game -> Game.deploy kind (north ramsOnly) game) (Game.init ramsOnly (Random.initialSeed 1))
@@ -97,7 +98,7 @@ suite =
 -}
 ramsOnlyDefinition : Level.Definition
 ramsOnlyDefinition =
-    Level.keepTowers (always False) Level.twoRoads
+    Level.keepTowers (always False) Levels.twoRoads
         |> Level.definition
         |> (\definition -> { definition | units = [ Ram ] })
 
@@ -123,10 +124,10 @@ north ramsOnly =
 
 
 {-| Every fixture level here is accepted by `Level.fromDefinition`. Each
-test builds its level with `Support.Levels.build`, which fails the test on
+test builds its level with `Support.Fixtures.build`, which fails the test on
 a rejected definition; this names the fixture on its own.
 -}
 fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
-        \_ -> Levels.accepted [ ramsOnlyDefinition ]
+        \_ -> Fixtures.accepted [ ramsOnlyDefinition ]

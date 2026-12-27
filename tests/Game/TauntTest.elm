@@ -12,11 +12,12 @@ import Game.Battle as Battle exposing (Unit)
 import Game.Hp as Hp
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Point2d
 import Random
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 
 
@@ -26,13 +27,13 @@ suite =
         [ fixturesAccepted
         , Test.test "the test level offers shieldbearers and has its one tower" <|
             \_ ->
-                Levels.build oneTowerDefinition <|
+                Fixtures.build oneTowerDefinition <|
                     \oneTower ->
                         ( Level.units oneTower, List.map .tile (Level.towers oneTower) )
                             |> Expect.equal ( [ Footman, Ram, Shieldbearer ], [ { column = 3, row = 6 } ] )
         , Test.test "a tower shoots a shieldbearer in range even when a footman is nearer" <|
             \_ ->
-                Levels.build oneTowerDefinition <|
+                Fixtures.build oneTowerDefinition <|
                     \oneTower ->
                         -- Tower at (3.5, 6.5). Progress 3 m is (3.5, 7.5), 1 m away;
                         -- progress 1.5 m is (2.0, 7.5), about 1.8 m away.
@@ -42,7 +43,7 @@ suite =
                             |> Expect.equal [ ( Footman, False ), ( Shieldbearer, True ) ]
         , Test.test "with two shieldbearers in range, the tower shoots the nearer one" <|
             \_ ->
-                Levels.build oneTowerDefinition <|
+                Fixtures.build oneTowerDefinition <|
                     \oneTower ->
                         duel oneTower [ at Shieldbearer 1.5, at Footman 3.2, at Shieldbearer 3 ]
                             |> Game.steps 1
@@ -50,7 +51,7 @@ suite =
                             |> Expect.equal [ ( Shieldbearer, False ), ( Footman, False ), ( Shieldbearer, True ) ]
         , Test.test "a shieldbearer out of range doesn't taunt: the tower shoots the footman in range" <|
             \_ ->
-                Levels.build oneTowerDefinition <|
+                Fixtures.build oneTowerDefinition <|
                     \oneTower ->
                         -- Progress 0.3 m is (0.8, 7.5), about 2.9 m away: out of range.
                         duel oneTower [ at Shieldbearer 0.3, at Footman 3 ]
@@ -59,7 +60,7 @@ suite =
                             |> Expect.equal [ ( Shieldbearer, False ), ( Footman, True ) ]
         , Test.test "without a shieldbearer in range, the nearest unit is still shot" <|
             \_ ->
-                Levels.build oneTowerDefinition <|
+                Fixtures.build oneTowerDefinition <|
                     \oneTower ->
                         duel oneTower [ at Footman 1.5, at Ram 3 ]
                             |> Game.steps 1
@@ -67,7 +68,7 @@ suite =
                             |> Expect.equal [ ( Footman, False ), ( Ram, True ) ]
         , Test.fuzz unitsFuzzer "whenever a shieldbearer is in range of a ready tower, the unit hit is a shieldbearer" <|
             \fieldUnits ->
-                Levels.build oneTowerDefinition <|
+                Fixtures.build oneTowerDefinition <|
                     \oneTower ->
                         let
                             before : Game
@@ -99,7 +100,7 @@ leg, offering footmen, rams and shieldbearers.
 -}
 oneTowerDefinition : Level.Definition
 oneTowerDefinition =
-    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.twoRoads
+    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Levels.twoRoads
         |> Level.definition
         |> (\definition -> { definition | units = [ Footman, Ram, Shieldbearer ] })
 
@@ -119,7 +120,7 @@ duel oneTower fieldUnits =
 
 north : Lane
 north =
-    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Levels.twoRoads |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })
 
 
 at : UnitKind -> Float -> UnitSetup
@@ -179,10 +180,10 @@ unitsFuzzer =
 
 
 {-| Every fixture level here is accepted by `Level.fromDefinition`. Each
-test builds its level with `Support.Levels.build`, which fails the test on
+test builds its level with `Support.Fixtures.build`, which fails the test on
 a rejected definition; this names the fixture on its own.
 -}
 fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
-        \_ -> Levels.accepted [ oneTowerDefinition ]
+        \_ -> Fixtures.accepted [ oneTowerDefinition ]

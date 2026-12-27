@@ -125,8 +125,9 @@ and put the first line of the old file back, with the new commit. Then run
 - `src/Game.elm`, `src/Game/*` — the pure, deterministic simulation:
   `Game` (planning, waves, money, orders and who wins), `Game.Battle` (the
   units, towers, gates and keep on the field, and what a tick does to them),
-  `Game.Clock` (fixed timestep), `Game.Level` (the levels, and the rules a level must keep), `Game.Lane` (a road:
-  its tiles, path and geometry),
+  `Game.Clock` (fixed timestep), `Game.Level` (what a level is, and the
+  rules it must keep), `Game.Levels` (the built-in levels), `Game.Lane` (a
+  road: its tiles, path and geometry),
   `Game.Campaign` (which levels are won, open or locked), `Game.Board`
   (tiles), `Game.Unit` and `Game.Tower` (unit and tower stats),
   `Game.Command` (the commander's abilities: rally), `Game.Hp` (HP and its
@@ -161,10 +162,10 @@ and put the first line of the old file back, with the new commit. Then run
 - `tests/` — `elm-test` unit and fuzz tests, plus `elm-program-test` tests
   that drive `Main` through its HUD and mouse events. `tests/Support/` holds
   helpers shared by tests and the balance report (`Siege` plays whole
-  games; `Levels` turns fixture level definitions into levels, failing
+  games; `Fixtures` turns fixture level definitions into levels, failing
   the test if one is rejected, and makes small test campaigns).
-- `review/` — the pinned `elm-review` configuration, plus the project rule
-  and its tests.
+- `review/` — the pinned `elm-review` configuration, plus the project rules
+  and their tests.
 - `docs/ROADMAP.md` — the phased plan for what to build next.
 - `docs/STATE.md` — plain-English guide to the state and messages.
 - `docs/OPEN-QUESTIONS.md` — design decisions deferred or filled with a
@@ -226,3 +227,5 @@ lookout falls.
   `Game.*` under `src/`) that match anything (`_`, a plain name, or a
   tuple of those), so a new case of a custom type is a compile error
   wherever it isn't handled.
+- A third, `NoUncheckedLevel`, keeps `Level.builtIn`, which makes a level
+  without checking it, to `Game.Levels`.

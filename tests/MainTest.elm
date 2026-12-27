@@ -13,6 +13,7 @@ import Game.Clock as Clock
 import Game.Command exposing (Command(..))
 import Game.Lane as Lane
 import Game.Level as Level
+import Game.Levels as Levels
 import Game.Ticks as Ticks
 import Game.Tower exposing (TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
@@ -34,7 +35,7 @@ import Render.Camera
 import Render.Layout
 import SavedProgress
 import Session exposing (Msg(..))
-import Support.Levels as Levels exposing (first, second, third, threeLevels)
+import Support.Fixtures as Fixtures exposing (first, second, third, threeLevels)
 import Test exposing (Test)
 import Test.Html.Event as Event
 import Test.Html.Query as Query
@@ -56,7 +57,7 @@ suite =
         , theQueue
         , Test.test "on a level that offers only rams, the ram starts selected and is the only unit button" <|
             \_ ->
-                Levels.build ramsOnlyDefinition <|
+                Fixtures.build ramsOnlyDefinition <|
                     \ramsOnly ->
                         let
                             model : Main.Model
@@ -143,12 +144,12 @@ suite =
                         |> Expect.equal True
             , Test.test "not while the assault is stalled: every unit is gone but money is left" <|
                 \_ ->
-                    withGame (\game -> Game.assaultUnderWay { level = Level.twoRoads, seed = Game.seed game, budget = 50, keepHp = 60, units = [], waiting = [], shots = [] } |> Game.steps 1) assaultUnderWay
+                    withGame (\game -> Game.assaultUnderWay { level = Levels.twoRoads, seed = Game.seed game, budget = 50, keepHp = 60, units = [], waiting = [], shots = [] } |> Game.steps 1) assaultUnderWay
                         |> (\model -> ( gameOf model |> Maybe.map Game.status, Main.wantsAnimationFrames model ))
                         |> Expect.equal ( Just (Game.Assault Game.Stalled), False )
             , Test.test "while stalled, if the frame-time readout is shown" <|
                 \_ ->
-                    withGame (\game -> Game.assaultUnderWay { level = Level.twoRoads, seed = Game.seed game, budget = 50, keepHp = 60, units = [], waiting = [], shots = [] } |> Game.steps 1) assaultUnderWay
+                    withGame (\game -> Game.assaultUnderWay { level = Levels.twoRoads, seed = Game.seed game, budget = 50, keepHp = 60, units = [], waiting = [], shots = [] } |> Game.steps 1) assaultUnderWay
                         |> updates [ ToggleFrameTimeReadout ]
                         |> Main.wantsAnimationFrames
                         |> Expect.equal True
@@ -160,10 +161,10 @@ suite =
                         ended : Game.Game
                         ended =
                             Game.assaultUnderWay
-                                { level = Level.twoRoads
+                                { level = Levels.twoRoads
                                 , seed = Random.initialSeed 1
                                 , budget = 0
-                                , keepHp = Level.keepHp Level.twoRoads
+                                , keepHp = Level.keepHp Levels.twoRoads
                                 , units = []
                                 , waiting = []
                                 , shots = []
@@ -295,7 +296,7 @@ pauseAndSpeed =
         , Test.test "a level chosen from the list starts at normal speed" <|
             \_ ->
                 assaultUnderWay
-                    |> updates [ OnLevel (ChangeSpeed Clock.Double), ReturnToLevelSelect, ChooseLevel Level.twoRoads ]
+                    |> updates [ OnLevel (ChangeSpeed Clock.Double), ReturnToLevelSelect, ChooseLevel Levels.twoRoads ]
                     |> sessionOf
                     |> Maybe.map (.clock >> Clock.speed)
                     |> Expect.equal (Just Clock.Normal)
@@ -314,7 +315,7 @@ defenders =
     Test.describe "describing the defenders"
         [ Test.test "the HUD lists the kinds of tower on the level, a line each: The Lookout has archer towers and a lookout, nothing else" <|
             \_ ->
-                playing Level.lookout
+                playing Levels.lookout
                     |> viewHas
                         [ Selector.text "Defenders:"
                         , Selector.text "Archer tower: Quick, light shots at the nearest unit."
@@ -323,57 +324,57 @@ defenders =
                         [ Selector.text "Ballista:", Selector.text "Oil cauldron:", Selector.text "Tar:", Selector.text "Gate:" ]
         , Test.test "a level with tar lists tar" <|
             \_ ->
-                playing Level.tarRoad
+                playing Levels.tarRoad
                     |> viewHas [ Selector.text ("Tar: " ++ Level.tarPitDescription) ] []
         , Test.test "a level with a gate lists the gate" <|
             \_ ->
-                playing Level.gatehouse
+                playing Levels.gatehouse
                     |> viewHas [ Selector.text ("Gate: " ++ Level.gateDescription) ] []
         , Test.test "hovering the lookout says how many towers it is speeding up, and they are outlined" <|
             \_ ->
-                playing Level.lookout
+                playing Levels.lookout
                     |> updates [ OnLevel (PointAtTile (Just { column = 5, row = 5 })) ]
                     |> viewHas [ Selector.text "Lookout tower (100/100 HP): speeding up 3 towers, outlined in white." ] []
         , Test.test "hovering an archer tower gives its HP and what it does" <|
             \_ ->
-                playing Level.lookout
+                playing Levels.lookout
                     |> updates [ OnLevel (PointAtTile (Just { column = 4, row = 6 })) ]
                     |> viewHas [ Selector.text "Archer tower (100/100 HP): Quick, light shots at the nearest unit." ] []
         , Test.test "hovering a damaged tower gives its HP left" <|
             \_ ->
-                playing Level.lookout
-                    |> updates [ OnLevel (DeployToLane (firstLane Level.lookout)), OnLevel StartAssault ]
+                playing Levels.lookout
+                    |> updates [ OnLevel (DeployToLane (firstLane Levels.lookout)), OnLevel StartAssault ]
                     |> withGame (Game.setTowerHp { column = 4, row = 6 } 37)
                     |> updates [ OnLevel (PointAtTile (Just { column = 4, row = 6 })) ]
                     |> viewHas [ Selector.text "Archer tower (37/100 HP):" ] []
         , Test.test "hovering a destroyed tower says so" <|
             \_ ->
-                playing Level.lookout
-                    |> updates [ OnLevel (DeployToLane (firstLane Level.lookout)), OnLevel StartAssault ]
+                playing Levels.lookout
+                    |> updates [ OnLevel (DeployToLane (firstLane Levels.lookout)), OnLevel StartAssault ]
                     |> withGame (Game.setTowerHp { column = 4, row = 6 } 0)
                     |> updates [ OnLevel (PointAtTile (Just { column = 4, row = 6 })) ]
                     |> viewHas [ Selector.text "Archer tower: destroyed." ] []
         , Test.test "hovering a destroyed lookout says so, and speeds up nothing" <|
             \_ ->
-                playing Level.lookout
-                    |> updates [ OnLevel (DeployToLane (firstLane Level.lookout)), OnLevel StartAssault ]
+                playing Levels.lookout
+                    |> updates [ OnLevel (DeployToLane (firstLane Levels.lookout)), OnLevel StartAssault ]
                     |> withGame (Game.setTowerHp { column = 5, row = 5 } 0)
                     |> updates [ OnLevel (PointAtTile (Just { column = 5, row = 5 })) ]
                     |> viewHas [ Selector.text "Lookout tower: destroyed." ] [ Selector.text "speeding up" ]
         , Test.test "hovering tar says what it does" <|
             \_ ->
-                playing Level.tarRoad
+                playing Levels.tarRoad
                     |> updates [ OnLevel (PointAtTile (Just { column = 5, row = 4 })) ]
                     |> viewHas [ Selector.class "hover-info", Selector.text ("Tar: " ++ Level.tarPitDescription) ] []
         , Test.test "hovering a gate gives its HP and what it does" <|
             \_ ->
-                playing Level.gatehouse
-                    |> updates [ OnLevel (PointAtTile (Level.gates Level.gatehouse |> List.head |> Maybe.map .tile)) ]
+                playing Levels.gatehouse
+                    |> updates [ OnLevel (PointAtTile (Level.gates Levels.gatehouse |> List.head |> Maybe.map .tile)) ]
                     |> viewHas [ Selector.text ("Gate (500/500 HP): " ++ Level.gateDescription) ] []
         , Test.test "the hover line keeps its place when nothing is hovered, so the board below doesn't jump as the mouse moves onto a tower" <|
             \_ ->
-                ( playing Level.lookout |> updates [ OnLevel (PointAtTile Nothing) ]
-                , playing Level.lookout |> updates [ OnLevel (PointAtTile (Just { column = 5, row = 5 })) ]
+                ( playing Levels.lookout |> updates [ OnLevel (PointAtTile Nothing) ]
+                , playing Levels.lookout |> updates [ OnLevel (PointAtTile (Just { column = 5, row = 5 })) ]
                 )
                     |> Expect.all
                         [ Tuple.first >> viewHas [ Selector.class "hover-line" ] []
@@ -381,7 +382,7 @@ defenders =
                         ]
         , Test.test "hovering a gate that has fallen says it's broken" <|
             \_ ->
-                Levels.build weakGateLevelDefinition <|
+                Fixtures.build weakGateLevelDefinition <|
                     \weakGateLevel ->
                         -- A 2 HP gate on Two Roads' North lane: a ram's first hit
                         -- breaks it (a footman dies to the archer at (3, 6) first).
@@ -395,8 +396,8 @@ defenders =
                                 ]
         , Test.test "hovering an empty tile, or nothing, shows no hover line" <|
             \_ ->
-                ( playing Level.lookout |> updates [ OnLevel (PointAtTile (Just { column = 0, row = 0 })) ]
-                , playing Level.lookout |> updates [ OnLevel (PointAtTile Nothing) ]
+                ( playing Levels.lookout |> updates [ OnLevel (PointAtTile (Just { column = 0, row = 0 })) ]
+                , playing Levels.lookout |> updates [ OnLevel (PointAtTile Nothing) ]
                 )
                     |> Expect.all
                         [ Tuple.first >> viewHas [] [ Selector.class "hover-info" ]
@@ -414,7 +415,7 @@ waves =
                     |> viewHas [ Selector.text "You can keep sending units once it's under way." ] []
         , Test.test "a wave level says which wave it is; a single-assault level doesn't" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         ( playing waveLevel, initial )
                             |> Expect.all
@@ -423,7 +424,7 @@ waves =
                                 ]
         , Test.test "while a wave runs, the HUD says what ends it, at both speeds; in the last wave, and on a single assault, it doesn't" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         let
                             firstWave : Main.Model
@@ -442,7 +443,7 @@ waves =
                             [ \_ -> firstWave |> viewHas [ rule ] []
                             , \_ -> firstWave |> updates [ OnLevel (ChangeSpeed Clock.Double) ] |> viewHas [ rule ] []
                             , \_ -> lastWave |> viewHas [ Selector.text "Wave 2 of 2", Selector.text "Assault in progress." ] [ rule ]
-                            , \_ -> initial |> updates [ OnLevel (DeployToLane (northOf Level.twoRoads)), OnLevel StartAssault ] |> viewHas [ Selector.text "Assault in progress." ] [ rule ]
+                            , \_ -> initial |> updates [ OnLevel (DeployToLane (northOf Levels.twoRoads)), OnLevel StartAssault ] |> viewHas [ Selector.text "Assault in progress." ] [ rule ]
                             ]
                             ()
         , Test.test "the selected unit's HP, speed and keep damage are shown" <|
@@ -451,12 +452,12 @@ waves =
         , Test.test "at a victory, the HUD says what is left of the budget and how many units survived" <|
             \_ ->
                 initial
-                    |> withGame (nearlyWonWith 25 Level.twoRoads)
+                    |> withGame (nearlyWonWith 25 Levels.twoRoads)
                     |> updates [ FrameElapsed 50 ]
                     |> viewHas [ Selector.text "Victory! The keep has fallen. 25 budget left, 1 unit survived." ] []
         , Test.test "starting wave 1 with nothing ordered still asks for frames, so the break can begin" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         playing waveLevel
                             |> updates [ OnLevel StartAssault ]
@@ -464,13 +465,13 @@ waves =
                             |> Expect.equal True
         , Test.test "the first wave's start button reads Start assault" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         playing waveLevel
                             |> viewHas [ Selector.tag "button", Selector.containing [ Selector.text "Start assault" ] ] []
         , Test.test "once wave 1's field clears: wave 2 of 2, a line saying new towers stand, and no Start assault, Pause or speed buttons" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         playing waveLevel
                             |> updates [ OnLevel StartAssault, FrameElapsed 50 ]
@@ -481,7 +482,7 @@ waves =
                                 [ Selector.text "Start assault", Selector.text "Pause", Selector.text "Speed up (2×)" ]
         , Test.test "a break before a wave that adds no towers doesn't claim new towers stand" <|
             \_ ->
-                Levels.build budgetOnlyWaveLevelDefinition <|
+                Fixtures.build budgetOnlyWaveLevelDefinition <|
                     \budgetOnlyWaveLevel ->
                         playing budgetOnlyWaveLevel
                             |> updates [ OnLevel StartAssault, FrameElapsed 50 ]
@@ -492,24 +493,24 @@ waves =
                                 [ Selector.text "new towers" ]
         , Test.test "the break's start button reads Start wave 2" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         playing waveLevel
                             |> updates [ OnLevel StartAssault, FrameElapsed 50 ]
                             |> viewHas [ Selector.tag "button", Selector.containing [ Selector.text "Start wave 2" ] ] []
         , Test.test "a level with a reserve says where it heads as orders are given (every road until ten units are ordered), and explains it in the defenders list; other levels don't mention it" <|
             \_ ->
-                Levels.build reserveLevelDefinition <|
+                Fixtures.build reserveLevelDefinition <|
                     \reserveLevel ->
                         Expect.all
                             [ \() -> playing reserveLevel |> viewHas [ Selector.text "Reserve heads for: every road", Selector.text ("Reserve: " ++ Level.reserveDescription) ] []
                             , \() -> playing reserveLevel |> updates (List.repeat 10 (OnLevel (DeployToLane (laneAfterFirst reserveLevel)))) |> viewHas [ Selector.text "Reserve heads for: South" ] []
-                            , \() -> playing Level.reinforcements |> viewHas [] [ Selector.text "Reserve" ]
+                            , \() -> playing Levels.reinforcements |> viewHas [] [ Selector.text "Reserve" ]
                             ]
                             ()
         , Test.test "at the break, the status line says where the reserve went up, and the forecast is gone" <|
             \_ ->
-                Levels.build reserveLevelDefinition <|
+                Fixtures.build reserveLevelDefinition <|
                     \reserveLevel ->
                         playing reserveLevel
                             |> updates [ OnLevel StartAssault, FrameElapsed 50 ]
@@ -518,7 +519,7 @@ waves =
                                 [ Selector.text "Reserve heads for" ]
         , Test.test "the defenders list marks a kind that only arrives in a later wave" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         playing waveLevel
                             |> viewHas [ Selector.text "Ballista (from wave 2): Long reach" ] [ Selector.text "Archer tower (from" ]
@@ -537,7 +538,7 @@ budget.
 -}
 waveLevelDefinition : Level.Definition
 waveLevelDefinition =
-    Level.definition Level.twoRoads
+    Level.definition Levels.twoRoads
         |> (\definition ->
                 { definition
                     | name = "Two Waves"
@@ -550,7 +551,7 @@ waveLevelDefinition =
 -}
 reserveLevelDefinition : Level.Definition
 reserveLevelDefinition =
-    Level.definition Level.twoRoads
+    Level.definition Levels.twoRoads
         |> (\definition ->
                 { definition
                     | name = "Reserve Roads"
@@ -563,7 +564,7 @@ reserveLevelDefinition =
 -}
 budgetOnlyWaveLevelDefinition : Level.Definition
 budgetOnlyWaveLevelDefinition =
-    Level.definition Level.twoRoads
+    Level.definition Levels.twoRoads
         |> (\definition ->
                 { definition
                     | name = "Budget Only"
@@ -602,7 +603,7 @@ firstLane level =
 -}
 weakGateLevelDefinition : Level.Definition
 weakGateLevelDefinition =
-    Level.definition Level.twoRoads
+    Level.definition Levels.twoRoads
         |> (\definition -> { definition | name = "Weak Gate", gates = [ { tile = { column = 4, row = 7 }, hp = 2 } ] })
 
 
@@ -611,10 +612,10 @@ weakGateLevelDefinition =
 defeated : Game.Game
 defeated =
     Game.assaultUnderWay
-        { level = Level.twoRoads
+        { level = Levels.twoRoads
         , seed = Random.initialSeed 1
         , budget = 0
-        , keepHp = Level.keepHp Level.twoRoads
+        , keepHp = Level.keepHp Levels.twoRoads
         , units = []
         , waiting = []
         , shots = []
@@ -631,7 +632,7 @@ ramsOnlyDefinition =
     let
         base : Level.Definition
         base =
-            Level.definition Level.twoRoads
+            Level.definition Levels.twoRoads
     in
     { base | units = [ Ram ] }
 
@@ -643,12 +644,12 @@ laneAfterFirst given =
 
 north : Lane.Lane
 north =
-    Level.lanes Level.twoRoads |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })
+    Level.lanes Levels.twoRoads |> List.head |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })
 
 
 initial : Main.Model
 initial =
-    playing Level.twoRoads
+    playing Levels.twoRoads
 
 
 {-| The flags `main.js` passes, in the smallest window at 1x.
@@ -785,7 +786,7 @@ rangeRings =
                     |> Expect.equal (Just [])
         , Test.test "between waves the player plans again: every standing tower has its ring, the new wave's included" <|
             \_ ->
-                Levels.build waveLevelDefinition <|
+                Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         playing waveLevel
                             |> updates [ OnLevel StartAssault, FrameElapsed 50 ]
@@ -797,13 +798,13 @@ rangeRings =
                 let
                     won : Main.Model
                     won =
-                        initial |> withGame (nearlyWon Level.twoRoads) |> updates [ FrameElapsed 50 ]
+                        initial |> withGame (nearlyWon Levels.twoRoads) |> updates [ FrameElapsed 50 ]
                 in
                 ( won |> gameOf |> Maybe.map Game.status, ringed Nothing won, ringed (Just { column = 3, row = 6 }) won )
                     |> Expect.equal ( Just (Game.Over Game.Victory), Just [], Just [ { column = 3, row = 6 } ] )
         , Test.test "each ring's radius is its tower kind's range" <|
             \_ ->
-                Levels.build lookoutLevelDefinition <|
+                Fixtures.build lookoutLevelDefinition <|
                     \lookoutLevel ->
                         BoardView.rangeRings (Game.init lookoutLevel (Random.initialSeed 1)) Nothing
                             |> List.map (\ring -> ( ring.kind, Length.inMeters ring.radius ))
@@ -816,7 +817,7 @@ six archers.
 -}
 lookoutLevelDefinition : Level.Definition
 lookoutLevelDefinition =
-    Level.definition Level.twoRoads
+    Level.definition Levels.twoRoads
         |> (\definition ->
                 { definition
                     | towers =
@@ -882,7 +883,7 @@ theWindow =
                     |> Expect.equal [ False, False, False, True ]
         , Test.test "without developer controls the F key still shows the frame-time readout" <|
             \_ ->
-                playing Level.twoRoads
+                playing Levels.twoRoads
                     |> updates [ ToggleFrameTimeReadout ]
                     |> viewHas [ Selector.text "Frame time: waiting for frames…" ] [ Selector.text "Hide frame time (F)" ]
         , Test.test "a missing or malformed test level is ignored: the app starts on the list of levels" <|
@@ -914,31 +915,31 @@ theWindow =
                     |> Expect.equal ( { width = 1600, height = 900 }, True )
         , Test.test "a resize forgets the hovered tile: the board moved under the mouse, and the next mouse move picks again" <|
             \_ ->
-                playing Level.twoRoads
+                playing Levels.twoRoads
                     |> updates [ OnLevel (PointAtTile (Just { column = 7, row = 4 })), WindowResized 1600 900 ]
                     |> sessionOf
                     |> Maybe.map .hoveredTile
                     |> Expect.equal (Just Nothing)
         , Test.test "the canvas takes the window less the side panel: 1600 x 900 gives 1240 x 900" <|
             \_ ->
-                playing Level.twoRoads
+                playing Levels.twoRoads
                     |> Main.update (WindowResized 1600 900)
                     |> Tuple.first
                     |> canvasWrapperWidths
         , Test.test "the canvas follows the window main.js passes at the start" <|
             \_ ->
-                Main.init (encodeFlags { flags | testLevel = Just (Level.name Level.twoRoads) })
+                Main.init (encodeFlags { flags | testLevel = Just (Level.name Levels.twoRoads) })
                     |> Tuple.first
                     |> canvasWrapperWidths
         , Test.test "the side panel is as wide as Render.Layout says, so the canvas's size and the panel agree" <|
             \_ ->
-                Main.view (playing Level.twoRoads)
+                Main.view (playing Levels.twoRoads)
                     |> Query.fromHtml
                     |> Query.find [ Selector.class "hud" ]
                     |> Query.has [ Selector.style "width" "360px" ]
         , Test.test "a phone held sideways (844 x 390) gets the narrow 260 px panel, and a canvas of 584 x 390" <|
             \_ ->
-                playing Level.twoRoads
+                playing Levels.twoRoads
                     |> Main.update (WindowResized 844 390)
                     |> Tuple.first
                     |> Main.view
@@ -951,7 +952,7 @@ theWindow =
                         ]
         , Test.test "a phone held upright (390 x 844) puts the board across the top (390 x 234) and the HUD below at full width" <|
             \_ ->
-                playing Level.twoRoads
+                playing Levels.twoRoads
                     |> Main.update (WindowResized 390 844)
                     |> Tuple.first
                     |> Main.view
@@ -983,10 +984,10 @@ choosingLevels =
                     |> Tuple.first
                     |> gameOf
                     |> Maybe.map (\game -> ( Game.level game, Game.status game ))
-                    |> Expect.equal (Just ( Level.tarRoad, Game.Planning ))
+                    |> Expect.equal (Just ( Levels.tarRoad, Game.Planning ))
         , Test.test "every built-in level can be started by name" <|
             \_ ->
-                Level.all
+                Levels.all
                     |> List.filter (\level -> (Main.init (withTestLevel (Just (Level.name level))) |> Tuple.first |> gameOf |> Maybe.map Game.level) /= Just level)
                     |> List.map Level.name
                     |> Expect.equal []
@@ -1003,7 +1004,7 @@ choosingLevels =
                     |> .campaign
                     |> Campaign.levels
                     |> List.map Tuple.first
-                    |> Expect.equal Level.all
+                    |> Expect.equal Levels.all
         , Test.test "choosing the open level starts a game on it" <|
             \_ ->
                 updates [ ChooseLevel first ] campaign
@@ -1016,7 +1017,7 @@ choosingLevels =
                     |> Expect.equal campaign
         , Test.test "choosing a level that isn't in the campaign does nothing" <|
             \_ ->
-                Levels.build ramsOnlyDefinition <|
+                Fixtures.build ramsOnlyDefinition <|
                     \ramsOnly ->
                         updates [ ChooseLevel ramsOnly ] campaign
                             |> Expect.equal campaign
@@ -1089,7 +1090,7 @@ assaultUnderWay : Main.Model
 assaultUnderWay =
     List.foldl (\msg model -> Main.update msg model |> Tuple.first)
         initial
-        (List.map (OnLevel << DeployToLane) (Level.lanes Level.twoRoads) ++ [ OnLevel StartAssault, FrameElapsed 50 ])
+        (List.map (OnLevel << DeployToLane) (Level.lanes Levels.twoRoads) ++ [ OnLevel StartAssault, FrameElapsed 50 ])
 
 
 stepsDirectly : Int -> Main.Model -> ( Main.Model, Cmd Main.Msg )
@@ -1124,7 +1125,7 @@ rallyInTheHud =
                 initial |> updates [ OnLevel (DeployToLane north), OnLevel StartAssault ] |> viewHas [] [ Selector.text "Rally" ]
         , Test.test "while planning, the Rally button shows its cost, disabled, and its description says what it does" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         playing rallyLevel
                             |> Expect.all
@@ -1133,14 +1134,14 @@ rallyInTheHud =
                                 ]
         , Test.test "during the assault the Rally button is enabled" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         underWay rallyLevel
                             |> rallyButton "Rally (cost 15)"
                             |> Query.has [ Selector.disabled False ]
         , Test.test "during the assault with no units on the field yet, the Rally button is disabled and its description says why" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         playing rallyLevel
                             |> updates [ OnLevel (DeployToLane north), OnLevel StartAssault ]
@@ -1150,21 +1151,21 @@ rallyInTheHud =
                                 ]
         , Test.test "clicking Rally asks where: the button reads Cancel rally and the line under it says to click the board" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         underWay rallyLevel
                             |> updates [ OnLevel (AimCommand Rally) ]
                             |> viewHas [ Selector.text "Cancel rally", Selector.text "Click the board where your units should rally." ] [ Selector.text "Rally (cost 15)" ]
         , Test.test "clicking Cancel rally stops asking" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         underWay rallyLevel
                             |> updates [ OnLevel (AimCommand Rally), OnLevel (AimCommand Rally) ]
                             |> viewHas [ Selector.text "Rally (cost 15)" ] [ Selector.text "Cancel rally" ]
         , Test.test "while aiming, a click on any tile rallies there; otherwise a lane tile sends the unit and other tiles do nothing" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         ( underWay rallyLevel |> updates [ OnLevel (AimCommand Rally) ] |> (\model -> ( boardClick { column = 6, row = 4 } model, boardClick { column = 1, row = 7 } model ))
                         , underWay rallyLevel |> (\model -> ( boardClick { column = 6, row = 4 } model, boardClick { column = 1, row = 7 } model ))
@@ -1175,7 +1176,7 @@ rallyInTheHud =
                                 )
         , Test.test "rallying pays its cost, hurries the units near the tile, and stops aiming" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         let
                             before : Main.Model
@@ -1193,7 +1194,7 @@ rallyInTheHud =
                             |> Expect.equal ( Just 15, Just [ True ], Just (OnLevel (DeployToLane north)) )
         , Test.test "after a rally the button counts down, disabled: ready in 5 s, then 3 s two seconds later (four footmen, so some are still on the field and the assault isn't stalled)" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         playing rallyLevel
                             |> updates (List.repeat 4 (OnLevel (DeployToLane north)) ++ [ OnLevel StartAssault, FrameElapsed 50 ])
@@ -1204,7 +1205,7 @@ rallyInTheHud =
                                 ]
         , Test.test "while it can't be used, the Rally button does nothing and the board sends units as usual" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         playing rallyLevel
                             |> updates [ OnLevel (AimCommand Rally) ]
@@ -1214,7 +1215,7 @@ rallyInTheHud =
                                 ]
         , Test.test "an aim that can no longer be used lapses: out of money, the board sends units again and the button reads Rally" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         underWay rallyLevel
                             |> updates [ OnLevel (AimCommand Rally) ]
@@ -1229,7 +1230,7 @@ rallyInTheHud =
                                 ]
         , Test.test "while stalled, game time stands still whether or not the frame-time readout is shown: rally's countdown doesn't move (Phase 10 seed review)" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         let
                             -- Rally the one footman, then run until it is gone
@@ -1261,7 +1262,7 @@ rallyInTheHud =
                             |> Expect.equal ( Just (Game.Assault Game.Stalled), Just True, ( True, True ) )
         , Test.test "a lapsed aim stays down: spent below the cost, then refunded by a take-back, the board sends units (Phase 10 seed review)" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         let
                             aimedThenSpent : Main.Model
@@ -1293,7 +1294,7 @@ rallyInTheHud =
                             |> Expect.equal ( Just True, Just (OnLevel (DeployToLane north)) )
         , Test.test "an aim lapses at the end of a wave and isn't there in the next (Phase 10 seed review)" <|
             \_ ->
-                Levels.build rallyWaveLevelDefinition <|
+                Fixtures.build rallyWaveLevelDefinition <|
                     \rallyWaveLevel ->
                         playing rallyWaveLevel
                             |> updates [ OnLevel (DeployToLane north), OnLevel StartAssault, FrameElapsed 50, OnLevel (AimCommand Rally) ]
@@ -1305,7 +1306,7 @@ rallyInTheHud =
                                 ]
         , Test.test "an aim that lapses during a frame stays down when a later frame makes rally usable again" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         underWay rallyLevel
                             |> updates [ OnLevel (AimCommand Rally) ]
@@ -1319,7 +1320,7 @@ rallyInTheHud =
                                 ]
         , Test.test "while aiming, the hovered tile shows rally's reach; not aiming, or hovering nothing, shows none" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         let
                             ring : Main.Model -> Maybe { tile : Tile, radius : Length.Length }
@@ -1333,7 +1334,7 @@ rallyInTheHud =
                             |> Expect.equal ( Just { tile = { column = 6, row = 4 }, radius = Length.meters 2.5 }, Nothing, Nothing )
         , Test.test "restarting stops aiming" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         underWay rallyLevel
                             |> updates [ OnLevel (AimCommand Rally), OnLevel RestartGame, OnLevel (DeployToLane north), OnLevel StartAssault ]
@@ -1394,12 +1395,12 @@ theQueue =
                     |> Expect.all
                         [ runs >> Query.count (Expect.equal 1)
                         , runs >> Query.index 0 >> Query.has [ Selector.text "3 × Ram → North" ]
-                        , gameOf >> Maybe.map Game.budget >> Expect.equal (Just (Level.budget Level.twoRoads - 90))
+                        , gameOf >> Maybe.map Game.budget >> Expect.equal (Just (Level.budget Levels.twoRoads - 90))
                         ]
         , Test.test "on a level with one lane, the queue doesn't name it" <|
             \_ ->
-                playing Level.approach
-                    |> updates [ OnLevel (DeployToLane (firstLane Level.approach)), OnLevel (DeployToLane (firstLane Level.approach)) ]
+                playing Levels.approach
+                    |> updates [ OnLevel (DeployToLane (firstLane Levels.approach)), OnLevel (DeployToLane (firstLane Levels.approach)) ]
                     |> Expect.all
                         [ runs >> Query.index 0 >> Query.has [ Selector.text "2 × Footman" ]
                         , runs >> Query.index 0 >> Query.hasNot [ Selector.text "Road" ]
@@ -1426,7 +1427,7 @@ theQueue =
                             |> withGame
                                 (\game ->
                                     Game.assaultUnderWay
-                                        { level = Level.twoRoads, seed = Game.seed game, budget = 50, keepHp = 1, units = [ { kind = Footman, lane = north, progress = Lane.length north, hp = 30 } ], waiting = [ { kind = Ram, lane = north }, { kind = Ram, lane = north } ], shots = [] }
+                                        { level = Levels.twoRoads, seed = Game.seed game, budget = 50, keepHp = 1, units = [ { kind = Footman, lane = north, progress = Lane.length north, hp = 30 } ], waiting = [ { kind = Ram, lane = north }, { kind = Ram, lane = north } ], shots = [] }
                                 )
                             |> updates [ FrameElapsed 20 ]
                 in
@@ -1442,7 +1443,7 @@ theQueue =
 -}
 rallyLevelDefinition : Level.Definition
 rallyLevelDefinition =
-    Level.definition Level.twoRoads
+    Level.definition Levels.twoRoads
         |> (\definition -> { definition | name = "Rally Roads", commands = [ Rally ] })
 
 
@@ -1468,7 +1469,7 @@ pointingAtTheBoard =
                 at =
                     Point3d.meters 3.5 6.5 1.5
                         |> Point3d.Projection.toScreenSpace
-                            (Render.Camera.forLevel Level.twoRoads viewport)
+                            (Render.Camera.forLevel Levels.twoRoads viewport)
                             (Rectangle2d.from (Point2d.xy Quantity.zero viewport.height) (Point2d.xy viewport.width Quantity.zero))
                         |> Point2d.toPixels
             in
@@ -1486,7 +1487,7 @@ pointingAtTheBoard =
                 initial |> mouse "click" |> Event.expect (OnLevel (PointAtTile (Just towerTile)))
         , Test.test "while rally is aimed, both mean the ground there, so a tower can't take the aim" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         let
                             aiming : Main.Model
@@ -1510,13 +1511,13 @@ rallyWaveLevelDefinition =
 
 
 {-| Every fixture level here is accepted by `Level.fromDefinition`. Each
-test builds its level with `Support.Levels.build`, which fails the test on
+test builds its level with `Support.Fixtures.build`, which fails the test on
 a rejected definition; this names the fixture on its own.
 -}
 fixturesAccepted : Test
 fixturesAccepted =
     Test.test "every fixture level here is accepted" <|
-        \_ -> Levels.accepted [ waveLevelDefinition, reserveLevelDefinition, budgetOnlyWaveLevelDefinition, weakGateLevelDefinition, ramsOnlyDefinition, lookoutLevelDefinition, rallyLevelDefinition, rallyWaveLevelDefinition ]
+        \_ -> Fixtures.accepted [ waveLevelDefinition, reserveLevelDefinition, budgetOnlyWaveLevelDefinition, weakGateLevelDefinition, ramsOnlyDefinition, lookoutLevelDefinition, rallyLevelDefinition, rallyWaveLevelDefinition ]
 
 
 savingProgress : Test
@@ -1584,7 +1585,7 @@ savingProgress =
                         (Encode.object
                             >> Main.init
                             >> Tuple.first
-                            >> updates [ ChooseLevel Level.approach ]
+                            >> updates [ ChooseLevel Levels.approach ]
                             >> gameOf
                             >> Maybe.map Game.seed
                         )
@@ -1631,7 +1632,7 @@ savingProgress =
             \_ ->
                 Main.init (withTestLevel (Just "The Long Way"))
                     |> Tuple.first
-                    |> withGame (nearlyWon Level.longWay)
+                    |> withGame (nearlyWon Levels.longWay)
                     |> updates [ FrameElapsed 50 ]
                     |> viewHas [ Selector.text "Victory" ] [ Selector.text "Next level", Selector.text "That was the last level" ]
         , Test.test "a reset that wasn't asked for first does nothing" <|
@@ -1688,7 +1689,7 @@ levelList =
 
         allNames : List String
         allNames =
-            List.map Level.name Level.all
+            List.map Level.name Levels.all
     in
     Test.describe "the list of levels (Phase 9)"
         [ Test.test "it says what the game is" <|
@@ -1697,7 +1698,7 @@ levelList =
                     |> viewHas [ Selector.text "You command the siege" ] []
         , Test.test "while playing, the status line is a polite live region, so screen readers announce its changes" <|
             \_ ->
-                Main.view (playing Level.twoRoads)
+                Main.view (playing Levels.twoRoads)
                     |> Query.fromHtml
                     |> Query.find [ Selector.class "status" ]
                     |> Query.has
@@ -1733,18 +1734,18 @@ levelList =
                 builtInWith [ "The Approach" ]
                     |> Expect.all
                         [ viewHas
-                            [ Selector.text "Next: Two Roads", Selector.text (Level.briefing Level.twoRoads) ]
-                            [ Selector.text (Level.briefing Level.longWay), Selector.text (Level.briefing Level.reinforcements) ]
+                            [ Selector.text "Next: Two Roads", Selector.text (Level.briefing Levels.twoRoads) ]
+                            [ Selector.text (Level.briefing Levels.longWay), Selector.text (Level.briefing Levels.reinforcements) ]
                         , Main.view
                             >> Query.fromHtml
-                            >> Query.findAll [ Selector.attribute (Html.Attributes.title (Level.briefing Level.longWay)) ]
+                            >> Query.findAll [ Selector.attribute (Html.Attributes.title (Level.briefing Levels.longWay)) ]
                             >> Query.count (Expect.equal 0)
                         ]
         , Test.test "a won level's briefing is its card's tooltip" <|
             \_ ->
                 Main.view (builtInWith [ "The Approach" ])
                     |> Query.fromHtml
-                    |> Query.findAll [ Selector.class "level", Selector.attribute (Html.Attributes.title (Level.briefing Level.approach)) ]
+                    |> Query.findAll [ Selector.class "level", Selector.attribute (Html.Attributes.title (Level.briefing Levels.approach)) ]
                     |> Query.count (Expect.equal 1)
         , Test.test "a locked level still shows its name, on a disabled button" <|
             \_ ->
@@ -1758,8 +1759,8 @@ levelList =
                     |> Query.fromHtml
                     |> Query.findAll [ Selector.class "chapter", Selector.tag "h3" ]
                     |> Expect.all
-                        (List.indexedMap (\i chapter -> Query.index i >> Query.has [ Selector.text chapter.title ]) Level.chapters
-                            ++ [ Query.count (Expect.equal (List.length Level.chapters)) ]
+                        (List.indexedMap (\i chapter -> Query.index i >> Query.has [ Selector.text chapter.title ]) Levels.chapters
+                            ++ [ Query.count (Expect.equal (List.length Levels.chapters)) ]
                         )
         , Test.test "once every level is won, the list says the campaign is won" <|
             \_ ->

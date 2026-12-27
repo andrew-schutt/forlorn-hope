@@ -52,9 +52,9 @@ import re
 # Gauntlet's 60 HP, a dozen priests reaching it would end the game before
 # the frames are read.
 campaign = {
-    "units": "startCampaign [ Level.withBudget 5000 (Level.keepTowers (always False) Level.twoRoads) ] ",
-    "priests": "startCampaign [ Level.definition Level.gauntlet |> (\\definition -> Level.fromDefinition { definition | budget = 7000, keepHp = 1000000, towers = List.take 1 definition.towers }) |> Result.withDefault Level.gauntlet ] ",
-    "last-keep": "startCampaign [ Level.definition Level.lastKeep |> (\\definition -> Level.fromDefinition { definition | budget = 7000, keepHp = 1000000, waves = [], towers = definition.towers ++ List.concatMap Level.waveSites definition.waves }) |> Result.withDefault Level.lastKeep ] ",
+    "units": "startCampaign [ Level.withBudget 5000 (Level.keepTowers (always False) Levels.twoRoads) ] ",
+    "priests": "startCampaign [ Level.definition Levels.gauntlet |> (\\definition -> Level.fromDefinition { definition | budget = 7000, keepHp = 1000000, towers = List.take 1 definition.towers }) |> Result.withDefault Levels.gauntlet ] ",
+    "last-keep": "startCampaign [ Level.definition Levels.lastKeep |> (\\definition -> Level.fromDefinition { definition | budget = 7000, keepHp = 1000000, waves = [], towers = definition.towers ++ List.concatMap Level.waveSites definition.waves }) |> Result.withDefault Levels.lastKeep ] ",
 }[os.environ["MODE"]]
 if os.environ["MODE"] == "last-keep":
     # A rally that reaches the whole board, so every unit is hurried.
@@ -73,7 +73,7 @@ s = open(p).read()
 # A function as the replacement, so the backslash in the Elm lambda is
 # taken literally.
 s, n1 = re.subn(
-    r"startCampaign Level\.all ",
+    r"startCampaign Levels\.all ",
     lambda _: campaign,
     s,
 )

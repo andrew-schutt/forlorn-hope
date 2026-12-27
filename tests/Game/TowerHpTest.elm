@@ -13,6 +13,7 @@ import Game.Board exposing (Tile)
 import Game.Hp as Hp
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
@@ -31,11 +32,11 @@ suite =
                     |> Expect.equal []
         , Test.test "towers start the assault standing, at full HP and ready to fire" <|
             \_ ->
-                Game.init Level.twoRoads (Random.initialSeed 0)
+                Game.init Levels.twoRoads (Random.initialSeed 0)
                     |> Game.startAssault
                     |> Game.towers
                     |> List.map .condition
-                    |> Expect.equal (List.map (\site -> Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero }) (Level.towers Level.twoRoads))
+                    |> Expect.equal (List.map (\site -> Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero }) (Level.towers Levels.twoRoads))
         , Test.test "a destroyed tower never fires" <|
             \_ ->
                 duel [ ramAt 3 ]
@@ -116,7 +117,7 @@ towerTile =
 -}
 oneTower : Level
 oneTower =
-    Level.keepTowers (\site -> site.tile == towerTile) Level.twoRoads
+    Level.keepTowers (\site -> site.tile == towerTile) Levels.twoRoads
 
 
 archer : Tower.Stats
@@ -157,7 +158,7 @@ ramAt meters =
 
 north : Lane
 north =
-    Level.lanes Level.twoRoads
+    Level.lanes Levels.twoRoads
         |> List.filter (\lane -> Lane.name lane == "North")
         |> List.head
         |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })

@@ -19,6 +19,7 @@ import NoMissingTypeAnnotation
 import NoMissingTypeExpose
 import NoPrematureLetComputation
 import NoRenderingInGame
+import NoUncheckedLevel
 import NoUnused.CustomTypeConstructorArgs
 import NoUnused.CustomTypeConstructors
 import NoUnused.Dependencies
@@ -67,4 +68,7 @@ config =
 
     -- added in Phase 10 with the owner's approval
     , NoCatchAllInGame.rule
+
+    -- added with Game.Levels, so only it can skip a level's checks
+    , NoUncheckedLevel.rule
     ]

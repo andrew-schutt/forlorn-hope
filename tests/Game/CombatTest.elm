@@ -7,6 +7,7 @@ import Game.Battle as Battle exposing (Unit)
 import Game.Hp as Hp
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Ticks as Ticks
 import Game.Tower as Tower exposing (TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
@@ -104,11 +105,11 @@ suite =
                     |> Expect.greaterThan 1
         , Test.test "starting the assault readies every tower in the level" <|
             \_ ->
-                Game.init Level.twoRoads (Random.initialSeed 0)
+                Game.init Levels.twoRoads (Random.initialSeed 0)
                     |> Game.startAssault
                     |> Game.towers
                     |> List.map (\tower -> ( tower.tile, tower.condition ))
-                    |> Expect.equal (List.map (\site -> ( site.tile, Battle.Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } )) (Level.towers Level.twoRoads))
+                    |> Expect.equal (List.map (\site -> ( site.tile, Battle.Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero } )) (Level.towers Levels.twoRoads))
         ]
 
 
@@ -120,7 +121,7 @@ suite =
 -}
 oneTower : Level
 oneTower =
-    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Level.twoRoads
+    Level.keepTowers (\site -> site.tile == { column = 3, row = 6 }) Levels.twoRoads
 
 
 {-| The archer tower's damage roll. (If its damage weren't a roll, the
@@ -192,7 +193,7 @@ oldShot =
 
 north : Lane
 north =
-    Level.lanes Level.twoRoads
+    Level.lanes Levels.twoRoads
         |> List.filter (\lane -> Lane.name lane == "North")
         |> List.head
         |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })

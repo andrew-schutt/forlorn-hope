@@ -11,7 +11,7 @@ entry says what was chosen for now and why.
   makes picking easy to test. No other reason. There is no upper limit on
   board size yet; a very large board would be slow to build and too small
   on screen to play.
-- **Nineteen built-in levels** (`Game.Level.all`), in campaign order: The
+- **Nineteen built-in levels** (`Game.Levels.all`), in campaign order: The
   Approach, Two Roads, The Long Way, Kill Zone, The Gatehouse, Drawing
   Fire, Shield Wall, Sappers' Road, Out of Reach, Heavy Bolts, Boiling
   Oil, Tar Road, The Lookout, The Gauntlet, Reinforcements (two

@@ -15,12 +15,13 @@ import Game.Clock as Clock
 import Game.Command as Command exposing (Command(..), Effect(..))
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length exposing (Length)
 import Random
 import Speed
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 
 
@@ -29,16 +30,16 @@ suite =
     Test.describe "rally"
         [ Test.test "the test levels offer rally and every unit, and have no towers; the plain copy offers no commands" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
-                        Levels.build plainLevelDefinition <|
+                        Fixtures.build plainLevelDefinition <|
                             \plainLevel ->
                                 [ rallyLevel, plainLevel ]
                                     |> List.map (\level -> ( Level.commands level, Level.units level, Level.towers level ))
                                     |> Expect.equal [ ( [ Rally ], Unit.all, [] ), ( [], Unit.all, [] ) ]
         , Test.test "a rallied footman walks its step and half again each tick" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         battle rallyLevel [ footmanAt 2 ]
                             |> Game.command Rally { column = 2, row = 7 }
@@ -46,7 +47,7 @@ suite =
                             |> Expect.equal [ about (1.5 * metersPerTick Footman) ]
         , Test.test "the rally lasts its duration exactly, then the unit walks at its usual speed" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         let
                             rallied : Game
@@ -63,7 +64,7 @@ suite =
                                 )
         , Test.test "units within 2.5 m of the tile's center are rallied, on any lane; units further away are not" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         battle rallyLevel [ footmanAt 0, footmanAt 4.4, footmanAt 4.6, { kind = Footman, lane = south, progress = Length.meters 2, hp = 30 } ]
                             |> Game.command Rally { column = 2, row = 7 }
@@ -72,7 +73,7 @@ suite =
                             |> Expect.equal [ True, True, False, False ]
         , Test.test "the rally reaches a unit on another lane if it is near the tile" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         -- (1, 2) is 1 m from the South footman at (1, 1), and
                         -- 5 m from the North one at (1, 7).
@@ -83,7 +84,7 @@ suite =
                             |> Expect.equal [ False, True ]
         , Test.test "it costs 15 from the budget" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         battle rallyLevel [ footmanAt 2 ]
                             |> Game.command Rally { column = 2, row = 7 }
@@ -91,7 +92,7 @@ suite =
                             |> Expect.equal (Level.budget rallyLevel - 15)
         , Test.test "it costs the same with nobody in reach" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         battle rallyLevel [ footmanAt 2 ]
                             |> Game.command Rally { column = 12, row = 4 }
@@ -99,7 +100,7 @@ suite =
                             |> Expect.equal (Level.budget rallyLevel - 15)
         , Test.test "after a rally it waits out its cooldown: refused for 299 ticks, ready at 300" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         let
                             used : Game
@@ -118,7 +119,7 @@ suite =
                                 )
         , Test.test "the cooldown left counts down from 300 ticks, and is zero when ready" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         let
                             fresh : Game
@@ -130,7 +131,7 @@ suite =
                             |> Expect.equal [ 0, 300, 200 ]
         , Test.test "a rally is a moment, not a place: a unit that walks into the area afterwards isn't hurried" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         battle rallyLevel [ footmanAt 2, footmanAt 0 ]
                             |> Game.command Rally { column = 3, row = 7 }
@@ -140,7 +141,7 @@ suite =
                             |> Expect.equal [ Hurried { fasterPercent = 50, ticksLeft = Ticks.fromInt (duration - 60) }, NotHurried ]
         , Test.test "on tar a rallied unit walks half of its rallied step" <|
             \_ ->
-                Levels.build tarLevelDefinition <|
+                Fixtures.build tarLevelDefinition <|
                     \tarLevel ->
                         battle tarLevel [ footmanAt 2 ]
                             |> Game.command Rally { column = 2, row = 7 }
@@ -148,7 +149,7 @@ suite =
                             |> Expect.equal [ about (0.75 * metersPerTick Footman) ]
         , Test.test "a rallied unit still stops at a gate" <|
             \_ ->
-                Levels.build gateLevelDefinition <|
+                Fixtures.build gateLevelDefinition <|
                     \gateLevel ->
                         battle gateLevel [ footmanAt 2 ]
                             |> Game.command Rally { column = 2, row = 7 }
@@ -158,7 +159,7 @@ suite =
                             |> Expect.equal [ ( Lane.gateStop north { column = 4, row = 7 }, False ) ]
         , Test.test "nothing happens on a level that doesn't offer rally" <|
             \_ ->
-                Levels.build plainLevelDefinition <|
+                Fixtures.build plainLevelDefinition <|
                     \plainLevel ->
                         let
                             fresh : Game
@@ -169,7 +170,7 @@ suite =
                             |> Expect.equal ( False, True )
         , Test.test "nothing happens without the money for it" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         let
                             poor : Game
@@ -181,7 +182,7 @@ suite =
                             |> Expect.equal ( False, True )
         , Test.test "nothing happens with no units on the field, even with units still waiting to enter (the Phase 10 player review paid 15 to rally an empty field)" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         [ []
                         , [ { kind = Footman, lane = north } ]
@@ -199,7 +200,7 @@ suite =
                             |> Expect.equal [ ( False, True ), ( False, True ) ]
         , Test.test "while the assault is stalled, time stands still: its cooldown and everything else wait for the player (Phase 10 seed review)" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         let
                             -- Rallied as it walks into the keep, so the next
@@ -217,9 +218,9 @@ suite =
                             |> Expect.equal ( ( Game.Assault Game.Stalled, 299 ), True )
         , Test.test "nothing happens while planning, between waves, or once the game is over" <|
             \_ ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
-                        Levels.build waveLevelDefinition <|
+                        Fixtures.build waveLevelDefinition <|
                             \waveLevel ->
                                 let
                                     planning : Game
@@ -245,7 +246,7 @@ suite =
                                         ]
         , Test.fuzz rallyFuzzer "rallying anywhere, at any time, never moves a unit back, never stops one while the assault goes on, and never rallies longer than the duration" <|
             \( fieldUnits, ( tile, waitFirst ) ) ->
-                Levels.build rallyLevelDefinition <|
+                Fixtures.build rallyLevelDefinition <|
                     \rallyLevel ->
                         let
                             before : Game
@@ -317,7 +318,7 @@ hurryWithin hurry =
 -}
 rallyLevelDefinition : Level.Definition
 rallyLevelDefinition =
-    Level.definition Level.twoRoads
+    Level.definition Levels.twoRoads
         |> (\definition -> { definition | name = "Rally Roads", towers = [], units = Unit.all, commands = [ Rally ] })
 
 
@@ -368,7 +369,7 @@ south =
 
 laneNamed : String -> Lane
 laneNamed name =
-    Level.lanes Level.twoRoads
+    Level.lanes Levels.twoRoads
         |> List.filter (\lane -> Lane.name lane == name)
         |> List.head
         |> Maybe.withDefault (Lane.fromDefinition { name = "", start = { column = 0, row = 0 }, legs = [] })

@@ -7,6 +7,7 @@ game rules: `Main` holds the campaign and passes it in.
 
 import Game.Campaign as Campaign exposing (Campaign, Standing(..))
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Html exposing (Html)
 import Html.Attributes
 import Html.Events
@@ -182,7 +183,7 @@ byChapter standings =
     let
         titleOf : Level -> String
         titleOf level =
-            Level.chapter level |> Maybe.withDefault "Levels"
+            Levels.chapter level |> Maybe.withDefault "Levels"
 
         add : ( Int, ( Level, Standing ) ) -> List ( String, List ( Int, ( Level, Standing ) ) ) -> List ( String, List ( Int, ( Level, Standing ) ) )
         add (( _, ( level, _ ) ) as entry) groups =

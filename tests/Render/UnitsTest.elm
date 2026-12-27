@@ -7,6 +7,7 @@ import Expect
 import Game
 import Game.Lane as Lane
 import Game.Level as Level
+import Game.Levels as Levels
 import Game.Unit as Unit
 import Length
 import Random
@@ -47,7 +48,7 @@ suite =
             \_ ->
                 -- The Long lane starts 3 tiles east, 2 south, 4 east, 2 north;
                 -- The Reserve's East road goes 3 west, 4 north, 3 west, 2 south.
-                [ ( Level.longWay, "Long", [ 1.5, 4, 7, 10 ] ), ( Level.theReserve, "East", [ 1.5, 5, 8.5, 11 ] ) ]
+                [ ( Levels.longWay, "Long", [ 1.5, 4, 7, 10 ] ), ( Levels.theReserve, "East", [ 1.5, 5, 8.5, 11 ] ) ]
                     |> List.map (\( level, road, places ) -> List.concatMap (facingAt level road) places)
                     |> Expect.equal [ [ 0, -90, 0, 90 ], [ 180, 90, 180, -90 ] ]
         ]

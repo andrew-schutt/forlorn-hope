@@ -11,12 +11,13 @@ import Game.Board exposing (Tile)
 import Game.Hp as Hp
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level
+import Game.Levels as Levels
 import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Quantity
 import Random
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Test exposing (Test)
 
 
@@ -25,7 +26,7 @@ suite =
     Test.describe "gates"
         [ Test.test "the test level is accepted and really has its gate" <|
             \_ ->
-                Levels.accept (gated 300)
+                Fixtures.accept (gated 300)
                     |> Result.map Level.gates
                     |> Expect.equal (Ok [ { tile = gateTile, hp = 300 } ])
         , Test.test "a unit stops at the near edge of a gate's tile: half a tile before its center" <|
@@ -84,7 +85,7 @@ suite =
                             |> Expect.equal []
         , Test.test "with two gates on one lane, units stop at the nearer one first, then at the next" <|
             \_ ->
-                Levels.build { towerless | gates = [ { tile = { column = 7, row = 7 }, hp = 1000 }, { tile = gateTile, hp = 60 } ] } <|
+                Fixtures.build { towerless | gates = [ { tile = { column = 7, row = 7 }, hp = 1000 }, { tile = gateTile, hp = 60 } ] } <|
                     \twoGates ->
                         let
                             start : Game
@@ -114,7 +115,7 @@ suite =
                             |> Expect.equal ( 2, [ ( 3.5, True ) ], [ ( 6.5, True ) ] )
         , Test.test "while planning, the level's gates stand at full HP" <|
             \_ ->
-                Levels.build (gated 300) <|
+                Fixtures.build (gated 300) <|
                     \level ->
                         Game.init level (Random.initialSeed 1)
                             |> Game.gates
@@ -139,12 +140,12 @@ suite =
                             |> Expect.equal [ True ]
         , Test.test "the fuzz level is accepted, offers every unit, keeps its towers and has its gate" <|
             \_ ->
-                Levels.accept (fuzzLevel 150)
+                Fixtures.accept (fuzzLevel 150)
                     |> Result.map (\level -> ( Level.units level, List.length (Level.towers level), List.map .tile (Level.gates level) ))
-                    |> Expect.equal (Ok ( Unit.all, List.length (Level.towers Level.twoRoads), [ gateTile ] ))
+                    |> Expect.equal (Ok ( Unit.all, List.length (Level.towers Levels.twoRoads), [ gateTile ] ))
         , Test.fuzz2 armyFuzzer (Fuzz.intRange 0 900) "on every tick, no unit is past a standing gate and every standing gate has HP left" <|
             \army ticks ->
-                Levels.build (fuzzLevel 400) <|
+                Fixtures.build (fuzzLevel 400) <|
                     \level ->
                         let
                             broken : Game -> Bool
@@ -171,7 +172,7 @@ suite =
                             |> Expect.equal False
         , Test.fuzz2 armyFuzzer (Fuzz.intRange 1 600) "on a gated level, no unit's progress ever goes down from one tick to the next" <|
             \army ticks ->
-                Levels.build (fuzzLevel 150) <|
+                Fixtures.build (fuzzLevel 150) <|
                     \level ->
                         let
                             start : Game
@@ -225,7 +226,7 @@ gated hp =
 
 towerless : Level.Definition
 towerless =
-    Level.definition (Level.keepTowers (always False) Level.twoRoads)
+    Level.definition (Level.keepTowers (always False) Levels.twoRoads)
 
 
 {-| Runs the test on an assault on the gated level, the gate at this HP,
@@ -233,7 +234,7 @@ with these units on the field.
 -}
 battle : Int -> List UnitSetup -> (Game -> Expectation) -> Expectation
 battle hp fieldUnits test =
-    Levels.build (gated hp) <|
+    Fixtures.build (gated hp) <|
         \level ->
             Game.assaultUnderWay
                 { level = level
@@ -292,7 +293,7 @@ offered, and budget for any army the fuzzer makes.
 -}
 fuzzLevel : Int -> Level.Definition
 fuzzLevel hp =
-    Level.definition Level.twoRoads
+    Level.definition Levels.twoRoads
         |> (\definition -> { definition | units = Unit.all, budget = 1000, gates = [ { tile = gateTile, hp = hp } ] })
 
 
@@ -318,7 +319,7 @@ south =
 
 laneNamed : String -> Lane
 laneNamed name =
-    Level.lanes Level.twoRoads
+    Level.lanes Levels.twoRoads
         |> List.filter (\lane -> Lane.name lane == name)
         |> List.head
         |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })

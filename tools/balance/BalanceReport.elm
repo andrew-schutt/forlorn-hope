@@ -16,6 +16,7 @@ To check a new level, add it to `levels` with the armies worth trying.
 import Expect
 import Game exposing (Outcome(..), Status(..))
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Unit exposing (UnitKind(..))
 import Random
 import Support.Siege as Siege exposing (Army)
@@ -58,7 +59,7 @@ waveLevels =
             List.repeat n ( kind, "South" )
     in
     [ { name = "Reinforcements (wave 1 | wave 2)"
-      , level = Level.reinforcements
+      , level = Levels.reinforcements
       , armies =
             [ ( "4 sap 6 ftm | 3 shb 6 ftm", [ r 4 Sapper ++ r 6 Footman, r 3 Shieldbearer ++ r 6 Footman ] )
             , ( "4 sap 6 ftm | 4 shb 4 ftm", [ r 4 Sapper ++ r 6 Footman, r 4 Shieldbearer ++ r 4 Footman ] )
@@ -76,7 +77,7 @@ waveLevels =
             ]
       }
     , { name = "The Reserve (wave 1 | wave 2, E and W the roads)"
-      , level = Level.theReserve
+      , level = Levels.theReserve
       , armies =
             [ ( "E 1 shb 13 ftm | W 2 ram 3 pri 5 ftm", [ e 1 Shieldbearer ++ e 13 Footman, w 2 Ram ++ w 3 Priest ++ w 5 Footman ] )
             , ( "E 1 shb 13 ftm | E 2 ram 3 pri 5 ftm", [ e 1 Shieldbearer ++ e 13 Footman, e 2 Ram ++ e 3 Priest ++ e 5 Footman ] )
@@ -89,7 +90,7 @@ waveLevels =
             ]
       }
     , { name = "The Last Keep (wave 1 | wave 2, E, W and S the roads)"
-      , level = Level.lastKeep
+      , level = Levels.lastKeep
       , armies =
             [ ( "E 18 ftm | S 2 cat 2 sap 6 ftm", [ e 18 Footman, s 2 Catapult ++ s 2 Sapper ++ s 6 Footman ] )
             , ( "E 18 ftm | E 2 cat 2 sap 6 ftm", [ e 18 Footman, e 2 Catapult ++ e 2 Sapper ++ e 6 Footman ] )
@@ -108,7 +109,7 @@ waveLevels =
 levels : List LevelReport
 levels =
     [ { name = "Crossroads"
-      , level = Level.crossroads
+      , level = Levels.crossroads
       , armies =
             [ ( "4 rams 4 shb 8 ftm, West", List.repeat 4 ( Ram, "West" ) ++ List.repeat 4 ( Shieldbearer, "West" ) ++ List.repeat 8 ( Footman, "West" ) )
             , ( "4 rams 4 shb 8 ftm, North", List.repeat 4 ( Ram, "North" ) ++ List.repeat 4 ( Shieldbearer, "North" ) ++ List.repeat 8 ( Footman, "North" ) )
@@ -119,7 +120,7 @@ levels =
             ]
       }
     , { name = "The Watch"
-      , level = Level.watch
+      , level = Levels.watch
       , armies =
             [ ( "6 sap 13 ftm, South", List.repeat 6 ( Sapper, "South" ) ++ List.repeat 13 ( Footman, "South" ) )
             , ( "6 sap 13 ftm, East", List.repeat 6 ( Sapper, "East" ) ++ List.repeat 13 ( Footman, "East" ) )
@@ -131,7 +132,7 @@ levels =
             ]
       }
     , { name = "The Approach"
-      , level = Level.approach
+      , level = Levels.approach
       , armies =
             [ ( "10 footmen", List.repeat 10 ( Footman, "Road" ) )
             , ( "7 footmen", List.repeat 7 ( Footman, "Road" ) )
@@ -139,7 +140,7 @@ levels =
             ]
       }
     , { name = "Two Roads"
-      , level = Level.twoRoads
+      , level = Levels.twoRoads
       , armies =
             [ ( "24 footmen, North", List.repeat 24 ( Footman, "North" ) )
             , ( "24 footmen, South", List.repeat 24 ( Footman, "South" ) )
@@ -156,7 +157,7 @@ levels =
             ]
       }
     , { name = "The Long Way"
-      , level = Level.longWay
+      , level = Levels.longWay
       , armies =
             [ ( "20 footmen, Long", List.repeat 20 ( Footman, "Long" ) )
             , ( "10 footmen, Long", List.repeat 10 ( Footman, "Long" ) )
@@ -168,7 +169,7 @@ levels =
             ]
       }
     , { name = "Kill Zone"
-      , level = Level.killZone
+      , level = Levels.killZone
       , armies =
             [ ( "5 rams + 18 ftm, North", List.repeat 5 ( Ram, "North" ) ++ List.repeat 18 ( Footman, "North" ) )
             , ( "5 rams + 18 ftm, South", List.repeat 5 ( Ram, "South" ) ++ List.repeat 18 ( Footman, "South" ) )
@@ -183,7 +184,7 @@ levels =
             ]
       }
     , { name = "The Gatehouse"
-      , level = Level.gatehouse
+      , level = Levels.gatehouse
       , armies =
             [ ( "20 footmen, Gated", List.repeat 20 ( Footman, "Gated" ) )
             , ( "20 footmen, Open", List.repeat 20 ( Footman, "Open" ) )
@@ -197,7 +198,7 @@ levels =
             ]
       }
     , { name = "Drawing Fire"
-      , level = Level.drawingFire
+      , level = Levels.drawingFire
       , armies =
             [ ( "10 footmen, then 10 scouts", List.repeat 10 ( Footman, "Road" ) ++ List.repeat 10 ( Scout, "Road" ) )
             , ( "10 scouts, then 10 footmen", List.repeat 10 ( Scout, "Road" ) ++ List.repeat 10 ( Footman, "Road" ) )
@@ -209,7 +210,7 @@ levels =
             ]
       }
     , { name = "Shield Wall"
-      , level = Level.shieldWall
+      , level = Levels.shieldWall
       , armies =
             [ ( "4 rams/4 shields/4 footmen", List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 4 ( Shieldbearer, "Gated" ) ++ List.repeat 4 ( Footman, "Gated" ) )
             , ( "3 rams/4 shields/7 footmen", List.repeat 3 ( Ram, "Gated" ) ++ List.repeat 4 ( Shieldbearer, "Gated" ) ++ List.repeat 7 ( Footman, "Gated" ) )
@@ -223,7 +224,7 @@ levels =
             ]
       }
     , { name = "Sappers' Road"
-      , level = Level.sappersRoad
+      , level = Levels.sappersRoad
       , armies =
             [ ( "4 sappers, then 10 footmen", List.repeat 4 ( Sapper, "Road" ) ++ List.repeat 10 ( Footman, "Road" ) )
             , ( "3 sappers, then 12 footmen", List.repeat 3 ( Sapper, "Road" ) ++ List.repeat 12 ( Footman, "Road" ) )
@@ -237,7 +238,7 @@ levels =
             ]
       }
     , { name = "Out of Reach"
-      , level = Level.outOfReach
+      , level = Levels.outOfReach
       , armies =
             [ ( "3 catapults, 11 footmen", List.repeat 3 ( Catapult, "Road" ) ++ List.repeat 11 ( Footman, "Road" ) )
             , ( "2 catapults, 16 footmen", List.repeat 2 ( Catapult, "Road" ) ++ List.repeat 16 ( Footman, "Road" ) )
@@ -252,7 +253,7 @@ levels =
             ]
       }
     , { name = "Heavy Bolts"
-      , level = Level.heavyBolts
+      , level = Levels.heavyBolts
       , armies =
             [ ( "20 footmen", List.repeat 20 ( Footman, "Road" ) )
             , ( "16 footmen", List.repeat 16 ( Footman, "Road" ) )
@@ -267,7 +268,7 @@ levels =
             ]
       }
     , { name = "Boiling Oil"
-      , level = Level.boilingOil
+      , level = Levels.boilingOil
       , armies =
             [ ( "4 rams/4 shields/4 ftm", List.repeat 4 ( Ram, "Gated" ) ++ List.repeat 4 ( Shieldbearer, "Gated" ) ++ List.repeat 4 ( Footman, "Gated" ) )
             , ( "4 rams alone (the limit)", List.repeat 4 ( Ram, "Gated" ) )
@@ -282,7 +283,7 @@ levels =
             ]
       }
     , { name = "Tar Road"
-      , level = Level.tarRoad
+      , level = Levels.tarRoad
       , armies =
             [ ( "4 sappers, then 10 footmen", List.repeat 4 ( Sapper, "Road" ) ++ List.repeat 10 ( Footman, "Road" ) )
             , ( "3 sappers, then 12 footmen", List.repeat 3 ( Sapper, "Road" ) ++ List.repeat 12 ( Footman, "Road" ) )
@@ -297,7 +298,7 @@ levels =
             ]
       }
     , { name = "The Lookout"
-      , level = Level.lookout
+      , level = Levels.lookout
       , armies =
             [ ( "3 sappers, then 12 footmen", List.repeat 3 ( Sapper, "Road" ) ++ List.repeat 12 ( Footman, "Road" ) )
             , ( "2 sappers, then 15 footmen", List.repeat 2 ( Sapper, "Road" ) ++ List.repeat 15 ( Footman, "Road" ) )
@@ -313,7 +314,7 @@ levels =
             ]
       }
     , { name = "The Gauntlet"
-      , level = Level.gauntlet
+      , level = Levels.gauntlet
       , armies =
             [ ( "shb, 3 shb+pri pairs, 7 ftm", gauntlet 1 3 7 )
             , ( "3 shb+pri pairs, 9 ftm", gauntlet 0 3 9 )

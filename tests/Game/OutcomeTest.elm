@@ -5,12 +5,13 @@ import Fuzz
 import Game exposing (Game, Outcome(..), Progress(..), Status(..), UnitSetup)
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level exposing (Level)
+import Game.Levels as Levels
 import Game.Ticks as Ticks
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Point2d
 import Random
-import Support.Levels as Levels
+import Support.Fixtures as Fixtures
 import Support.Siege as Siege
 import Test exposing (Test)
 
@@ -23,7 +24,7 @@ suite =
                 battle { emptyBattle | units = [ footmanNearKeep ] }
                     |> Game.steps 2
                     |> Expect.all
-                        [ Game.keepHp >> Expect.equal (Level.keepHp Level.twoRoads - (Unit.stats Footman).keepDamage)
+                        [ Game.keepHp >> Expect.equal (Level.keepHp Levels.twoRoads - (Unit.stats Footman).keepDamage)
                         , Game.units >> Expect.equal []
                         ]
         , Test.test "a ram hits the keep no harder than a footman (Phase 11: rams are for gates)" <|
@@ -99,7 +100,7 @@ suite =
                         |> Expect.equal (Assault Running)
             , Test.test "planning and finished games are never stalled" <|
                 \_ ->
-                    [ Game.init Level.twoRoads (Random.initialSeed 1)
+                    [ Game.init Levels.twoRoads (Random.initialSeed 1)
                     , battle { emptyBattle | budget = 0 } |> Game.steps 1
                     ]
                         |> List.map Game.status
@@ -108,7 +109,7 @@ suite =
         , Test.describe "survivors: units no tower killed"
             [ Test.test "nobody while planning, and units waiting to enter don't count" <|
                 \_ ->
-                    ( Game.survivors (Game.init Level.twoRoads (Random.initialSeed 1) |> Game.deploy Footman north)
+                    ( Game.survivors (Game.init Levels.twoRoads (Random.initialSeed 1) |> Game.deploy Footman north)
                     , Game.survivors (battle { emptyBattle | units = [ footmanAt 0 ], waiting = [ { kind = Footman, lane = north } ] })
                     )
                         |> Expect.equal ( 0, 1 )
@@ -120,14 +121,14 @@ suite =
                         |> Expect.equal ( Over Victory, 1, 2 )
             , Test.fuzz (Fuzz.pair (Fuzz.intRange 0 1000) (Fuzz.intRange 1 4)) "one level, a lost assault of footmen: the survivors are exactly those that struck the keep" <|
                 \( seed, footmen ) ->
-                    Siege.playOut Level.approach (List.repeat footmen ( Footman, "Road" )) (Random.initialSeed seed)
+                    Siege.playOut Levels.approach (List.repeat footmen ( Footman, "Road" )) (Random.initialSeed seed)
                         |> survivorsStruck
             , Test.fuzz (Fuzz.triple (Fuzz.intRange 0 1000) (Fuzz.intRange 1 14) (Fuzz.intRange 1 14)) "over two waves, survivors of both count" <|
                 \( seed, firstWave, secondWave ) ->
                     Siege.playOutWaves twoWaves [ List.repeat firstWave ( Footman, "Road" ), List.repeat secondWave ( Footman, "Road" ) ] (Random.initialSeed seed)
                         |> survivorsStruck
             , Test.test "the two-wave level is accepted" <|
-                \_ -> Levels.accepted [ twoWavesDefinition ]
+                \_ -> Fixtures.accepted [ twoWavesDefinition ]
             ]
         , Test.test "once the game is over, ticks and deploys change nothing" <|
             \_ ->
@@ -143,11 +144,11 @@ suite =
                     |> Expect.equal over
         , Test.test "the keep starts the assault at the level's keep HP" <|
             \_ ->
-                Game.init Level.twoRoads (Random.initialSeed 1)
+                Game.init Levels.twoRoads (Random.initialSeed 1)
                     |> Game.startAssault
                     |> Expect.all
                         [ Game.status >> Expect.equal (Assault Stalled)
-                        , Game.keepHp >> Expect.equal (Level.keepHp Level.twoRoads)
+                        , Game.keepHp >> Expect.equal (Level.keepHp Levels.twoRoads)
                         ]
         ]
 
@@ -160,13 +161,13 @@ suite =
 -}
 twoWavesDefinition : Level.Definition
 twoWavesDefinition =
-    Level.definition Level.approach
+    Level.definition Levels.approach
         |> (\definition -> { definition | name = "Two Waves", budget = 140, keepHp = 500, waves = [ { budget = 140, reserve = [], towers = [] } ] })
 
 
 twoWaves : Level
 twoWaves =
-    Level.fromDefinition twoWavesDefinition |> Result.withDefault Level.approach
+    Level.fromDefinition twoWavesDefinition |> Result.withDefault Levels.approach
 
 
 {-| When only footmen were sent, the field is empty and the keep stands, the
@@ -182,7 +183,7 @@ survivorsStruck game =
 -}
 quiet : Level
 quiet =
-    Level.keepTowers (always False) Level.twoRoads
+    Level.keepTowers (always False) Levels.twoRoads
 
 
 {-| An assault on the quiet level with nothing on the field yet.
@@ -226,7 +227,7 @@ footmanNearKeep =
 
 north : Lane
 north =
-    Level.lanes Level.twoRoads
+    Level.lanes Levels.twoRoads
         |> List.filter (\lane -> Lane.name lane == "North")
         |> List.head
         |> Maybe.withDefault (Lane.fromDefinition { name = "missing", start = { column = 0, row = 0 }, legs = [] })
