@@ -914,6 +914,13 @@ after Phase 11**, which stays as planned.
    particular build. Par armies are recorded with the upgrades they
    assume.
 
+7. **Towers that upgrade** (the owner's idea, 2026-12-26). Each tower a
+   level places has a rank, and ranks rise slowly over the campaign, so
+   the defenders keep pace with the armory. The player must be able to
+   see a tower's rank on the board and read it in the HUD. Tuned
+   together with item 6. Ranks leave room for difficulty settings later;
+   those are not planned yet.
+
 Tests that guard it: renown never decreases and a replay pays only
 the improvement (fuzz tests); with no upgrades bought every unit's
 stats are unchanged (a test per kind); every upgrade path changes only
@@ -924,22 +931,9 @@ its entries' differences matter (the same army does worse at the
 wrong entry, as Two Roads' lesson should have shown, OPEN-QUESTIONS);
 `SpamTest`; `levels.mjs` after every change.
 
-Design questions:
-
-- How is renown counted: money left, units alive, time, or a mix? Is
-  it shown as a number or as stars that pay renown?
-- Can upgrades be refunded or swapped between levels, or is a choice
-  final?
-- Must every level be winnable with no upgrades (a purist run), or may
-  later levels assume some?
-- How many upgrade steps per unit kind? Does unlocking a new kind cost
-  renown, or come free with its level?
-- Do the first levels already offer a choice of entry, or is it taught
-  partway through the campaign?
-- One Charge for everything, or a Charge per entry? Can mustered units
-  change entry before they charge?
-- Do survivors carry over as veterans as well (left out for now: the
-  owner chose renown alone)?
+Design questions: answered 2026-12-26 (DECISIONS, "Phase 12: the
+attacker's campaign"). The phase comes in two parts, each with its own
+reviews and pull request: groundwork and items 1 to 3, then items 4 to 7.
 
 ## Phase 13: Juice
 

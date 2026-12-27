@@ -1302,7 +1302,31 @@ troops enter. Their answers:
   from Phase 12 to Phase 13. Older entries here, and the reviews,
   still call it Phase 12.
 
-The roadmap's Phase 12 has the plan and its open design questions.
+The roadmap's Phase 12 has the plan. Its design questions were put to
+the owner when the phase started, on 2026-12-26. Their answers:
+
+- **Three goals a level, 1 renown each:** win it, finish with enough
+  budget left, and bring enough units through alive. The targets are set
+  per level and shown before playing. Chosen over a running score and
+  over paying for wins alone.
+- **Free swaps between levels.** Renown spent in the armory comes back in
+  full, so no build is a trap. Chosen over final choices.
+- **Later levels may expect some upgrades**, tuned for the renown plain
+  wins alone would have paid by then, with any sensible build. Chosen
+  over keeping every level winnable with none.
+- **Two upgrade steps per unit kind**, each a choice of one of two, and
+  new kinds come free with their level.
+- **Two parts, each with its own reviews and pull request.** Part one:
+  renown, the armory, a job for every unit. Part two: entry points, Hold
+  and Charge, and the campaign retuned.
+- **Part two: the choice of entry starts at Two Roads** (level 2), and
+  Hold and Charge are per entry; mustered units can't change entry.
+- **Towers slowly upgrade over the levels** (the owner's idea, the same
+  day), for variation and challenge, and with different difficulties in
+  mind "eventually". Planned as a rank on each tower a level places. The
+  rise from level to level is part of part two's retune, so the levels
+  are balanced once, against both sides' upgrades. Difficulty settings
+  are not planned yet; ranks are meant to leave room for them.
 
 ## Telemetry for Rastro (2026-12-18)
 
