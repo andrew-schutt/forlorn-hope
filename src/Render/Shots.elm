@@ -40,7 +40,7 @@ shotEntity shot =
     let
         travelled : Float
         travelled =
-            1 - toFloat (Ticks.toInt shot.ticksLeft) / toFloat (Ticks.toInt Battle.shotLifetimeTicks)
+            1 - toFloat (Ticks.toInt shot.ticksLeft) / toFloat (Ticks.toInt (Battle.shotLifetime shot.look))
 
         { x, y } =
             Point2d.toMeters (Point2d.interpolateFrom shot.from shot.to travelled)

@@ -773,8 +773,9 @@ trusting them:
 - units and orders past the level's limit for their kind are dropped,
   counting units first, then orders; the ones kept count as bought, so
   they count against the limit;
-- only the newest `maxShots` bolts are kept, each with 1 to
-  `shotLifetimeTicks` ticks left.
+- only the newest `maxShots` bolts are kept, each with at
+  least 1 tick left and no more than its look is shown for
+  (`shotLifetime`: 20 for a cannon's ball, 8 for the rest).
 
 Allowed on purpose, because tests need them: a unit may start exactly at
 the end of its lane (the next tick it hits the keep), and units may be

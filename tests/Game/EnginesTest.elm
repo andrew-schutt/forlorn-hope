@@ -61,6 +61,11 @@ cannon =
             \_ ->
                 lostHp 1 (atTheEnd Cannon) [ at Ram 8, at Ram 8.3, at Ram 8.6, at Ram 7 ]
                     |> Expect.equal [ hit Cannon, hit Cannon, 0, hit Cannon ]
+        , Test.test "its ball is on the board long enough to see: a third of a second, not an arrow's eighth" <|
+            \_ ->
+                played 20 (atTheEnd Cannon) [ at Ram 5 ]
+                    |> Result.map (Game.shots >> List.map .look)
+                    |> Expect.equal (Ok [ Battle.Ball ])
         , Test.test "one shot, one bolt, to where the ball stops" <|
             \_ ->
                 played 1 (atTheEnd Cannon) [ at Ram 8, at Ram 7 ]

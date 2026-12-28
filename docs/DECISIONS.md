@@ -1535,7 +1535,8 @@ After part three's two reviews (2026-12-27):
   seemed to have.
 - **A tower no sapper can reach says so** when pointed at, and the sniper's
   text says that a shieldbearer draws its shot.
-- **A cannon shot leaves a trail of fire** along its line for its half second.
+- **A cannon shot leaves a trail of fire** along its line, and is shown for a
+  third of a second, not the eighth that other shots get: nobody saw it.
 - **The rule that a wave's units come from its queue checks two things again.**
   Part two swapped the count (no more units than were queued) for a check of
   road and kind and called that stronger; it wasn't in every case. Both are

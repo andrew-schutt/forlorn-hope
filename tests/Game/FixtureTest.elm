@@ -131,7 +131,7 @@ suite =
                 Game.assaultUnderWay { setup | shots = List.map bolt [ -4, 0, 3, 9999 ] }
                     |> Game.shots
                     |> List.map (.ticksLeft >> Ticks.toInt)
-                    |> Expect.equal [ 1, 1, 3, Ticks.toInt Battle.shotLifetimeTicks ]
+                    |> Expect.equal [ 1, 1, 3, Ticks.toInt (Battle.shotLifetime Battle.Arrow) ]
         , Test.test "the budget is at most the level's starting budget (budgets only go down)" <|
             \_ ->
                 Game.assaultUnderWay { setup | budget = Level.budget Levels.twoRoads + 1 }
@@ -154,7 +154,7 @@ suite =
                     |> Expect.all
                         [ Game.budget >> Expect.all [ Expect.atLeast 0, Expect.atMost (Level.budget given.level) ]
                         , Game.shots
-                            >> List.all (\shot -> Ticks.toInt shot.ticksLeft >= 1 && Ticks.toInt shot.ticksLeft <= Ticks.toInt Battle.shotLifetimeTicks)
+                            >> List.all (\shot -> Ticks.toInt shot.ticksLeft >= 1 && Ticks.toInt shot.ticksLeft <= Ticks.toInt (Battle.shotLifetime shot.look))
                             >> Expect.equal True
                             >> Expect.onFail "a bolt's remaining life is out of range"
                         , Game.keepHp >> Expect.all [ Expect.atLeast 1, Expect.atMost (Level.keepHp given.level) ]

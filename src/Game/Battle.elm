@@ -24,7 +24,7 @@ module Game.Battle exposing
     , maxUnitsOnField
     , newUnit
     , regroup
-    , shotLifetimeTicks
+    , shotLifetime
     , spawnSpacing
     , spedUpBy
     , survivors
@@ -285,9 +285,23 @@ spawnSpacing =
     Length.meters 0.75
 
 
-shotLifetimeTicks : Ticks
-shotLifetimeTicks =
-    Ticks.fromInt 8
+{-| How long a shot is shown. A cannon's ball goes through a whole column, so
+it gets longer: at 8 ticks nobody saw it.
+-}
+shotLifetime : ShotLook -> Ticks
+shotLifetime look =
+    case look of
+        Ball ->
+            Ticks.fromInt 20
+
+        Arrow ->
+            Ticks.fromInt 8
+
+        Spark ->
+            Ticks.fromInt 8
+
+        Burst ->
+            Ticks.fromInt 8
 
 
 {-| Upper bound on units on the field at once: the number the 200-unit
@@ -1601,7 +1615,7 @@ speedUp spotter tower =
 -}
 addShot : ShotLook -> Point2d Meters WorldCoordinates -> Point2d Meters WorldCoordinates -> List Shot -> List Shot
 addShot look from to live =
-    List.drop (List.length live + 1 - maxShots) live ++ [ { from = from, to = to, ticksLeft = shotLifetimeTicks, look = look } ]
+    List.drop (List.length live + 1 - maxShots) live ++ [ { from = from, to = to, ticksLeft = shotLifetime look, look = look } ]
 
 
 ageShots : Battle -> Battle

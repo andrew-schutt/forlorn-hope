@@ -1268,7 +1268,7 @@ rather than trusted:
   - units and orders past the level's limit for their kind are dropped
     (units count first, then orders), and the rest count as bought;
   - only the newest `Battle.maxShots` bolts are kept, each with 1 to
-    `Battle.shotLifetimeTicks` ticks left; no shell is in the air.
+    `Battle.shotLifetime` ticks left; no shell is in the air.
 
 Two things are allowed on purpose, because tests need them: a unit may start
 exactly at the end of its lane (the next tick it hits the keep), and units
@@ -1359,7 +1359,7 @@ assaultUnderWay given =
                     , nextUnitId = List.length fieldUnits + 1
                     , shots =
                         List.drop (List.length given.shots - Battle.maxShots) given.shots
-                            |> List.map (\shot -> { shot | ticksLeft = Ticks.fromInt (clamp 1 (Ticks.toInt Battle.shotLifetimeTicks) (Ticks.toInt shot.ticksLeft)) })
+                            |> List.map (\shot -> { shot | ticksLeft = Ticks.fromInt (clamp 1 (Ticks.toInt (Battle.shotLifetime shot.look)) (Ticks.toInt shot.ticksLeft)) })
                     , keepHp = Hp.upTo (Level.keepHp given.level) (max 1 given.keepHp)
                 }
         , bought = List.map (\{ kind, lane } -> { kind = kind, lane = lane }) keptUnits ++ keptWaiting
