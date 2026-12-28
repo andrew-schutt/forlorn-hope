@@ -64,12 +64,12 @@ suite =
                     |> Expect.equal (Just ( True, True ))
         , Test.test "The Reserve's briefing says where the reserve goes, and what wave 2 adds to spend" <|
             \_ ->
-                [ "reserve", "the road you used most", "200 more" ]
+                [ "reserve", "the road you used most", "300 more" ]
                     |> List.filter (\phrase -> not (String.contains phrase (Level.briefing Levels.theReserve)))
                     |> Expect.equal []
         , Test.test "The Last Keep's briefing names each road's defence, where the reserve goes, and what wave 2 adds to spend" <|
             \_ ->
-                [ "gate West", "oil South", "lookout East", "reserve beside your busiest road", "200 more" ]
+                [ "West: a gate", "South: tar", "East: a cannon", "reserve beside your busiest road", "340 more" ]
                     |> List.filter (\phrase -> not (String.contains phrase (Level.briefing Levels.lastKeep)))
                     |> Expect.equal []
         ]

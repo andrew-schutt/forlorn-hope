@@ -1343,7 +1343,7 @@ have a core one. They agreed to all four of these:
   only one or two.** Requiring them everywhere would leave one strategy.
 - **Four short new levels, one a tower, then the later levels reworked**
   around the combinations.
-- **(Agreed; to be built in part four, with the retune.) An early win no longer counts the next wave's unspent money** towards
+- **An early win no longer counts the next wave's unspent money** towards
   the "budget left" goal, which it made almost free. (Reverses part one's
   choice below.)
 
@@ -1554,6 +1554,56 @@ After part three's two reviews (2026-12-27):
   (only the picture suffers in a very crowded fight), and a `Burst` is still a
   shot whose two ends are the same point; the roadmap gives shots a type of
   their own in Phase 13.
+
+### Phase 12, part four: tower ranks and the retune (2026-12-28)
+
+- **A rank is 40 more HP and 20% faster fire,** up to rank III (180 HP, 40%
+  faster). It reads as a number in the panel ("Archer tower II") and as gold
+  studs on the tower. A lookout's 25% is added to the rank's share, not
+  multiplied by it, and a lookout's own rank only makes it tougher.
+- **Ranks rise slowly.** Levels 1 to 11 have only rank I, so their numbers
+  and lessons are unchanged. The first rank II towers stand on Tar Road
+  (12). The four levels that teach a new tower go back to rank I, all but The
+  Storm. Rank III is only in the two reserves (The Reserve, The Last Keep).
+- **From Tar Road on, no army of a single kind wins, however it is trained.**
+  `SpamTest` tries every kind with every full training, on every road, and
+  every pair of roads where there are two waves. Before the retune, most
+  of these twelve levels fell to one. Levels 1 to 11 still do in places
+  (OPEN-QUESTIONS lists them): there it is the armory paying off on levels
+  the player has already learnt.
+- **More unit limits, each with its reason in a test.** Ranks alone
+  couldn't stop a crowd of one trained kind without also stopping untrained
+  mixed armies. Each limit from Tar Road on has an army in
+  `SpamTest.forbidden` that wins without it and never with it, and a limit
+  with no such army fails the test. Three limits the retune first added were
+  taken out again because nothing needed them.
+- **The last four levels are rebuilt around towers that work together,** a
+  different pair on each road: a mortar over the queue at Crossroads' gate, a
+  spire over its tar; a spire over The Watch's tar and a cannon at its gate; a
+  cannon, spire and cauldron as The Reserve's answer; one of the new towers on
+  each of The Last Keep's roads. Without the key tower, armies that never win
+  on a road win nearly always (`CombinationTest`).
+- **Untrained armies still win every level.** Each level's par army is
+  untrained. Crossroads' North road is the exception by road: only
+  trained armies were found to win there, while the West road wins untrained.
+- **The later waves bring more money** (300 on The Reserve, 340 on The Last
+  Keep, 200 before) because their second waves meet more and better towers.
+- **Maces and Powder kegs add 3 keep damage a hit, not 5.** With 5, trained
+  footmen or sappers took keeps by numbers alone wherever they were offered.
+- **Money for a wave never played isn't "budget left"** (agreed with the
+  owner, 2026-12-27). Winning in wave 1 saves what was left of wave 1's money.
+  It is still a win, and still pays its renown.
+- **Goals from Tar Road on were chosen again,** each reached by an army in
+  `GoalTest` with training that plain wins would have paid for by then. Best
+  results already saved stay, even where the old rules made them easier.
+- **Crowded levels name their towers instead of describing them.** With seven
+  kinds of tower, The Last Keep's panel ran 126 px past a 1280 x 720 window
+  (the layout check caught it). Where the defenders list would pass seven
+  lines, the towers are named on a line for each wave, and pointing at one
+  says what it does. That is levels 20 to 23, where every kind has been met.
+- **Crossroads' "waiting costs" is now shown with the mortar gone.** The
+  mortar beats the slow gate-breakers that lesson was about whenever the
+  footmen follow, so with it the test would show nothing about the gate.
 
 ## Telemetry for Rastro (2026-12-18)
 

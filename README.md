@@ -224,7 +224,15 @@ unit near them at once. A shieldbearer in range must be shot first by
 archers and ballistas; oil doesn't care. Black road tiles are tar: every
 unit crosses them at half speed. Lookout towers (slim post, yellow
 beacon) never shoot, but the towers near them fire 25% faster until the
-lookout falls.
+lookout falls. Later levels add four more: a cannon's ball goes through
+everyone in a line; a mortar's slow shell bursts on whoever stands still or
+bunches up, but can't hit close by; a storm spire's lightning jumps between
+units close together; and a sniper reaches far (6 m) and picks
+out sappers, priests and catapults first, unless a shieldbearer draws its
+shot. Gold studs at a tower's foot show its rank: more HP and faster fire.
+
+Sappers attack the first tower beside their road. To send them for another,
+click that tower or press the "Sappers" button.
 
 ## Rules of the road
 

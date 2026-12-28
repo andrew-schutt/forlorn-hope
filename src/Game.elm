@@ -447,26 +447,15 @@ budget (Game game) =
 
 
 {-| What a victory now would leave unspent, which is what a level's goal and
-best result count: the budget, the cost of the orders still waiting (they
-risked nothing), and the budget of every wave still to come. So a player who
-wins with orders queued, or before the last wave, isn't credited with less
-than one who didn't.
+best result count: the budget, and the cost of the orders still waiting
+(they risked nothing), so a player who wins with orders queued isn't credited
+with less than one who didn't. Money a wave never played would have brought
+doesn't count: it was never the player's to save.
 -}
 savings : Game -> Int
 savings (Game game) =
-    let
-        stillToCome : WaveNumber -> Int
-        stillToCome current =
-            case Level.waveAfter current game.level of
-                Just ( next, coming ) ->
-                    coming.budget + stillToCome next
-
-                Nothing ->
-                    0
-    in
     game.budget
         + List.sum (List.map (\order -> (Armory.stats game.upgrades order.kind).cost) (waiting (Game game)))
-        + stillToCome (currentWave game.phase)
 
 
 {-| The simulation's current random state. The next level chosen starts
@@ -1395,7 +1384,7 @@ setTowerHp tile hp (Game game) =
                 let
                     clamped : Hp.Hp
                     clamped =
-                        Hp.upTo (Tower.stats tower.kind).maxHp hp
+                        Hp.upTo (Tower.maxHp tower.rank tower.kind) hp
                 in
                 case tower.condition of
                     Battle.Standing standing ->

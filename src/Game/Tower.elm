@@ -1,4 +1,4 @@
-module Game.Tower exposing (Damage(..), Role(..), Shooting, Stats, Targeting(..), TowerKind(..), after, all, blindSpot, shooting, stats)
+module Game.Tower exposing (Damage(..), Rank(..), Role(..), Shooting, Stats, Targeting(..), TowerKind(..), after, all, blindSpot, fasterPercent, maxHp, rankName, shooting, stats)
 
 {-| The kinds of defending tower a level can place, and their numbers.
 -}
@@ -74,7 +74,7 @@ after kind =
 {-| Every tower has a `range` and HP; what it does is its `role`. For a
 shooter, `range` is how far it shoots; for a spotter, how far its
 speed-up reaches. `description` is one line for the HUD saying what it
-does.
+does. `maxHp` is a rank I tower's; read a tower's own from `maxHp`.
 -}
 type alias Stats =
     { name : String
@@ -90,7 +90,8 @@ type alias Stats =
   - `Shoots`: it fires at units in range (see `Shooting`).
   - `Spots`: it never fires. Instead, every other tower within its range
     fires `fasterPercent` faster while it stands: the other tower waits
-    100 / (100 + `fasterPercent`) of its usual cooldown, rounded up.
+    100 / (100 + `fasterPercent`) of its usual cooldown, rounded up (the
+    other tower's rank adds to the percentage).
     Spotters don't stack; the biggest speed-up in reach applies
     (`Battle.cooldownAfterShot`).
 
@@ -238,6 +239,54 @@ stats kind =
             , maxHp = 100
             , role = Shoots { cooldownTicks = Ticks.fromInt 180, damage = Fixed 60, targeting = SpecialistsFirst }
             }
+
+
+{-| How far the defenders have built a tower up. A rank is the same tower,
+harder to bring down and quicker to fire (`maxHp`, `fasterPercent`); it hits
+no harder and no further. Ranks rise over the campaign, as the player's army
+is trained.
+-}
+type Rank
+    = RankOne
+    | RankTwo
+    | RankThree
+
+
+{-| How many ranks above the first.
+-}
+stepsUp : Rank -> Int
+stepsUp rank =
+    case rank of
+        RankOne ->
+            0
+
+        RankTwo ->
+            1
+
+        RankThree ->
+            2
+
+
+{-| As the HUD writes it: "II" for the second.
+-}
+rankName : Rank -> String
+rankName rank =
+    String.repeat (1 + stepsUp rank) "I"
+
+
+{-| A tower's full HP: its kind's, and 40 more for each rank above the first.
+-}
+maxHp : Rank -> TowerKind -> Int
+maxHp rank kind =
+    (stats kind).maxHp + 40 * stepsUp rank
+
+
+{-| How much faster a tower fires than one of rank I, in percent. A
+lookout's speed-up is added to it (`Battle.cooldownAfterShot`).
+-}
+fasterPercent : Rank -> Int
+fasterPercent rank =
+    20 * stepsUp rank
 
 
 {-| A kind's shooting numbers, or nothing if it doesn't shoot.

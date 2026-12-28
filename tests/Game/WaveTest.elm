@@ -67,7 +67,7 @@ suite =
                 Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
                         ( Level.name waveLevel, Level.waves waveLevel )
-                            |> Expect.equal ( "Two Waves", [ { budget = 60, reserve = [], towers = [ { tile = newTowerTile, kind = Ballista } ] } ] )
+                            |> Expect.equal ( "Two Waves", [ { budget = 60, reserve = [], towers = [ { tile = newTowerTile, kind = Ballista, rank = Tower.RankOne } ] } ] )
         , Test.test "a level without waves is wave 1 of 1 throughout" <|
             \_ ->
                 ( Game.wave (Game.init Levels.twoRoads seed), Game.waveCount (Game.init Levels.twoRoads seed) )
@@ -79,7 +79,7 @@ suite =
                         Game.init waveLevel seed
                             |> (\game -> ( ( Game.wave game, Game.waveCount game ), Game.status game, Game.towers game |> List.map .tile ))
                             |> Expect.equal ( ( 1, 2 ), Planning, firstWaveTiles )
-        , Test.test "savings count the orders still waiting and the later waves' budgets, so an early win isn't worth less" <|
+        , Test.test "savings count the orders still waiting, but not the budget of a wave that hasn't come, so an early win isn't worth more" <|
             \_ ->
                 Fixtures.build waveLevelDefinition <|
                     \waveLevel ->
@@ -90,7 +90,7 @@ suite =
 
                             total : Int
                             total =
-                                Level.budget waveLevel + 60
+                                Level.budget waveLevel
 
                             ordered : Game
                             ordered =
@@ -104,7 +104,7 @@ suite =
                           Game.steps 1 (started waveLevel [])
                         ]
                             |> List.map Game.savings
-                            |> Expect.equal [ total, total, total - 10, total ]
+                            |> Expect.equal [ total, total, total - 10, total + 60 ]
         , Test.test "while units are on the field, wave 1 goes on" <|
             \_ ->
                 Fixtures.build waveLevelDefinition <|
@@ -394,7 +394,7 @@ withWaves change =
                 { definition
                     | name = "Two Waves"
                     , unitLimits = noLimits
-                    , waves = [ { budget = 60, reserve = [], towers = [ { tile = newTowerTile, kind = Ballista } ] } ]
+                    , waves = [ { budget = 60, reserve = [], towers = [ { tile = newTowerTile, kind = Ballista, rank = Tower.RankOne } ] } ]
                 }
            )
         |> change

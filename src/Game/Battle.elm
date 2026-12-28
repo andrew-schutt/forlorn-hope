@@ -181,6 +181,7 @@ type alias Tower =
     { id : TowerId
     , tile : Tile
     , kind : TowerKind
+    , rank : Tower.Rank
     , condition : TowerCondition
     }
 
@@ -354,7 +355,8 @@ readyTowersFrom firstId sites =
             , { id = TowerId (firstId + index)
               , tile = site.tile
               , kind = site.kind
-              , condition = Standing { hp = Hp.full (Tower.stats site.kind).maxHp, cooldown = Ticks.zero }
+              , rank = site.rank
+              , condition = Standing { hp = Hp.full (Tower.maxHp site.rank site.kind), cooldown = Ticks.zero }
               }
             )
     in
@@ -1567,19 +1569,22 @@ distanceFromTower tower unit =
     Point2d.distanceFrom (Board.tileCenter tower.tile) (unitPosition unit)
 
 
-{-| How long a tower waits after a shot: its `usual` cooldown, cut by the
-biggest speed-up of any other standing spotter (the lookout tower) that
-has it in range. 25% faster means 100/125 of the wait, rounded up, so
-an archer tower's 40 ticks become 32. Speed-ups don't stack.
+{-| How long a tower waits after a shot: its `usual` cooldown, cut by its
+rank and by the biggest speed-up of any other standing spotter (the lookout
+tower) that has it in range, the two percentages added. 25% faster means
+100/125 of the wait, rounded up, so an archer tower's 40 ticks become 32.
+Spotters don't stack.
 -}
 cooldownAfterShot : List Tower -> Tower -> Ticks -> Ticks
 cooldownAfterShot allTowers tower usual =
-    case List.maximum (List.filterMap (\other -> speedUp other tower) allTowers) of
-        Just percent ->
-            Ticks.fromInt (max 1 ((Ticks.toInt usual * 100 + (100 + percent) - 1) // (100 + percent)))
-
-        Nothing ->
-            usual
+    let
+        faster : Int
+        faster =
+            List.filterMap (\other -> speedUp other tower) allTowers
+                |> List.foldl max 0
+                |> (+) (100 + Tower.fasterPercent tower.rank)
+    in
+    Ticks.fromInt (max 1 ((Ticks.toInt usual * 100 + faster - 1) // faster))
 
 
 {-| How much faster `spotter` makes `tower` fire, in percent: only if the

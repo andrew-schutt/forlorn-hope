@@ -147,7 +147,7 @@ viewGoals { game, campaign } =
             else
                 Html.span [ Html.Attributes.class "goal" ] [ Html.text ("◇ " ++ text) ]
     in
-    Html.p [ Html.Attributes.class "goals", Html.Attributes.title "◆ is earned already, in this or an earlier victory; ◇ is not. Each pays 1 renown, once. They can be reached in different victories. Orders still waiting and the money for waves never needed count as budget left." ]
+    Html.p [ Html.Attributes.class "goals", Html.Attributes.title "◆ is earned already, in this or an earlier victory; ◇ is not. Each pays 1 renown, once. They can be reached in different victories. Orders still waiting count as budget left." ]
         (Html.span [] [ Html.text "Renown:" ]
             :: List.map goal
                 [ ( Campaign.standing level campaign == Just Campaign.Won, "winning" )
@@ -692,28 +692,44 @@ targetName target =
             Lane.name lane
 
 
-{-| A line for each kind of tower on the level, then a reserve, gates and tar if it
-has any, saying what each does.
+{-| What stands on the level: a line for each kind of tower, then ranks above
+the first, a reserve, gates and tar if it has any, saying what each does. Where
+that is more than `mostDefenderLines`, the towers are only named, on a line for
+each wave: by then the player has met them all, and pointing at one describes
+it.
 -}
 viewDefenders : Level -> Html msg
 viewDefenders level =
     let
-        towerLine : Tower.TowerKind -> Maybe (Html msg)
-        towerLine kind =
-            Level.firstWaveOf kind level
-                |> Maybe.map
-                    (\waveNumber ->
-                        line
-                            ((Tower.stats kind).name
-                                ++ (if waveNumber > 1 then
-                                        " (from wave " ++ String.fromInt waveNumber ++ ")"
+        kinds : List ( Int, Tower.TowerKind )
+        kinds =
+            List.filterMap (\kind -> Level.firstWaveOf kind level |> Maybe.map (\wave -> ( wave, kind ))) Tower.all
 
-                                    else
-                                        ""
-                                   )
-                            )
-                            (Tower.stats kind).description
-                    )
+        others : List (Html msg)
+        others =
+            List.concat
+                [ case Level.ranks level |> List.filter ((/=) Tower.RankOne) |> List.map Tower.rankName of
+                    [] ->
+                        []
+
+                    built ->
+                        [ line ("Rank " ++ String.join " and " built) "Gold studs. More HP and faster fire." ]
+                , if List.all (.reserve >> List.isEmpty) (Level.waves level) then
+                    []
+
+                  else
+                    [ line "Reserve" Level.reserveDescription ]
+                , if List.isEmpty (Level.gates level) then
+                    []
+
+                  else
+                    [ line "Gate" (Level.gateDescription level) ]
+                , if List.isEmpty (Level.tarPits level) then
+                    []
+
+                  else
+                    [ line "Tar" Level.tarPitDescription ]
+                ]
 
         line : String -> String -> Html msg
         line name description =
@@ -722,27 +738,60 @@ viewDefenders level =
     Html.div [ Html.Attributes.class "defenders" ]
         [ Html.span [] [ Html.text "Defenders:" ]
         , Html.ul []
-            (List.filterMap towerLine Tower.all
-                ++ (if List.all (.reserve >> List.isEmpty) (Level.waves level) then
-                        []
+            ((if List.length kinds + List.length others > mostDefenderLines then
+                viewKindsNamed kinds
 
-                    else
-                        [ line "Reserve" Level.reserveDescription ]
-                   )
-                ++ (if List.isEmpty (Level.gates level) then
-                        []
+              else
+                List.map
+                    (\( wave, kind ) ->
+                        line
+                            ((Tower.stats kind).name
+                                ++ (if wave > 1 then
+                                        " (from wave " ++ String.fromInt wave ++ ")"
 
-                    else
-                        [ line "Gate" (Level.gateDescription level) ]
-                   )
-                ++ (if List.isEmpty (Level.tarPits level) then
-                        []
-
-                    else
-                        [ line "Tar" Level.tarPitDescription ]
-                   )
+                                    else
+                                        ""
+                                   )
+                            )
+                            (Tower.stats kind).description
+                    )
+                    kinds
+             )
+                ++ others
             )
         ]
+
+
+{-| The most lines of the defenders list that fit beside a full set of units
+in the smallest desktop window, 1280 x 720.
+-}
+mostDefenderLines : Int
+mostDefenderLines =
+    7
+
+
+{-| These kinds of tower by name, those there from the start first, then a
+line for each later wave that brings new ones.
+-}
+viewKindsNamed : List ( Int, Tower.TowerKind ) -> List (Html msg)
+viewKindsNamed kinds =
+    let
+        ( first, later ) =
+            List.partition (\( wave, _ ) -> wave == 1) kinds
+
+        names : List ( Int, Tower.TowerKind ) -> String
+        names some =
+            String.join ", " (List.map (\( _, kind ) -> (Tower.stats kind).name) some)
+    in
+    Html.li [] [ Html.text (names first ++ ". Point at (or tap) a tower to see what it does.") ]
+        :: (List.map Tuple.first later
+                |> List.maximum
+                |> Maybe.map (List.range 2)
+                |> Maybe.withDefault []
+                |> List.map (\number -> ( number, List.filter (\( wave, _ ) -> wave == number) later ))
+                |> List.filter (\( _, brought ) -> not (List.isEmpty brought))
+                |> List.map (\( number, brought ) -> Html.li [] [ Html.text ("From wave " ++ String.fromInt number ++ ": " ++ names brought ++ ".") ])
+           )
 
 
 {-| What the hovered tile holds, if anything worth describing: a tower (its
@@ -757,15 +806,23 @@ hoverText game tile =
                 stats : Tower.Stats
                 stats =
                     Tower.stats tower.kind
+
+                called : String
+                called =
+                    if tower.rank == Tower.RankOne then
+                        stats.name
+
+                    else
+                        stats.name ++ " " ++ Tower.rankName tower.rank
             in
             Just
                 (case tower.condition of
                     Battle.Standing standing ->
-                        stats.name
+                        called
                             ++ " ("
                             ++ String.fromInt (Hp.left standing.hp)
                             ++ "/"
-                            ++ String.fromInt stats.maxHp
+                            ++ String.fromInt (Tower.maxHp tower.rank tower.kind)
                             ++ " HP): "
                             ++ (case stats.role of
                                     Tower.Shoots shooter ->
@@ -777,7 +834,7 @@ hoverText game tile =
                             ++ sapperText game tile
 
                     Battle.Destroyed ->
-                        stats.name ++ ": destroyed."
+                        called ++ ": destroyed."
                 )
 
         [] ->

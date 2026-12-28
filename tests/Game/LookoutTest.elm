@@ -253,7 +253,7 @@ withTowers towers =
         |> (\definition ->
                 { definition
                     | units = Unit.all
-                    , towers = List.map (\( tile, kind ) -> { tile = tile, kind = kind }) towers
+                    , towers = List.map (\( tile, kind ) -> { tile = tile, kind = kind, rank = Tower.RankOne }) towers
                 }
            )
 

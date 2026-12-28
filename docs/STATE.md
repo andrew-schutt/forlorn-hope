@@ -207,6 +207,15 @@ it.
   a lookout with damage or a cooldown can't be written. `range` is how far
   a shooter shoots, or how far a spotter's speed-up reaches.
 
+  Each tower also has a `Rank` (Phase 12): `RankOne | RankTwo | RankThree`,
+  written I, II and III. A rank is 40 more HP (`Tower.maxHp rank kind`;
+  `stats.maxHp` is a rank I tower's) and 20% faster fire
+  (`Tower.fasterPercent`) than the one below, and changes nothing else. The
+  level gives it, and it never changes during a game. The board shows it as
+  gold studs in front of the tower (none, two or three,
+  `Render.Structures.studCount`); the HUD names it on hover ("Archer tower
+  II") and says once what the studs mean.
+
   ```elm
   type Role
       = Shoots { cooldownTicks : Ticks, damage : Damage, targeting : Targeting }
@@ -565,7 +574,7 @@ type ReserveTarget = EveryLane | Beside Lane
     real game the first unit is 0 (`startAssault` starts the count at 0);
     the test fixture below numbers from 1. Ids only break ties (lowest
     wins), so nothing depends on where they start.
-  - `towers : Dict Int Tower`: `Tower` is `{ id : TowerId, tile, kind : TowerKind, condition : TowerCondition }`,
+  - `towers : Dict Int Tower`: `Tower` is `{ id : TowerId, tile, kind : TowerKind, rank : Rank, condition : TowerCondition }`,
     in a map by id (Phase 11). Towers are numbered from 1 in the level's
     order, and a later wave's new towers after every tower so far, so the
     map's order is the level's order; a destroyed tower keeps its id.
@@ -581,7 +590,8 @@ type ReserveTarget = EveryLane | Beside Lane
     ```
 
     Like `{ kind: "standing", hp, cooldown } | { kind: "destroyed" }`.
-    `hp` runs from 1 to the kind's `maxHp` (100 for the archer tower);
+    `hp` runs from 1 to `Tower.maxHp rank kind` (100 for every kind at rank
+    I);
     `cooldown` counts down the ticks until it can fire again (0 means
     ready). A destroyed tower is rubble: it has no HP or cooldown, so it
     can't fire and its HP can't go below zero. Sappers damage towers
@@ -680,7 +690,7 @@ type ReserveTarget = EveryLane | Beside Lane
 | `level`, `budget`, `seed` | the fields of the same name |
 | `unitStats kind` | a kind's numbers in this game, training counted: what the HUD shows |
 | `unitUpgrades kind` | the names of the upgrades the kind has in this game, for the HUD's "Trained: …" |
-| `savings` | what a victory now would leave unspent (Phase 12): the budget, plus the cost of orders still waiting, plus the budget of waves still to come. A level's budget goal and best result count this |
+| `savings` | what a victory now would leave unspent (Phase 12): the budget, plus the cost of orders still waiting. The money of a wave never played isn't counted. A level's budget goal and best result count this |
 | `keepHp` | the level's value before the first assault, the battle's afterwards (between waves too) |
 | `brokenGates` | the gates being rebuilt, each `{ gate, left }`: the gate as it will stand (full HP) and the ticks until then, 0 when it is only waiting for units in its gateway to pass. Always empty on a level whose `gateRepair` is `StaysBroken` |
 | `gates` | the standing gates: the level's at full HP before the first assault, then the battle's (between waves too) |
@@ -850,9 +860,10 @@ order; step 10 is `Game`'s own (the unexported `step` and `decide`):
    the seed, once per unit hit; a fixed amount or a share of max HP
    doesn't), adds the shots that show it (one arrow or ball; a spark for each
    jump of a storm spire; none for a mortar until its shell lands), and resets its
-   cooldown to its kind's `cooldownTicks`, or 4/5 of it (rounded up) if a
-   standing lookout tower has it within 2 m (`Battle.cooldownAfterShot`;
-   lookouts don't stack). `Game.spedUpBy tile game` lists the standing
+   cooldown to its kind's `cooldownTicks`, shortened by its rank and by a
+   standing lookout tower within 2 m (`Battle.cooldownAfterShot`): the two
+   percentages are added, so 45% faster means 100/145 of the wait, rounded
+   up. Lookouts don't stack. `Game.spedUpBy tile game` lists the standing
    shooters the lookout on that tile is speeding up, by the same reach
    test (`Battle.speedUp`), for the HUD. A ready tower with nobody in
    range stays ready. Archer tower: 2.5 m, 8–12, 40 ticks. Ballista:
@@ -921,7 +932,7 @@ type alias Definition =
     , keep : Keep                -- { southWest : Tile, northEast : Tile }
     , keepHp : Int
     , budget : Int               -- what the player starts with
-    , towers : List TowerSite    -- { tile : Tile, kind : TowerKind }
+    , towers : List TowerSite    -- { tile : Tile, kind : TowerKind, rank : Rank }
     , gates : List GateSite      -- { tile : Tile, hp : Int }
     , gateRepair : GateRepair    -- StaysBroken, or RebuiltAfter ticks (Crossroads only)
     , tarPits : List Tile        -- lane tiles where units walk at half speed
@@ -999,7 +1010,7 @@ rule), and a test checks that every level in `Levels.all`
 would pass it.
 
 **A reserve** (Phase 11) is a wave's towers whose place the player decides:
-`ReserveTower = { kind : TowerKind, tiles : List ( String, Tile ) }`, one
+`ReserveTower = { kind : TowerKind, rank : Rank, tiles : List ( String, Tile ) }`, one
 tile per lane. When the wave before it ends, `Game` asks `readPlayer` which
 lane was used most and `Level.arriving lanes wave` gives the towers that
 join: the fixed ones, then the reserve on those lanes' tiles. An order

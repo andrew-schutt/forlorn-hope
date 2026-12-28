@@ -16,7 +16,7 @@ import Game.Lane as Lane
 import Game.Level as Level
 import Game.Levels as Levels
 import Game.Ticks as Ticks
-import Game.Tower exposing (TowerKind(..))
+import Game.Tower as Tower exposing (Rank(..), TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
 import Html.Attributes
 import Json.Decode as Decode
@@ -334,6 +334,19 @@ defenders =
             \_ ->
                 playing Levels.gatehouse
                     |> viewHas [ Selector.text ("Gate: " ++ Level.gateDescription Levels.gatehouse) ] []
+        , Test.test "a level with too much to describe names its towers on a line for each wave instead; what isn't a tower keeps its line" <|
+            \_ ->
+                playing Levels.lastKeep
+                    |> viewHas
+                        [ Selector.text "Archer tower, Lookout tower, Cannon, Mortar, Storm spire. Point at (or tap) a tower to see what it does."
+                        , Selector.text "From wave 2: Oil cauldron, Sniper."
+                        , Selector.text ("Tar: " ++ Level.tarPitDescription)
+                        ]
+                        [ Selector.text "Quick, light shots" ]
+        , Test.test "The Marksman has as many kinds as The Reserve but little else, so it describes them all" <|
+            \_ ->
+                playing Levels.marksman
+                    |> viewHas [ Selector.text ("Sniper: " ++ (Tower.stats Sniper).description) ] [ Selector.text "Point at (or tap)" ]
         , Test.test "hovering the lookout says how many towers it is speeding up, and they are outlined" <|
             \_ ->
                 playing Levels.lookout
@@ -344,6 +357,16 @@ defenders =
                 playing Levels.lookout
                     |> updates [ OnLevel (PointAtTile (Just { column = 4, row = 6 })) ]
                     |> viewHas [ Selector.text "Archer tower (100/100 HP): Quick, light shots at the nearest unit." ] []
+        , Test.test "a tower above rank I is named with its rank, with its own full HP, and the panel says what the gold studs mean; a level of rank I says nothing of ranks" <|
+            \_ ->
+                ( playing (ranked Levels.lookout)
+                    |> updates [ OnLevel (PointAtTile (Just { column = 4, row = 6 })) ]
+                , playing Levels.approach
+                )
+                    |> Expect.all
+                        [ Tuple.first >> viewHas [ Selector.text "Archer tower II (140/140 HP): Quick, light shots at the nearest unit.", Selector.text "Rank II: Gold studs. More HP and faster fire." ] []
+                        , Tuple.second >> viewHas [] [ Selector.text "Gold studs" ]
+                        ]
         , Test.test "hovering a tower says how hard it hits" <|
             \_ ->
                 [ ( Levels.approach, Archer, "nearest unit. 8 to 12 damage a hit." )
@@ -562,7 +585,7 @@ waveLevelDefinition =
         |> (\definition ->
                 { definition
                     | name = "Two Waves"
-                    , waves = [ { budget = 60, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Ballista } ] } ]
+                    , waves = [ { budget = 60, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Ballista, rank = RankOne } ] } ]
                 }
            )
 
@@ -575,7 +598,7 @@ reserveLevelDefinition =
         |> (\definition ->
                 { definition
                     | name = "Reserve Roads"
-                    , waves = [ { budget = 60, towers = [], reserve = [ { kind = Ballista, tiles = [ ( "North", { column = 1, row = 4 } ), ( "South", { column = 2, row = 4 } ) ] } ] } ]
+                    , waves = [ { budget = 60, towers = [], reserve = [ { kind = Ballista, rank = RankOne, tiles = [ ( "North", { column = 1, row = 4 } ), ( "South", { column = 2, row = 4 } ) ] } ] } ]
                 }
            )
 
@@ -670,6 +693,15 @@ north =
 initial : Main.Model
 initial =
     playing Levels.twoRoads
+
+
+{-| The level with every tower at rank II.
+-}
+ranked : Level.Level -> Level.Level
+ranked level =
+    Level.definition level
+        |> (\given -> Level.fromDefinition { given | towers = List.map (\site -> { site | rank = RankTwo }) given.towers })
+        |> Result.withDefault level
 
 
 {-| The flags `main.js` passes, in the smallest window at 1x.
@@ -848,7 +880,7 @@ lookoutLevelDefinition =
                 { definition
                     | towers =
                         List.take 1 definition.towers
-                            ++ [ { tile = { column = 6, row = 6 }, kind = Lookout }, { tile = { column = 8, row = 2 }, kind = Ballista }, { tile = { column = 1, row = 4 }, kind = Cauldron } ]
+                            ++ [ { tile = { column = 6, row = 6 }, kind = Lookout, rank = RankOne }, { tile = { column = 8, row = 2 }, kind = Ballista, rank = RankOne }, { tile = { column = 1, row = 4 }, kind = Cauldron, rank = RankOne } ]
                 }
            )
 

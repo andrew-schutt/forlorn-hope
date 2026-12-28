@@ -13,7 +13,7 @@ import Game.Hp as Hp
 import Game.Level as Level exposing (Level)
 import Game.Levels as Levels
 import Game.Ticks as Ticks
-import Game.Tower exposing (TowerKind(..))
+import Game.Tower exposing (Rank(..), TowerKind(..))
 import Game.Unit as Unit exposing (Ability(..), Stats, UnitKind(..))
 import Length
 import Random
@@ -277,7 +277,7 @@ inBattle =
                             |> Expect.equal [ 6, 0 ]
         , Test.test "a ballista takes half of the upgraded maximum: 60 more HP off a ram with a covered roof is 70, not 60" <|
             \_ ->
-                onLevel (\definition -> { definition | towers = [ { tile = { column = 3, row = 5 }, kind = Ballista } ] }) <|
+                onLevel (\definition -> { definition | towers = [ { tile = { column = 3, row = 5 }, kind = Ballista, rank = RankOne } ] }) <|
                     \level ->
                         sent (OneStep Latter) Ram level
                             |> untilChanged (Game.units >> List.map (.hp >> Hp.left))
@@ -413,12 +413,12 @@ onLevel change =
 -}
 withLookout : Level.Definition -> Level.Definition
 withLookout definition =
-    { definition | towers = [ { tile = { column = 6, row = 4 }, kind = Lookout } ] }
+    { definition | towers = [ { tile = { column = 6, row = 4 }, kind = Lookout, rank = RankOne } ] }
 
 
 withArcher : Level.Definition -> Level.Definition
 withArcher definition =
-    { definition | towers = [ { tile = { column = 5, row = 4 }, kind = Archer } ] }
+    { definition | towers = [ { tile = { column = 5, row = 4 }, kind = Archer, rank = RankOne } ] }
 
 
 {-| One unit of this kind, its kind trained this far, on its way.

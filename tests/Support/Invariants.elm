@@ -408,7 +408,7 @@ stateProblem level upgrades game =
                 (\tower ->
                     case tower.condition of
                         Battle.Standing { hp, cooldown } ->
-                            Hp.left hp >= 1 && Hp.most hp == (Tower.stats tower.kind).maxHp && Ticks.toInt cooldown >= 0
+                            Hp.left hp >= 1 && Hp.most hp == Tower.maxHp tower.rank tower.kind && Ticks.toInt cooldown >= 0
 
                         Battle.Destroyed ->
                             True
@@ -537,12 +537,12 @@ newTowersFit before after =
         joined =
             Game.towers after
                 |> List.drop (List.length (Game.towers before))
-                |> List.map (\tower -> { tile = tower.tile, kind = tower.kind })
+                |> List.map (\tower -> { tile = tower.tile, kind = tower.kind, rank = tower.rank })
 
         sites : List String -> Level.ReserveTower -> List Level.TowerSite
         sites roads tower =
             List.filter (\( road, _ ) -> List.member road roads) tower.tiles
-                |> List.map (\( _, tile ) -> { tile = tile, kind = tower.kind })
+                |> List.map (\( _, tile ) -> { tile = tile, kind = tower.kind, rank = tower.rank })
     in
     case ( Game.comingWave after, Game.reserveAnswered after ) of
         ( Just coming, Just target ) ->

@@ -36,8 +36,9 @@ reviewed and merged through PR #9. Phase 12 comes in four parts: part one
 two (Hold and Charge at every way in) is done and reviewed on
 `phase-12-entries`, waiting to be merged; part three (cannon, mortar, storm
 spire, sniper, and sappers told what to attack, with new levels 16–19) is
-done and reviewed on `phase-12-towers`, waiting to be merged; part four (tower ranks, the retune) and
-Phase 13 are not started. The repo is public, and `main` is protected: changes reach it
+done and reviewed on `phase-12-towers`, waiting to be merged; part four (tower ranks,
+the retune of levels 12–23) is built on `phase-12-ranks`. Phase 13 is not
+started. The repo is public, and `main` is protected: changes reach it
 through a pull request whose CI is green.
 
 ## Read first
@@ -100,8 +101,10 @@ what was verified and how.
 - Par armies live in two places that must agree: `tests/Game/ParArmyTest.elm`
   and `tools/browser/par-armies.json` (tests can't read files).
 - A level that offers rams must pass `SpamTest` (rams alone, up to the
-  level's limit, never win); set `unitLimits` if it doesn't. Only Kill
-  Zone and Boiling Oil still limit rams. It tries every training too.
+  level's limit, never win); set `unitLimits` if it doesn't. From Tar Road
+  on that holds for every kind at every training, and each limit there needs
+  an army in `SpamTest.forbidden`. Only Kill Zone and Boiling Oil still
+  limit rams. It tries every training too.
 - Each level's goals need an army for each in `tests/Game/GoalTest.elm`,
   with only the training plain wins would have paid for by then. HUD tests run on Two Roads as it
   ships; the owner chose that over a changed copy.

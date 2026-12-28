@@ -151,8 +151,8 @@ waveLevel =
                     , units = Unit.all
                     , tarPits = [ { column = 4, row = 7 }, { column = 5, row = 2 } ]
                     , waves =
-                        [ { budget = 80, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Tower.Ballista }, { tile = { column = 12, row = 4 }, kind = Tower.Archer } ] }
-                        , { budget = 40, reserve = [ { kind = Tower.Archer, tiles = [ ( "North", { column = 9, row = 7 } ), ( "South", { column = 7, row = 2 } ) ] } ], towers = [ { tile = { column = 13, row = 7 }, kind = Tower.Archer } ] }
+                        [ { budget = 80, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Tower.Ballista, rank = Tower.RankTwo }, { tile = { column = 12, row = 4 }, kind = Tower.Archer, rank = Tower.RankOne } ] }
+                        , { budget = 40, reserve = [ { kind = Tower.Archer, rank = Tower.RankTwo, tiles = [ ( "North", { column = 9, row = 7 } ), ( "South", { column = 7, row = 2 } ) ] } ], towers = [ { tile = { column = 13, row = 7 }, kind = Tower.Archer, rank = Tower.RankThree } ] }
                         ]
                 }
            )
@@ -244,6 +244,6 @@ reachesCap level army =
 
 everyKindInTurn : Level -> List ( Unit.UnitKind, Lane.Lane )
 everyKindInTurn level =
-    List.repeat 300 (Level.lanes level)
+    List.repeat 400 (Level.lanes level)
         |> List.concat
-        |> List.map2 (\kind lane -> ( kind, lane )) (List.concat (List.repeat 300 (Level.units level)))
+        |> List.map2 (\kind lane -> ( kind, lane )) (List.concat (List.repeat 400 (Level.units level)))

@@ -211,13 +211,13 @@ reserveLevelDefinition =
                     , units = [ Footman, Ram, Scout ]
                     , unitLimits = noLimits
                     , keepHp = 500
-                    , towers = [ { tile = { column = 3, row = 6 }, kind = Archer } ]
+                    , towers = [ { tile = { column = 3, row = 6 }, kind = Archer, rank = Tower.RankOne } ]
                     , waves =
                         [ { budget = 100
-                          , towers = [ { tile = planned, kind = Archer } ]
+                          , towers = [ { tile = planned, kind = Archer, rank = Tower.RankOne } ]
                           , reserve =
-                                [ { kind = Ballista, tiles = [ ( "North", { column = 5, row = 6 } ), ( "South", { column = 5, row = 4 } ) ] }
-                                , { kind = Archer, tiles = [ ( "South", { column = 10, row = 2 } ), ( "North", { column = 10, row = 6 } ) ] }
+                                [ { kind = Ballista, rank = Tower.RankOne, tiles = [ ( "North", { column = 5, row = 6 } ), ( "South", { column = 5, row = 4 } ) ] }
+                                , { kind = Archer, rank = Tower.RankOne, tiles = [ ( "South", { column = 10, row = 2 } ), ( "North", { column = 10, row = 6 } ) ] }
                                 ]
                           }
                         ]
@@ -243,7 +243,7 @@ lastReserve : Level.Wave
 lastReserve =
     { budget = 0
     , towers = []
-    , reserve = [ { kind = Archer, tiles = [ ( "North", { column = 12, row = 6 } ), ( "South", { column = 12, row = 2 } ) ] } ]
+    , reserve = [ { kind = Archer, rank = Tower.RankOne, tiles = [ ( "North", { column = 12, row = 6 } ), ( "South", { column = 12, row = 2 } ) ] } ]
     }
 
 

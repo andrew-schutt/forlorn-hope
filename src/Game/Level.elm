@@ -39,6 +39,7 @@ module Game.Level exposing
     , laterWave
     , name
     , noLimits
+    , ranks
     , reserveDescription
     , size
     , tarPitDescription
@@ -69,7 +70,7 @@ import Game.Clock as Clock
 import Game.Command exposing (Command)
 import Game.Lane as Lane exposing (Lane)
 import Game.Ticks exposing (Ticks)
-import Game.Tower exposing (TowerKind)
+import Game.Tower exposing (Rank(..), TowerKind)
 import Game.Unit exposing (UnitKind(..))
 
 
@@ -191,6 +192,7 @@ lane it answers, so the player can be told what is coming, only not where.
 -}
 type alias ReserveTower =
     { kind : TowerKind
+    , rank : Rank
     , tiles : List ( String, Tile )
     }
 
@@ -259,11 +261,12 @@ tarPitDescription =
     "Halves units' speed. Nothing can destroy it."
 
 
-{-| Where a tower stands, and what kind it is.
+{-| Where a tower stands, what kind it is, and its rank.
 -}
 type alias TowerSite =
     { tile : Tile
     , kind : TowerKind
+    , rank : Rank
     }
 
 
@@ -940,7 +943,7 @@ waves (Level given) =
 -}
 waveSites : Wave -> List TowerSite
 waveSites given =
-    given.towers ++ List.concatMap (\tower -> List.map (\( _, tile ) -> { tile = tile, kind = tower.kind }) tower.tiles) given.reserve
+    given.towers ++ List.concatMap (\tower -> List.map (\( _, tile ) -> { tile = tile, kind = tower.kind, rank = tower.rank }) tower.tiles) given.reserve
 
 
 {-| The towers that join before a wave if the reserve answers these lanes:
@@ -953,7 +956,7 @@ arriving answered given =
         placed tower =
             tower.tiles
                 |> List.filter (\( named, _ ) -> List.member named (List.map Lane.name answered))
-                |> List.map (\( _, tile ) -> { tile = tile, kind = tower.kind })
+                |> List.map (\( _, tile ) -> { tile = tile, kind = tower.kind, rank = tower.rank })
     in
     given.towers ++ List.concatMap placed given.reserve
 
@@ -1024,6 +1027,18 @@ firstWaveOf kind given =
         |> List.filter Tuple.second
         |> List.head
         |> Maybe.map Tuple.first
+
+
+{-| The ranks its towers have, lowest first, in any wave.
+-}
+ranks : Level -> List Rank
+ranks given =
+    let
+        sites : List TowerSite
+        sites =
+            towers given ++ List.concatMap waveSites (waves given)
+    in
+    List.filter (\rank -> List.any (\site -> site.rank == rank) sites) [ RankOne, RankTwo, RankThree ]
 
 
 gates : Level -> List GateSite
@@ -1124,5 +1139,5 @@ keepTowers keepIt (Level given) =
     Level
         { given
             | towers = List.filter keepIt given.towers
-            , waves = List.map (\later -> { later | towers = List.filter keepIt later.towers, reserve = List.filter (\tower -> List.all (\( _, tile ) -> keepIt { tile = tile, kind = tower.kind }) tower.tiles) later.reserve }) given.waves
+            , waves = List.map (\later -> { later | towers = List.filter keepIt later.towers, reserve = List.filter (\tower -> List.all (\( _, tile ) -> keepIt { tile = tile, kind = tower.kind, rank = tower.rank }) tower.tiles) later.reserve }) given.waves
         }

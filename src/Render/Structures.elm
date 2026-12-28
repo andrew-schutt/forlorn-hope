@@ -1,4 +1,4 @@
-module Render.Structures exposing (entity, fullHeight, gatePostHeight, isRubble, mark, solids, tops, towerHealth)
+module Render.Structures exposing (entity, fullHeight, gatePostHeight, isRubble, mark, solids, studCount, tops, towerHealth)
 
 {-| The keep, the defenders' towers and the gates of a level. A tower the
 game says is destroyed is drawn as rubble, and a damaged one shorter. A gate
@@ -8,7 +8,7 @@ unless the level rebuilds it: then its posts stand with an open gateway.
 `Scene3d.block` and `Scene3d.cylinder` reuse one shared mesh per primitive
 inside elm-3d-scene and only place it with a transform, so drawing many of
 them does not build new meshes. Each block or cylinder is still its own
-draw call (every tower kind is 3, rubble 4, a gate 3).
+draw call (every tower kind is 3 and up to 3 studs, rubble 4, a gate 3).
 
 -}
 
@@ -22,7 +22,7 @@ import Game.Battle as Battle exposing (TowerCondition(..))
 import Game.Board as Board exposing (Tile)
 import Game.Hp as Hp
 import Game.Level as Level exposing (Keep, Level)
-import Game.Tower exposing (TowerKind(..))
+import Game.Tower exposing (Rank(..), TowerKind(..))
 import Game.World exposing (WorldCoordinates)
 import Length exposing (Meters)
 import Point2d
@@ -52,7 +52,7 @@ entity game =
                         rubble given.tile
 
                     else
-                        tower given.kind given.tile (towerHealth given)
+                        Scene3d.group [ tower given.kind given.tile (towerHealth given), studs given ]
                 )
                 (Game.towers game)
             ++ List.map (\{ tile, hp } -> gate tile (max 0.15 (0.9 * Hp.fraction hp))) (Game.gates game)
@@ -542,6 +542,47 @@ mark given =
     in
     Scene3d.cone (Material.color (Color.rgb255 235 60 48))
         (Cone3d.startingAt (Point3d.meters x y (tip + 0.4)) Direction3d.negativeZ { radius = Length.meters 0.2, length = Length.meters 0.4 })
+
+
+{-| How many gold studs a tower shows: none at rank I, two at II, three at III.
+-}
+studCount : Rank -> Int
+studCount rank =
+    case rank of
+        RankOne ->
+            0
+
+        RankTwo ->
+            2
+
+        RankThree ->
+            3
+
+
+{-| A tower's rank, as a row of gold studs along the south edge of its tile,
+which faces the camera.
+-}
+studs : Battle.Tower -> Entity WorldCoordinates
+studs given =
+    let
+        { x, y } =
+            Point2d.toMeters (Board.tileCenter given.tile)
+
+        count : Int
+        count =
+            studCount given.rank
+
+        stud : Int -> Entity WorldCoordinates
+        stud i =
+            let
+                left : Float
+                left =
+                    x + 0.24 * (toFloat i - toFloat (count - 1) / 2) - 0.08
+            in
+            Scene3d.block (Material.color (Color.rgb255 255 205 70))
+                (Block3d.from (Point3d.meters left (y - 0.5) 0) (Point3d.meters (left + 0.16) (y - 0.43) 0.2))
+    in
+    Scene3d.group (List.map stud (List.range 0 (count - 1)))
 
 
 {-| What is left of a tower: its stone base, lower, and a few fallen blocks.

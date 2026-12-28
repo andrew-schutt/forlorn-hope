@@ -965,10 +965,11 @@ phase comes in four parts, each with its own reviews and pull request:
 
 1. groundwork and items 1 to 3 (done);
 2. items 4 and 5: ways in, Hold and Charge. First of the three left,
-   because spacing is what splash towers test;
+   because spacing is what splash towers test (done);
 3. item 8: the four new towers, their combinations, and sappers told what
-   to attack;
-4. items 7 and 6: tower ranks, then the retune, once, with everything in.
+   to attack (done);
+4. items 7 and 6: tower ranks, then the retune, once, with everything in
+   (built; DECISIONS, "Phase 12, part four").
 
 ## Phase 13: Juice
 

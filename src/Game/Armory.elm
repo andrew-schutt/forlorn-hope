@@ -273,13 +273,13 @@ upgrade kind step choice =
                     ( Upgrade "Tall shields" (MoreHp 25), Upgrade "Quick march" (MoreSpeed 0.3) )
 
                 ( Shieldbearer, Second ) ->
-                    ( Upgrade "Axes" (MoreGateDamage 7), Upgrade "Maces" (MoreKeepDamage 5) )
+                    ( Upgrade "Axes" (MoreGateDamage 7), Upgrade "Maces" (MoreKeepDamage 3) )
 
                 ( Sapper, First ) ->
                     ( Upgrade "Steel picks" (MoreTowerDamage 10), Upgrade "Mail shirts" (MoreHp 25) )
 
                 ( Sapper, Second ) ->
-                    ( Upgrade "Light tools" (MoreSpeed 0.4), Upgrade "Powder kegs" (MoreKeepDamage 5) )
+                    ( Upgrade "Light tools" (MoreSpeed 0.4), Upgrade "Powder kegs" (MoreKeepDamage 3) )
 
                 ( Catapult, First ) ->
                     ( Upgrade "Heavy stones" (MoreShellDamage 10), Upgrade "Long arm" (MoreShellRange 0.75) )

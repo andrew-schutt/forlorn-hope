@@ -11,7 +11,7 @@ import Game exposing (Game, Outcome(..), Progress(..), Status(..))
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level
 import Game.Levels as Levels
-import Game.Tower exposing (TowerKind(..))
+import Game.Tower exposing (Rank(..), TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Random
 import Support.Fixtures as Fixtures
@@ -286,7 +286,7 @@ twoWaves =
         base =
             Level.definition Levels.twoRoads
     in
-    { base | name = "Two waves", waves = [ { budget = 60, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Archer } ] } ] }
+    { base | name = "Two waves", waves = [ { budget = 60, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Archer, rank = RankOne } ] } ] }
 
 
 north : Lane
