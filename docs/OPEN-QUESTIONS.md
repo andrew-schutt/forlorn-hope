@@ -151,6 +151,13 @@ From `docs/reviews/2026-12-26-phase12-part1-armory-player.md`, for part two:
 - **Rally was never worth its 15** to this player.
 - **Units at a gate stack on one spot,** so they can't be counted.
 
+### Left for the retune by the four new levels (2026-12-27)
+
+- **The Marksman: 28 footmen, some swapped for rallies, win 5 of 20.** Without
+  Rally they never win. A gamble, not a plan, so it stays for now.
+- **A perfect campaign now pays 69 renown and all training costs 56,** so the
+  armory runs out of choices even sooner.
+
 ## Player and units
 
 - **The budget is set per level (100 to 330 to start), paid when a unit is
@@ -232,7 +239,7 @@ From `docs/reviews/2026-12-26-phase12-part1-armory-player.md`, for part two:
   cauldron hits every unit in reach, and the taunt changes nothing.
   "First along the path", "lowest HP" and similar rules are open.
 - **The cannon, mortar, storm spire and sniper** (Phase 12, part three):
-  range 4, 5, 2.5 and 6 m; a shot every 2, 2.5, 1.25 and 3 s; 20, 30, 16
+  range 4, 5, 2.5 and 6 m; a shot every 2, 2.5, 1.25 and 3 s; 20, 20, 16
   and 60 damage; 100 HP each. First numbers, chosen so each is strong in
   its place and weak out of it.
 - **The ballista's, the cauldron's and the lookout's 100 HP are

@@ -156,6 +156,22 @@ ways =
       , budgetLeft = Way [ ( Footman, OneStep Former ), ( Sapper, TwoSteps Latter Former ) ] [ [ ( 2, Sapper, "Road" ), ( 8, Footman, "Road" ) ], [ ( 2, Shieldbearer, "Road" ), ( 6, Footman, "Road" ) ] ]
       , survivors = Way [ ( Footman, OneStep Former ), ( Sapper, TwoSteps Latter Former ) ] [ [ ( 4, Sapper, "Road" ), ( 6, Footman, "Road" ) ], [ ( 3, Shieldbearer, "Road" ), ( 6, Footman, "Road" ) ] ]
       }
+    , { level = Levels.downTheBarrel
+      , budgetLeft = Way [] [ [ ( 4, Sapper, "Road" ), ( 10, Footman, "Road" ) ] ]
+      , survivors = Way [] [ [ ( 3, Sapper, "Road" ), ( 17, Footman, "Road" ) ] ]
+      }
+    , { level = Levels.fallingFire
+      , budgetLeft = Way [] [ [ ( 3, Catapult, "Gated" ), ( 9, Footman, "Gated" ) ] ]
+      , survivors = Way [] [ [ ( 3, Catapult, "Gated" ), ( 8, Footman, "Gated" ), ( 10, Scout, "Gated" ) ] ]
+      }
+    , { level = Levels.theStorm
+      , budgetLeft = Way [] [ [ ( 2, Sapper, "Road" ), ( 2, Priest, "Road" ), ( 10, Footman, "Road" ) ] ]
+      , survivors = Way [] [ [ ( 2, Sapper, "Road" ), ( 2, Priest, "Road" ), ( 14, Footman, "Road" ) ] ]
+      }
+    , { level = Levels.marksman
+      , budgetLeft = Way [] [ [ ( 2, Shieldbearer, "Road" ), ( 3, Priest, "Road" ), ( 13, Footman, "Road" ) ] ]
+      , survivors = Way [] [ [ ( 2, Shieldbearer, "Road" ), ( 3, Priest, "Road" ), ( 15, Footman, "Road" ) ] ]
+      }
     , { level = Levels.crossroads
       , budgetLeft = Way [ ( Footman, OneStep Former ), ( Ram, TwoSteps Former Former ) ] [ [ ( 3, Ram, "West" ), ( 1, Shieldbearer, "West" ), ( 10, Footman, "West" ) ] ]
       , survivors = Way [ ( Footman, OneStep Former ), ( Shieldbearer, TwoSteps Former Former ) ] [ [ ( 1, Ram, "West" ), ( 5, Shieldbearer, "West" ), ( 10, Footman, "West" ) ] ]

@@ -144,11 +144,11 @@ buying =
             \_ ->
                 List.map (\training -> Armory.cost (trainedIn Scout training)) everyTraining
                     |> Expect.equal [ 0, 3, 3, 8, 8, 8, 8 ]
-        , Test.test "every step of every kind costs one less than the campaign can pay (3 a level)" <|
+        , Test.test "every step of every kind costs 13 less than the campaign can pay (3 a level)" <|
             \_ ->
                 List.foldl (\kind -> Armory.withTraining kind (TwoSteps Former Former)) Armory.untrained Unit.all
                     |> Armory.cost
-                    |> Expect.equal (3 * List.length Levels.all - 1)
+                    |> Expect.equal (3 * List.length Levels.all - 13)
         , Test.fuzz (Fuzz.map3 (\upgrades kind step -> ( upgrades, kind, step )) upgradesFuzzer (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues [ First, Second ])) "giving up a step never costs renown, and neither does swapping one already had" <|
             \( upgrades, kind, step ) ->
                 Expect.all

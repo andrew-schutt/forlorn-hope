@@ -854,6 +854,26 @@ parArmies =
       , wins = ( "wave 1: 4 sappers, 6 footmen; wave 2: 3 shieldbearers, 6 footmen", reinforcementsPar )
       , loses = ( "16 footmen in wave 1, then 14 in wave 2", [ footmen 16, footmen 14 ] )
       }
+    , { description = "Down the Barrel (teaches that a cannon punishes a column on a straight road)"
+      , level = Levels.downTheBarrel
+      , wins = ( "3 sappers, then 17 footmen", [ sappers 3 ++ footmen 17 ] )
+      , loses = ( "25 footmen, the whole budget", [ footmen 25 ] )
+      }
+    , { description = "Falling Fire (teaches that a mortar punishes standing still, so break the gate fast)"
+      , level = Levels.fallingFire
+      , wins = ( "5 rams, then 12 footmen, the whole budget", [ List.repeat 5 ( Ram, "Gated" ) ++ gateFootmen 12 ] )
+      , loses = ( "27 footmen, the whole budget", [ gateFootmen 27 ] )
+      }
+    , { description = "The Storm (teaches that a storm spire punishes a crowd, and tar makes one)"
+      , level = Levels.theStorm
+      , wins = ( "2 sappers, 6 shieldbearers, 8 footmen, the whole budget", [ sappers 2 ++ shields 6 ++ footmen 8 ] )
+      , loses = ( "25 footmen, the whole budget", [ footmen 25 ] )
+      }
+    , { description = "The Marksman (teaches that towers guard each other, and to mark the one that matters)"
+      , level = Levels.marksman
+      , wins = ( "3 catapults, 2 shieldbearers, 10 footmen", [ List.repeat 3 ( Catapult, "Road" ) ++ shields 2 ++ footmen 10 ] )
+      , loses = ( "3 shieldbearers, 3 sappers, 14 footmen with no tower marked", [ shields 3 ++ sappers 3 ++ footmen 14 ] )
+      }
     , { description = "Crossroads (an exam: two crossing roads, each with its own defence and its own answers)"
       , level = Levels.crossroads
       , wins = ( "4 rams, 4 shieldbearers, then 8 footmen down the West road", [ down "West" [ ( 4, Ram ), ( 4, Shieldbearer ), ( 8, Footman ) ] ] )

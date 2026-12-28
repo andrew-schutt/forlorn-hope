@@ -1476,6 +1476,20 @@ them; they were told so and agreed.
   whole army, not one per sapper: orders stay per road, as with Hold.
 - **Sappers already at work leave** when a tower further on is marked. The
   other way round, a click would seem to do nothing.
+- **Four levels after Reinforcements:** Down the Barrel (cannon), Falling
+  Fire (mortar), The Storm (spire) and The Marksman (sniper), so the campaign
+  has 23. "The hard road" is split in two chapters, "Engines of war" and "The
+  last lines". Old saves keep their wins: progress counts levels won in order,
+  and later wins return once the new levels are won.
+- **Sappers are needed on one of the four** (The Storm: every army found
+  that wins has some) and are the best answer on two; Falling Fire has none.
+- **The Marksman is where marking decides the level.** A sniper alone isn't
+  worth destroying, so it guards a cannon, out of a sapper's reach, with empty
+  lookouts on the way to waste the sappers' time. Three sapper armies win 20
+  of 20 with the cannon marked and none without.
+- **The mortar does 20 damage, not the 30 first planned.** At 30 a shell
+  killed footmen outright and almost nothing won; at 20 it needs an archer to
+  finish the job, which is the point of towers that work together.
 
 ## Telemetry for Rastro (2026-12-18)
 

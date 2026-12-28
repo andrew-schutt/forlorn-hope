@@ -144,7 +144,7 @@ checkingDefinitions =
                 , Level.fromDefinition { base | name = "Not Built In" } |> Result.map Levels.chapter
                 )
                     |> Expect.equal
-                        ( [ Just "Learning the siege", Just "Your new troops", Just "Their new defences", Just "The hard road" ]
+                        ( [ Just "Learning the siege", Just "Your new troops", Just "Their new defences", Just "Engines of war" ]
                         , Ok Nothing
                         )
         , Test.test "every built-in level has its own name, since saved progress names the levels won" <|

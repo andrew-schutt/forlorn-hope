@@ -72,10 +72,22 @@ async function tryAt(browser, width, height, level = "Two Roads") {
 
 // Hold a road, send a unit there, start, and charge: all by tapping.
 async function holdAndCharge(browser) {
-  await browser.send("Page.navigate", { url: `${url}?level=${encodeURIComponent("Two Roads")}` });
+  return tapThrough(browser, "Two Roads", ["Hold units at North", "Deploy to North lane", "Start assault", "Charge from North"],
+    `(document.querySelector(".hud").innerText.match(/\\d+ ordered|\\d+ on the field[^\\n]*/) || [""])[0]`);
+}
+
+// Send the sappers for the first tower, then the second, with the panel's button.
+async function markATower(browser) {
+  const next = "Choose the next tower for your sappers";
+  return tapThrough(browser, "Sappers' Road", [next, next], `document.querySelector(".sapper-target span").innerText`);
+}
+
+// Tap these buttons in turn on a level; what `read` (an expression) says after each.
+async function tapThrough(browser, level, labels, read) {
+  await browser.send("Page.navigate", { url: `${url}?level=${encodeURIComponent(level)}` });
   const find = (label) => `[...document.querySelectorAll(".hud button")].find((b) => b.textContent === ${JSON.stringify(label)} || b.getAttribute("aria-label") === ${JSON.stringify(label)})`;
   const said = [];
-  for (const label of ["Hold units at North", "Deploy to North lane", "Start assault", "Charge from North"]) {
+  for (const label of labels) {
     let at = null;
     for (let i = 0; i < 75 && !at; i++) {
       await sleep(200);
@@ -86,8 +98,7 @@ async function holdAndCharge(browser) {
     await browser.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: at.x, y: at.y }] });
     await browser.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await sleep(300);
-    const line = await browser.evaluate(`(document.querySelector(".hud").innerText.match(/\\d+ ordered|\\d+ on the field[^\\n]*/) || [""])[0]`);
-    said.push(line);
+    said.push(await browser.evaluate(read));
   }
   return said;
 }
@@ -105,6 +116,10 @@ try {
     "1 ordered",
     "0 on the field, 0 waiting to enter, 1 held",
     "1 on the field, 0 waiting to enter",
+  ]);
+  check("marking a tower for the sappers by tapping", await markATower(browser), [
+    "Sappers attack: Archer tower (1 of 4)",
+    "Sappers attack: Archer tower (2 of 4)",
   ]);
   for (const level of ["Crossroads", "The Last Keep"]) {
     check(`${level} on the upright phone: the same`, await tryAt(browser, 390, 844, level), works);

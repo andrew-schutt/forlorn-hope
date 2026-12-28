@@ -84,7 +84,7 @@ mortar =
         , Test.test "a footman alone has walked clear; the one following walks into it" <|
             \_ ->
                 lostHp (flight + 1) (beside Mortar) [ at Footman 1.2, at Footman 0.2 ]
-                    |> Expect.equal [ 0, min 30 (hit Mortar) ]
+                    |> Expect.equal [ 0, hit Mortar ]
         , Test.test "it can't hit close by: a unit in its blind spot is left alone" <|
             \_ ->
                 played 1 (beside Mortar) [ at Ram 3 ]

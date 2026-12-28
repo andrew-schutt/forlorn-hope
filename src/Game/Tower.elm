@@ -218,7 +218,7 @@ stats kind =
             , description = "Slow shells burst on whoever stands still or bunches up. Can't hit within 1.5 m."
             , range = Length.meters 5
             , maxHp = 100
-            , role = Shoots { cooldownTicks = Ticks.fromInt 150, damage = Fixed 30, targeting = Lob { radius = Length.meters 0.9, flightTicks = Ticks.fromInt 45, blindSpot = Length.meters 1.5 } }
+            , role = Shoots { cooldownTicks = Ticks.fromInt 150, damage = Fixed 20, targeting = Lob { radius = Length.meters 0.9, flightTicks = Ticks.fromInt 45, blindSpot = Length.meters 1.5 } }
             }
 
         Spire ->

@@ -951,6 +951,9 @@ one per new defender: `Levels.heavyBolts` ("Heavy Bolts", ballistas) and
 Road", tar pits) and `Levels.lookout` ("The Lookout", the lookout tower),
 then Phase 6's `Levels.gauntlet` ("The Gauntlet", the war priest) and
 `Levels.reinforcements` ("Reinforcements", the first level with two waves),
+then Phase 12's `Levels.downTheBarrel`, `fallingFire`, `theStorm` and
+`marksman`, each built around a new tower (cannon, mortar, storm spire,
+sniper),
 then Phase 11's exam levels, starting with `Levels.crossroads`
 ("Crossroads", the first whose roads cross and the first with a way in
 from the north) and `Levels.theReserve` ("The Reserve", two waves, the
