@@ -1699,7 +1699,7 @@ savingProgress =
             \_ ->
                 Main.init (withSaved (SavedProgress.encode (saved [ "The Approach" ] Dict.empty)))
                     |> Tuple.first
-                    |> viewHas [ Selector.text "1 of 19 won" ] [ Selector.text "Best:" ]
+                    |> viewHas [ Selector.text "1 of 23 won" ] [ Selector.text "Best:" ]
         , Test.test "the seed main.js passes seeds the first game; without one, or with a wrong shape, the seed is fixed" <|
             \_ ->
                 [ [ ( "seed", Encode.int 7 ) ], [], [ ( "seed", Encode.null ) ] ]
@@ -1841,15 +1841,15 @@ levelList =
             \_ ->
                 ( builtInWith [], builtInWith [ "The Approach", "Two Roads" ] )
                     |> Expect.all
-                        [ Tuple.first >> viewHas [ Selector.text "0 of 19 won" ] []
-                        , Tuple.second >> viewHas [ Selector.text "2 of 19 won" ] []
+                        [ Tuple.first >> viewHas [ Selector.text "0 of 23 won" ] []
+                        , Tuple.second >> viewHas [ Selector.text "2 of 23 won" ] []
                         ]
         , Test.test "saved wins that don't count yet, or that no level has, aren't in the won count" <|
             \_ ->
                 ( builtInWith ("A Level Since Removed" :: allNames), builtInWith [ "Two Roads", "Kill Zone" ] )
                     |> Expect.all
-                        [ Tuple.first >> viewHas [ Selector.text "19 of 19 won", Selector.text "Every level won" ] []
-                        , Tuple.second >> viewHas [ Selector.text "0 of 19 won" ] []
+                        [ Tuple.first >> viewHas [ Selector.text "23 of 23 won", Selector.text "Every level won" ] []
+                        , Tuple.second >> viewHas [ Selector.text "0 of 23 won" ] []
                         ]
         , Test.test "the next level is named with its briefing; locked levels' briefings are nowhere, not even as tooltips" <|
             \_ ->
@@ -1886,7 +1886,7 @@ levelList =
                         )
         , Test.test "once every level is won, the list says the campaign is won" <|
             \_ ->
-                ( builtInWith allNames, builtInWith (List.take 18 allNames) )
+                ( builtInWith allNames, builtInWith (List.take 22 allNames) )
                     |> Expect.all
                         [ Tuple.first >> viewHas [ Selector.text "Every level won" ] [ Selector.text "Next:" ]
                         , Tuple.second >> viewHas [ Selector.text "Next: The Last Keep" ] [ Selector.text "Every level won" ]

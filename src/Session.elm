@@ -19,6 +19,7 @@ import Game.Clock as Clock exposing (Clock)
 import Game.Command as Command exposing (Command)
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level exposing (Level)
+import Game.Tower as Tower
 import Game.Unit as Unit exposing (UnitKind)
 import LevelInPlay exposing (LevelInPlay)
 import Random
@@ -57,6 +58,7 @@ type Msg
     | HoldEntry Lane
     | OpenEntry Lane
     | ChargeEntry Lane
+    | MarkTower Tile
     | TabVisibilityChanged Visibility
 
 
@@ -133,6 +135,10 @@ respond msg session =
 
         ChargeEntry lane ->
             changeGame (Game.charge lane) session
+
+        MarkTower tile ->
+            -- The panel describes the tower the click points at too.
+            changeGame (Game.markTower tile) { session | hoveredTile = Just tile }
 
         StartAssault ->
             changeGame Game.startAssault session
@@ -291,6 +297,21 @@ telemetry msg session after =
 
             else
                 []
+
+        MarkTower _ ->
+            case ( Game.markedTower before, Game.markedTower now ) of
+                ( _, Just tower ) ->
+                    if Game.markedTower before == Just tower then
+                        []
+
+                    else
+                        onLevel "tower.marked" [ ( "tower", Text (Tower.stats tower.kind).name ) ]
+
+                ( Just tower, Nothing ) ->
+                    onLevel "tower.unmarked" [ ( "tower", Text (Tower.stats tower.kind).name ) ]
+
+                ( Nothing, Nothing ) ->
+                    []
 
         StartAssault ->
             if Game.isInAssault now && not (Game.isInAssault before) then

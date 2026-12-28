@@ -65,7 +65,7 @@ suite =
                 duel [ ramAt 3 ]
                     |> Expect.all
                         [ Game.steps 1 >> liveShots >> Expect.equal 1
-                        , Game.steps (Ticks.toInt Battle.shotLifetimeTicks + 1) >> liveShots >> Expect.equal 0
+                        , Game.steps (Ticks.toInt (Battle.shotLifetime Battle.Arrow) + 1) >> liveShots >> Expect.equal 0
                         ]
         , Test.test "live bolts are capped: a new bolt replaces the oldest when the cap is reached" <|
             \_ ->
@@ -188,7 +188,7 @@ oldShot =
         point =
             Lane.pointAt north (Length.meters 3)
     in
-    { from = point, to = point, ticksLeft = Battle.shotLifetimeTicks }
+    { from = point, to = point, ticksLeft = Battle.shotLifetime Battle.Arrow, look = Battle.Arrow }
 
 
 north : Lane

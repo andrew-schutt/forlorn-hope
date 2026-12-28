@@ -179,9 +179,9 @@ undo kind step upgrades =
 
 
 {-| A step's price in renown, the same for every kind and choice. All
-fourteen steps cost 56, one less than the 57 the nineteen levels can pay;
-winning every level and reaching no other goal pays 19, enough for six
-first steps.
+fourteen steps cost 56, less than the 69 the 23 levels can pay; winning
+every level and reaching no other goal pays 23, enough for seven first
+steps.
 -}
 price : Step -> Int
 price step =

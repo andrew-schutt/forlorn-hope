@@ -72,10 +72,42 @@ async function tryAt(browser, width, height, level = "Two Roads") {
 
 // Hold a road, send a unit there, start, and charge: all by tapping.
 async function holdAndCharge(browser) {
-  await browser.send("Page.navigate", { url: `${url}?level=${encodeURIComponent("Two Roads")}` });
+  return tapThrough(browser, "Two Roads", ["Hold units at North", "Deploy to North lane", "Start assault", "Charge from North, 1 unit held"],
+    `(document.querySelector(".hud").innerText.match(/\\d+ ordered|\\d+ on the field[^\\n]*/) || [""])[0]`);
+}
+
+// Send the sappers for the first tower, then the second, with the panel's button.
+async function markATower(browser) {
+  return tapThrough(browser, "Sappers' Road", [
+    "Sappers attack: the first tower beside the road. Choose the next tower",
+    "Sappers attack: Archer tower 1. Choose the next tower",
+  ], `document.querySelector(".sapper-target button").innerText`);
+}
+
+// Tap a tower that sappers could be sent for: it is described, and the
+// sappers' orders stay as they were (looking must not give orders).
+async function tapATower(browser, level) {
+  await browser.send("Page.navigate", { url: `${url}?level=${encodeURIComponent(level)}` });
+  await sleep(2500);
+  const c = await browser.evaluate(`(() => { const r = document.querySelector(".board canvas").getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
+  let described = false;
+  for (let fy = 0.2; fy <= 0.85 && !described; fy += 0.05) {
+    for (let fx = 0.08; fx <= 0.92 && !described; fx += 0.03) {
+      await browser.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: c.x + fx * c.w, y: c.y + fy * c.h }] });
+      await browser.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await sleep(60);
+      described = await browser.evaluate(`/sappers/i.test(document.querySelector(".hover-info")?.innerText || "")`);
+    }
+  }
+  return { described, sappers: await browser.evaluate(`document.querySelector(".sapper-target button").innerText`) };
+}
+
+// Tap these buttons in turn on a level; what `read` (an expression) says after each.
+async function tapThrough(browser, level, labels, read) {
+  await browser.send("Page.navigate", { url: `${url}?level=${encodeURIComponent(level)}` });
   const find = (label) => `[...document.querySelectorAll(".hud button")].find((b) => b.textContent === ${JSON.stringify(label)} || b.getAttribute("aria-label") === ${JSON.stringify(label)})`;
   const said = [];
-  for (const label of ["Hold units at North", "Deploy to North lane", "Start assault", "Charge from North, 1 unit held"]) {
+  for (const label of labels) {
     let at = null;
     for (let i = 0; i < 75 && !at; i++) {
       await sleep(200);
@@ -86,8 +118,7 @@ async function holdAndCharge(browser) {
     await browser.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: at.x, y: at.y }] });
     await browser.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await sleep(300);
-    const line = await browser.evaluate(`(document.querySelector(".hud").innerText.match(/\\d+ ordered|\\d+ on the field[^\\n]*/) || [""])[0]`);
-    said.push(line);
+    said.push(await browser.evaluate(read));
   }
   return said;
 }
@@ -106,6 +137,11 @@ try {
     "0 on the field, 0 waiting to enter, 1 held",
     "1 on the field, 0 waiting to enter",
   ]);
+  check("marking a tower for the sappers by tapping", await markATower(browser), [
+    "Archer tower 1 ▸",
+    "Archer tower 2 ▸",
+  ]);
+  check("tapping a tower only describes it", await tapATower(browser, "Sappers' Road"), { described: true, sappers: "first tower ▸" });
   for (const level of ["Crossroads", "The Last Keep"]) {
     check(`${level} on the upright phone: the same`, await tryAt(browser, 390, 844, level), works);
   }

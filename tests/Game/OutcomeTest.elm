@@ -3,6 +3,7 @@ module Game.OutcomeTest exposing (suite)
 import Expect
 import Fuzz
 import Game exposing (Game, Outcome(..), Progress(..), Status(..), UnitSetup)
+import Game.Battle as Battle
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level exposing (Level)
 import Game.Levels as Levels
@@ -88,7 +89,7 @@ suite =
                         |> Expect.equal (Assault Running)
             , Test.test "is not stalled while a bolt is still in flight, so the last shot isn't frozen on screen" <|
                 \_ ->
-                    battle { emptyBattle | shots = [ { from = Point2d.origin, to = Point2d.origin, ticksLeft = Ticks.fromInt 3 } ] }
+                    battle { emptyBattle | shots = [ { from = Point2d.origin, to = Point2d.origin, ticksLeft = Ticks.fromInt 3, look = Battle.Arrow } ] }
                         |> Game.status
                         |> Expect.equal (Assault Running)
             , Test.test "deploying more ends the stall" <|

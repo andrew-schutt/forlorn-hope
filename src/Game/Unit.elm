@@ -1,4 +1,4 @@
-module Game.Unit exposing (Ability(..), Healing, Ranged, Stats, UnitKind(..), after, all, describe, healing, mapHeal, mapSap, mapShell, ranged, saps, stats, taunts, towerDamage)
+module Game.Unit exposing (Ability(..), Healing, Ranged, Stats, UnitKind(..), after, all, describe, healing, isSpecialist, mapHeal, mapSap, mapShell, ranged, saps, stats, taunts, towerDamage)
 
 {-| The kinds of attacking unit the player can deploy, and their numbers.
 -}
@@ -91,7 +91,7 @@ type alias Stats =
 {-| A unit kind's special ability; at most one per kind.
 
   - `Taunt`: towers that shoot one unit at a time must shoot this unit
-    when it is in range (`Battle.chooseTargets`).
+    when it is in range (`Battle.aimAt`).
   - `Sap`: stops beside the first standing tower next to its lane and hits
     it for `towerDamage` every `attackCooldownTicks` until it falls.
   - `Shell`: a ranged attack on towers and gates, fired while walking or
@@ -146,6 +146,28 @@ taunts given =
             False
 
         Heal _ ->
+            False
+
+
+{-| Whether a unit with these stats has a craft a sniper looks for: it saps,
+shells or heals.
+-}
+isSpecialist : Stats -> Bool
+isSpecialist given =
+    case given.ability of
+        Sap _ ->
+            True
+
+        Shell _ ->
+            True
+
+        Heal _ ->
+            True
+
+        Taunt ->
+            False
+
+        NoAbility ->
             False
 
 

@@ -49,6 +49,7 @@ type alias Messages msg =
     , holdEntry : Lane -> msg
     , openEntry : Lane -> msg
     , chargeEntry : Lane -> msg
+    , markTower : Tile -> msg
     }
 
 
@@ -484,14 +485,20 @@ viewRun messages namingLanes run =
         ]
 
 
-{-| The level's commands, if it offers any: a button each, and one line
-saying what they do, or, while aiming, where to click.
+{-| A row with the level's commands, if it offers any, a button each, and
+who the sappers attack; under it a line saying what the commands do, or,
+while aiming, where to click.
 -}
 viewCommands : Messages msg -> Context -> Html msg
 viewCommands messages context =
     case Level.commands (Game.level context.game) of
         [] ->
-            Html.text ""
+            case viewSapperTarget messages context.game of
+                [] ->
+                    Html.text ""
+
+                sapperTarget ->
+                    Html.div [ Html.Attributes.class "row" ] sapperTarget
 
         offered ->
             let
@@ -521,9 +528,12 @@ viewCommands messages context =
             in
             Html.div []
                 [ Html.div [ Html.Attributes.class "row" ]
-                    [ Html.div [ Html.Attributes.class "group" ]
-                        (Html.span [] [ Html.text "Command:" ] :: List.map (commandButton messages context.game aim) offered)
-                    ]
+                    -- The commands last, next to the line that describes them.
+                    (viewSapperTarget messages context.game
+                        ++ [ Html.div [ Html.Attributes.class "group" ]
+                                (Html.span [] [ Html.text "Command:" ] :: List.map (commandButton messages context.game aim) offered)
+                           ]
+                    )
                 , Html.p [ Html.Attributes.class "command-description" ] [ Html.text line ]
                 ]
 
@@ -764,6 +774,7 @@ hoverText game tile =
                                     Tower.Spots _ ->
                                         "speeding up " ++ countOf (List.length (Game.spedUpBy tile game)) "tower" "towers" ++ ", outlined in white."
                                )
+                            ++ sapperText game tile
 
                     Battle.Destroyed ->
                         stats.name ++ ": destroyed."
@@ -795,6 +806,25 @@ hoverText game tile =
 
             else
                 Nothing
+
+
+{-| What sappers can do about the standing tower on this tile, on a level
+that has them, while the game goes on.
+-}
+sapperText : Game -> Tile -> String
+sapperText game tile =
+    if Game.canMark tile game then
+        if Maybe.map .tile (Game.markedTower game) == Just tile then
+            " Your sappers go for it; click to let it be."
+
+        else
+            " Click it (or press the Sappers button) to send your sappers for it."
+
+    else if List.member Unit.Sapper (Level.units (Game.level game)) && List.all (\lane -> Lane.sapStop lane tile == Nothing) (Level.lanes (Game.level game)) then
+        " Too far from the road for sappers."
+
+    else
+        ""
 
 
 {-| What a tower's hit takes, unless its description already says (the
@@ -979,3 +1009,73 @@ viewEntry messages selected game lane =
           else
             Html.text ""
         ]
+
+
+{-| Which tower the sappers go for, and a button that marks the next one, as
+clicking it on the board does. The button's own text is the tower's name.
+Nothing where no sapper could attack one.
+-}
+viewSapperTarget : Messages msg -> Game -> List (Html msg)
+viewSapperTarget messages game =
+    let
+        choices : List { tile : Tile, name : String }
+        choices =
+            Game.markable game
+                |> List.map
+                    (\{ tower, number } ->
+                        { tile = tower.tile
+                        , name =
+                            (Tower.stats tower.kind).name
+                                ++ (number |> Maybe.map (\n -> " " ++ String.fromInt n) |> Maybe.withDefault "")
+                        }
+                    )
+
+        marked : List { tile : Tile, name : String }
+        marked =
+            case Game.markedTower game of
+                Just tower ->
+                    List.filter (\choice -> choice.tile == tower.tile) choices
+
+                Nothing ->
+                    []
+
+        -- The choice after the marked one. After the last, the last again,
+        -- which takes the mark off it.
+        next : Maybe Tile
+        next =
+            case marked of
+                current :: _ ->
+                    List.map2 Tuple.pair choices (List.drop 1 choices)
+                        |> List.filter (\( choice, _ ) -> choice == current)
+                        |> List.head
+                        |> Maybe.map (\( _, following ) -> following.tile)
+                        |> Maybe.withDefault current.tile
+                        |> Just
+
+                [] ->
+                    Maybe.map .tile (List.head choices)
+    in
+    case next of
+        Just tile ->
+            let
+                ( short, long ) =
+                    case marked of
+                        current :: _ ->
+                            ( current.name, current.name )
+
+                        [] ->
+                            ( "first tower", "the first tower beside the road" )
+            in
+            [ Html.div [ Html.Attributes.class "group sapper-target" ]
+                [ Html.span [] [ Html.text "Sappers:" ]
+                , Html.button
+                    [ Html.Events.onClick (messages.markTower tile)
+                    , Html.Attributes.attribute "aria-label" ("Sappers attack: " ++ long ++ ". Choose the next tower")
+                    , Html.Attributes.title "The tower your sappers attack. Click for the next one along the road, or click a tower on the board."
+                    ]
+                    [ Html.text (short ++ " ▸") ]
+                ]
+            ]
+
+        Nothing ->
+            []

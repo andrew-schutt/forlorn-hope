@@ -162,7 +162,7 @@ suite =
                             , keepHp = 100
                             , units = List.map (\i -> at Footman (2 + toFloat (modBy 20 i) / 10)) (List.range 1 count)
                             , waiting = []
-                            , shots = List.repeat Battle.maxShots { from = Point2d.meters 0 0, to = Point2d.meters 1 1, ticksLeft = Ticks.fromInt 8 }
+                            , shots = List.repeat Battle.maxShots { from = Point2d.meters 0 0, to = Point2d.meters 1 1, ticksLeft = Ticks.fromInt 8, look = Battle.Arrow }
                             }
                             |> Game.steps 1
                             |> Game.shots

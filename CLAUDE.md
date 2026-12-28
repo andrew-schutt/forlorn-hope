@@ -29,13 +29,14 @@ colours, and the layout check) is done, reviewed and merged through
 PR #2. Phase 9 (ship it) and Phase 10 (decisions in the assault:
 rally, the queue with take-back, new briefings) are done, reviewed and
 merged through PRs #4 and #5. Phones came next (a layout for either way
-up, touch), merged through PR #8. Phase 11 (campaign depth: levels 16–19,
+up, touch), merged through PR #8. Phase 11 (campaign depth: today's levels 20–23,
 the reserve, best results, a gate-breaking ram, a random seed) is done,
 reviewed and merged through PR #9. Phase 12 comes in four parts: part one
 (renown, the armory) is done, reviewed and merged through PR #20; part
 two (Hold and Charge at every way in) is done and reviewed on
-`phase-12-entries`, waiting to be merged; parts three (cannon, mortar, storm spire, sniper, and
-sappers told what to attack) and four (tower ranks, the retune) and
+`phase-12-entries`, waiting to be merged; part three (cannon, mortar, storm
+spire, sniper, and sappers told what to attack, with new levels 16–19) is
+done and reviewed on `phase-12-towers`, waiting to be merged; part four (tower ranks, the retune) and
 Phase 13 are not started. The repo is public, and `main` is protected: changes reach it
 through a pull request whose CI is green.
 

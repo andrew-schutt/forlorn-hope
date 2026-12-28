@@ -57,8 +57,28 @@ waveLevels =
         s : Int -> UnitKind -> Army
         s n kind =
             List.repeat n ( kind, "South" )
+
+        down : String -> List ( Int, UnitKind ) -> List Army
+        down lane groups =
+            [ List.concatMap (\( n, kind ) -> List.repeat n ( kind, lane )) groups ]
     in
-    [ { name = "Reinforcements (wave 1 | wave 2)"
+    [ { name = "Down the Barrel"
+      , level = Levels.downTheBarrel
+      , armies = [ ( "3 sap 17 ftm", down "Road" [ ( 3, Sapper ), ( 17, Footman ) ] ), ( "6 shb 13 ftm", down "Road" [ ( 6, Shieldbearer ), ( 13, Footman ) ] ), ( "25 ftm", down "Road" [ ( 25, Footman ) ] ) ]
+      }
+    , { name = "Falling Fire"
+      , level = Levels.fallingFire
+      , armies = [ ( "5 ram 12 ftm", down "Gated" [ ( 5, Ram ), ( 12, Footman ) ] ), ( "4 ram 15 ftm", down "Gated" [ ( 4, Ram ), ( 15, Footman ) ] ), ( "3 cat 13 ftm", down "Gated" [ ( 3, Catapult ), ( 13, Footman ) ] ) ]
+      }
+    , { name = "The Storm"
+      , level = Levels.theStorm
+      , armies = [ ( "2 sap 6 shb 8 ftm", down "Road" [ ( 2, Sapper ), ( 6, Shieldbearer ), ( 8, Footman ) ] ), ( "2 sap 2 pri 14 ftm", down "Road" [ ( 2, Sapper ), ( 2, Priest ), ( 14, Footman ) ] ), ( "25 ftm", down "Road" [ ( 25, Footman ) ] ) ]
+      }
+    , { name = "The Marksman (nothing marked)"
+      , level = Levels.marksman
+      , armies = [ ( "3 cat 2 shb 10 ftm", down "Road" [ ( 3, Catapult ), ( 2, Shieldbearer ), ( 10, Footman ) ] ), ( "2 shb 3 pri 15 ftm", down "Road" [ ( 2, Shieldbearer ), ( 3, Priest ), ( 15, Footman ) ] ), ( "3 shb 3 sap 14 ftm", down "Road" [ ( 3, Shieldbearer ), ( 3, Sapper ), ( 14, Footman ) ] ) ]
+      }
+    , { name = "Reinforcements (wave 1 | wave 2)"
       , level = Levels.reinforcements
       , armies =
             [ ( "4 sap 6 ftm | 3 shb 6 ftm", [ r 4 Sapper ++ r 6 Footman, r 3 Shieldbearer ++ r 6 Footman ] )

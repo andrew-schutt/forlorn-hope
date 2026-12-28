@@ -1,4 +1,4 @@
-module Support.Siege exposing (Army, Commanding(..), leavingForRallies, playOut, playOutTrained, playOutWaves, winsOver, winsOverSendingAfterTheGate, winsOverWaves, winsOverWavesWith)
+module Support.Siege exposing (Army, Commanding(..), leavingForRallies, playOut, playOutMarking, playOutTrained, playOutWaves, winsOver, winsOverSendingAfterTheGate, winsOverWaves, winsOverWavesWith)
 
 {-| Play whole games with a fixed army, for the par-army tests and the
 balance report (`tools/balance`).
@@ -7,7 +7,7 @@ balance report (`tools/balance`).
 import Game exposing (Game, Outcome(..), Progress(..), Status(..))
 import Game.Armory as Armory exposing (Upgrades)
 import Game.Battle as Battle
-import Game.Board as Board
+import Game.Board as Board exposing (Tile)
 import Game.Command as Command
 import Game.Lane as Lane
 import Game.Level as Level exposing (Level)
@@ -265,3 +265,33 @@ runUntilOver commanding ticksLeft game =
 
             else
                 runUntilOver commanding (ticksLeft - 1) (Game.steps 1 (command commanding game))
+
+
+{-| `playOutTrained` with one army, and these towers marked for the sappers,
+in turn: the first at once, each next one when the one before has fallen.
+-}
+playOutMarking : List Tile -> Upgrades -> Level -> Army -> Random.Seed -> Game
+playOutMarking tiles upgrades level army seed =
+    let
+        mark : List Tile -> Game -> ( List Tile, Game )
+        mark left game =
+            case ( Game.markedTower game, left ) of
+                ( Nothing, next :: rest ) ->
+                    ( rest, Game.markTower next game )
+
+                _ ->
+                    ( left, game )
+
+        run : Int -> ( List Tile, Game ) -> Game
+        run ticksLeft ( left, game ) =
+            if ticksLeft <= 0 || Game.status game /= Assault Running then
+                game
+
+            else
+                run (ticksLeft - 1) (mark left (Game.steps 1 game))
+    in
+    Game.initWith upgrades level seed
+        |> (\game -> List.foldl (\( kind, laneName ) current -> deployTo kind laneName current) game army)
+        |> mark tiles
+        |> Tuple.mapSecond Game.startAssault
+        |> run 20000

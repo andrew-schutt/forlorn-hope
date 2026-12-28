@@ -1,4 +1,4 @@
-module BoardView exposing (Ring, aimRing, boardClick, rangeRings, view)
+module BoardView exposing (aimRing, boardClick, rangeRings, view)
 
 {-| The board while a level is played: the 3D scene, and which tile the
 mouse or a tap is on. It has no game rules: it reads the `Session` and
@@ -14,7 +14,6 @@ import Game.Battle as Battle
 import Game.Board exposing (Tile)
 import Game.Command as Command
 import Game.Level as Level exposing (Level)
-import Game.Tower as Tower
 import Game.World exposing (WorldCoordinates)
 import Html exposing (Html)
 import Html.Attributes
@@ -100,21 +99,45 @@ tileUnderMouse session window =
 {-| A click on the board, as `boardClick` decides. A click with nothing
 to do points at the tile clicked (or at nothing, off the board), as the
 mouse does when it moves: a touch screen has no hover, so tapping a tower
-is how its description and range ring are shown.
+is how its description and range ring are shown. That is all a tap on a
+tower does: looking must not change the sappers' orders, so there they are
+given with the panel's button.
 -}
 clickDecoder : Session -> Window -> Decoder Msg
 clickDecoder session window =
-    tileUnderMouse session window
-        |> Decode.map
-            (\tile ->
-                Maybe.andThen (boardClick session) tile
-                    |> Maybe.withDefault (PointAtTile tile)
-            )
+    Decode.map2
+        (\touched tile ->
+            case Maybe.andThen (boardClick session) tile of
+                Just (MarkTower tower) ->
+                    if touched then
+                        PointAtTile tile
+
+                    else
+                        MarkTower tower
+
+                Just msg ->
+                    msg
+
+                Nothing ->
+                    PointAtTile tile
+        )
+        byTouch
+        (tileUnderMouse session window)
+
+
+{-| Whether a finger made this click. Browsers that don't say (an older
+Safari or Firefox) count as a mouse.
+-}
+byTouch : Decoder Bool
+byTouch =
+    Decode.oneOf [ Decode.field "pointerType" Decode.string, Decode.succeed "" ]
+        |> Decode.map ((==) "touch")
 
 
 {-| What a click on a tile does: while a command is aimed (and usable),
 use it there, on any tile; otherwise, on a lane tile, send the selected
-unit to that lane; elsewhere, nothing.
+unit to that lane; on a tower sappers could attack, mark it for them (or
+take the mark off); elsewhere, nothing.
 -}
 boardClick : Session -> Tile -> Maybe Msg
 boardClick session tile =
@@ -123,8 +146,16 @@ boardClick session tile =
             Just (UseCommandAt command tile)
 
         NotAiming ->
-            Level.laneAt (Game.level (Session.game session)) tile
-                |> Maybe.map DeployToLane
+            case Level.laneAt (Game.level (Session.game session)) tile of
+                Just lane ->
+                    Just (DeployToLane lane)
+
+                Nothing ->
+                    if Game.canMark tile (Session.game session) then
+                        Just (MarkTower tile)
+
+                    else
+                        Nothing
 
 
 
@@ -181,7 +212,7 @@ scene screen session =
             Render.Board.entity (LevelInPlay.board session.play)
                 :: Render.Structures.entity game
                 :: Render.Board.hoverHighlight session.hoveredTile
-                :: Scene3d.group (Render.Rings.entities (rangeRings game session.hoveredTile))
+                :: Scene3d.group (Render.Rings.entities (LevelInPlay.rings session.play) (rangeRings game session.hoveredTile))
                 :: (case aimRing session of
                         Just ring ->
                             Render.Rings.reach ring
@@ -197,6 +228,13 @@ scene screen session =
                         Nothing ->
                             []
                     )
+                :: (case Game.markedTower game of
+                        Just tower ->
+                            Render.Structures.mark tower
+
+                        Nothing ->
+                            Scene3d.nothing
+                   )
                 :: Render.Entries.entities game
                 ++ battleEntities game
         }
@@ -221,22 +259,12 @@ aimRing session =
             Nothing
 
 
-{-| A tower's range ring: centred on its tile, as wide as its kind's
-range (how far it shoots, or for a lookout how far its speed-up reaches).
--}
-type alias Ring =
-    { tile : Tile
-    , kind : Tower.TowerKind
-    , radius : Length.Length
-    }
-
-
 {-| Which towers' range rings to draw (the owner's choice in Phase 8):
 every standing tower's while the player plans, before the assault and
 between waves; during the battle and after the end, only the hovered
 tower's. Rubble has none.
 -}
-rangeRings : Game -> Maybe Tile -> List Ring
+rangeRings : Game -> Maybe Tile -> List Render.Rings.Ring
 rangeRings game hovered =
     let
         planning : Bool
@@ -256,7 +284,7 @@ rangeRings game hovered =
     in
     Game.towers game
         |> List.filter (\tower -> tower.condition /= Battle.Destroyed && (planning || Just tower.tile == hovered))
-        |> List.map (\tower -> { tile = tower.tile, kind = tower.kind, radius = (Tower.stats tower.kind).range })
+        |> List.concatMap Render.Rings.around
 
 
 {-| Units are drawn during the assault and frozen after the end; bolts only
@@ -268,7 +296,7 @@ battleEntities : Game -> List (Scene3d.Entity WorldCoordinates)
 battleEntities game =
     case Game.status game of
         Assault _ ->
-            Render.Units.entities (Game.units game) ++ Render.Shots.entities (Game.shots game) ++ Render.Bars.entities (Render.Bars.bars game)
+            Render.Units.entities (Game.units game) ++ Render.Shots.entities (Game.shots game) ++ Render.Shots.shells (Game.shells game) ++ Render.Bars.entities (Render.Bars.bars game)
 
         Planning ->
             stillEntities game

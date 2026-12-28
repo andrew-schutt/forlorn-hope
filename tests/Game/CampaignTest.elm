@@ -428,7 +428,7 @@ training =
                             |> Campaign.restore { won = allButKillZone, bests = Dict.empty, reached = Dict.empty, upgrades = trainedIn Priest (OneStep Former) }
                 in
                 ( Campaign.knownKinds campaign, Campaign.renown campaign |> .left, Campaign.giveUp Priest First campaign |> Campaign.renown |> .left )
-                    |> Expect.equal ( [ Footman, Ram, Priest ], 15, 18 )
+                    |> Expect.equal ( [ Footman, Ram, Priest ], 19, 22 )
         , Test.test "with a first step taken, renown for the second is worth a visit" <|
             \_ ->
                 let

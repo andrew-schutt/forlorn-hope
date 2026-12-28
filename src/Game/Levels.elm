@@ -1,4 +1,4 @@
-module Game.Levels exposing (all, approach, boilingOil, chapter, chapters, crossroads, drawingFire, gatehouse, gauntlet, heavyBolts, killZone, lastKeep, longWay, lookout, outOfReach, reinforcements, sappersRoad, shieldWall, tarRoad, theReserve, twoRoads, watch)
+module Game.Levels exposing (all, approach, boilingOil, chapter, chapters, crossroads, downTheBarrel, drawingFire, fallingFire, gatehouse, gauntlet, heavyBolts, killZone, lastKeep, longWay, lookout, marksman, outOfReach, reinforcements, sappersRoad, shieldWall, tarRoad, theReserve, theStorm, twoRoads, watch)
 
 {-| The built-in levels, in campaign order, and the chapters that group them.
 This is data: what a level is, and the rules it must keep, are in
@@ -24,7 +24,7 @@ levels here.
 -}
 all : List Level
 all =
-    [ approach, twoRoads, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil, tarRoad, lookout, gauntlet, reinforcements, crossroads, theReserve, watch, lastKeep ]
+    [ approach, twoRoads, longWay, killZone, gatehouse, drawingFire, shieldWall, sappersRoad, outOfReach, heavyBolts, boilingOil, tarRoad, lookout, gauntlet, reinforcements, downTheBarrel, fallingFire, theStorm, marksman, crossroads, theReserve, watch, lastKeep ]
 
 
 {-| The built-in levels grouped by what they teach, in campaign order, for
@@ -35,7 +35,8 @@ chapters =
     [ { title = "Learning the siege", levels = [ approach, twoRoads, longWay, killZone, gatehouse ] }
     , { title = "Your new troops", levels = [ drawingFire, shieldWall, sappersRoad, outOfReach ] }
     , { title = "Their new defences", levels = [ heavyBolts, boilingOil, tarRoad, lookout ] }
-    , { title = "The hard road", levels = [ gauntlet, reinforcements, crossroads, theReserve, watch, lastKeep ] }
+    , { title = "Engines of war", levels = [ gauntlet, reinforcements, downTheBarrel, fallingFire, theStorm ] }
+    , { title = "The last lines", levels = [ marksman, crossroads, theReserve, watch, lastKeep ] }
     ]
 
 
@@ -639,7 +640,150 @@ reinforcements =
         }
 
 
-{-| Level 16, the first exam level, and the first with a way in from the
+{-| Level 16, the first with a cannon. It stands where the road's long
+straight ends, so its ball flies back down the whole column: 25 footmen, who
+win without it, lose. Sappers sent first clear the two archers on the way and
+then the cannon (3, then 17 footmen). Six shieldbearers in front soak the
+balls instead, and so do shieldbearers with priests between them
+(`CombinationTest`).
+-}
+downTheBarrel : Level
+downTheBarrel =
+    Level.builtIn
+        { name = "Down the Barrel"
+        , briefing = "A long straight road, and a cannon at the end of it. Its ball goes through everyone in line."
+        , units = ( Footman, [ Ram, Scout, Shieldbearer, Sapper, Priest ] )
+        , size = { columns = 15, rows = 9 }
+        , lanes = ( Lane.fromDefinition { name = "Road", start = { column = 0, row = 6 }, legs = [ ( East, 10 ), ( South, 3 ), ( East, 3 ) ] }, [] )
+        , keep = { southWest = { column = 14, row = 2 }, northEast = { column = 14, row = 4 } }
+        , keepHp = 80
+        , budget = 250
+        , towers =
+            [ { tile = { column = 4, row = 7 }, kind = Archer }
+            , { tile = { column = 11, row = 6 }, kind = Cannon }
+            , { tile = { column = 8, row = 7 }, kind = Archer }
+            , { tile = { column = 9, row = 4 }, kind = Archer }
+            ]
+        , gates = []
+        , gateRepair = StaysBroken
+        , tarPits = []
+        , unitLimits = noLimits
+        , waves = []
+        , commands = [ Rally ]
+        , goals = { budgetLeft = 40, survivors = 14 }
+        }
+
+
+{-| Level 17, the first with a mortar. It stands out of a sapper's reach
+and drops shells on the gate, where an army must stop. The answer is to stop
+there as briefly as possible: 5 rams and 12 footmen win where 4 rams and 15
+footmen, at the same price, don't. Or catapults, which break the gate from
+down the road; they are limited to 3 because 5 won alone.
+The keep has 90 HP because 9 trained rams alone won against 80 (`SpamTest`).
+-}
+fallingFire : Level
+fallingFire =
+    Level.builtIn
+        { name = "Falling Fire"
+        , briefing = "A mortar has the range of the gate, and its shells burst wide. Whoever stands there long is under fire."
+        , units = ( Footman, [ Ram, Scout, Shieldbearer, Catapult ] )
+        , size = { columns = 15, rows = 9 }
+        , lanes = ( Lane.fromDefinition { name = "Gated", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
+        , keepHp = 90
+        , budget = 270
+        , towers =
+            [ { tile = { column = 9, row = 8 }, kind = Mortar }
+            , { tile = { column = 4, row = 2 }, kind = Archer }
+            , { tile = { column = 6, row = 6 }, kind = Archer }
+            , { tile = { column = 11, row = 2 }, kind = Archer }
+            ]
+        , gates = [ { tile = { column = 8, row = 4 }, hp = 240 } ]
+        , gateRepair = StaysBroken
+        , tarPits = []
+        , unitLimits = { noLimits | catapult = Just 3 }
+        , waves = []
+        , commands = [ Rally ]
+        , goals = { budgetLeft = 40, survivors = 10 }
+        }
+
+
+{-| Level 18, the first with a storm spire. On a straight road,
+units marching in line are too far apart for its spark to jump, but tar slows them until they bunch up, and
+the spire stands over the tar. This is a level that asks for sappers: 2 of
+them behind which 6 shieldbearers or 2 priests lead the rest, or 5 alone in
+front.
+-}
+theStorm : Level
+theStorm =
+    Level.builtIn
+        { name = "The Storm"
+        , briefing = "Lightning leaps from one to the next wherever a column bunches up, and the tar sees to that."
+        , units = ( Footman, [ Ram, Scout, Shieldbearer, Sapper, Priest ] )
+        , size = { columns = 15, rows = 9 }
+        , lanes = ( Lane.fromDefinition { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
+        , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
+        , keepHp = 80
+        , budget = 250
+        , towers =
+            [ { tile = { column = 3, row = 5 }, kind = Archer }
+            , { tile = { column = 6, row = 5 }, kind = Spire }
+            , { tile = { column = 8, row = 3 }, kind = Archer }
+            , { tile = { column = 9, row = 5 }, kind = Archer }
+            , { tile = { column = 11, row = 6 }, kind = Archer }
+            ]
+        , gates = []
+        , gateRepair = StaysBroken
+        , tarPits = [ { column = 6, row = 4 }, { column = 7, row = 4 }, { column = 8, row = 4 } ]
+        , unitLimits = noLimits
+        , waves = []
+        , commands = [ Rally ]
+        , goals = { budgetLeft = 40, survivors = 14 }
+        }
+
+
+{-| Level 19, where the new towers guard each other, and where marking a
+tower wins. The cannon looks down the straight and a spire waits round the
+bend. Sappers could bring the cannon down, but a sniper out of their reach
+shoots them first, and four empty lookouts beside the road make them stop on
+the way. So: shieldbearers in front to draw the sniper, and the cannon marked,
+so the sappers walk past the lookouts. 3 shieldbearers, 3 sappers and 14
+footmen win every time with it marked and never without. Catapults behind
+shieldbearers, or priests, win without any sapper. Catapults are limited to
+3: six won alone.
+-}
+marksman : Level
+marksman =
+    Level.builtIn
+        { name = "The Marksman"
+        , briefing = "A sniper picks off your specialists before they reach the cannon. The lookouts on the way are only decoys."
+        , units = ( Footman, [ Ram, Scout, Shieldbearer, Sapper, Catapult, Priest ] )
+        , size = { columns = 15, rows = 9 }
+        , lanes = ( Lane.fromDefinition { name = "Road", start = { column = 0, row = 6 }, legs = [ ( East, 10 ), ( South, 3 ), ( East, 3 ) ] }, [] )
+        , keep = { southWest = { column = 14, row = 2 }, northEast = { column = 14, row = 4 } }
+        , keepHp = 80
+        , budget = 280
+        , towers =
+            [ { tile = { column = 2, row = 7 }, kind = Lookout }
+            , { tile = { column = 4, row = 5 }, kind = Lookout }
+            , { tile = { column = 6, row = 7 }, kind = Lookout }
+            , { tile = { column = 11, row = 6 }, kind = Cannon }
+            , { tile = { column = 7, row = 3 }, kind = Sniper }
+            , { tile = { column = 8, row = 5 }, kind = Lookout }
+            , { tile = { column = 8, row = 8 }, kind = Archer }
+            , { tile = { column = 12, row = 5 }, kind = Spire }
+            ]
+        , gates = []
+        , gateRepair = StaysBroken
+        , tarPits = []
+        , unitLimits = { noLimits | catapult = Just 3 }
+        , waves = []
+        , commands = [ Rally ]
+        , goals = { budgetLeft = 20, survivors = 10 }
+        }
+
+
+{-| Level 20, the first exam level, and the first with a way in from the
 north and with roads that cross. It teaches nothing new: every unit is
 offered, most defenders stand here, and each road asks for something else.
 The West road is short, barred by a 300 HP gate beside a cauldron: rams
@@ -688,7 +832,7 @@ crossroads =
         }
 
 
-{-| Level 17, the first where the defender responds. The keep stands in the
+{-| Level 21, the first where the defender responds. The keep stands in the
 middle with a road from each side, so towers beside one road do little for
 the other. Wave 1 meets two archers a road, and a gate on the West one.
 Before wave 2 both roads get ballistas, and the reserve (a ballista, two
@@ -741,7 +885,7 @@ theReserve =
         }
 
 
-{-| Level 18. Two roads, each driven by a lookout that stands beside it, so
+{-| Level 22. Two roads, each driven by a lookout that stands beside it, so
 the watch is what a player must deal with. The South road runs over tar
 under two archers, a ballista and oil: sappers fell the lookout, then a
 crowd of footmen gets through. The East road has a gate, two archers and
@@ -775,7 +919,7 @@ watch =
         }
 
 
-{-| Level 19, the last: three roads from three edges, two waves, and a
+{-| Level 23, the last: three roads from three edges, two waves, and a
 reserve that can answer only one road. West has a gate, South is short but
 runs over tar past oil, East is long under a lookout. Before wave 2 a
 ballista reaches the West and South roads, another and oil the East, and

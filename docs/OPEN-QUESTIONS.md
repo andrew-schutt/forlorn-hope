@@ -163,6 +163,23 @@ From `docs/reviews/2026-12-27-phase12-part2-player.md`:
   punish. Should a group, not a road, be what is held while planning?
 - **A catapult's card doesn't give its reach** (3.5 m); only the armory does.
 
+### Left for the retune by the four new levels (2026-12-27)
+
+- **The Marksman: 28 footmen, some swapped for rallies, win 5 of 20.** Without
+  Rally they never win. A gamble, not a plan, so it stays for now.
+- **One kind alone wins with a little training** (both part three reviews):
+  footmen, scouts or shieldbearers on The Marksman with one first upgrade (3
+  renown), shieldbearers on Down the Barrel with one and on Falling Fire with
+  two, sappers on Down the Barrel with two. The Storm holds.
+- **The Reserve and The Last Keep fall in wave 1** to footmen down the East
+  road with one upgrade, and the money for wave 2 then counts as saved.
+- **`check:quick` is slower again:** `CombinationTest` took 84 s in the review,
+  on a busy machine. Moving it out of the quick check is the owner's to decide.
+- **No speed check has drawn the new towers' shots:** `stress.sh` runs on The
+  Last Keep, which has none of them, and sends only rams.
+- **A perfect campaign now pays 69 renown and all training costs 56,** so the
+  armory runs out of choices even sooner.
+
 ## Player and units
 
 - **The budget is set per level (100 to 330 to start), paid when a unit is
@@ -240,9 +257,13 @@ From `docs/reviews/2026-12-27-phase12-part2-player.md`:
 - **Targeting is a rule per tower kind:** the archer shoots the nearest
   unit in range (ties to the lowest id), the ballista the one with the
   most HP left (ties to the nearer). A shieldbearer in range taunts both:
-  the tower picks among shieldbearers only (`Battle.chooseTargets`). The
+  the tower picks among shieldbearers only (`Battle.aimAt`). The
   cauldron hits every unit in reach, and the taunt changes nothing.
   "First along the path", "lowest HP" and similar rules are open.
+- **The cannon, mortar, storm spire and sniper** (Phase 12, part three):
+  range 4, 5, 2.5 and 6 m; a shot every 2, 2.5, 1.25 and 3 s; 20, 20, 16
+  and 60 damage; 100 HP each. First numbers, chosen so each is strong in
+  its place and weak out of it.
 - **The ballista's, the cauldron's and the lookout's 100 HP are
   placeholders,** copied from the archer tower. A sapper takes the
   lookout down in 4 hits (about 2 s). Nothing in Heavy Bolts attacks a ballista

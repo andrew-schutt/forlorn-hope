@@ -624,6 +624,7 @@ viewHud model session =
         , holdEntry = OnLevel << HoldEntry
         , openEntry = OnLevel << OpenEntry
         , chargeEntry = OnLevel << ChargeEntry
+        , markTower = OnLevel << MarkTower
         }
         { game = Session.game session
         , clock = session.clock

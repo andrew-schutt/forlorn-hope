@@ -115,7 +115,7 @@ suite =
 
                     bolt : Int -> Battle.Shot
                     bolt i =
-                        { from = start i, to = start i, ticksLeft = Ticks.fromInt 3 }
+                        { from = start i, to = start i, ticksLeft = Ticks.fromInt 3, look = Battle.Arrow }
                 in
                 Game.assaultUnderWay { setup | shots = List.map bolt (List.range 1 (Battle.maxShots + 5)) }
                     |> Game.shots
@@ -126,12 +126,12 @@ suite =
                 let
                     bolt : Int -> Battle.Shot
                     bolt ticksLeft =
-                        { from = Lane.pointAt north (Length.meters 0), to = Lane.pointAt north (Length.meters 0), ticksLeft = Ticks.fromInt ticksLeft }
+                        { from = Lane.pointAt north (Length.meters 0), to = Lane.pointAt north (Length.meters 0), ticksLeft = Ticks.fromInt ticksLeft, look = Battle.Arrow }
                 in
                 Game.assaultUnderWay { setup | shots = List.map bolt [ -4, 0, 3, 9999 ] }
                     |> Game.shots
                     |> List.map (.ticksLeft >> Ticks.toInt)
-                    |> Expect.equal [ 1, 1, 3, Ticks.toInt Battle.shotLifetimeTicks ]
+                    |> Expect.equal [ 1, 1, 3, Ticks.toInt (Battle.shotLifetime Battle.Arrow) ]
         , Test.test "the budget is at most the level's starting budget (budgets only go down)" <|
             \_ ->
                 Game.assaultUnderWay { setup | budget = Level.budget Levels.twoRoads + 1 }
@@ -154,7 +154,7 @@ suite =
                     |> Expect.all
                         [ Game.budget >> Expect.all [ Expect.atLeast 0, Expect.atMost (Level.budget given.level) ]
                         , Game.shots
-                            >> List.all (\shot -> Ticks.toInt shot.ticksLeft >= 1 && Ticks.toInt shot.ticksLeft <= Ticks.toInt Battle.shotLifetimeTicks)
+                            >> List.all (\shot -> Ticks.toInt shot.ticksLeft >= 1 && Ticks.toInt shot.ticksLeft <= Ticks.toInt (Battle.shotLifetime shot.look))
                             >> Expect.equal True
                             >> Expect.onFail "a bolt's remaining life is out of range"
                         , Game.keepHp >> Expect.all [ Expect.atLeast 1, Expect.atMost (Level.keepHp given.level) ]
@@ -201,7 +201,7 @@ setupFuzzer =
                 , waiting = waiting
                 , shots =
                     List.map
-                        (\ticksLeft -> { from = Lane.pointAt north (Length.meters 0), to = Lane.pointAt north (Length.meters 0), ticksLeft = Ticks.fromInt ticksLeft })
+                        (\ticksLeft -> { from = Lane.pointAt north (Length.meters 0), to = Lane.pointAt north (Length.meters 0), ticksLeft = Ticks.fromInt ticksLeft, look = Battle.Arrow })
                         shotLives
             }
         )

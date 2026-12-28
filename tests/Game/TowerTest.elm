@@ -61,7 +61,7 @@ suite =
                 , List.map Tower.after Tower.all
                 )
                     |> Expect.equal
-                        ( [ Archer, Ballista, Cauldron, Lookout ]
+                        ( [ Archer, Ballista, Cauldron, Lookout, Cannon, Mortar, Spire, Sniper ]
                         , List.map Just (List.drop 1 Tower.all) ++ [ Nothing ]
                         )
         , Test.test "every tower kind has a one-line description for the HUD" <|
@@ -106,7 +106,7 @@ suite =
             \_ ->
                 Tower.all
                     |> List.map (\kind -> ( kind, Tower.shooting kind == Nothing ))
-                    |> Expect.equal [ ( Archer, False ), ( Ballista, False ), ( Cauldron, False ), ( Lookout, True ) ]
+                    |> Expect.equal [ ( Archer, False ), ( Ballista, False ), ( Cauldron, False ), ( Lookout, True ), ( Cannon, False ), ( Mortar, False ), ( Spire, False ), ( Sniper, False ) ]
         , Test.test "while planning, the towers are the level's, every one standing at full HP and ready" <|
             \_ ->
                 Game.init Levels.twoRoads (Random.initialSeed 0)

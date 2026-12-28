@@ -1,4 +1,4 @@
-module Render.Board exposing (Meshes, builtFor, entity, hoverHighlight, laneColor, meshes, outlines, tarColor)
+module Render.Board exposing (Meshes, builtFor, entity, hoverHighlight, laneColor, meshes, outlines, rim, tarColor)
 
 {-| Static board geometry, plus the hover highlight and tile outlines.
 
@@ -188,15 +188,19 @@ highlightColor =
     Color.rgb255 250 214 92
 
 
-{-| One large quad slightly below the tiles.
+{-| How far the ground goes past the board on every side, in meters. The
+camera frames it, and range rings stop at its edge.
+-}
+rim : Float
+rim =
+    0.5
+
+
+{-| One large quad slightly below the tiles, with the `rim` around them.
 -}
 groundMesh : Board.Size -> Mesh.Uniform WorldCoordinates
 groundMesh size =
     let
-        margin : Float
-        margin =
-            0.5
-
         w : Float
         w =
             toFloat size.columns
@@ -207,10 +211,10 @@ groundMesh size =
     in
     Mesh.facets
         (quad
-            (Point3d.meters -margin -margin -0.01)
-            (Point3d.meters (w + margin) -margin -0.01)
-            (Point3d.meters (w + margin) (h + margin) -0.01)
-            (Point3d.meters -margin (h + margin) -0.01)
+            (Point3d.meters -rim -rim -0.01)
+            (Point3d.meters (w + rim) -rim -0.01)
+            (Point3d.meters (w + rim) (h + rim) -0.01)
+            (Point3d.meters -rim (h + rim) -0.01)
         )
 
 

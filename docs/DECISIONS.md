@@ -1484,6 +1484,77 @@ After part two's two reviews (2026-12-27):
   was the builder's fix for a run that had stopped working, not something the
   owner was asked about.
 
+### Phase 12, part three: four towers that work together (2026-12-27)
+
+- **A mortar's shell is aimed at where a unit stands, not at the unit,** and
+  lands 0.75 s later. Everything else hits at once. That is what makes it
+  good over tar and gates and poor against scouts, with no special rule.
+- **A spark jumps 0.7 m, and units march 0.75 m apart.** So a column in good
+  order loses one unit's worth to a storm spire, and a crowd loses five. At a
+  bend a column is closer together than that, so a spark can jump once there.
+- **The taunt works on all four,** as on the archer and ballista: a
+  shieldbearer turns the cannon's line, the mortar's aim, the spark's start
+  and the sniper's eye. Only the cauldron ignores it.
+- **Marking a tower** is a click on it, or a button in the panel, which
+  needs no aim and works from the keyboard. The mark is one tower for the
+  whole army, not one per sapper: orders stay per road, as with Hold.
+- **Sappers already at work leave** when a tower further on is marked. The
+  other way round, a click would seem to do nothing.
+- **Four levels after Reinforcements:** Down the Barrel (cannon), Falling
+  Fire (mortar), The Storm (spire) and The Marksman (sniper), so the campaign
+  has 23. "The hard road" is split in two chapters, "Engines of war" and "The
+  last lines". Old saves keep their wins: progress counts levels won in order,
+  and later wins return once the new levels are won.
+- **Sappers are needed on one of the four** (The Storm: every army found
+  that wins has some) and are the best answer on two; Falling Fire has none.
+- **The Marksman is where marking decides the level.** A sniper alone isn't
+  worth destroying, so it guards a cannon, out of a sapper's reach, with empty
+  lookouts on the way to waste the sappers' time. Three sapper armies win 20
+  of 20 with the cannon marked and none without.
+- **Range rings stop at the edge of the ground.** The mortar's and sniper's
+  ran off the canvas. Drawing the board smaller to fit them would have cost
+  those levels some size; nothing can stand out there. So a level's rings are
+  built once with its board, no longer one shared ring scaled to size.
+- **Who the sappers attack is a button beside Rally,** labelled with the
+  tower. With a row of its own, The Last Keep's panel no longer fitted with
+  every road holding. Buttons in short windows are 2 px less tall.
+- **The mortar does 20 damage, not the 30 first planned.** At 30 a shell
+  killed footmen outright and almost nothing won; at 20 it needs an archer to
+  finish the job, which is the point of towers that work together.
+
+After part three's two reviews (2026-12-27):
+
+- **Switching the mark lands no free blows.** A sapper sent to a tower across
+  the road struck at once, so switching to and fro brought both down three
+  times as fast. It now keeps the wait it had.
+- **On a touch screen a tap only describes a tower.** Tapping is the only way
+  to look there, and looking gave orders. The panel's button gives them.
+- **The button names towers in the order an army meets them,** with a number
+  only where a level has several of a kind, and a tower keeps its number when
+  another falls. The button now comes before Rally, whose description it
+  seemed to have.
+- **A tower no sapper can reach says so** when pointed at, and the sniper's
+  text says that a shieldbearer draws its shot.
+- **A cannon shot leaves a trail of fire** along its line, and is shown for a
+  third of a second, not the eighth that other shots get: nobody saw it.
+- **The rule that a wave's units come from its queue checks two things again.**
+  Part two swapped the count (no more units than were queued) for a check of
+  road and kind and called that stronger; it wasn't in every case. Both are
+  checked now.
+- **"No single kind wins" is about untrained armies** in part three, and the
+  test's name says so. With one first upgrade, footmen, scouts or shieldbearers
+  alone win The Marksman and shieldbearers alone Down the Barrel. Part four's
+  retune is where that is put right.
+- **Range ring meshes are kept inside a function,** not a list. On the dev
+  server Elm's debugger walks the whole model after every message, triangles
+  included, and `stress.sh ... last-keep` had fallen from 60 to 11 frames a
+  second. The published build has no debugger and stayed at 60. No unit test
+  can see this; the stress check is what catches it.
+- **Not changed:** a spire's shot takes up to five of the 32 places for shots
+  (only the picture suffers in a very crowded fight), and a `Burst` is still a
+  shot whose two ends are the same point; the roadmap gives shots a type of
+  their own in Phase 13.
+
 ## Telemetry for Rastro (2026-12-18)
 
 - **The owner approved a second port under hard rule 5 (2026-12-16).**
