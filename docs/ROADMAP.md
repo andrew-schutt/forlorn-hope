@@ -25,7 +25,7 @@ This is a plan, not a contract. When a phase starts, its design questions
 | 9. Ship it | Progress that survives a reload, a better level select screen, and the game hosted online | yes | **Done** (merged through PR #4; reviews `reviews/2026-12-13-phase9-ship-it.md` and `-player.md`) |
 | 10. Decisions in the assault | Commander abilities, and briefings that describe the threat instead of the answer | yes | **Done** (merged through PR #5; reviews `reviews/2026-12-15-phase10-decisions-in-the-assault.md` and `-player.md`) |
 | 11. Campaign depth | New layouts, levels that mix mechanics, an optional goal per level, and a ram that isn't the best at everything | yes | **Done** (four new levels, a reserve that answers the road you used, best results instead of goals, the ram as a gate breaker); reviews `reviews/2026-12-25-phase11-campaign-depth.md` and `-player.md`; merged through PR #9 |
-| 12. The attacker's campaign | Renown earned by how well you win, an armory of upgrades between levels, and levels with several ways in where you choose who enters where | yes | **Part one built** (renown, the armory), not yet reviewed; part two planned |
+| 12. The attacker's campaign | Renown earned by how well you win, an armory of upgrades between levels, and levels with several ways in where you choose who enters where | yes | **Part one done** (renown, the armory; merged through PR #20); parts two to four planned |
 | 13. Juice | Units that fall, distinct shots, a heal effect, a keep that shakes; maybe sound | yes | Planned (from the audit) |
 
 Phases 7–11 and 13 come from the audit of 2026-12-12
@@ -924,6 +924,31 @@ after Phase 11**, which stays as planned.
    together with item 6. Ranks leave room for difficulty settings later;
    those are not planned yet.
 
+8. **New towers that work together** (the owner's idea, 2026-12-27). "Part
+   of the fun of tower defense is having the correct mixture of towers
+   where the sum of the parts is greater than the individual pieces."
+   Each tower has a place where it is strongest, as fast shooters belong
+   at bends and splash belongs where attackers slow down:
+
+   | Tower | Attack | Strongest where | The player's answer |
+   | --- | --- | --- | --- |
+   | Archer (today's) | Fast single shots | Inside a bend | Shieldbearers |
+   | Cannon | The ball goes through everyone in a line | At the end of a long straight | Gaps between groups, a bent road |
+   | Mortar | A slow shell with a big splash; can't hit close by, misses fast units | Over tar or a gate, where units stop and bunch | Scouts, sappers inside its blind spot |
+   | Storm spire (electric) | Jumps between units close together | Where a crowd gathers | Spreading out, a lone shieldbearer first |
+   | Sniper | Very long range; sappers, priests and catapults first | Set back, watching the whole approach | A shieldbearer to draw its shots |
+
+   Four short levels teach one tower each; later levels are reworked
+   around the combinations (mortar with tar or a gate, sniper guarding
+   anything a sapper could reach, spire with archers). **Sappers attack the
+   tower the player marks**, if it stands beside their road; with none
+   marked, the first one, as today. Sappers are the best answer on most of
+   these levels and required on only one or two.
+
+   Each level built around a combination gets four tests: its core
+   strategy wins; at least two clearly different armies win too; no army of
+   one kind wins; and without the key tower the level is much easier.
+
 Tests that guard it: renown never decreases and a replay pays only
 the improvement (fuzz tests); with no upgrades bought every unit's
 stats are unchanged (a test per kind); every upgrade path changes only
@@ -935,8 +960,15 @@ wrong entry, as Two Roads' lesson should have shown, OPEN-QUESTIONS);
 `SpamTest`; `levels.mjs` after every change.
 
 Design questions: answered 2026-12-26 (DECISIONS, "Phase 12: the
-attacker's campaign"). The phase comes in two parts, each with its own
-reviews and pull request: groundwork and items 1 to 3, then items 4 to 7.
+attacker's campaign") and 2026-12-27 ("Phase 12, the new towers"). The
+phase comes in four parts, each with its own reviews and pull request:
+
+1. groundwork and items 1 to 3 (done);
+2. items 4 and 5: ways in, Hold and Charge. First of the three left,
+   because spacing is what splash towers test;
+3. item 8: the four new towers, their combinations, and sappers told what
+   to attack;
+4. items 7 and 6: tower ranks, then the retune, once, with everything in.
 
 ## Phase 13: Juice
 

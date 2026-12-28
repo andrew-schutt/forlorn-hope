@@ -1329,6 +1329,30 @@ the owner when the phase started, on 2026-12-26. Their answers:
   are balanced once, against both sides' upgrades. Difficulty settings
   are not planned yet; ranks are meant to leave room for them.
 
+### Phase 12, the new towers (2026-12-27)
+
+The owner asked for more towers (cannon, electric, mortar, long-range
+sniper) that need sappers and a mixture of specialised troops to bring
+down, combinations "where the sum of the parts is greater then the
+individual pieces", and levels that several strategies can solve but that
+have a core one. They agreed to all four of these:
+
+- **You choose which tower sappers attack.** Today they stop at the first
+  one beside their road, so a cheap archer tower shields the important one.
+- **Sappers are the best answer on most of the new levels and required on
+  only one or two.** Requiring them everywhere would leave one strategy.
+- **Four short new levels, one a tower, then the later levels reworked**
+  around the combinations.
+- **An early win no longer counts the next wave's unspent money** towards
+  the "budget left" goal, which it made almost free. (Reverses part one's
+  choice below.)
+
+The order was agreed too: ways in with Hold and Charge, then the towers,
+then ranks and the retune, each with its own reviews and pull request. The
+owner's "splash damage effects where attackers slow down" was taken to mean
+that splash towers belong where attackers slow down, not that splash slows
+them; they were told so and agreed.
+
 ### Phase 12, part one: what was built and chosen (2026-12-26)
 
 - **Prices: 3 renown for a first step, 5 for a second.** Everything costs
