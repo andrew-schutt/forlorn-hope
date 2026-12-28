@@ -706,14 +706,14 @@ have, or once the game is over.
 -}
 hold : Lane -> Game -> Game
 hold lane (Game game) =
-    let
-        ( staying, marchingOn ) =
-            List.partition (\order -> order.lane == lane) (marching (Game game))
-    in
     if not (List.member lane (Level.lanes game.level)) || isOver game.phase then
         Game game
 
     else
+        let
+            ( staying, marchingOn ) =
+                List.partition (\order -> order.lane == lane) (marching (Game game))
+        in
         Game
             { game
                 | holding = lane :: List.filter ((/=) lane) game.holding

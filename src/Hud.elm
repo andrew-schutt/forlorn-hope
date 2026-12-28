@@ -46,6 +46,9 @@ type alias Messages msg =
     , toggleFrameTimeReadout : msg
     , aimCommand : Command -> msg
     , takeBackOrder : Int -> Battle.Order -> msg
+    , holdEntry : Lane -> msg
+    , openEntry : Lane -> msg
+    , chargeEntry : Lane -> msg
     }
 
 
@@ -240,7 +243,7 @@ viewUnitsAndLanes messages { game, unitChoice } =
         [ Html.div [ Html.Attributes.class "group" ]
             (Html.span [] [ Html.text "Unit:" ] :: List.map (unitButton messages game selected) (Level.units (Game.level game)))
         , Html.div [ Html.Attributes.class "group" ]
-            (Html.span [] [ Html.text "Send to:" ] :: List.map (deployButton messages selected game) (Level.lanes (Game.level game)))
+            (Html.span [] [ Html.text "Send to:" ] :: List.map (viewEntry messages selected game) (Level.lanes (Game.level game)))
         ]
 
 
@@ -380,22 +383,36 @@ viewQueue messages game =
     let
         -- Once the game is over, orders still waiting can neither enter
         -- nor be taken back, so the queue goes.
-        stillWaiting : List Battle.Order
-        stillWaiting =
+        showing : Bool
+        showing =
             case Game.status game of
                 Over _ ->
-                    []
+                    False
 
                 Planning ->
-                    Game.waiting game
+                    True
 
                 BetweenWaves ->
-                    Game.waiting game
+                    True
 
                 Assault _ ->
-                    Game.waiting game
+                    True
+
+        allRuns : List Run
+        allRuns =
+            if showing then
+                let
+                    marching : List Battle.Order
+                    marching =
+                        Game.marching game
+                in
+                -- `Game.waiting` lists those walking in, then those held.
+                runsOf False 0 marching ++ runsOf True (List.length marching) (List.drop (List.length marching) (Game.waiting game))
+
+            else
+                []
     in
-    case runsOf 0 stillWaiting of
+    case allRuns of
         [] ->
             Html.text ""
 
@@ -405,14 +422,14 @@ viewQueue messages game =
 
 
 {-| A run of orders: the order, how many in a row, and the place in the
-queue of its last one.
+queue of its last one, and whether they are held at their entry.
 -}
 type alias Run =
-    { order : Battle.Order, count : Int, last : Int }
+    { order : Battle.Order, count : Int, last : Int, held : Bool }
 
 
-runsOf : Int -> List Battle.Order -> List Run
-runsOf place orders =
+runsOf : Bool -> Int -> List Battle.Order -> List Run
+runsOf held place orders =
     case orders of
         [] ->
             []
@@ -423,8 +440,8 @@ runsOf place orders =
                 count =
                     orders |> takeWhileEqual first |> List.length
             in
-            { order = first, count = count, last = place + count - 1 }
-                :: runsOf (place + count) (List.drop count orders)
+            { order = first, count = count, last = place + count - 1, held = held }
+                :: runsOf held (place + count) (List.drop count orders)
 
 
 takeWhileEqual : a -> List a -> List a
@@ -455,6 +472,12 @@ viewRun messages namingLanes run =
                 ++ name
                 ++ (if namingLanes then
                         " → " ++ Lane.name run.order.lane
+
+                    else
+                        ""
+                   )
+                ++ (if run.held then
+                        ", held"
 
                     else
                         ""
@@ -614,10 +637,14 @@ runningStatusText { clock, game, campaign } =
                 ++ ", then start it."
 
         Assault Stalled ->
-            "Your units are spent and the keep still stands. Send more, or restart."
+            if List.isEmpty (Game.waiting game) then
+                "Your units are spent and the keep still stands. Send more, or restart."
+
+            else
+                "Your units are holding. Charge when you are ready."
 
         Assault Running ->
-            if List.isEmpty (Game.units game) && List.isEmpty (Game.waiting game) && not (List.isEmpty (Game.brokenGates game)) then
+            if List.isEmpty (Game.units game) && List.isEmpty (Game.marching game) && not (List.isEmpty (Game.brokenGates game)) then
                 -- Only the rebuilding goes on: say what waiting costs.
                 "Your units are spent and the defenders are rebuilding. Send more before the gate closes, or restart."
 
@@ -841,12 +868,23 @@ viewGates game =
 
 viewBattleCounts : Game -> Html msg
 viewBattleCounts game =
+    let
+        held : Int
+        held =
+            List.length (Game.waiting game) - List.length (Game.marching game)
+    in
     Html.p []
         [ Html.text
             (String.fromInt (List.length (Game.units game))
                 ++ " on the field, "
-                ++ String.fromInt (List.length (Game.waiting game))
+                ++ String.fromInt (List.length (Game.marching game))
                 ++ " waiting to enter"
+                ++ (if held > 0 then
+                        ", " ++ String.fromInt held ++ " held"
+
+                    else
+                        ""
+                   )
             )
         ]
 
@@ -890,3 +928,48 @@ deployButton messages selected game lane =
         , Html.Attributes.disabled (not (Game.canDeploy selected game))
         ]
         [ Html.text ("Deploy to " ++ Lane.name lane ++ " lane") ]
+
+
+{-| A road's way in: send the selected unit there, hold the units sent there
+at its entry, and, while it holds, charge with those gathered.
+-}
+viewEntry : Messages msg -> UnitKind -> Game -> Lane -> Html msg
+viewEntry messages selected game lane =
+    let
+        holding : Bool
+        holding =
+            Game.isHolding lane game
+    in
+    Html.span [ Html.Attributes.class "entry" ]
+        [ deployButton messages selected game lane
+        , Html.button
+            [ Html.Events.onClick
+                (if holding then
+                    messages.openEntry lane
+
+                 else
+                    messages.holdEntry lane
+                )
+            , Html.Attributes.attribute "aria-label" ("Hold units at " ++ Lane.name lane)
+            , Html.Attributes.attribute "aria-pressed"
+                (if holding then
+                    "true"
+
+                 else
+                    "false"
+                )
+            , Html.Attributes.title "Units sent here wait outside until you press Charge. Press again to let everyone walk in."
+            ]
+            [ Html.text "Hold" ]
+        , if holding then
+            Html.button
+                [ Html.Events.onClick (messages.chargeEntry lane)
+                , Html.Attributes.disabled (not (Game.canCharge lane game))
+                , Html.Attributes.attribute "aria-label" ("Charge from " ++ Lane.name lane)
+                , Html.Attributes.title "Send in the units held here, in the order you sent them."
+                ]
+                [ Html.text ("Charge (" ++ String.fromInt (List.length (Game.mustered lane game)) ++ ")") ]
+
+          else
+            Html.text ""
+        ]

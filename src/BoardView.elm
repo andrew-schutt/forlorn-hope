@@ -27,6 +27,7 @@ import Point2d
 import Render.Bars
 import Render.Board
 import Render.Camera
+import Render.Entries
 import Render.Layout as Layout exposing (Window)
 import Render.Picking as Picking
 import Render.Rings
@@ -196,7 +197,8 @@ scene screen session =
                         Nothing ->
                             []
                     )
-                :: battleEntities game
+                :: Render.Entries.entities game
+                ++ battleEntities game
         }
 
 

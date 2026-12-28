@@ -189,6 +189,7 @@ howToPlay =
                 [ "Pick a level. Its briefing says what you face there."
                 , "Choose a unit, then send it down a road: press \"Deploy to … lane\" or click the road on the board. Each unit costs budget."
                 , "Press \"Start assault\". Your units march on the keep while the towers shoot them. You can send more while budget lasts."
+                , "Press \"Hold\" beside a road to gather units at its entry, and \"Charge\" to send them in together: one road can wait while another attacks."
                 , "Bring the keep's HP to 0 to win. You lose if your army is gone and you can't send another: each one costs too much or is at the level's limit."
                 , "Some levels come in waves. A wave ends when none of your units are left; then more towers go up and you get more budget. Unspent budget carries over."
                 , "A level pays up to 3 renown: 1 for winning, 1 for enough budget left and 1 for enough survivors, in one victory or several. Spend it in the armory, which trains your units."

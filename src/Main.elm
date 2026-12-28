@@ -621,6 +621,9 @@ viewHud model session =
         , toggleFrameTimeReadout = ToggleFrameTimeReadout
         , aimCommand = OnLevel << AimCommand
         , takeBackOrder = \place order -> OnLevel (TakeBackOrder place order)
+        , holdEntry = OnLevel << HoldEntry
+        , openEntry = OnLevel << OpenEntry
+        , chargeEntry = OnLevel << ChargeEntry
         }
         { game = Session.game session
         , clock = session.clock
