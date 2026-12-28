@@ -72,7 +72,7 @@ async function tryAt(browser, width, height, level = "Two Roads") {
 
 // Hold a road, send a unit there, start, and charge: all by tapping.
 async function holdAndCharge(browser) {
-  return tapThrough(browser, "Two Roads", ["Hold units at North", "Deploy to North lane", "Start assault", "Charge from North"],
+  return tapThrough(browser, "Two Roads", ["Hold units at North", "Deploy to North lane", "Start assault", "Charge from North, 1 unit held"],
     `(document.querySelector(".hud").innerText.match(/\\d+ ordered|\\d+ on the field[^\\n]*/) || [""])[0]`);
 }
 

@@ -266,7 +266,11 @@ lanes, units and keep HP from there, and the renderer draws it:
   gates at full HP before the first assault, and the standing ones after. They use
   elm-3d-scene's shared primitives, which cost nothing to build, though
   each block is still its own draw call (by count, about 100 on The Last Keep with all three
-  roads answered, before any units).
+  roads answered, before any units, and before the two draw calls of each
+  road's banner).
+- `Render.Entries` draws the way in to each road (Phase 12): a banner, green
+  or, while the road holds, red, and up to 14 of the units held there, at 60%
+  size, standing on the rim outside the board. `entries` is the pure part.
 
 ## Saved progress and the port (Phase 9)
 
@@ -329,7 +333,7 @@ that hands `{ type: "onLevel", msg }` to the level's own reducer.
 | Message | Sent when | What `update` does |
 | --- | --- | --- |
 | `SelectUnitType kind` | a unit button ("Footman (cost 10)", "Ram (cost 30)", or "Ram (cost 30, 2 left)" on a level that limits rams) is clicked. Only the units the level offers get a button | `UnitChoice.select kind`: selects it if the level offers it, and otherwise keeps the selection (Phase 9; only offered units have buttons). The HUD shows the selected unit's description |
-| `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane`. It pays and orders the unit if the level offers it, it's affordable, it's under the level's limit, the lane is one of the level's, and the game isn't over. The buttons are disabled when `Game.canDeploy` is false |
+| `DeployToLane lane` | a "Deploy to … lane" button is clicked, **or** a lane tile on the board is clicked | `Game.deploy selectedUnit lane`. If the road holds, the unit gathers at its entry instead of queueing to walk in. It pays and orders the unit if the level offers it, it's affordable, it's under the level's limit, the lane is one of the level's, and the game isn't over. The buttons are disabled when `Game.canDeploy` is false |
 | `StartAssault` | "Start assault" is clicked (shown while planning), or "Start wave N" (shown between waves) | `Game.startAssault` |
 | `PauseGame` | "Pause" is clicked (shown during the assault when not paused) | `Clock.pause PlayerPaused`, **only during the assault**; otherwise nothing. The status line reads "Paused." |
 | `ResumeGame` | "Resume" is clicked (only shown while paused, for either reason) | `Clock.resume`: running again, with nothing carried over |
@@ -337,8 +341,8 @@ that hands `{ type: "onLevel", msg }` to the level's own reducer.
 | `RestartGame` | "Restart" is clicked (always shown) | `Game.restart`: a fresh game on the same level, seeded from the old game's seed. `Clock.restart`: running, nothing carried over, so a pause never outlives the assault it interrupted; the speed is kept, since it is the player's choice. Choosing a level from the list starts at normal speed. The selected unit goes back to the level's first, as on a fresh level (owner's choice, Phase 8); the hovered tile and readout are kept |
 | `AimCommand command` | a command's button ("Rally (cost 15)", or "Cancel rally" while aiming) is clicked; shown on levels that offer the command, disabled unless `Game.canCommand` | Toggles: the command being aimed is put down; otherwise, if `Game.canCommand`, it is picked up (`aim = Aiming command`). The line under the button then says "Click the board where your units should rally.", and the board shows the command's reach around the hovered tile (`BoardView.aimRing`) |
 | `UseCommandAt command tile` | a board click while a command is aimed (`BoardView.boardClick`) | `Game.command command tile` (it does nothing unless `canCommand`), and the aim goes. Restart also clears the aim, and so does every message after which the game no longer allows the command (out of money, no units on the field, the wave over), so a lapsed aim can't come back by itself after a refund or in the next wave (`Session.dropLapsedAim`, Phase 10 seed review) |
-| `TakeBackOrder place order` | a run's "−" button in the queue ("Take back one Ram from North") | `Game.takeBack place order`: the order at that place in `Game.waiting` leaves the queue and is refunded, if it is still the order named. The queue (Phase 10) shows the orders not on the field, in order, as runs of the same unit on the same lane ("2 × Ram → North"; no lane on a one-lane level); each run's button takes back its last order. It is shown while planning, between waves and during the assault (orders still waiting to enter) |
-| `HoldEntry lane`, `OpenEntry lane` | a road's "Hold" button, pressed or pressed again (Phase 12). It shows as pressed while the road holds | `Game.hold`, `Game.open` |
+| `TakeBackOrder place order` | a run's "−" button in the queue ("Take back one Ram from North") | `Game.takeBack place order`: the order at that place in `Game.waiting` leaves the queue and is refunded, if it is still the order named. The queue (Phase 10) shows the orders not on the field, in order, as runs of the same unit on the same lane ("2 × Ram → North"; no lane on a one-lane level); each run's button takes back its last order. Held runs come last, marked ", held". It is shown while planning, between waves and during the assault (orders still waiting to enter) |
+| `HoldEntry lane`, `OpenEntry lane` | a road's "Hold" button, pressed or pressed again (Phase 12). It reads "Holding" and shows as pressed while the road holds, and is disabled once the game is over (`Game.canHold`) | `Game.hold`, `Game.open` |
 | `ChargeEntry lane` | a holding road's "Charge (n)" button; enabled during an assault with someone held there | `Game.charge` |
 | `MarkTower tile` | a click or tap on a standing tower beside a road, on a level with sappers (`Game.canMark`), or the panel's "Sappers attack: … Change" button, which steps through them and then off | `Game.markTower`; also sets `hoveredTile`, so a tap still describes the tower |
 | `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`); or a click or tap on the board has nothing else to do (not on a lane, no command aimed): it points at the tile tapped, or at nothing off the board, which is how a touch screen shows a tower's description and range ring | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP, description and damage ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line is last in the panel, so when a long description wraps it pushes no button down (the Phase 8 player review saw Pause and Restart move mid-battle) |
@@ -458,6 +462,7 @@ type Game
         , seed : Random.Seed   -- the simulation's own random state
         , phase : Phase
         , bought : List Order  -- every unit bought this game and its lane, dead or alive, every wave
+        , held : List HeldEntry -- the roads that hold (Phase 12): { lane : Lane, mustered : List Order }
         }
 
 type Phase                     -- internal, not exported
@@ -672,7 +677,7 @@ type ReserveTarget = EveryLane | Beside Lane
 | `waiting` | orders paid for but not on the field yet: `marching`, then those mustered at the entries that hold |
 | `marching` | the orders that go in by themselves: all but the mustered ones while planning or between waves, then those still waiting for their lane |
 | `isHolding lane`, `mustered lane` | (Phase 12) whether units sent to this lane gather at its entry, and the orders gathered there, in the order they were sent |
-| `Assault Stalled` (in `status`) | during the **last** wave's assault, when nothing can happen until the player acts: no units on the field, none walking in, no bolts in flight, no gate being rebuilt (and so, since it isn't a defeat, units mustered or money left to send more). With units mustered, any wave can stall (Phase 12): the wave can't end while they wait, and the HUD says "Your units are holding. Charge when you are ready." Before the last wave an empty field isn't a stall: the next tick begins the break (this was a bug: the game stopped asking for frames and never reached the break). The HUD then says "Your units are spent and the keep still stands. Send more, or restart." and no animation frames are asked for |
+| `Assault Stalled` (in `status`) | during an assault, when nothing can happen until the player acts: no units on the field, none walking in, no bolts or shells in flight and no gate being rebuilt. No animation frames are asked for. Two cases. **Units are mustered** (Phase 12), in any wave: the HUD says "Your units are holding. Charge when you are ready." **Nobody is left, but there is money to send more**, in the last wave only: "Your units are spent and the keep still stands. Send more, or restart." Before the last wave an empty field with nobody mustered isn't a stall: the next tick begins the break (this was a bug: the game stopped asking for frames and never reached the break) |
 
 ### Changing a game
 
@@ -711,8 +716,10 @@ All pure: each takes a game and returns a new one.
   holds from one wave to the next; `restart` opens them all. A mustered unit
   counts as ordered (against limits, and for where the reserve goes) and as
   budget not risked; it can be taken back but can't change lanes. Inside,
-  `Game` keeps `holding : List Lane` and `musteredUnits : List Order` beside
-  the phase, so `Game.Battle` knows nothing of holding.
+  `Game` keeps `held : List HeldEntry`, the roads that hold, each with its
+  own mustered units, so nobody can be mustered at an open road.
+  `Game.Battle` knows nothing of holding. `queue` lists every waiting order
+  with its place (what `takeBack` goes by) and whether it is held.
 - `markTower tile`, `markedTower`, `canMark tile` and `markable` (Phase 12):
   the tower the sappers go for. `Game` keeps `marked : Maybe TowerId`. A
   sapper on a road beside the marked tower, not yet past it, walks by every
@@ -843,10 +850,13 @@ order; step 10 is `Game`'s own (the unexported `step` and `decide`):
      (`Unit.isSpecialist`), and only then the nearest of the rest.
 8. Remove units at 0 HP. HP is clamped at 0, never negative.
 9. Let waiting units enter (one per clear lane, while the field has room).
-10. Decide the phase. Keep HP 0 means `Over Victory`, in any wave. If no
-   units are on the field and none are waiting, and the level has another
+10. Decide the phase. Keep HP 0 means `Over Victory`, in any wave. While
+   any unit is mustered at an entry that holds, no wave ends and nothing is
+   lost: with the field empty and nobody walking in, the assault is
+   `Stalled` until the player acts. Otherwise, if no units are on the field
+   and none are walking in, and the level has another
    wave, the break begins (`RegroupPhase`): the wave's budget is added and
-   `wave` goes up. Otherwise, with the field clear and the player unable
+   `wave` goes up. In the last wave, with the field clear and the player unable
    to buy any unit the level offers (each is too dear or at its limit),
    it is `Over Defeat`. Otherwise the assault goes on.
 

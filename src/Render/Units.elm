@@ -232,7 +232,7 @@ priest =
 unitEntity : Unit -> Entity WorldCoordinates
 unitEntity unit =
     Scene3d.group
-        [ standing unit.kind (Battle.unitPosition unit) (facing unit)
+        [ standing 1 unit.kind (Battle.unitPosition unit) (facing unit)
         , case unit.hurry of
             Battle.Hurried _ ->
                 Render.Rings.hurried (Battle.unitPosition unit)
@@ -242,15 +242,17 @@ unitEntity unit =
         ]
 
 
-{-| A unit of this kind at a point, facing this way.
+{-| A unit of this kind at a point, facing this way, this much of its usual
+size.
 -}
-standing : UnitKind -> Point2d Meters WorldCoordinates -> Direction2d WorldCoordinates -> Entity WorldCoordinates
-standing kind at towards =
+standing : Float -> UnitKind -> Point2d Meters WorldCoordinates -> Direction2d WorldCoordinates -> Entity WorldCoordinates
+standing size kind at towards =
     let
         { x, y } =
             Point2d.toMeters at
     in
     (lookOf kind).entity
+        |> Scene3d.scaleAbout Point3d.origin size
         |> Scene3d.rotateAround Axis3d.z (Direction2d.toAngle towards)
         |> Scene3d.translateBy (Vector3d.meters x y 0)
 

@@ -136,10 +136,8 @@ From `docs/reviews/2026-12-26-phase12-part1-armory-player.md`, for part two:
   renown), 18 footmen down the East road take The Last Keep in wave 1, both
   times tried; untrained they leave its keep at 10 to 20 of 150. A fully
   trained army also takes The Reserve and Reinforcements in wave 1.
-- **To ask the owner: should a win before the last wave pay that wave's
-  budget towards the "budget left" goal?** It does now, so an early win gets
-  that goal free. It was chosen so that winning early never scores lower
-  than winning late.
+- **Money for a wave never played counts as "budget left".** The owner agreed
+  on 2026-12-27 that it shouldn't; part four changes it with the retune.
 - **The two extra goals often mean the same plan twice,** once cheap and
   once with everything spent (levels 1, 5, 6, 8 and 11).
 - **The armory runs out of choices:** 57 renown, and one option on every step
@@ -150,6 +148,20 @@ From `docs/reviews/2026-12-26-phase12-part1-armory-player.md`, for part two:
 - **Trained footmen alone win Drawing Fire,** which is there to teach scouts.
 - **Rally was never worth its 15** to this player.
 - **Units at a gate stack on one spot,** so they can't be counted.
+
+### What part two's player review adds (2026-12-27)
+
+From `docs/reviews/2026-12-27-phase12-part2-player.md`:
+
+- **Holding decides few levels.** The same army won with and without it on
+  most later levels; Kill Zone and Boiling Oil are the exceptions. Waiting
+  behind a closed entry costs nothing.
+- **One plan wins most levels from 8 on:** sappers, then a held crowd of
+  footmen.
+- **For the owner:** should Charge send a crowd in packed closer than units
+  usually march? It would give cauldrons, spires and mortars something to
+  punish. Should a group, not a road, be what is held while planning?
+- **A catapult's card doesn't give its reach** (3.5 m); only the armory does.
 
 ### Left for the retune by the four new levels (2026-12-27)
 

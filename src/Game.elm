@@ -13,6 +13,7 @@ module Game exposing
     , canCharge
     , canCommand
     , canDeploy
+    , canHold
     , canMark
     , charge
     , comingWave
@@ -33,6 +34,7 @@ module Game exposing
     , markedTower
     , mustered
     , open
+    , queue
     , remaining
     , reserveAnswered
     , reserveTarget
@@ -95,10 +97,10 @@ give the same game. `bought` is every unit bought this game with the lane
 it was sent to, in order, including units since killed or gone into the
 keep (an order taken back leaves it). It is what the level's unit limits
 count (`remaining`), across every wave, and what the defender's reserve
-goes by (`readPlayer`). `holding` are the lanes whose entry holds: units
-sent there gather in `musteredUnits`, in order, instead of joining the
-phase's queue (see `hold`). `marked` is the tower the sappers go for, if the
-player chose one; it may have fallen since (read it with `markedTower`).
+goes by (`readPlayer`). `held` are the entries that hold, each with
+the units gathered there instead of in the phase's queue (see `hold`). `marked` is
+the tower the sappers go for, if the player chose one; it may have fallen
+since (read it with `markedTower`).
 -}
 type alias State =
     { level : Level
@@ -107,10 +109,17 @@ type alias State =
     , seed : Random.Seed
     , phase : Phase
     , bought : List Order
-    , holding : List Lane
-    , musteredUnits : List Order
+    , held : List HeldEntry
     , marked : Maybe Battle.TowerId
     }
+
+
+{-| A lane whose entry holds, and the units mustered there in the order they
+were sent. A lane not in the list is open, so nobody can be mustered at an
+open one.
+-}
+type alias HeldEntry =
+    { lane : Lane, mustered : List Order }
 
 
 {-| Where the siege stands (internal; read it with `status`).
@@ -211,8 +220,7 @@ initWith upgrades givenLevel givenSeed =
         , seed = givenSeed
         , phase = PlanningPhase []
         , bought = []
-        , holding = []
-        , musteredUnits = []
+        , held = []
         , marked = Nothing
         }
 
@@ -249,7 +257,7 @@ progressOf : State -> WaveNumber -> Battle -> Progress
 progressOf game current battle =
     -- Before the last wave, an empty field with nobody mustered isn't
     -- stuck: the next tick begins the break.
-    if Battle.isFieldClear battle && List.isEmpty battle.shots && List.isEmpty battle.shells && List.isEmpty battle.broken && (Level.isLastWave current game.level || not (List.isEmpty game.musteredUnits)) then
+    if Battle.isFieldClear battle && List.isEmpty battle.shots && List.isEmpty battle.shells && List.isEmpty battle.broken && (Level.isLastWave current game.level || not (List.isEmpty (allMustered (Game game)))) then
         Stalled
 
     else
@@ -585,7 +593,17 @@ fromBattle none read (Game game) =
 -}
 waiting : Game -> List Order
 waiting (Game game) =
-    marching (Game game) ++ game.musteredUnits
+    queue (Game game) |> List.map .order
+
+
+{-| The waiting orders with their places, which `takeBack` goes by, and
+whether each is mustered at an entry that holds.
+-}
+queue : Game -> List { place : Int, order : Order, held : Bool }
+queue game =
+    List.map (Tuple.pair False) (marching game)
+        ++ List.map (Tuple.pair True) (allMustered game)
+        |> List.indexedMap (\place ( isHeld, order ) -> { place = place, order = order, held = isHeld })
 
 
 {-| Orders that go in by themselves: while planning and between waves,
@@ -613,14 +631,21 @@ until it charges.
 -}
 mustered : Lane -> Game -> List Order
 mustered lane (Game game) =
-    List.filter (\order -> order.lane == lane) game.musteredUnits
+    List.filter (\entry -> entry.lane == lane) game.held |> List.concatMap .mustered
+
+
+{-| Everyone gathered at every entry that holds, road by road.
+-}
+allMustered : Game -> List Order
+allMustered (Game game) =
+    List.concatMap .mustered game.held
 
 
 {-| Whether units sent to this lane gather at its entry (`hold`).
 -}
 isHolding : Lane -> Game -> Bool
 isHolding lane (Game game) =
-    List.member lane game.holding
+    List.any (\entry -> entry.lane == lane) game.held
 
 
 
@@ -686,7 +711,19 @@ deploy kind lane (Game game) =
                 { game | budget = game.budget - (Armory.stats game.upgrades kind).cost, bought = game.bought ++ [ order ] }
         in
         if isHolding lane (Game game) then
-            Game { paid | musteredUnits = game.musteredUnits ++ [ order ] }
+            Game
+                { paid
+                    | held =
+                        List.map
+                            (\entry ->
+                                if entry.lane == lane then
+                                    { entry | mustered = entry.mustered ++ [ order ] }
+
+                                else
+                                    entry
+                            )
+                            game.held
+                }
 
         else
             Game { paid | phase = changeQueue (\orders -> orders ++ [ order ]) game.phase }
@@ -767,6 +804,13 @@ markTower tile (Game game) =
         Game game
 
 
+{-| Whether entries can be told to hold: until the game is over.
+-}
+canHold : Game -> Bool
+canHold (Game game) =
+    not (isOver game.phase)
+
+
 {-| Tell a lane's entry to hold: units sent there gather instead of walking
 in, those still outside now included (they were sent first, so they go
 ahead of any already mustered). Does nothing for a lane the level doesn't
@@ -784,8 +828,7 @@ hold lane (Game game) =
         in
         Game
             { game
-                | holding = lane :: List.filter ((/=) lane) game.holding
-                , musteredUnits = staying ++ game.musteredUnits
+                | held = List.filter (\entry -> entry.lane /= lane) game.held ++ [ { lane = lane, mustered = staying ++ mustered lane (Game game) } ]
                 , phase = changeQueue (\_ -> marchingOn) game.phase
             }
 
@@ -799,7 +842,7 @@ open lane (Game game) =
         Game game
 
     else
-        release lane { game | holding = List.filter ((/=) lane) game.holding }
+        release lane (List.filter (\entry -> entry.lane /= lane) game.held) game
 
 
 {-| Whether `charge` would do anything: an assault is under way and units
@@ -817,22 +860,29 @@ this one walks in. Does nothing unless `canCharge`.
 charge : Lane -> Game -> Game
 charge lane (Game game) =
     if canCharge lane (Game game) then
-        release lane game
+        release lane
+            (List.map
+                (\entry ->
+                    if entry.lane == lane then
+                        { entry | mustered = [] }
+
+                    else
+                        entry
+                )
+                game.held
+            )
+            game
 
     else
         Game game
 
 
-{-| The units mustered at a lane's entry join the queue, after those
-already walking in.
+{-| Send whoever is mustered at a lane's entry into the queue, after those
+already walking in, and leave these as the entries that hold.
 -}
-release : Lane -> State -> Game
-release lane game =
-    let
-        ( released, staying ) =
-            List.partition (\order -> order.lane == lane) game.musteredUnits
-    in
-    Game { game | musteredUnits = staying, phase = changeQueue (\orders -> orders ++ released) game.phase }
+release : Lane -> List HeldEntry -> State -> Game
+release lane left game =
+    Game { game | held = left, phase = changeQueue (\orders -> orders ++ mustered lane (Game game)) game.phase }
 
 
 isOver : Phase -> Bool
@@ -962,10 +1012,32 @@ takeBack place named (Game game) =
                 Game { refunded | phase = changeQueue (without place) game.phase }
 
             else
-                Game { refunded | musteredUnits = without (place - walkingIn) game.musteredUnits }
+                Game { refunded | held = withoutMustered (place - walkingIn) game.held }
 
         ( False, _ ) ->
             Game game
+
+
+{-| The entries that hold without the order at this place, counting through
+them all.
+-}
+withoutMustered : Int -> List HeldEntry -> List HeldEntry
+withoutMustered place entries =
+    case entries of
+        entry :: rest ->
+            let
+                here : Int
+                here =
+                    List.length entry.mustered
+            in
+            if place < here then
+                { entry | mustered = List.take place entry.mustered ++ List.drop (place + 1) entry.mustered } :: rest
+
+            else
+                entry :: withoutMustered (place - here) rest
+
+        [] ->
+            []
 
 
 {-| The list without the last item equal to this one.
@@ -1037,7 +1109,7 @@ step (Game game) =
                         ( next, nextSeed ) =
                             Battle.tick game.level game.marked game.seed battle
                     in
-                    case ( Battle.isFieldClear next && List.isEmpty game.musteredUnits && not (Hp.isEmpty next.keepHp), Level.waveAfter current game.level ) of
+                    case ( Battle.isFieldClear next && List.isEmpty (allMustered (Game game)) && not (Hp.isEmpty next.keepHp), Level.waveAfter current game.level ) of
                         ( True, Just ( number, nextWave ) ) ->
                             Game
                                 { game
@@ -1072,7 +1144,7 @@ decide game current battle =
     if Hp.isEmpty battle.keepHp then
         OverPhase Victory current battle
 
-    else if Battle.isFieldClear battle && List.isEmpty game.musteredUnits && not (List.any (\kind -> canDeploy kind (Game game)) (Level.units game.level)) then
+    else if Battle.isFieldClear battle && List.isEmpty (allMustered (Game game)) && not (List.any (\kind -> canDeploy kind (Game game)) (Level.units game.level)) then
         OverPhase Defeat current battle
 
     else
@@ -1251,8 +1323,7 @@ assaultUnderWay given =
                     , keepHp = Hp.upTo (Level.keepHp given.level) (max 1 given.keepHp)
                 }
         , bought = List.map (\{ kind, lane } -> { kind = kind, lane = lane }) keptUnits ++ keptWaiting
-        , holding = []
-        , musteredUnits = []
+        , held = []
         , marked = Nothing
         }
 
