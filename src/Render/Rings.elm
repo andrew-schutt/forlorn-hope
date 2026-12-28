@@ -38,9 +38,15 @@ import Vector3d
 {-| The range rings of every tower that can stand on a level, a reserve's
 sites included: built once, with the board (`LevelInPlay`), since each is
 trimmed to its board.
+
+The meshes stay inside a function, not in a list, because this sits in the
+model and Elm's debugger (on in `npm run dev`) walks every list in the model
+after every message. With the triangles in reach, The Last Keep ran at 11
+frames a second there (`tools/browser/stress.sh ... last-keep`).
+
 -}
 type Meshes
-    = Meshes (List { ring : Ring, mesh : Mesh.Uniform WorldCoordinates })
+    = Meshes { count : Int, draw : List Ring -> List (Entity WorldCoordinates) }
 
 
 {-| A tower's range ring: centred on its tile, as wide as its kind's
@@ -70,10 +76,22 @@ around { tile, kind } =
 
 meshes : Level -> Meshes
 meshes level =
-    (Level.towers level ++ List.concatMap Level.waveSites (Level.waves level))
-        |> List.concatMap around
-        |> List.map (\ring -> { ring = ring, mesh = Mesh.facets (List.concatMap (band ring) (arcs (Level.size level) ring)) })
-        |> Meshes
+    let
+        -- Built here, outside `draw`, so once and not at every frame.
+        built : List { ring : Ring, mesh : Mesh.Uniform WorldCoordinates }
+        built =
+            (Level.towers level ++ List.concatMap Level.waveSites (Level.waves level))
+                |> List.concatMap around
+                |> List.map (\ring -> { ring = ring, mesh = Mesh.facets (List.concatMap (band ring) (arcs (Level.size level) ring)) })
+    in
+    Meshes
+        { count = List.length built
+        , draw =
+            \wanted ->
+                built
+                    |> List.filter (\{ ring } -> List.member ring wanted)
+                    |> List.map (\{ ring, mesh } -> Scene3d.mesh (Material.color (colorOf ring.kind)) mesh)
+        }
 
 
 {-| How many rings were built.
@@ -83,16 +101,14 @@ meshes level =
 -}
 count : Meshes -> Int
 count (Meshes built) =
-    List.length built
+    built.count
 
 
 {-| The rings asked for, one draw call each.
 -}
 entities : Meshes -> List Ring -> List (Entity WorldCoordinates)
 entities (Meshes built) wanted =
-    built
-        |> List.filter (\{ ring } -> List.member ring wanted)
-        |> List.map (\{ ring, mesh } -> Scene3d.mesh (Material.color (colorOf ring.kind)) mesh)
+    built.draw wanted
 
 
 {-| How many straight pieces make a whole range ring.

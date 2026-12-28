@@ -1545,6 +1545,11 @@ After part three's two reviews (2026-12-27):
   test's name says so. With one first upgrade, footmen, scouts or shieldbearers
   alone win The Marksman and shieldbearers alone Down the Barrel. Part four's
   retune is where that is put right.
+- **Range ring meshes are kept inside a function,** not a list. On the dev
+  server Elm's debugger walks the whole model after every message, triangles
+  included, and `stress.sh ... last-keep` had fallen from 60 to 11 frames a
+  second. The published build has no debugger and stayed at 60. No unit test
+  can see this; the stress check is what catches it.
 - **Not changed:** a spire's shot takes up to five of the 32 places for shots
   (only the picture suffers in a very crowded fight), and a `Burst` is still a
   shot whose two ends are the same point; the roadmap gives shots a type of
