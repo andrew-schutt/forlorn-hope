@@ -1,4 +1,4 @@
-module Render.Entries exposing (Place, banner, entities, places)
+module Render.Entries exposing (Place, banner, entities, entries, places)
 
 {-| The way in to each road: a banner beside its first tile, green while the
 road is open and red while it holds, and the units held there drawn up in
@@ -14,6 +14,7 @@ import Game exposing (Game, Status(..))
 import Game.Battle as Battle
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level
+import Game.Unit exposing (UnitKind)
 import Game.World exposing (WorldCoordinates)
 import Length exposing (Meters)
 import Point2d exposing (Point2d)
@@ -25,11 +26,24 @@ import Scene3d.Material as Material
 import Vector2d exposing (Vector2d)
 
 
-{-| Every road's banner, and the units held at each. Once the game is over
-nobody waits any more, so the held units go.
+{-| What is drawn at every road's entry (`entries`).
 -}
 entities : Game -> List (Entity WorldCoordinates)
 entities game =
+    entries game
+        |> List.concatMap
+            (\entry ->
+                bannerEntity entry.holding entry.banner
+                    :: List.map (\{ kind, place } -> Render.Units.standing size kind place.at place.facing) entry.units
+            )
+
+
+{-| Every road's banner, whether it is the red of a road that holds, and the
+units held there with their places. Once the game is over nobody waits any
+more, so the held units go.
+-}
+entries : Game -> List { banner : Point2d Meters WorldCoordinates, holding : Bool, units : List { kind : UnitKind, place : Place } }
+entries game =
     let
         held : Lane -> List Battle.Order
         held lane =
@@ -45,15 +59,23 @@ entities game =
 
                 Assault _ ->
                     Game.mustered lane game
-
-        entry : Lane -> List (Entity WorldCoordinates)
-        entry lane =
-            bannerEntity (Game.isHolding lane game) (banner lane)
-                :: List.map2 (\place order -> Render.Units.standing order.kind place.at place.facing)
-                    (places lane)
-                    (held lane)
     in
-    List.concatMap entry (Level.lanes (Game.level game))
+    Level.lanes (Game.level game)
+        |> List.map
+            (\lane ->
+                { banner = banner lane
+                , holding = Game.isHolding lane game
+                , units = List.map2 (\place order -> { kind = order.kind, place = place }) (places lane) (held lane)
+                }
+            )
+
+
+{-| How big held units are drawn beside those on the road: small enough for a
+crowd of them to stand apart on the narrow rim.
+-}
+size : Float
+size =
+    0.6
 
 
 {-| Where a held unit stands and which way it faces.
@@ -65,8 +87,8 @@ type alias Place =
 
 
 {-| Where the units held at a lane's entry stand, the first to go in front:
-three ranks of five on the rim of ground around the board, facing in. Units
-past the fifteenth aren't drawn; the panel counts them all.
+two ranks of seven on the rim of ground around the board, facing in. Units
+past the fourteenth aren't drawn; the panel counts them all.
 -}
 places : Lane -> List Place
 places lane =
@@ -83,15 +105,15 @@ places lane =
     in
     -- The road's first point is the middle of its first tile: the board's
     -- edge is 0.5 m behind it, and the rim's edge 1 m.
-    [ 0.58, 0.76, 0.94 ]
-        |> List.concatMap (\back -> List.map (place back) [ 0, 0.3, -0.3, 0.6, -0.6 ])
+    [ 0.68, 0.94 ]
+        |> List.concatMap (\back -> List.map (place back) [ 0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75 ])
 
 
 {-| Where a lane's banner stands: on the rim, to the left of the road.
 -}
 banner : Lane -> Point2d Meters WorldCoordinates
 banner lane =
-    Lane.pointAt lane Quantity.zero |> Point2d.translateBy (offset (heading lane) -0.7 0.9)
+    Lane.pointAt lane Quantity.zero |> Point2d.translateBy (offset (heading lane) -0.7 0.97)
 
 
 {-| The way a lane runs from its first tile. A lane is at least two tiles

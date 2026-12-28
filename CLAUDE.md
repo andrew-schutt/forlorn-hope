@@ -33,8 +33,8 @@ up, touch), merged through PR #8. Phase 11 (campaign depth: levels 16–19,
 the reserve, best results, a gate-breaking ram, a random seed) is done,
 reviewed and merged through PR #9. Phase 12 comes in four parts: part one
 (renown, the armory) is done, reviewed and merged through PR #20; part
-two (Hold and Charge at every way in) is being built on
-`phase-12-entries`; parts three (cannon, mortar, storm spire, sniper, and
+two (Hold and Charge at every way in) is done and reviewed on
+`phase-12-entries`, waiting to be merged; parts three (cannon, mortar, storm spire, sniper, and
 sappers told what to attack) and four (tower ranks, the retune) and
 Phase 13 are not started. The repo is public, and `main` is protected: changes reach it
 through a pull request whose CI is green.

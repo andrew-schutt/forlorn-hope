@@ -1343,7 +1343,7 @@ have a core one. They agreed to all four of these:
   only one or two.** Requiring them everywhere would leave one strategy.
 - **Four short new levels, one a tower, then the later levels reworked**
   around the combinations.
-- **An early win no longer counts the next wave's unspent money** towards
+- **(Agreed; to be built in part four, with the retune.) An early win no longer counts the next wave's unspent money** towards
   the "budget left" goal, which it made almost free. (Reverses part one's
   choice below.)
 
@@ -1460,6 +1460,29 @@ them; they were told so and agreed.
   for the retune").
 - **Speed checked with units carrying their own numbers:** `stress.sh` on an
   Apple M4 averages 16.7 ms a frame with 200 units in all three modes.
+
+After part two's two reviews (2026-12-27):
+
+- **A held unit belongs to its road's entry in the code,** so "held at an open
+  road" can't be written. The queue therefore lists held units road by road,
+  no longer in the order they were ordered across roads.
+- **The button says "Holding" while a road holds,** and its tooltip and How to
+  play say that Charge leaves it holding and that pressing it lets everyone
+  in. Charge no longer claims to send units in "together": they walk in one
+  behind the other, like any others.
+- **Held units are drawn at 60% size,** in two ranks of seven, so they stand
+  apart and off the road. The count on the Charge button is exact.
+- **Not changed:** stopping a charge halfway still takes two presses (pause
+  first to be sure nobody slips in). On The Last Keep in a 1280 x 720
+  window, a long queue still makes the panel scroll, with the controls kept in
+  view. The two fallbacks in `Game.Armory` and one in `Render.Entries` that the
+  review names stay: the types would have to change a lot to be rid of them.
+- **The quick check is slower than the "about 5 s" the docs give** (61 s in
+  the review, on a busy machine), mostly the new long games. Leaving them out
+  of it changes a check command, so that is the owner's to decide.
+- **The weekly sieges' changed setup** (see "The weekly fuzz run", part one)
+  was the builder's fix for a run that had stopped working, not something the
+  owner was asked about.
 
 ## Telemetry for Rastro (2026-12-18)
 

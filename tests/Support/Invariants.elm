@@ -481,7 +481,18 @@ pairProblem before after =
                 )
       )
     , ( "a wave ended with units still mustered", Game.wave after == Game.wave before || List.isEmpty (Game.waiting before) || List.length (Game.waiting before) == List.length (Game.marching before) )
-    , ( "a mustered unit entered the field without a charge: the field gained a unit nobody had queued", List.length (Game.units after) <= List.length (Game.units before) + List.length (Game.marching before) )
+    , ( "a mustered unit entered the field without a charge: a road gained a unit of a kind that nobody there had queued"
+      , Game.units after
+            |> List.all
+                (\unit ->
+                    let
+                        same : { a | kind : UnitKind, lane : Lane } -> Bool
+                        same other =
+                            other.kind == unit.kind && other.lane == unit.lane
+                    in
+                    List.any (\earlier -> earlier.id == unit.id) (Game.units before) || List.any same (Game.marching before)
+                )
+      )
     , ( "the keep healed", Game.keepHp after <= Game.keepHp before )
     , ( "the wave went back", Game.wave after >= Game.wave before )
     , ( "a new wave's towers aren't the level's for that wave, with the reserve where the HUD said it was heading", Game.wave after == Game.wave before || newTowersFit before after )

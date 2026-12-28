@@ -183,14 +183,21 @@ const everyUnit = `(async () => {
   return { ...worst, drawn: boardDrawing.draws };
 })()`;
 
-// Order one of each unit in turn (four runs at least, if the budget lasts),
-// then say where the button that starts the assault is. Nothing looks at the
+// Tell every road to hold, which adds a Charge button to each and ", held" to
+// the queue, so this is the panel at its fullest. Then order one of each unit
+// in turn (four runs at least, if the budget lasts), and say how far the panel
+// overflows sideways and where the button that starts the assault is. Nothing looks at the
 // board after this, so it isn't drawn.
 const orderAndFindStart = `(async () => {
   const redrawn = ${redrawn};
   boardDrawing.on = false;
   const buttons = () => [...document.querySelectorAll(".hud button")];
   const units = buttons().filter((b) => /\\(cost \\d+/.test(b.textContent) && !b.textContent.startsWith("Rally")).map((b) => b.textContent.split(" (")[0]);
+  const holds = () => buttons().filter((b) => b.textContent === "Hold");
+  while (holds().length) {
+    holds()[0].click();
+    await redrawn();
+  }
   for (let i = 0; i < Math.max(4, units.length); i++) {
     buttons().find((b) => b.textContent.startsWith(units[i % units.length] + " (")).click();
     await redrawn();
@@ -199,7 +206,9 @@ const orderAndFindStart = `(async () => {
     await redrawn();
   }
   const rect = buttons().find((b) => b.textContent === "Start assault").getBoundingClientRect();
-  return { runs: document.querySelectorAll(".hud .queue-run").length, top: rect.top, bottom: rect.bottom, height: innerHeight };
+  const panel = document.querySelector(".hud");
+  const held = [...document.querySelectorAll(".hud .queue-run")].filter((run) => run.textContent.includes(", held")).length;
+  return { held, sideways: panel.scrollWidth - panel.clientWidth, runs: document.querySelectorAll(".hud .queue-run").length, top: rect.top, bottom: rect.bottom, height: innerHeight };
 })()`;
 
 // Decode a PNG screenshot of the canvas in the page and return the box, in
@@ -325,6 +334,8 @@ async function check(level, size, port) {
     if (size.width >= 1280 && size.height >= 720) {
       const start = await browser.evaluate(orderAndFindStart);
       if (!start.runs) failures.push("ordering units queued nothing, so the check with a queue shows nothing");
+      if (start.held !== start.runs) failures.push(`only ${start.held} of ${start.runs} queued runs show as held, though every road holds`);
+      if (start.sideways > 0) failures.push(`with every road holding, the panel is ${start.sideways} px too wide`);
       if (start.top < 0 || start.bottom > start.height) {
         failures.push(`with ${start.runs} runs queued, Start assault is out of view: ${Math.round(start.top)} to ${Math.round(start.bottom)} in a ${start.height} px window`);
       }

@@ -54,6 +54,45 @@ suite =
                         ( [ Ram ]
                         , { queued = [ "Footman North" ], northHolds = True, southHolds = True, north = [], south = [ "Footman South" ] }
                         )
+        , Test.test "a charge joins the queue behind the units already walking in" <|
+            \_ ->
+                planned [ ( Ram, south ), ( Ram, south ) ]
+                    |> Game.hold north
+                    |> Game.deploy Footman north
+                    |> Game.startAssault
+                    |> Game.steps 1
+                    |> Game.charge north
+                    |> Game.marching
+                    |> List.map describe
+                    |> Expect.equal [ "Ram South", "Footman North" ]
+        , Test.test "held units count against the level's limits, like any other unit bought" <|
+            \_ ->
+                Game.init Levels.killZone (Random.initialSeed 1)
+                    |> Game.hold (Level.firstLane Levels.killZone)
+                    |> Game.deploy Ram (Level.firstLane Levels.killZone)
+                    |> Game.remaining Ram
+                    |> Expect.equal (Level.unitLimit Ram Levels.killZone |> Maybe.map (\most -> most - 1))
+        , Test.test "at a win, what the held units cost counts as budget left" <|
+            \_ ->
+                let
+                    oneBlow : Level.Level -> Game
+                    oneBlow level =
+                        Game.assaultUnderWay
+                            { level = level
+                            , seed = Random.initialSeed 1
+                            , budget = 100
+                            , keepHp = 1
+                            , units = [ { kind = Footman, lane = north, progress = Lane.length north, hp = 30 } ]
+                            , waiting = []
+                            , shots = []
+                            }
+
+                    won : Game
+                    won =
+                        oneBlow Levels.twoRoads |> Game.hold south |> Game.deploy Ram south |> Game.steps 1
+                in
+                ( Game.status won, Game.savings won )
+                    |> Expect.equal ( Over Victory, 100 )
         , Test.test "after a charge the entry still holds: the next units gather while the charge walks in" <|
             \_ ->
                 planned [ ( Ram, north ), ( Ram, north ) ]

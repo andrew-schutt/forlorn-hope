@@ -14,8 +14,8 @@
 # that once took frames to 39 ms.
 #
 # With "last-keep", it plays 200 rams on The Last Keep with every tower it
-# can ever have (23) standing from the start, and rallies all of them: the
-# most the game draws.
+# can ever have (23) standing from the start, 32 more rams held outside, and
+# rallies all of those on the field: the most the game draws.
 #
 # SPEED=2 runs the assault at 2× speed (twice the simulation work a frame).
 #

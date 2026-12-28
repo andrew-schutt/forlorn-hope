@@ -75,7 +75,7 @@ async function holdAndCharge(browser) {
   await browser.send("Page.navigate", { url: `${url}?level=${encodeURIComponent("Two Roads")}` });
   const find = (label) => `[...document.querySelectorAll(".hud button")].find((b) => b.textContent === ${JSON.stringify(label)} || b.getAttribute("aria-label") === ${JSON.stringify(label)})`;
   const said = [];
-  for (const label of ["Hold units at North", "Deploy to North lane", "Start assault", "Charge from North"]) {
+  for (const label of ["Hold units at North", "Deploy to North lane", "Start assault", "Charge from North, 1 unit held"]) {
     let at = null;
     for (let i = 0; i < 75 && !at; i++) {
       await sleep(200);
