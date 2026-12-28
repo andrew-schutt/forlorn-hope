@@ -1604,6 +1604,19 @@ After part three's two reviews (2026-12-27):
   `vendor/`. `tools/browser/recording.mjs` checks all this on a built
   game. It is run by hand, not in CI.
 
+- **A visit survives a reload, and nothing recognises a returning player
+  (2026-12-27).** Rastro can now carry a visit across reloads. The owner
+  chose its `session` setting: a random number kept for the tab, dropped
+  when the tab closes. The other choices were storing nothing, where a
+  reload mid-level looks like one player leaving and another arriving, and
+  a lasting number that recognises a player who comes back, which asks more
+  of players than the questions so far need. `public/privacy.html` changed
+  in the same commit, because it promised a new number on every page load.
+- **Opting out now also works for the page behind (2026-12-27).** Pressing
+  Back after turning recording off could bring the game back as it was,
+  still recording. It now loads afresh, and turning recording off also
+  forgets the tab's number. `tools/browser/recording.mjs` checks both.
+
 ## Phones and touch (2026-12-20)
 
 The owner paused Phase 11 to make the game work on phones. It goes on

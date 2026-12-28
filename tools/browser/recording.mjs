@@ -18,6 +18,13 @@ const watch = `window.__sent = [];
     if (!String(to).startsWith(${JSON.stringify(collector)})) return real(to, init);
     window.__sent.push({ to: String(to), body: init.body });
     return Promise.resolve(new Response("{}", { status: 200 }));
+  };
+  // What is sent as the page goes away.
+  const beacon = navigator.sendBeacon.bind(navigator);
+  navigator.sendBeacon = (to, body) => {
+    if (!String(to).startsWith(${JSON.stringify(collector)})) return beacon(to, body);
+    window.__sent.push({ to: String(to), body });
+    return true;
   };`;
 
 const browser = await openBrowser(process.env.PORT || "9481", [
@@ -40,11 +47,23 @@ async function press(selector, text) {
   }
 }
 
+/** Wait for something on the page to be true, or for the time to run out. */
+async function until(expression, ms) {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) {
+    if (await browser.evaluate(expression)) return;
+  }
+}
+
 async function play(url) {
   await browser.send("Page.navigate", { url });
-  await sleep(2500);
+  await until(`[...document.querySelectorAll("button")].some((b) => b.innerText.includes("The Approach"))`, 10_000);
+  return playHere(url);
+}
+
+async function playHere(url) {
   await press("button", "The Approach");
-  await sleep(6500);
+  // Rastro sends every 5 s. A page that should send nothing gets the whole wait.
+  await until(`window.__sent.some(({ body }) => body.includes("level.started"))`, 6500);
   const seen = JSON.parse(await browser.evaluate(`JSON.stringify({
     sent: window.__sent,
     started: document.querySelector(".hud") !== null,
@@ -59,7 +78,20 @@ function recorded({ sent }, when) {
   assert.ok(sent.every(({ to }) => /\/v1\/logs\?key=.+/.test(to)), "the key is sent");
   const bodies = sent.map(({ body }) => body).join();
   assert.ok(bodies.includes("level.started") && bodies.includes("ux.click"), "both layers are recorded");
+  const [session, ...others] = valuesOf(sent, "session.id");
+  assert.ok(session && others.length === 0, `one session ${when}`);
+  return session;
 }
+
+/** The different values an attribute has in what was sent. */
+function valuesOf(sent, key) {
+  const records = sent.flatMap(({ body }) => JSON.parse(body).resourceLogs.flatMap((r) => r.scopeLogs.flatMap((l) => l.logRecords)));
+  return [...new Set(records.map(({ attributes }) => attributes.find((a) => a.key === key)?.value.stringValue))];
+}
+
+/** What Rastro keeps in the browser: privacy.html says only this tab's number. */
+const kept = async () =>
+  JSON.parse(await browser.evaluate(`JSON.stringify([sessionStorage, localStorage].map((s) => Object.keys(s).filter((k) => k.startsWith("rastro."))))`));
 
 function notRecorded({ sent, scripts }, when) {
   assert.deepEqual({ sent, scripts }, { sent: [], scripts: [] }, `nothing is sent or downloaded ${when}`);
@@ -68,7 +100,9 @@ function notRecorded({ sent, scripts }, when) {
 try {
   await browser.send("Page.addScriptToEvaluateOnNewDocument", { source: watch });
   notRecorded(await play(`http://localhost:${port}/`), "on another host");
-  recorded(await play(hosted), "on the hosted game");
+  const visit = recorded(await play(hosted), "on the hosted game");
+  assert.equal(recorded(await play(hosted), "after a reload"), visit, "a reload is the same visit");
+  assert.deepEqual(await kept(), [["rastro.forlorn-hope.session"], []], "a number for this tab is kept, and none for the player");
 
   // Opt out the way a player does: from the list's link.
   await browser.send("Page.navigate", { url: hosted });
@@ -77,12 +111,18 @@ try {
   await sleep(1000);
   await press("button", "Turn recording off");
   assert.ok(await browser.evaluate(`document.body.innerText.includes("Recording is off in this browser.")`), "the page says so");
+  assert.deepEqual(await kept(), [[], []], "opting out forgets this tab's number");
+
+  // Back brings the game page back as it was, still recording, unless it checks again.
+  await browser.evaluate("void setTimeout(() => history.back())");
+  await sleep(3000);
+  notRecorded(await playHere("the page before"), "after opting out and going back");
   notRecorded(await play(hosted), "after opting out");
 
   await browser.send("Page.navigate", { url: `${hosted}privacy.html` });
   await sleep(1000);
   await press("button", "Turn recording on");
-  recorded(await play(hosted), "after opting back in");
+  assert.notEqual(recorded(await play(hosted), "after opting back in"), visit, "opting back in is a new visit");
   console.log("recording: ok");
 } finally {
   await browser.close();
