@@ -152,8 +152,10 @@ type Damage
 
   - `JumpingFromNearest`: the nearest unit, then up to `jumps` more, each
     the nearest to the last that hasn't been hit, if it is within `reach`
-    of it, inside the tower's range or not. `reach` is less than the
-    distance between units marching in line, so it is crowds that suffer.
+    of it, inside the tower's range or not. `reach` is a little less than
+    the distance along the road between units marching in line, so it is
+    crowds that suffer; at a bend, where a column is closer together than
+    that in a straight line, a spark can pass on once or twice.
 
 All but `Everyone` aim at one unit, so a unit in range whose kind taunts
 (the shieldbearer) must be aimed at first: the rule then picks among
@@ -231,7 +233,7 @@ stats kind =
 
         Sniper ->
             { name = "Sniper"
-            , description = "Very long reach. Shoots sappers, catapults and priests first."
+            , description = "Very long reach. Shoots sappers, catapults and priests first, unless a shieldbearer is in range."
             , range = Length.meters 6
             , maxHp = 100
             , role = Shoots { cooldownTicks = Ticks.fromInt 180, damage = Fixed 60, targeting = SpecialistsFirst }

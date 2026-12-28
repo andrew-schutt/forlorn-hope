@@ -639,14 +639,38 @@ moveUnit marked tarPits battle unit =
                 walk marked tarPits battle { unit | action = Walking }
 
         Sapping sap ->
-            if isStanding sap.tower battle.towers && not (List.any (\ahead -> ahead.tower /= sap.tower) (markedAhead marked battle unit)) then
-                unit
+            if not (isStanding sap.tower battle.towers) then
+                walk marked tarPits battle { unit | action = Walking }
+
+            else if List.any (\ahead -> ahead.tower /= sap.tower) (markedAhead marked battle unit) then
+                walk marked tarPits battle { unit | action = Walking } |> stillWaiting sap.cooldown unit
 
             else
-                walk marked tarPits battle { unit | action = Walking }
+                unit
 
         Walking ->
             walk marked tarPits battle unit
+
+
+{-| A sapper sent to another tower that it reaches from where it stands (one
+across the road) goes on waiting for its next blow. Otherwise switching the
+mark to and fro would land a blow with every switch.
+-}
+stillWaiting : Ticks -> Unit -> Unit -> Unit
+stillWaiting cooldown before after =
+    case after.action of
+        Sapping sap ->
+            if after.progress == before.progress then
+                { after | action = Sapping { sap | cooldown = cooldown } }
+
+            else
+                after
+
+        Attacking _ ->
+            after
+
+        Walking ->
+            after
 
 
 {-| The marked tower and where a unit on this lane would stop for it, if it
@@ -654,8 +678,13 @@ stands beside the lane, there or further on. At most one.
 -}
 markedAhead : Maybe TowerId -> Battle -> Unit -> List { tower : TowerId, stop : Length }
 markedAhead marked battle unit =
-    standingBeside battle unit
-        |> List.filter (\beside -> Just beside.tower == marked)
+    case marked of
+        Just tower ->
+            standingBeside battle unit
+                |> List.filter (\beside -> beside.tower == tower)
+
+        Nothing ->
+            []
 
 
 {-| Every standing tower beside a unit's lane, there or further on, and
@@ -1217,8 +1246,8 @@ fireTowers ( battle, startSeed ) =
 
 
 {-| A standing tower that shoots counts down its cooldown; when ready it
-hits its targets (see `aimAt`), each for its kind's damage, and
-shows one bolt, to the first target, however many it hits. A ready tower
+hits its targets, each for its kind's damage, with the shots `aimAt` gives
+to show it, or lobs a shell that hits when it lands. A ready tower
 with no target stays ready. Destroyed towers and spotters (the lookout) do
 nothing here.
 -}

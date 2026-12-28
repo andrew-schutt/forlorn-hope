@@ -99,16 +99,39 @@ tileUnderMouse session window =
 {-| A click on the board, as `boardClick` decides. A click with nothing
 to do points at the tile clicked (or at nothing, off the board), as the
 mouse does when it moves: a touch screen has no hover, so tapping a tower
-is how its description and range ring are shown.
+is how its description and range ring are shown. That is all a tap on a
+tower does: looking must not change the sappers' orders, so there they are
+given with the panel's button.
 -}
 clickDecoder : Session -> Window -> Decoder Msg
 clickDecoder session window =
-    tileUnderMouse session window
-        |> Decode.map
-            (\tile ->
-                Maybe.andThen (boardClick session) tile
-                    |> Maybe.withDefault (PointAtTile tile)
-            )
+    Decode.map2
+        (\touched tile ->
+            case Maybe.andThen (boardClick session) tile of
+                Just (MarkTower tower) ->
+                    if touched then
+                        PointAtTile tile
+
+                    else
+                        MarkTower tower
+
+                Just msg ->
+                    msg
+
+                Nothing ->
+                    PointAtTile tile
+        )
+        byTouch
+        (tileUnderMouse session window)
+
+
+{-| Whether a finger made this click. Browsers that don't say (an older
+Safari or Firefox) count as a mouse.
+-}
+byTouch : Decoder Bool
+byTouch =
+    Decode.oneOf [ Decode.field "pointerType" Decode.string, Decode.succeed "" ]
+        |> Decode.map ((==) "touch")
 
 
 {-| What a click on a tile does: while a command is aimed (and usable),

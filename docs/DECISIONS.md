@@ -1490,7 +1490,8 @@ After part two's two reviews (2026-12-27):
   lands 0.75 s later. Everything else hits at once. That is what makes it
   good over tar and gates and poor against scouts, with no special rule.
 - **A spark jumps 0.7 m, and units march 0.75 m apart.** So a column in good
-  order loses one unit's worth to a storm spire, and a crowd loses five.
+  order loses one unit's worth to a storm spire, and a crowd loses five. At a
+  bend a column is closer together than that, so a spark can jump once there.
 - **The taunt works on all four,** as on the archer and ballista: a
   shieldbearer turns the cannon's line, the mortar's aim, the spark's start
   and the sniper's eye. Only the cauldron ignores it.
@@ -1520,6 +1521,33 @@ After part two's two reviews (2026-12-27):
 - **The mortar does 20 damage, not the 30 first planned.** At 30 a shell
   killed footmen outright and almost nothing won; at 20 it needs an archer to
   finish the job, which is the point of towers that work together.
+
+After part three's two reviews (2026-12-27):
+
+- **Switching the mark lands no free blows.** A sapper sent to a tower across
+  the road struck at once, so switching to and fro brought both down three
+  times as fast. It now keeps the wait it had.
+- **On a touch screen a tap only describes a tower.** Tapping is the only way
+  to look there, and looking gave orders. The panel's button gives them.
+- **The button names towers in the order an army meets them,** with a number
+  only where a level has several of a kind, and a tower keeps its number when
+  another falls. The button now comes before Rally, whose description it
+  seemed to have.
+- **A tower no sapper can reach says so** when pointed at, and the sniper's
+  text says that a shieldbearer draws its shot.
+- **A cannon shot leaves a trail of fire** along its line for its half second.
+- **The rule that a wave's units come from its queue checks two things again.**
+  Part two swapped the count (no more units than were queued) for a check of
+  road and kind and called that stronger; it wasn't in every case. Both are
+  checked now.
+- **"No single kind wins" is about untrained armies** in part three, and the
+  test's name says so. With one first upgrade, footmen, scouts or shieldbearers
+  alone win The Marksman and shieldbearers alone Down the Barrel. Part four's
+  retune is where that is put right.
+- **Not changed:** a spire's shot takes up to five of the 32 places for shots
+  (only the picture suffers in a very crowded fight), and a `Burst` is still a
+  shot whose two ends are the same point; the roadmap gives shots a type of
+  their own in Phase 13.
 
 ## Telemetry for Rastro (2026-12-18)
 

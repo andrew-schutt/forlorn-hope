@@ -80,8 +80,26 @@ async function holdAndCharge(browser) {
 async function markATower(browser) {
   return tapThrough(browser, "Sappers' Road", [
     "Sappers attack: the first tower beside the road. Choose the next tower",
-    "Sappers attack: Archer tower (1 of 6). Choose the next tower",
+    "Sappers attack: Archer tower 1. Choose the next tower",
   ], `document.querySelector(".sapper-target button").innerText`);
+}
+
+// Tap a tower that sappers could be sent for: it is described, and the
+// sappers' orders stay as they were (looking must not give orders).
+async function tapATower(browser, level) {
+  await browser.send("Page.navigate", { url: `${url}?level=${encodeURIComponent(level)}` });
+  await sleep(2500);
+  const c = await browser.evaluate(`(() => { const r = document.querySelector(".board canvas").getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
+  let described = false;
+  for (let fy = 0.2; fy <= 0.85 && !described; fy += 0.05) {
+    for (let fx = 0.08; fx <= 0.92 && !described; fx += 0.03) {
+      await browser.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: c.x + fx * c.w, y: c.y + fy * c.h }] });
+      await browser.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await sleep(60);
+      described = await browser.evaluate(`/sappers/i.test(document.querySelector(".hover-info")?.innerText || "")`);
+    }
+  }
+  return { described, sappers: await browser.evaluate(`document.querySelector(".sapper-target button").innerText`) };
 }
 
 // Tap these buttons in turn on a level; what `read` (an expression) says after each.
@@ -120,9 +138,10 @@ try {
     "1 on the field, 0 waiting to enter",
   ]);
   check("marking a tower for the sappers by tapping", await markATower(browser), [
-    "Archer tower 1",
-    "Archer tower 2",
+    "Archer tower 1 ▸",
+    "Archer tower 2 ▸",
   ]);
+  check("tapping a tower only describes it", await tapATower(browser, "Sappers' Road"), { described: true, sappers: "first tower ▸" });
   for (const level of ["Crossroads", "The Last Keep"]) {
     check(`${level} on the upright phone: the same`, await tryAt(browser, 390, 844, level), works);
   }

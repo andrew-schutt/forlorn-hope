@@ -57,6 +57,10 @@ cannon =
             \_ ->
                 lostHp 1 (beside Cannon) [ at Ram 3, at Shieldbearer 6, at Ram 2.5 ]
                     |> Expect.equal [ 0, hit Cannon, 0 ]
+        , Test.test "its ball is narrow: past the bend, a unit 0.3 m off its line is hit and one 0.6 m off is not" <|
+            \_ ->
+                lostHp 1 (atTheEnd Cannon) [ at Ram 8, at Ram 8.3, at Ram 8.6, at Ram 7 ]
+                    |> Expect.equal [ hit Cannon, hit Cannon, 0, hit Cannon ]
         , Test.test "one shot, one bolt, to where the ball stops" <|
             \_ ->
                 played 1 (atTheEnd Cannon) [ at Ram 8, at Ram 7 ]
@@ -95,6 +99,24 @@ mortar =
                 played 1 (beside Mortar) [ at Ram 3, at Ram 5, at Ram 6 ]
                     |> Result.map (Game.shells >> List.map (.at >> rounded))
                     |> Expect.equal (Ok [ ( 5.5, 7.5 ) ])
+        , Test.test "a shieldbearer beyond its blind spot draws its shell from nearer units" <|
+            \_ ->
+                played 1 (beside Mortar) [ at Ram 5, at Shieldbearer 6 ]
+                    |> Result.map (Game.shells >> List.map (.at >> rounded))
+                    |> Expect.equal (Ok [ ( 6.5, 7.5 ) ])
+        , Test.test "a shell in the air still lands and hurts when its mortar has fallen" <|
+            \_ ->
+                Fixtures.accept (beside Mortar)
+                    |> Result.map
+                        (\level ->
+                            duel level [ at Ram 5 ]
+                                |> Game.steps 1
+                                |> Game.setTowerHp { column = 3, row = 6 } 0
+                                |> Game.steps flight
+                                |> Game.units
+                                |> List.map (\unit -> (Unit.stats Ram).maxHp - Hp.left unit.hp)
+                        )
+                    |> Expect.equal (Ok [ hit Mortar ])
         , Test.test "a shell in the air keeps the assault running, and lands with nobody there" <|
             \_ ->
                 played 1 (beside Mortar) [ at Ram 5 ]
@@ -129,7 +151,22 @@ spire =
             \_ ->
                 lostHp 1 (beside Spire) [ at Ram 3, at Ram 3.5, at Ram 4 ]
                     |> Expect.equal [ hit Spire, hit Spire, hit Spire ]
-        , Test.test "units a marching distance apart aren't close enough: only the nearest is hit" <|
+        , Test.test "each jump is shown, from where the last ended" <|
+            \_ ->
+                played 1 (beside Spire) [ at Ram 3, at Ram 3.5, at Ram 4 ]
+                    |> Result.map (Game.shots >> List.map (\shot -> ( shot.look, rounded shot.from, rounded shot.to )) >> List.sortBy (\( _, _, to ) -> to))
+                    |> Expect.equal
+                        (Ok
+                            [ ( Battle.Spark, ( 3.5, 6.5 ), ( 3.5, 7.5 ) )
+                            , ( Battle.Spark, ( 3.5, 7.5 ), ( 4, 7.5 ) )
+                            , ( Battle.Spark, ( 4, 7.5 ), ( 4.5, 7.5 ) )
+                            ]
+                        )
+        , Test.test "round a bend a marching column is closer together, and a spark can pass on" <|
+            \_ ->
+                lostHp 1 (atTheEnd Spire) [ at Ram 8.35, at Ram 7.6 ]
+                    |> Expect.equal [ hit Spire, hit Spire ]
+        , Test.test "on a straight, units a marching distance apart aren't close enough: only the nearest is hit" <|
             \_ ->
                 lostHp 1 (beside Spire) [ at Ram 3, at Ram 3.75, at Ram 4.5 ]
                     |> Expect.equal [ hit Spire, 0, 0 ]
@@ -158,6 +195,10 @@ sniper =
                 [ Sapper, Catapult, Priest ]
                     |> List.map (\kind -> lostHp 1 (beside Sniper) [ at Ram 3, at kind 7, at Footman 4 ] |> List.map ((/=) 0))
                     |> Expect.equal (List.repeat 3 [ False, True, False ])
+        , Test.test "but not one out of its range" <|
+            \_ ->
+                lostHp 1 (beside Sniper) [ at Ram 3, at Sapper 14 ]
+                    |> Expect.equal [ hit Sniper, 0 ]
         , Test.test "with none about, the nearest" <|
             \_ ->
                 lostHp 1 (beside Sniper) [ at Ram 6, at Ram 3 ]

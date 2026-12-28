@@ -23,6 +23,7 @@ import Point2d
 import Point3d exposing (Point3d)
 import Point3d.Projection
 import Rectangle2d
+import Render.Board
 import Render.Picking as Picking
 import Render.Structures
 
@@ -37,7 +38,7 @@ forLevel level viewport =
 
 {-| The camera for a board of this size, with structures reaching up to
 the given points, on a canvas of this size. It frames the board, the
-0.5 m rim of ground drawn around it and those points so they span 94%
+rim of ground (`Render.Board.rim`) drawn around it and those points so they span 94%
 of the canvas's width or height (whichever binds first) with their
 middle at the canvas's middle.
 
@@ -61,10 +62,10 @@ camera size tops viewport =
 
         points : List (Point3d Meters WorldCoordinates)
         points =
-            [ Point3d.meters -0.5 -0.5 0
-            , Point3d.meters (w + 0.5) -0.5 0
-            , Point3d.meters -0.5 (h + 0.5) 0
-            , Point3d.meters (w + 0.5) (h + 0.5) 0
+            [ Point3d.meters -Render.Board.rim -Render.Board.rim 0
+            , Point3d.meters (w + Render.Board.rim) -Render.Board.rim 0
+            , Point3d.meters -Render.Board.rim (h + Render.Board.rim) 0
+            , Point3d.meters (w + Render.Board.rim) (h + Render.Board.rim) 0
             ]
                 ++ tops
 

@@ -7,11 +7,11 @@ marked, sappers on a road beside it walk past every other tower to it.
 -}
 
 import Expect
-import Game exposing (Game, UnitSetup)
+import Game exposing (Game, Outcome(..), Status(..), UnitSetup)
 import Game.Battle as Battle
 import Game.Board exposing (Tile)
 import Game.Hp as Hp
-import Game.Lane exposing (Lane)
+import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level
 import Game.Levels as Levels
 import Game.Tower exposing (TowerKind(..))
@@ -55,6 +55,36 @@ suite =
             \_ ->
                 withGame (Game.markTower far >> Game.steps 200 >> Game.markTower near >> Game.steps 60 >> hurt)
                     |> Expect.equal (Ok [ far ])
+        , Test.test "switching the mark between two towers across a road from each other lands no extra blows" <|
+            \_ ->
+                let
+                    pair : Level.Definition
+                    pair =
+                        { level | towers = List.map (\tile -> { tile = tile, kind = Lookout }) [ near, across ] }
+
+                    lost : (Int -> Game -> Game) -> Result String Int
+                    lost before =
+                        withGameOn pair
+                            (\game ->
+                                List.foldl (\tick -> before tick >> Game.steps 1) game (List.range 1 160)
+                                    |> Game.towers
+                                    |> List.map (\tower -> hpLost tower.condition)
+                                    |> List.sum
+                            )
+
+                    switching : Int -> Game -> Game
+                    switching tick =
+                        if modBy 2 tick == 0 then
+                            Game.markTower near
+
+                        else
+                            Game.markTower across
+                in
+                Expect.all
+                    [ \_ -> lost switching |> Expect.equal (lost (always identity))
+                    , \_ -> lost (always identity) |> Result.withDefault 0 |> Expect.greaterThan 0
+                    ]
+                    ()
         , Test.test "marking the marked tower again takes the mark off" <|
             \_ ->
                 withGame (Game.markTower far >> Game.markTower far >> Game.markedTower)
@@ -78,6 +108,34 @@ suite =
                         ]
                     )
                     |> Expect.equal (Ok [ True, False, False, False ])
+        , Test.test "nor any once the game is over" <|
+            \_ ->
+                Fixtures.accept level
+                    |> Result.map
+                        (\built ->
+                            Game.assaultUnderWay
+                                { level = built, seed = Random.initialSeed 1, budget = 0, keepHp = 1, units = [ { sapper | progress = Lane.length north } ], waiting = [], shots = [] }
+                                |> (\game -> ( Game.canMark far game, Game.canMark far (Game.steps 2 game), Game.status (Game.steps 2 game) ))
+                        )
+                    |> Expect.equal (Ok ( True, False, Over Victory ))
+        , Test.test "they are listed as an army meets them, with a number where there are several of a kind, which they keep when one falls" <|
+            \_ ->
+                let
+                    names : Game -> List ( Tile, Maybe Int )
+                    names game =
+                        Game.markable game |> List.map (\{ tower, number } -> ( tower.tile, number ))
+
+                    mixed : Level.Definition
+                    mixed =
+                        { level | towers = [ { tile = last, kind = Lookout }, { tile = southern, kind = Lookout }, { tile = far, kind = Cannon }, { tile = near, kind = Lookout } ] }
+                in
+                withGameOn mixed (\game -> ( names game, names (Game.setTowerHp near 0 game) ))
+                    |> Expect.equal
+                        (Ok
+                            ( [ ( near, Just 1 ), ( far, Nothing ), ( last, Just 2 ), ( southern, Just 3 ) ]
+                            , [ ( far, Nothing ), ( last, Just 2 ), ( southern, Just 3 ) ]
+                            )
+                        )
         , Test.test "nor any on a level without sappers" <|
             \_ ->
                 Game.init Levels.twoRoads (Random.initialSeed 1)
@@ -132,6 +190,13 @@ last =
     { column = 7, row = 6 }
 
 
+{-| On the other side of the road from `near`, with the same stopping place.
+-}
+across : Tile
+across =
+    { column = 2, row = 8 }
+
+
 southern : Tile
 southern =
     { column = 4, row = 2 }
@@ -145,8 +210,13 @@ outOfReach =
 {-| Something about a game with one sapper on the North road, 1 m along.
 -}
 withGame : (Game -> a) -> Result String a
-withGame read =
-    Fixtures.accept level
+withGame =
+    withGameOn level
+
+
+withGameOn : Level.Definition -> (Game -> a) -> Result String a
+withGameOn definition read =
+    Fixtures.accept definition
         |> Result.map
             (\built ->
                 read
@@ -164,6 +234,16 @@ sapper =
 hurtAfter : Int -> (Game -> Game) -> Result String (List Tile)
 hurtAfter ticks prepare =
     withGame (prepare >> Game.steps ticks >> hurt)
+
+
+hpLost : Battle.TowerCondition -> Int
+hpLost condition =
+    case condition of
+        Battle.Standing { hp } ->
+            Hp.most hp - Hp.left hp
+
+        Battle.Destroyed ->
+            100
 
 
 {-| The towers that have lost HP, in the level's order.

@@ -84,7 +84,7 @@ import Random
 {-| A game in progress. It is opaque: other modules read it through the
 functions below (`status`, `budget`, `units`, ...) and change it only through
 the game's own rules (`deploy`, `takeBack`, `hold`, `open`, `charge`,
-`command`, `startAssault`, `steps`, `restart`), so no module can build a state the rules can't reach.
+`markTower`, `command`, `startAssault`, `steps`, `restart`), so no module can build a state the rules can't reach.
 -}
 type Game
     = Game State
@@ -771,11 +771,51 @@ canMark tile (Game game) =
         && List.any (\lane -> Lane.sapStop lane tile /= Nothing) (Level.lanes game.level)
 
 
-{-| The towers that can be marked (`canMark`), in the level's order.
+{-| The towers that can be marked (`canMark`), in the order an army meets
+them: road by road, and along each. `number` tells several of a kind apart,
+in that same order. A fallen tower keeps its number, so the others keep
+theirs; the only one of its kind has none.
 -}
-markable : Game -> List Battle.Tower
+markable : Game -> List { tower : Battle.Tower, number : Maybe Int }
 markable game =
-    List.filter (\tower -> canMark tower.tile game) (towers game)
+    let
+        lanes : List Lane
+        lanes =
+            Level.lanes (level game)
+
+        firstStop : Battle.Tower -> Maybe ( ( Int, Float ), Battle.Tower )
+        firstStop tower =
+            List.indexedMap (\index lane -> Lane.sapStop lane tower.tile |> Maybe.map (\stop -> ( ( index, Length.inMeters stop ), tower ))) lanes
+                |> List.filterMap identity
+                |> List.head
+
+        met : List Battle.Tower
+        met =
+            List.filterMap firstStop (towers game)
+                |> List.sortBy Tuple.first
+                |> List.map Tuple.second
+
+        numbered : Battle.Tower -> { tower : Battle.Tower, number : Maybe Int }
+        numbered tower =
+            let
+                ofItsKind : List Battle.Tower
+                ofItsKind =
+                    List.filter (\other -> other.kind == tower.kind) met
+            in
+            { tower = tower
+            , number =
+                if List.length ofItsKind > 1 then
+                    List.indexedMap Tuple.pair ofItsKind
+                        |> List.filter (\( _, other ) -> other.id == tower.id)
+                        |> List.head
+                        |> Maybe.map (\( index, _ ) -> index + 1)
+
+                else
+                    Nothing
+            }
+    in
+    List.map numbered met
+        |> List.filter (\{ tower } -> canMark tower.tile game)
 
 
 {-| Mark the tower at this tile for the sappers: each on a road beside it

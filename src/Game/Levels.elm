@@ -708,8 +708,8 @@ fallingFire =
         }
 
 
-{-| Level 18, the first with a storm spire. Units marching in line are too
-far apart for its spark to jump, but tar slows them until they bunch up, and
+{-| Level 18, the first with a storm spire. On a straight road,
+units marching in line are too far apart for its spark to jump, but tar slows them until they bunch up, and
 the spire stands over the tar. This is a level that asks for sappers: 2 of
 them behind which 6 shieldbearers or 2 priests lead the rest, or 5 alone in
 front.
@@ -885,7 +885,7 @@ theReserve =
         }
 
 
-{-| Level 18. Two roads, each driven by a lookout that stands beside it, so
+{-| Level 22. Two roads, each driven by a lookout that stands beside it, so
 the watch is what a player must deal with. The South road runs over tar
 under two archers, a ballista and oil: sappers fell the lookout, then a
 crowd of footmen gets through. The East road has a gate, two archers and

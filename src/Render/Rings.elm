@@ -26,6 +26,7 @@ import Game.World exposing (WorldCoordinates)
 import Length exposing (Length, Meters)
 import Point2d exposing (Point2d)
 import Point3d
+import Render.Board
 import Scene3d exposing (Entity)
 import Scene3d.Material as Material
 import Scene3d.Mesh as Mesh
@@ -123,19 +124,11 @@ arcs size { tile, radius } =
                 { x, y } =
                     Point2d.toMeters point
             in
-            x >= -rim && y >= -rim && x <= toFloat size.columns + rim && y <= toFloat size.rows + rim
+            x >= -Render.Board.rim && y >= -Render.Board.rim && x <= toFloat size.columns + Render.Board.rim && y <= toFloat size.rows + Render.Board.rim
     in
     List.range 0 (pieces - 1)
         |> List.map (\i -> ( at i, at (i + 1) ))
         |> List.filter (\( from, to ) -> onGround from && onGround to)
-
-
-{-| How far the ground reaches past the board's tiles, in meters, as
-`Render.Board` draws it and `Render.Camera` frames it.
--}
-rim : Float
-rim =
-    0.5
 
 
 {-| One piece of a ring, from its outer edge 4% in towards the tower, just

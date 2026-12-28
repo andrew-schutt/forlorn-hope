@@ -167,6 +167,16 @@ From `docs/reviews/2026-12-27-phase12-part2-player.md`:
 
 - **The Marksman: 28 footmen, some swapped for rallies, win 5 of 20.** Without
   Rally they never win. A gamble, not a plan, so it stays for now.
+- **One kind alone wins with a little training** (both part three reviews):
+  footmen, scouts or shieldbearers on The Marksman with one first upgrade (3
+  renown), shieldbearers on Down the Barrel with one and on Falling Fire with
+  two, sappers on Down the Barrel with two. The Storm holds.
+- **The Reserve and The Last Keep fall in wave 1** to footmen down the East
+  road with one upgrade, and the money for wave 2 then counts as saved.
+- **`check:quick` is slower again:** `CombinationTest` took 84 s in the review,
+  on a busy machine. Moving it out of the quick check is the owner's to decide.
+- **No speed check has drawn the new towers' shots:** `stress.sh` runs on The
+  Last Keep, which has none of them, and sends only rams.
 - **A perfect campaign now pays 69 renown and all training costs 56,** so the
   armory runs out of choices even sooner.
 

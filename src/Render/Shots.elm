@@ -2,7 +2,7 @@ module Render.Shots exposing (entities, shells)
 
 {-| What is in the air. A shot shows a hit already dealt, over its short
 life: an arrow (a small glowing sphere, for bolts and catapults too), a
-cannon's ball running along the ground, a spark of lightning, or a shell
+cannon's ball running along the ground with a trail of fire, a spark of lightning, or a shell
 bursting. A mortar's shell is still on its way: it flies in an arc, and a
 red mark on the ground shows where it will land, so the player can see it
 miss. The number of shots is capped by the simulation (`Battle.maxShots`),
@@ -52,8 +52,20 @@ shotEntity shot =
                 (Sphere3d.atPoint (Point3d.meters x y (1.5 - 1.2 * travelled)) (Length.meters 0.09))
 
         Ball ->
-            Scene3d.sphere (Material.color (Color.rgb255 40 40 48))
-                (Sphere3d.atPoint (Point3d.meters x y 0.35) (Length.meters 0.17))
+            -- A flash along everything it has gone through, and the ball.
+            let
+                muzzle : { x : Float, y : Float }
+                muzzle =
+                    Point2d.toMeters shot.from
+            in
+            Scene3d.group
+                [ Cylinder3d.from (Point3d.meters muzzle.x muzzle.y 0.35) (Point3d.meters x y 0.35) (Length.meters 0.07)
+                    |> Maybe.map (Scene3d.cylinder (Material.color (Color.rgb255 255 190 90)))
+                    -- No line yet on the first frame.
+                    |> Maybe.withDefault Scene3d.nothing
+                , Scene3d.sphere (Material.color (Color.rgb255 40 40 48))
+                    (Sphere3d.atPoint (Point3d.meters x y 0.35) (Length.meters 0.2))
+                ]
 
         Spark ->
             let

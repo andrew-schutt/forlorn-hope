@@ -137,8 +137,7 @@ respond msg session =
             changeGame (Game.charge lane) session
 
         MarkTower tile ->
-            -- A click marks what it points at, and on a touch screen, which
-            -- has no hover, a tap must describe the tower too.
+            -- The panel describes the tower the click points at too.
             changeGame (Game.markTower tile) { session | hoveredTile = Just tile }
 
         StartAssault ->

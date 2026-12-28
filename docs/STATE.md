@@ -39,7 +39,7 @@ type alias Model =
 
 -- Session.Session
 type alias Session =
-    { play : LevelInPlay           -- the game, and the board meshes built for its level
+    { play : LevelInPlay           -- the game, and the board and range ring meshes built for its level
     , clock : Clock                -- turns frame times into simulation ticks
     , unitChoice : UnitChoice      -- which of the level's units the deploy buttons/clicks send
     , hoveredTile : Maybe Tile     -- tile under the mouse, if any
@@ -221,14 +221,18 @@ it.
       = Nearest -- archer
       | MostHp -- ballista: most HP left, ties to the nearer, then the lowest id
       | Everyone -- cauldron: every living unit in range
+      | SpecialistsFirst -- sniper: the nearest sapper, catapult or priest, else the nearest
+      | ThroughNearest { halfWidth : Length } -- cannon: all in a line through the nearest
+      | Lob { radius : Length, flightTicks : Ticks, blindSpot : Length } -- mortar
+      | JumpingFromNearest { jumps : Int, reach : Length } -- storm spire
   ```
 
   Like `{ kind: "shoots", cooldownTicks, damage, targeting } | { kind:
   "spots", fasterPercent }`. `Tower.shooting kind` gives a shooter's
-  numbers, or `Nothing` for a spotter. For `Nearest` and `MostHp`, a
-  unit in range whose kind taunts (the shieldbearer) overrides the rule:
-  the tower picks among taunting units only. `Everyone` ignores the
-  taunt.
+  numbers, or `Nothing` for a spotter. A
+  unit in range whose kind taunts (the shieldbearer) overrides the rule of
+  all but `Everyone`:
+  the tower picks among taunting units only.
 - `Hp` (`Game.Hp`, Phase 11) is HP with its maximum: `Hp.left` and
   `Hp.most` read it, `Hp.damage` stops at 0 and `Hp.heal` stops at the
   maximum, so a unit's, tower's, gate's or the keep's HP can't leave
@@ -344,8 +348,8 @@ that hands `{ type: "onLevel", msg }` to the level's own reducer.
 | `TakeBackOrder place order` | a run's "−" button in the queue ("Take back one Ram from North") | `Game.takeBack place order`: the order at that place in `Game.waiting` leaves the queue and is refunded, if it is still the order named. The queue (Phase 10) shows the orders not on the field, in order, as runs of the same unit on the same lane ("2 × Ram → North"; no lane on a one-lane level); each run's button takes back its last order. Held runs come last, marked ", held". It is shown while planning, between waves and during the assault (orders still waiting to enter) |
 | `HoldEntry lane`, `OpenEntry lane` | a road's "Hold" button, pressed or pressed again (Phase 12). It reads "Holding" and shows as pressed while the road holds, and is disabled once the game is over (`Game.canHold`) | `Game.hold`, `Game.open` |
 | `ChargeEntry lane` | a holding road's "Charge (n)" button; enabled during an assault with someone held there | `Game.charge` |
-| `MarkTower tile` | a click or tap on a standing tower beside a road, on a level with sappers (`Game.canMark`), or the panel's "Sappers:" button, which is labelled with the tower they go for and steps through them and then off | `Game.markTower`; also sets `hoveredTile`, so a tap still describes the tower |
-| `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`); or a click or tap on the board has nothing else to do (not on a lane, no command aimed): it points at the tile tapped, or at nothing off the board, which is how a touch screen shows a tower's description and range ring | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP, description and damage ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line is last in the panel, so when a long description wraps it pushes no button down (the Phase 8 player review saw Pause and Restart move mid-battle) |
+| `MarkTower tile` | a mouse click (not a tap) on a standing tower beside a road, on a level with sappers (`Game.canMark`), or the panel's "Sappers:" button, which is labelled with the tower they go for and steps through them in the order an army meets them and then off | `Game.markTower`; also sets `hoveredTile`, so the panel describes that tower |
+| `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`); or a click or tap on the board has nothing else to do (not on a lane or, with a mouse, on a tower that can be marked; no command aimed): it points at the tile tapped, or at nothing off the board, which is how a touch screen shows a tower's description and range ring | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP, description and damage ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line is last in the panel, so when a long description wraps it pushes no button down (the Phase 8 player review saw Pause and Restart move mid-battle) |
 | `TabVisibilityChanged v` | the tab is hidden or shown | `Hidden` pauses the clock (`TabHidden`) **only during the assault**; if the player had already paused, the pause stays the player's. While planning, between waves or after the end, nothing moves, so it does nothing. `Visible` never does anything: the player resumes with the button |
 
 `LevelSelect.update` handles, wrapped in `OnList`:
@@ -385,8 +389,11 @@ summary show a gold outline when focused from the keyboard
 a command is aimed (and still usable, `Aim.inForce`), a click on any tile
 becomes `UseCommandAt command tile`; otherwise a click on a lane tile
 becomes `DeployToLane lane` (`Level.laneAt` of the level being played; none on a tile where two lanes
-cross, since the click could mean either). A
-click on the board that does neither becomes `PointAtTile tile`, so a tap on
+cross, since the click could mean either); otherwise a click on a tower that
+can be marked (`Game.canMark`) becomes `MarkTower tile`, unless a finger made
+it (the event's `pointerType` is `"touch"`): a tap only describes the tower, so
+on a touch screen the panel's button is what marks. A
+click on the board that does none of these becomes `PointAtTile tile`, so a tap on
 a touch screen describes the tower there, as hovering does with a mouse. A
 click off the board points at nothing (`PointAtTile Nothing`).
 
@@ -464,6 +471,7 @@ type Game
         , phase : Phase
         , bought : List Order  -- every unit bought this game and its lane, dead or alive, every wave
         , held : List HeldEntry -- the roads that hold (Phase 12): { lane : Lane, mustered : List Order }
+        , marked : Maybe TowerId -- the tower the sappers go for (Phase 12), if one was chosen
         }
 
 type Phase                     -- internal, not exported
@@ -587,9 +595,11 @@ type ReserveTarget = EveryLane | Beside Lane
     Unlike shots they still have their damage to do: a shell lands when `left`
     runs out, even if its mortar has fallen, and an assault with one in the
     air isn't stalled. A wave that ends drops them.
-  - `shots : List Shot`: `Shot` is `{ from, to, ticksLeft, look }` (`look` is `Arrow | Ball | Spark | Burst`, how it is drawn), a purely visual
-    bolt from a tower to the unit it hit, or from a catapult to the tower
-    or gate it hit. Both are drawn the same way. The hit itself is instant. There
+  - `shots : List Shot`: `Shot` is `{ from, to, ticksLeft, look }` (`look` is `Arrow | Ball | Spark | Burst`, how it is drawn). It is purely visual:
+    an arrow from a tower to the unit it hit, or from a catapult to the tower
+    or gate it hit; a cannon's ball, from the cannon to the end of its range;
+    one leg of a spire's lightning; or a shell bursting where it landed (`from`
+    and `to` are the same point). It shows a hit already dealt. There
     are never more than `maxShots` (32); when a new one would exceed that,
     the oldest is dropped.
   - `keepHp` starts at the level's keep HP (`keepHp` in each level of
@@ -650,7 +660,8 @@ type ReserveTarget = EveryLane | Beside Lane
   attackers walk on. No unit is ever inside a standing gate (fuzz-tested).
   A unit can be past one only where gates are rebuilt (Crossroads): the gate
   went up again behind it.
-  A walking sapper also stops for the first standing tower beside its lane
+  A walking sapper also stops for a standing tower beside its lane: the marked
+  one if that is still ahead, otherwise the first
   (`Lane.sapStop`: the center of the first lane tile, after the spawn
   tile, that shares an edge with the tower) and saps it for its
   tower damage (its `Sap` ability) whenever its cooldown runs out. When the tower is
@@ -674,6 +685,8 @@ type ReserveTarget = EveryLane | Beside Lane
 | `brokenGates` | the gates being rebuilt, each `{ gate, left }`: the gate as it will stand (full HP) and the ticks until then, 0 when it is only waiting for units in its gateway to pass. Always empty on a level whose `gateRepair` is `StaysBroken` |
 | `gates` | the standing gates: the level's at full HP before the first assault, then the battle's (between waves too) |
 | `towers` | the level's towers, every one standing at full HP and ready, before the first assault; then the battle's, standing or destroyed (between waves, with the next wave's towers added). The renderer draws this list directly |
+| `queue` | every waiting order with its place (what `takeBack` goes by) and whether it is held |
+| `shells` | the mortar shells in the air, each with where it was fired from, where it will land and the ticks left; empty when no assault is running |
 | `units`, `shots` | what's on the field; empty lists while planning and between waves. After the end, `shots` still returns the last tick's bolts; the view chooses not to draw them |
 | `waiting` | orders paid for but not on the field yet: `marching`, then those mustered at the entries that hold |
 | `marching` | the orders that go in by themselves: all but the mustered ones while planning or between waves, then those still waiting for their lane |
@@ -726,7 +739,12 @@ All pure: each takes a game and returns a new one.
   sapper on a road beside the marked tower, not yet past it, walks by every
   other tower to it, leaving one it is already sapping; every other sapper
   stops at the first, as before. Marking it again takes the mark off. A
-  destroyed tower counts as unmarked, and `restart` clears the mark.
+  destroyed tower counts as unmarked, and `restart` clears the mark. A sapper
+  sent to a tower it can reach from where it stands keeps the wait until its
+  next blow, so switching the mark to and fro gains nothing. `markable` lists
+  the towers in the order an army meets them, `{ tower, number }`: the number
+  tells several of a kind apart, stays when another falls, and is `Nothing` for
+  the only one of its kind.
 - `remaining kind game`: how many more of that kind the level lets the
   player use this game (its limit minus every one bought so far, dead or
   alive), or `Nothing` if the level doesn't limit it.
@@ -829,8 +847,8 @@ order; step 10 is `Game`'s own (the unexported `step` and `decide`):
    among taunting units only if a shieldbearer is in range, or all of
    them (`Everyone`). It does its kind's `damage` to each (a roll uses
    the seed, once per unit hit; a fixed amount or a share of max HP
-   doesn't), adds one
-   bolt, to the first target, however many it hit, and resets its
+   doesn't), adds the shots that show it (one arrow or ball; a spark for each
+   jump of a storm spire; none for a mortar until its shell lands), and resets its
    cooldown to its kind's `cooldownTicks`, or 4/5 of it (rounded up) if a
    standing lookout tower has it within 2 m (`Battle.cooldownAfterShot`;
    lookouts don't stack). `Game.spedUpBy tile game` lists the standing
@@ -845,8 +863,10 @@ order; step 10 is `Game`'s own (the unexported `step` and `decide`):
    - `Lob` (mortar): nobody yet. A shell flies to where that unit stands and
      lands 45 ticks later. It can't aim within its 1.5 m blind spot;
    - `JumpingFromNearest` (storm spire): that unit, then up to 4 more, each
-     within 0.7 m of the last. Units marching in line are 0.75 m apart, so
-     only a crowd passes it on;
+     within 0.7 m of the last. Units marching in line are 0.75 m apart along
+     the road, so on a straight only a crowd passes it on; round a bend they
+     are nearer than that (0.53 m at the least), and a column passes it on
+     once or so;
    - `SpecialistsFirst` (sniper): the nearest sapper, catapult or priest
      (`Unit.isSpecialist`), and only then the nearest of the rest.
 8. Remove units at 0 HP. HP is clamped at 0, never negative.
@@ -988,7 +1008,7 @@ the camera, which keeps room for a reserve wherever it goes.
 
 `Levels.chapters` groups the built-in levels by what they teach, in
 campaign order ("Learning the siege", "Your new troops", "Their new
-defences", "The hard road"), and `Levels.chapter level` names a level's
+defences", "Engines of war", "The last lines"), and `Levels.chapter level` names a level's
 chapter; the list of levels shows them that way (Phase 9). The list shows
 each level as a card with its number, standing ("Won", "Next" or
 "Locked") and a button named exactly as the level; the next level's

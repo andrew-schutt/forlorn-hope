@@ -9,6 +9,7 @@ import Game.Tower as Tower
 import Length exposing (Length, Meters)
 import Point2d exposing (Point2d)
 import Quantity
+import Render.Board
 import Render.Rings as Rings
 import Test exposing (Test)
 
@@ -43,6 +44,11 @@ suite =
                     |> List.filter southern
                     |> List.length
                     |> Expect.equal (Rings.pieces // 2)
+        , Test.test "a tower's ring is as wide as its reach; a mortar's second as wide as its blind spot" <|
+            \_ ->
+                [ Tower.Sniper, Tower.Mortar ]
+                    |> List.map (\kind -> Rings.around { tile = { column = 1, row = 1 }, kind = kind } |> List.map (.radius >> Length.inMeters))
+                    |> Expect.equal [ [ 6 ], [ 5, 1.5 ] ]
         , Test.test "every shipped tower that can stand on a level has its rings built, a mortar two" <|
             \_ ->
                 Levels.all
@@ -83,4 +89,4 @@ onGround point =
         { x, y } =
             Point2d.toMeters point
     in
-    x >= -0.5 && y >= -0.5 && x <= 15.5 && y <= 9.5
+    x >= -Render.Board.rim && y >= -Render.Board.rim && x <= 15 + Render.Board.rim && y <= 9 + Render.Board.rim

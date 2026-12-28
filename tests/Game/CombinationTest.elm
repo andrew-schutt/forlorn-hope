@@ -2,7 +2,7 @@ module Game.CombinationTest exposing (suite)
 
 {-| The four levels of Phase 12, part three, each built around one of the new
 towers. For each: the strategy it is about wins; clearly different armies win
-too, so it isn't a puzzle with one answer; no single kind of unit wins; and
+too, so it isn't a puzzle with one answer; no single untrained kind wins; and
 without its key tower it is much easier, so that tower is what the level is
 about. (That naive armies lose, and the armies the browser plays win, is in
 `ParArmyTest`.)
@@ -131,7 +131,7 @@ testsOf combination =
                 combination.others
                     |> List.filter (\( _, force ) -> wins [] combination.level force < 18)
                     |> Expect.equal []
-        , Test.test "no single kind, as many as the budget and limits allow, wins on any of 20 seeds, whichever tower is marked" <|
+        , Test.test "no single untrained kind, as many as the budget and limits allow, wins on any of 20 seeds, whichever tower is marked" <|
             \_ ->
                 Level.units combination.level
                     |> List.concatMap
