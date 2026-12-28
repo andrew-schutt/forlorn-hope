@@ -213,7 +213,9 @@ cheapest level =
     Level.units level |> List.map (\kind -> (Unit.stats kind).cost) |> List.minimum |> Maybe.withDefault 1
 
 
-{-| Most sieges fill the field to its cap.
+{-| Most sieges fill the field to its cap, if nobody holds their units back. (The
+games themselves also hold up to two roads for a while, so a few more of them
+may fall short.)
 -}
 fills : Maybe Int -> Level -> Test.Distribution Campaign
 fills onlyTicks level =

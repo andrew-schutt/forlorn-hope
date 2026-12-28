@@ -1,4 +1,4 @@
-module Render.Units exposing (Outline, colorOf, entities, facing, height, outline)
+module Render.Units exposing (Outline, colorOf, entities, facing, height, outline, standing)
 
 {-| Attacking units, each a distinct low-poly shape of a few parts, so
 kinds can be told apart without colour (Phase 8):
@@ -231,15 +231,8 @@ priest =
 
 unitEntity : Unit -> Entity WorldCoordinates
 unitEntity unit =
-    let
-        at : { x : Float, y : Float }
-        at =
-            Point2d.toMeters (Battle.unitPosition unit)
-    in
     Scene3d.group
-        [ (lookOf unit.kind).entity
-            |> Scene3d.rotateAround Axis3d.z (Direction2d.toAngle (facing unit))
-            |> Scene3d.translateBy (Vector3d.meters at.x at.y 0)
+        [ standing 1 unit.kind (Battle.unitPosition unit) (facing unit)
         , case unit.hurry of
             Battle.Hurried _ ->
                 Render.Rings.hurried (Battle.unitPosition unit)
@@ -247,6 +240,21 @@ unitEntity unit =
             Battle.NotHurried ->
                 Scene3d.nothing
         ]
+
+
+{-| A unit of this kind at a point, facing this way, this much of its usual
+size.
+-}
+standing : Float -> UnitKind -> Point2d Meters WorldCoordinates -> Direction2d WorldCoordinates -> Entity WorldCoordinates
+standing size kind at towards =
+    let
+        { x, y } =
+            Point2d.toMeters at
+    in
+    (lookOf kind).entity
+        |> Scene3d.scaleAbout Point3d.origin size
+        |> Scene3d.rotateAround Axis3d.z (Direction2d.toAngle towards)
+        |> Scene3d.translateBy (Vector3d.meters x y 0)
 
 
 {-| Which way a unit faces: the way its lane runs just around where it is.

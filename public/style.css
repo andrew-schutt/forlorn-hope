@@ -25,6 +25,8 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .hud .stat { font-weight: 600; }
 .hud .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .hud .group button { white-space: nowrap; }
+/* A road's buttons stay together (Phase 12). */
+.hud .entry { display: inline-flex; gap: 2px; }
 .hud .readout { font-family: ui-monospace, monospace; font-size: 12px; color: #9fb4c8; }
 .hud button { font: inherit; padding: 6px 10px; border-radius: 4px; border: 1px solid #5a5f6b; background: #2c3038; color: inherit; cursor: pointer; }
 .hud button:hover:not(:disabled) { background: #3a3f4a; }

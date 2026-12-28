@@ -1329,6 +1329,52 @@ the owner when the phase started, on 2026-12-26. Their answers:
   are balanced once, against both sides' upgrades. Difficulty settings
   are not planned yet; ranks are meant to leave room for them.
 
+### Phase 12, the new towers (2026-12-27)
+
+The owner asked for more towers (cannon, electric, mortar, long-range
+sniper) that need sappers and a mixture of specialised troops to bring
+down, combinations "where the sum of the parts is greater then the
+individual pieces", and levels that several strategies can solve but that
+have a core one. They agreed to all four of these:
+
+- **You choose which tower sappers attack.** Today they stop at the first
+  one beside their road, so a cheap archer tower shields the important one.
+- **Sappers are the best answer on most of the new levels and required on
+  only one or two.** Requiring them everywhere would leave one strategy.
+- **Four short new levels, one a tower, then the later levels reworked**
+  around the combinations.
+- **(Agreed; to be built in part four, with the retune.) An early win no longer counts the next wave's unspent money** towards
+  the "budget left" goal, which it made almost free. (Reverses part one's
+  choice below.)
+
+The order was agreed too: ways in with Hold and Charge, then the towers,
+then ranks and the retune, each with its own reviews and pull request. The
+owner's "splash damage effects where attackers slow down" was taken to mean
+that splash towers belong where attackers slow down, not that splash slows
+them; they were told so and agreed.
+
+### Phase 12, part two: Hold and Charge (2026-12-27)
+
+- **An entry is a road's first tile.** Levels already have one road for each
+  way in, with the defence uneven between them (Two Roads onwards), so
+  choosing where to enter needed no new kind of level. What was missing was
+  control of when each group goes in. New ways in come with the levels of
+  parts three and four.
+- **Hold and Charge are on every level,** the one-road levels too: gaps
+  between groups matter there as well. The owner's "the choice of entry
+  starts at Two Roads" still holds, since The Approach has one road.
+- **Charge sends the group and the road goes on holding.** With a plain
+  on/off switch, the next group would trickle in behind the first unless
+  the player pressed Hold again at the right moment. Pressing Hold again
+  opens the road.
+- **A wave can't end while units are held.** Held units neither carry over
+  nor vanish: the game waits, still, for a Charge or a take-back.
+- **Fifteen held units are drawn** at an entry, on the rim of ground outside
+  the board; the button counts them all. A banner beside each road is green
+  while it is open and red while it holds.
+- **Telemetry** gains `entry.held`, `entry.opened` and `entry.charged` (with
+  how many units); the privacy page says so.
+
 ### Phase 12, part one: what was built and chosen (2026-12-26)
 
 - **Prices: 3 renown for a first step, 5 for a second.** Everything costs
@@ -1414,6 +1460,29 @@ the owner when the phase started, on 2026-12-26. Their answers:
   for the retune").
 - **Speed checked with units carrying their own numbers:** `stress.sh` on an
   Apple M4 averages 16.7 ms a frame with 200 units in all three modes.
+
+After part two's two reviews (2026-12-27):
+
+- **A held unit belongs to its road's entry in the code,** so "held at an open
+  road" can't be written. The queue therefore lists held units road by road,
+  no longer in the order they were ordered across roads.
+- **The button says "Holding" while a road holds,** and its tooltip and How to
+  play say that Charge leaves it holding and that pressing it lets everyone
+  in. Charge no longer claims to send units in "together": they walk in one
+  behind the other, like any others.
+- **Held units are drawn at 60% size,** in two ranks of seven, so they stand
+  apart and off the road. The count on the Charge button is exact.
+- **Not changed:** stopping a charge halfway still takes two presses (pause
+  first to be sure nobody slips in). On The Last Keep in a 1280 x 720
+  window, a long queue still makes the panel scroll, with the controls kept in
+  view. The two fallbacks in `Game.Armory` and one in `Render.Entries` that the
+  review names stay: the types would have to change a lot to be rid of them.
+- **The quick check is slower than the "about 5 s" the docs give** (61 s in
+  the review, on a busy machine), mostly the new long games. Leaving them out
+  of it changes a check command, so that is the owner's to decide.
+- **The weekly sieges' changed setup** (see "The weekly fuzz run", part one)
+  was the builder's fix for a run that had stopped working, not something the
+  owner was asked about.
 
 ## Telemetry for Rastro (2026-12-18)
 

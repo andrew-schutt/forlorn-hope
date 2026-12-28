@@ -54,6 +54,9 @@ type Msg
     | AimCommand Command
     | UseCommandAt Command Tile
     | TakeBackOrder Int Battle.Order
+    | HoldEntry Lane
+    | OpenEntry Lane
+    | ChargeEntry Lane
     | TabVisibilityChanged Visibility
 
 
@@ -121,6 +124,15 @@ respond msg session =
 
         TakeBackOrder place order ->
             changeGame (Game.takeBack place order) session
+
+        HoldEntry lane ->
+            changeGame (Game.hold lane) session
+
+        OpenEntry lane ->
+            changeGame (Game.open lane) session
+
+        ChargeEntry lane ->
+            changeGame (Game.charge lane) session
 
         StartAssault ->
             changeGame Game.startAssault session
@@ -237,6 +249,10 @@ telemetry msg session after =
         onLevel : String -> List ( String, Prop ) -> List Event
         onLevel name props =
             [ Event name (levelProp before :: props) ]
+
+        atEntry : String -> Lane -> List ( String, Prop ) -> List Event
+        atEntry name lane props =
+            onLevel name (( "lane", Text (Lane.name lane) ) :: props)
     in
     case msg of
         RestartGame ->
@@ -251,6 +267,27 @@ telemetry msg session after =
         TakeBackOrder _ order ->
             if Game.budget now > Game.budget before then
                 onLevel "order.taken_back" [ ( "unit", Text (Unit.stats order.kind).name ), ( "lane", Text (Lane.name order.lane) ) ]
+
+            else
+                []
+
+        HoldEntry lane ->
+            if Game.isHolding lane now && not (Game.isHolding lane before) then
+                atEntry "entry.held" lane []
+
+            else
+                []
+
+        OpenEntry lane ->
+            if Game.isHolding lane before && not (Game.isHolding lane now) then
+                atEntry "entry.opened" lane []
+
+            else
+                []
+
+        ChargeEntry lane ->
+            if Game.canCharge lane before then
+                atEntry "entry.charged" lane [ ( "units", Whole (List.length (Game.mustered lane before)) ) ]
 
             else
                 []

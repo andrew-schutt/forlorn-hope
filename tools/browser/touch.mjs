@@ -70,6 +70,28 @@ async function tryAt(browser, width, height, level = "Two Roads") {
   return { started, covered, towerText, ordered };
 }
 
+// Hold a road, send a unit there, start, and charge: all by tapping.
+async function holdAndCharge(browser) {
+  await browser.send("Page.navigate", { url: `${url}?level=${encodeURIComponent("Two Roads")}` });
+  const find = (label) => `[...document.querySelectorAll(".hud button")].find((b) => b.textContent === ${JSON.stringify(label)} || b.getAttribute("aria-label") === ${JSON.stringify(label)})`;
+  const said = [];
+  for (const label of ["Hold units at North", "Deploy to North lane", "Start assault", "Charge from North, 1 unit held"]) {
+    let at = null;
+    for (let i = 0; i < 75 && !at; i++) {
+      await sleep(200);
+      at = await browser.evaluate(`(() => { const b = ${find(label)}; if (!b || b.disabled) return null; b.scrollIntoView({ block: "center" }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, tall: r.height >= 40 }; })()`);
+    }
+    if (!at) return [...said, `no ${label}`];
+    if (!at.tall) said.push(`${label} is under 40 px tall`);
+    await browser.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: at.x, y: at.y }] });
+    await browser.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await sleep(300);
+    const line = await browser.evaluate(`(document.querySelector(".hud").innerText.match(/\\d+ ordered|\\d+ on the field[^\\n]*/) || [""])[0]`);
+    said.push(line);
+  }
+  return said;
+}
+
 let browser = null;
 try {
   browser = await openBrowser(String(port), withTouch);
@@ -77,6 +99,13 @@ try {
   check("a phone held upright (390 x 844): starts uncovered, a tapped tower is described, tapped roads order units", await tryAt(browser, 390, 844), works);
   check("a phone held sideways (844 x 390): the same", await tryAt(browser, 844, 390), works);
   check("a large touch screen (1366 x 1024 tablet): the same", await tryAt(browser, 1366, 1024), works);
+  await browser.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  check("Hold and Charge by tapping", await holdAndCharge(browser), [
+    "0 ordered",
+    "1 ordered",
+    "0 on the field, 0 waiting to enter, 1 held",
+    "1 on the field, 0 waiting to enter",
+  ]);
   for (const level of ["Crossroads", "The Last Keep"]) {
     check(`${level} on the upright phone: the same`, await tryAt(browser, 390, 844, level), works);
   }

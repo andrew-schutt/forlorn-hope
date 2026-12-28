@@ -12,7 +12,7 @@ level, for `Game.AllLevelsFuzzTest` and the weekly long run
 Each game trains the army at random (half the games not at all), buys a random army for every wave from the level's own units
 and lanes, starts the wave and runs it for a set number of ticks, then
 plays a few random actions (which may try units the level doesn't
-offer). During each wave it uses a few commands at random tiles, offered
+offer). In some waves some entries hold their units and charge later. During each wave it uses a few commands at random tiles, offered
 by the level or not. Every state the game passes through, one per tick or action, is
 checked against the rules below, and so is every pair of states in a
 row.
@@ -56,6 +56,9 @@ type Action
     | TakeBack Int
       -- Any order named at any place, so mismatches are tried too.
     | TakeBackNamed Int UnitKind Lane
+    | Hold Lane
+    | Open Lane
+    | Charge Lane
 
 
 {-| One army per wave (bought, then the wave started and run long enough
@@ -63,12 +66,15 @@ to finish), with commands used during each wave, then a few random
 actions. `commands` has one list per wave: each command is used after
 waiting the ticks given since the last (the wave still runs
 `ticksPerWave` in all, or longer if the waits add up to more).
-`upgrades` is how the army is trained.
+`upgrades` is how the army is trained. `flanks` has one list per wave: the
+entries that hold from before the wave starts, each with the ticks waited
+(after the last) before it charges and opens.
 -}
 type alias Campaign =
     { upgrades : Upgrades
     , armies : List (List ( UnitKind, Lane ))
     , commands : List (List ( Int, Command, Tile ))
+    , flanks : List (List ( Int, Lane ))
     , ticksPerWave : Int
     , afterwards : List Action
     }
@@ -111,30 +117,41 @@ campaignFuzzer ticksPerWave level =
                 , Fuzz.map2 Use (Fuzz.oneOfValues Command.all) tile
                 , Fuzz.map TakeBack (Fuzz.intRange -1 30)
                 , Fuzz.map3 TakeBackNamed (Fuzz.intRange -1 30) (Fuzz.oneOfValues Unit.all) (Fuzz.oneOfValues (Level.lanes level))
+                , Fuzz.map Hold (Fuzz.oneOfValues (Level.lanes level))
+                , Fuzz.map Open (Fuzz.oneOfValues (Level.lanes level))
+                , Fuzz.map Charge (Fuzz.oneOfValues (Level.lanes level))
                 ]
+
+        flank : Fuzzer ( Int, Lane )
+        flank =
+            Fuzz.pair (Fuzz.intRange 0 600) (Fuzz.oneOfValues (Level.lanes level))
 
         waves : Int
         waves =
             1 + List.length (Level.waves level)
     in
-    Fuzz.map4 (\upgrades armies commands afterwards -> Campaign upgrades armies commands ticksPerWave afterwards)
+    Fuzz.map5 (\upgrades armies commands flanks afterwards -> Campaign upgrades armies commands flanks ticksPerWave afterwards)
         (Fuzz.oneOf [ Fuzz.constant Armory.untrained, upgradesFuzzer ])
         (Fuzz.listOfLength waves (Fuzz.listOfLengthBetween (mostOrders // 2) mostOrders order))
         (Fuzz.listOfLength waves (Fuzz.listOfLengthBetween 0 4 use))
+        (Fuzz.listOfLength waves (Fuzz.listOfLengthBetween 0 2 flank))
         (Fuzz.listOfLengthBetween 0 6 action)
 
 
 actions : Campaign -> List Action
 actions campaign =
-    List.map2
-        (\army uses ->
-            List.map (\( kind, lane ) -> Deploy kind lane) army
+    List.map3
+        (\army uses flanks ->
+            List.map (\( _, lane ) -> Hold lane) flanks
+                ++ List.map (\( kind, lane ) -> Deploy kind lane) army
                 ++ [ Start ]
                 ++ List.concatMap (\( wait, given, at ) -> [ Tick wait, Use given at ]) uses
-                ++ [ Tick (max 0 (campaign.ticksPerWave - List.sum (List.map (\( wait, _, _ ) -> wait) uses))) ]
+                ++ List.concatMap (\( wait, lane ) -> [ Tick wait, Charge lane, Tick 1, Open lane ]) flanks
+                ++ [ Tick (max 0 (campaign.ticksPerWave - List.sum (List.map (\( wait, _, _ ) -> wait) uses ++ List.map (\( wait, _ ) -> wait + 1) flanks))) ]
         )
         campaign.armies
         (campaign.commands ++ List.repeat (List.length campaign.armies) [])
+        (campaign.flanks ++ List.repeat (List.length campaign.armies) [])
         |> List.concat
         |> (\played -> played ++ campaign.afterwards)
 
@@ -160,6 +177,15 @@ apply action game =
         TakeBackNamed place kind lane ->
             Game.takeBack place { kind = kind, lane = lane } game
 
+        Hold lane ->
+            Game.hold lane game
+
+        Open lane ->
+            Game.open lane game
+
+        Charge lane ->
+            Game.charge lane game
+
 
 describe : Action -> String
 describe action =
@@ -178,6 +204,15 @@ describe action =
 
         TakeBackNamed place kind lane ->
             "take back " ++ (Unit.stats kind).name ++ " on " ++ Lane.name lane ++ " at " ++ String.fromInt place
+
+        Hold lane ->
+            "hold " ++ Lane.name lane
+
+        Open lane ->
+            "open " ++ Lane.name lane
+
+        Charge lane ->
+            "charge " ++ Lane.name lane
 
         Use given { column, row } ->
             (Command.stats given).name ++ " at (" ++ String.fromInt column ++ ", " ++ String.fromInt row ++ ")"
@@ -326,6 +361,13 @@ stateProblem level upgrades game =
     , ( "a command's cooldown left is more than its own"
       , List.all (\given -> Ticks.toInt (Game.commandCooldown given game) <= Ticks.toInt (Command.stats given).cooldownTicks) Command.all
       )
+    , ( "units are mustered at an entry that doesn't hold, or a mustered unit is missing from the waiting orders"
+      , List.all (\lane -> Game.isHolding lane game || List.isEmpty (Game.mustered lane game)) (Level.lanes level)
+            && (List.length (Game.waiting game) == List.length (Game.marching game) + List.sum (List.map (\lane -> List.length (Game.mustered lane game)) (Level.lanes level)))
+      )
+    , ( "the game was lost with orders still waiting or mustered"
+      , Game.status game /= Over Game.Defeat || List.isEmpty (Game.waiting game)
+      )
     , ( "more units on the field than the cap", List.length units <= Battle.maxUnitsOnField )
     , ( "more units on the field than the money of the waves begun buys"
       , List.length units <= moneyBegun game // cheapest level
@@ -436,6 +478,19 @@ pairProblem before after =
                 (\later ->
                     List.any (\earlier -> earlier.tile == later.tile && Hp.left earlier.hp >= Hp.left later.hp) (Game.gates before)
                         || (Hp.left later.hp == Hp.most later.hp && List.any (\broken -> broken.gate.id == later.id && Ticks.toInt broken.left <= 1) (Game.brokenGates before))
+                )
+      )
+    , ( "a wave ended with units still mustered", Game.wave after == Game.wave before || List.isEmpty (Game.waiting before) || List.length (Game.waiting before) == List.length (Game.marching before) )
+    , ( "a mustered unit entered the field without a charge: a road gained a unit of a kind that nobody there had queued"
+      , Game.units after
+            |> List.all
+                (\unit ->
+                    let
+                        same : { a | kind : UnitKind, lane : Lane } -> Bool
+                        same other =
+                            other.kind == unit.kind && other.lane == unit.lane
+                    in
+                    List.any (\earlier -> earlier.id == unit.id) (Game.units before) || List.any same (Game.marching before)
                 )
       )
     , ( "the keep healed", Game.keepHp after <= Game.keepHp before )
