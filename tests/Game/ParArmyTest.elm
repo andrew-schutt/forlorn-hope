@@ -471,29 +471,35 @@ suite =
                     ]
                         |> List.map (\( trained, armies ) -> winsTrained trained Levels.lastKeep armies >= 18)
                         |> Expect.equal (List.repeat 7 True)
-            , Test.test "those that turn win on none of 20 seeds down the road they came by, but for the sappers in the East" <|
-                \_ ->
-                    [ ( [], ( "East", [ ( 3, Priest ), ( 1, Shieldbearer ), ( 10, Footman ) ] ), ( "West", [ ( 5, Priest ), ( 1, Shieldbearer ), ( 17, Footman ) ] ) )
-                    , ( [], ( "East", [ ( 18, Footman ) ] ), ( "West", [ ( 5, Priest ), ( 1, Shieldbearer ), ( 17, Footman ) ] ) )
-                    , ( [], ( "South", [ ( 3, Priest ), ( 1, Ram ), ( 6, Footman ) ] ), ( "West", [ ( 4, Priest ), ( 3, Shieldbearer ), ( 16, Footman ) ] ) )
-                    , ( [ ( Scout, TwoSteps Former Former ), ( Sapper, TwoSteps Latter Former ), ( Footman, OneStep Former ) ], ( "East", [ ( 2, Sapper ), ( 10, Scout ), ( 8, Footman ) ] ), ( "South", [ ( 5, Sapper ), ( 2, Catapult ), ( 12, Footman ) ] ) )
-                    , ( [ ( Footman, TwoSteps Latter Former ) ], ( "South", [ ( 2, Ram ), ( 2, Shieldbearer ), ( 8, Footman ) ] ), ( "East", [ ( 3, Shieldbearer ), ( 3, Sapper ), ( 20, Footman ) ] ) )
-                    , ( [ ( Shieldbearer, TwoSteps Latter Latter ), ( Ram, TwoSteps Latter Former ), ( Priest, OneStep Former ) ], ( "West", [ ( 1, Ram ), ( 2, Priest ), ( 9, Footman ) ] ), ( "East", [ ( 8, Ram ), ( 5, Shieldbearer ) ] ) )
-                    , ( [ ( Priest, OneStep Former ), ( Footman, TwoSteps Former Former ), ( Catapult, TwoSteps Latter Former ), ( Scout, OneStep Former ) ], ( "South", [ ( 3, Shieldbearer ), ( 1, Catapult ), ( 7, Footman ) ] ), ( "West", [ ( 4, Priest ), ( 20, Scout ), ( 12, Footman ) ] ) )
-                    ]
-                        |> List.map (turningAgainstStaying Levels.lastKeep Levels.lastKeep)
-                        |> List.map (\( _, staying, _ ) -> staying)
-                        |> Expect.equal [ 0, 0, 0, 20, 0, 0, 0 ]
-            , Test.test "saving everything for wave 2 behind one scout wins on none of 20 seeds, and on at least 18 with no reserve" <|
+            , Test.test "the reserve is what punishes using a road twice: five plans that win by turning win on none of 20 seeds down the road they came by, and on at least 18 there if there were no reserve" <|
                 \_ ->
                     Fixtures.build lastKeepWithoutReserveDefinition <|
                         \withoutReserve ->
-                            [ [ down "South" [ ( 1, Scout ) ], down "West" [ ( 4, Sapper ), ( 4, Priest ), ( 28, Footman ) ] ]
+                            let
+                                trained : List ( UnitKind, Training )
+                                trained =
+                                    [ ( Footman, TwoSteps Former Former ), ( Priest, OneStep Former ), ( Sapper, OneStep Latter ) ]
+                            in
+                            [ ( trained, ( "East", [ ( 1, Ram ), ( 2, Priest ), ( 9, Footman ) ] ), ( "West", [ ( 6, Shieldbearer ), ( 4, Priest ), ( 10, Footman ) ] ) )
+                            , ( trained, ( "South", [ ( 10, Scout ) ] ), ( "West", [ ( 4, Sapper ), ( 4, Priest ), ( 24, Footman ) ] ) )
+                            , ( trained, ( "South", [ ( 10, Scout ) ] ), ( "East", [ ( 2, Catapult ), ( 4, Sapper ), ( 4, Priest ), ( 16, Footman ) ] ) )
+                            , ( trained, ( "East", [ ( 1, Ram ), ( 2, Priest ), ( 9, Footman ) ] ), ( "South", [ ( 5, Sapper ), ( 6, Priest ), ( 3, Footman ) ] ) )
+                            , ( [ ( Footman, TwoSteps Latter Former ), ( Shieldbearer, TwoSteps Latter Latter ), ( Ram, TwoSteps Latter Former ) ], ( "West", [ ( 6, Scout ), ( 4, Footman ) ] ), ( "East", [ ( 4, Ram ), ( 4, Sapper ), ( 4, Priest ), ( 11, Footman ) ] ) )
+                            ]
+                                |> List.map (turningAgainstStaying Levels.lastKeep withoutReserve)
+                                |> Expect.equal (List.repeat 5 ( True, 0, True ))
+            , Test.test "saving everything for wave 2, behind one scout or nobody, wins on none of 20 seeds, and on at least 18 with no reserve" <|
+                \_ ->
+                    Fixtures.build lastKeepWithoutReserveDefinition <|
+                        \withoutReserve ->
+                            [ [ [], down "West" [ ( 4, Sapper ), ( 4, Priest ), ( 28, Footman ) ] ]
+                            , [ [], down "West" [ ( 2, Catapult ), ( 4, Sapper ), ( 4, Priest ), ( 21, Footman ) ] ]
+                            , [ down "South" [ ( 1, Scout ) ], down "West" [ ( 4, Sapper ), ( 4, Priest ), ( 28, Footman ) ] ]
                             , [ down "South" [ ( 1, Scout ) ], down "West" [ ( 2, Catapult ), ( 4, Sapper ), ( 4, Priest ), ( 21, Footman ) ] ]
                             , [ down "West" [ ( 1, Scout ) ], down "East" [ ( 2, Catapult ), ( 4, Sapper ), ( 4, Priest ), ( 21, Footman ) ] ]
                             ]
                                 |> List.map (\armies -> ( Siege.winsOverWaves seeds Levels.lastKeep armies, Siege.winsOverWaves seeds withoutReserve armies >= 18 ))
-                                |> Expect.equal (List.repeat 3 ( 0, True ))
+                                |> Expect.equal (List.repeat 5 ( 0, True ))
             , Test.test "no single kind of unit, as many as the money and limits allow in both waves, wins on any of 20 seeds, whichever roads the waves take" <|
                 \_ ->
                     let
@@ -816,8 +822,8 @@ parArmies =
       }
     , { description = "The Last Keep (three roads, and a reserve that can answer only one)"
       , level = Levels.lastKeep
-      , wins = ( "18 footmen down East, then 5 priests, a shieldbearer and 17 footmen down West", [ down "East" [ ( 18, Footman ) ], down "West" [ ( 5, Priest ), ( 1, Shieldbearer ), ( 17, Footman ) ] ] )
-      , loses = ( "the same units, both waves down East", [ down "East" [ ( 18, Footman ) ], down "East" [ ( 5, Priest ), ( 1, Shieldbearer ), ( 17, Footman ) ] ] )
+      , wins = ( "3 sappers and 7 footmen down East, then 6 shieldbearers, 4 priests and 13 footmen down West", [ down "East" [ ( 3, Sapper ), ( 7, Footman ) ], down "West" [ ( 6, Shieldbearer ), ( 4, Priest ), ( 13, Footman ) ] ] )
+      , loses = ( "the same units, both waves down East", [ down "East" [ ( 3, Sapper ), ( 7, Footman ) ], down "East" [ ( 6, Shieldbearer ), ( 4, Priest ), ( 13, Footman ) ] ] )
       }
     ]
 

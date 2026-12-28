@@ -491,7 +491,7 @@ tarRoad : Level
 tarRoad =
     Level.builtIn
         { name = "Tar Road"
-        , briefing = "Tar slows everyone to half speed, right under the archers: walking through takes twice the arrows."
+        , briefing = "Tar slows everyone to half speed, right under the archers: walking through takes twice the arrows. Gold studs mark towers built up to rank II: tougher, and quicker to fire."
         , units = ( Footman, [ Scout, Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
         , lanes = ( Lane.fromDefinition { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
@@ -947,6 +947,8 @@ beside the road used most. So the player picks two roads and an army for
 each: five of the six ways to turn have winning armies, in different mixes.
 Using one road twice is much harder; only trained sappers in the East were
 found to manage it. Saving everything for wave 2 behind one scout loses.
+38 footmen at most, since 52 with one upgrade won alone: 10 to draw the
+reserve South and the rest East.
 -}
 lastKeep : Level
 lastKeep =
@@ -977,7 +979,7 @@ lastKeep =
         , gates = [ { tile = { column = 3, row = 5 }, hp = 300 } ]
         , gateRepair = StaysBroken
         , tarPits = [ { column = 5, row = 1 }, { column = 6, row = 1 } ]
-        , unitLimits = { noLimits | catapult = Just 2 }
+        , unitLimits = { noLimits | footman = Just 38, catapult = Just 2 }
         , waves =
             [ { budget = 340
               , towers =

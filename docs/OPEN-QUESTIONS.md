@@ -157,18 +157,43 @@ From `docs/reviews/2026-12-27-phase12-part2-player.md`:
 ### Left open by the retune (2026-12-28)
 
 - **A mixed, trained army can still take a two-wave level in wave 1** (the
-  army search found one on The Last Keep). It no longer earns the budget goal
+  army search found one on The Last Keep; on Reinforcements, 2 sappers and 11
+  footmen with both steps each, 16 renown, win 18 of 20). It no longer earns the budget goal
   for it, and no single kind manages it.
 - **Footmen are in nearly every winning army.** What goes with them changes
   from level to level; armies without them are rare.
 - **The Marksman: footmen with some swapped for rallies won 5 of 20** before
   its footman limit. It is a gamble, not a plan.
-- **`check:quick` is slow** (about a minute, more on a busy machine), mostly
+- **`check:quick` is slow** (about two minutes on ten cores, more on a busy machine), mostly
   `CombinationTest`, `SpamTest` and the long games. Moving them out of the
   quick check is the owner's to decide.
+- **A tower's number can change when wave 2 comes.** New towers are numbered
+  with the old, in the order an army meets them, so "Archer tower 2" can become
+  3 at the break. The mark stays on the right tower.
+- **Each gold stud is a draw call of its own** (56 on The Last Keep, which still
+  ran at 60 frames a second). One mesh per rank would do if that ever matters.
 - **A perfect campaign pays 69 renown and all training costs 56,** so the
   armory runs out of choices before the end.
 - **Cheap scouts still make survivors easy**: the goal counts heads, not cost.
+
+### What part four's player review asks (2026-12-28)
+
+From `docs/reviews/2026-12-28-phase12-part4-player.md`. The first three are the
+owner's to decide:
+
+- **Waiting is free, so one plan won 9 of the 12 levels from Tar Road on:**
+  shieldbearers and sappers clear the road while the footmen are held, then
+  charge. It can skip what Down the Barrel, The Storm and The Watch are about.
+  Ideas: holding costs something, defenders repair, or more of the towers a
+  level is about stand out of a sapper's reach, as on The Marksman.
+- **Ranks ask for more of the same army, not a different one.** Rank III is
+  only in the two reserves, which a feint sends to the wrong road.
+- **The Last Keep fell on the first try with 85 budget left; The Reserve took
+  four.** That player had trained well (57 renown).
+- **Smaller:** Restart on a level with waves goes back to wave 1; the reason
+  for a unit limit isn't said; Out of Reach offers sappers with nothing in
+  reach; studs can hide behind another tower; many range rings overlap in a
+  second wave; war priests matter on few levels.
 
 ## Player and units
 

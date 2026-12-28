@@ -21,5 +21,5 @@
   {"name": "Crossroads", "orders": [["Sapper", "West", 3], ["Footman", "West", 20]]},
   {"name": "The Reserve", "orders": [["Sapper", "East", 3], ["Footman", "East", 9]], "waves": [[["Shieldbearer", "West", 7], ["War priest", "West", 3], ["Footman", "West", 7]]]},
   {"name": "The Watch", "orders": [["Sapper", "South", 3], ["Catapult", "South", 2], ["Footman", "South", 11]]},
-  {"name": "The Last Keep", "orders": [["Footman", "East", 18]], "waves": [[["War priest", "West", 5], ["Shieldbearer", "West", 1], ["Footman", "West", 17]]]}
+  {"name": "The Last Keep", "orders": [["Sapper", "East", 3], ["Footman", "East", 7]], "waves": [[["Shieldbearer", "West", 6], ["War priest", "West", 4], ["Footman", "West", 13]]]}
 ]

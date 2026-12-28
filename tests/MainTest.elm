@@ -343,6 +343,17 @@ defenders =
                         , Selector.text ("Tar: " ++ Level.tarPitDescription)
                         ]
                         [ Selector.text "Quick, light shots" ]
+        , Test.test "eight lines is already too many: The Watch names its towers" <|
+            \_ ->
+                playing Levels.watch
+                    |> viewHas [ Selector.text "Point at (or tap) a tower to see what it does." ] [ Selector.text "Quick, light shots" ]
+        , Test.test "a destroyed tower above rank I still gives its rank" <|
+            \_ ->
+                playing (ranked Levels.lookout)
+                    |> updates [ OnLevel (DeployToLane (firstLane Levels.lookout)), OnLevel StartAssault ]
+                    |> withGame (Game.setTowerHp { column = 4, row = 6 } 0)
+                    |> updates [ OnLevel (PointAtTile (Just { column = 4, row = 6 })) ]
+                    |> viewHas [ Selector.text "Archer tower II: destroyed." ] []
         , Test.test "The Marksman has as many kinds as The Reserve but little else, so it describes them all" <|
             \_ ->
                 playing Levels.marksman
@@ -364,7 +375,7 @@ defenders =
                 , playing Levels.approach
                 )
                     |> Expect.all
-                        [ Tuple.first >> viewHas [ Selector.text "Archer tower II (140/140 HP): Quick, light shots at the nearest unit.", Selector.text "Rank II: Gold studs. More HP and faster fire." ] []
+                        [ Tuple.first >> viewHas [ Selector.text "Archer tower II (140/140 HP): Quick, light shots at the nearest unit.", Selector.text "Gold studs: rank II, 40% more HP, 20% faster fire." ] []
                         , Tuple.second >> viewHas [] [ Selector.text "Gold studs" ]
                         ]
         , Test.test "hovering a tower says how hard it hits" <|

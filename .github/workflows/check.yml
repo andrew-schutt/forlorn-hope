@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [par-armies, game-fuzz, all-levels-fuzz, tools, rest]
+        part: [par-armies, game-fuzz, all-levels-fuzz, spam, tools, rest]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

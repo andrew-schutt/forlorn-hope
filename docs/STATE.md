@@ -278,8 +278,8 @@ lanes, units and keep HP from there, and the renderer draws it:
   towers); then the battle's. `Game.gates` likewise gives the level's
   gates at full HP before the first assault, and the standing ones after. They use
   elm-3d-scene's shared primitives, which cost nothing to build, though
-  each block is still its own draw call (by count, about 100 on The Last Keep with all three
-  roads answered, before any units, and before the two draw calls of each
+  each block is still its own draw call (by count, about 135 on The Last Keep with all three
+  roads answered, 56 of them gold studs, before any units, and before the two draw calls of each
   road's banner).
 - `Render.Entries` draws the way in to each road (Phase 12): a banner, green
   or, while the road holds, red, and up to 14 of the units held there, at 60%
@@ -513,7 +513,7 @@ type ReserveTarget = EveryLane | Beside Lane
   unit's cost up front. The starting budget comes from the level
   (`Level.budget`, from 100 on The Approach to 330 on Kill Zone). On a
   level with waves, each wave's budget is added at the break before it
-  (Reinforcements, The Reserve and The Last Keep; for example 180, then 200
+  (Reinforcements, The Reserve and The Last Keep; for example 180, then 340
   more).
 - The wave number lives inside the phases that have one, so "planning,
   but wave 2" can't be written: planning is always wave 1. `Game.wave`
@@ -613,7 +613,7 @@ type ReserveTarget = EveryLane | Beside Lane
     are never more than `maxShots` (32); when a new one would exceed that,
     the oldest is dropped.
   - `keepHp` starts at the level's keep HP (`keepHp` in each level of
-    `Game.Levels`, from 40 to 150) and never goes below 0. Between waves it carries over as it was.
+    `Game.Levels`, from 40 to 185) and never goes below 0. Between waves it carries over as it was.
 - `Unit` is `{ id, kind, stats, lane, progress : Length, hp : Hp, action : UnitAction, ability : AbilityState, hurry : Hurry }`.
   `stats` (Phase 12) are the unit's own numbers: its kind's, with the army's
   training counted when it entered the field. Everything a unit does reads
@@ -1030,10 +1030,12 @@ names that don't count yet), and
 "Every level won" once they are.
 
 Reading a level: `definition`, `name`, `briefing`, `units`, `firstUnit`, `size`, `lanes`, `firstLane`, `keep`, `keepHp`, `budget`, `gates`, `gateRepair`,
-`towers`, `tarPits`, `waves` (the assaults after the first), `waveAfter`,
+`towers`, `ranks` (those its towers have in any wave), `tarPits`, `waves` (the assaults after the first), `waveAfter`,
 `laterWave` and `firstWaveOf` and `isLastWave` (wave numbers), `commands`, `goals`, `unitLimit`, `keepTiles`, `laneAt`,
 and the HUD's lines `gateDescription`, `tarPitDescription` and `reserveDescription`. `describeProblem` turns a `Problem` into a
-sentence. Two changes can't make a level invalid, so they're
+sentence. The panel describes each kind of tower in a line, unless that would
+take more than `Hud.mostDefenderLines` (7): then it names each wave's towers,
+and pointing at one describes it. Two changes can't make a level invalid, so they're
 offered for tests and later for level variants: `withBudget` (a negative
 amount becomes 0) and `keepTowers` (keep only the towers that pass a test,
 in every wave).

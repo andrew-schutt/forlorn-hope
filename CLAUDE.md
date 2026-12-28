@@ -37,7 +37,8 @@ two (Hold and Charge at every way in) is done and reviewed on
 `phase-12-entries`, waiting to be merged; part three (cannon, mortar, storm
 spire, sniper, and sappers told what to attack, with new levels 16–19) is
 done and reviewed on `phase-12-towers`, waiting to be merged; part four (tower ranks,
-the retune of levels 12–23) is built on `phase-12-ranks`. Phase 13 is not
+the retune of levels 12–23) is done and reviewed on `phase-12-ranks`, waiting to
+be merged. Phase 13 is not
 started. The repo is public, and `main` is protected: changes reach it
 through a pull request whose CI is green.
 
@@ -145,7 +146,7 @@ what was verified and how.
   `docs/DECISIONS.md` ("Phase 7: safety net") verbatim, with the dev
   server running and the phase name filled in; it must not read source
   or docs. Address both reviews' findings.
-- `npm run check:quick` (about 5 s) while working; `npm run check` (about
+- `npm run check:quick` (about 2 minutes since Phase 12) while working; `npm run check` (about
   5 minutes) is still done. CI runs the full check on every push (split
   over several machines; a new part goes in `tools/ci/`), and
   plays every level for pull requests into `main`; both must pass before

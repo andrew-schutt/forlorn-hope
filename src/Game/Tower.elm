@@ -1,4 +1,4 @@
-module Game.Tower exposing (Damage(..), Rank(..), Role(..), Shooting, Stats, Targeting(..), TowerKind(..), after, all, blindSpot, fasterPercent, maxHp, rankName, shooting, stats)
+module Game.Tower exposing (Damage(..), Rank(..), Role(..), Shooting, Stats, Targeting(..), TowerKind(..), after, all, blindSpot, fasterPercent, maxHp, rankName, ranks, shooting, stats)
 
 {-| The kinds of defending tower a level can place, and their numbers.
 -}
@@ -250,6 +250,39 @@ type Rank
     = RankOne
     | RankTwo
     | RankThree
+
+
+{-| Every rank, lowest first: from rank I, each one's `rankAfter`.
+-}
+ranks : List Rank
+ranks =
+    ranksFrom RankOne
+
+
+ranksFrom : Rank -> List Rank
+ranksFrom rank =
+    case rankAfter rank of
+        Just next ->
+            rank :: ranksFrom next
+
+        Nothing ->
+            [ rank ]
+
+
+{-| The next rank up, or nothing for the highest. It names every rank, so a
+new one is a compile error here until it has a place.
+-}
+rankAfter : Rank -> Maybe Rank
+rankAfter rank =
+    case rank of
+        RankOne ->
+            Just RankTwo
+
+        RankTwo ->
+            Just RankThree
+
+        RankThree ->
+            Nothing
 
 
 {-| How many ranks above the first.

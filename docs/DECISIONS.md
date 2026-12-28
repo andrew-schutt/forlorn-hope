@@ -1605,6 +1605,47 @@ After part three's two reviews (2026-12-27):
   mortar beats the slow gate-breakers that lesson was about whenever the
   footmen follow, so with it the test would show nothing about the gate.
 
+After part four's player review (2026-12-28), which won all 23 levels:
+
+- **A tower's description stays in view.** With a full queue on The Last Keep
+  it ran off the panel's bottom at every desktop size, not only the one the
+  player tried. It now shares the assault buttons' footer, which stays in view.
+  **`layout.mjs` checks it** (an added check): it sweeps the pointer over the
+  board in the two smaller desktop windows, and failed before the fix.
+- **What a rank does is said in numbers** ("Gold studs: rank II, 40% more HP,
+  20% faster fire"), and Tar Road's briefing introduces the studs.
+- **Not changed, for the owner to choose** (OPEN-QUESTIONS, "What part four's
+  player review asks"): waiting being free, ranks not changing plans, and The
+  Last Keep being easier than The Reserve.
+
+After part four's independent review (2026-12-28):
+
+- **The Last Keep allows 38 footmen.** Footmen alone won it on 20 of 20 seeds:
+  10 South to draw the reserve, then 42 East with the money saved. `SpamTest`
+  missed it because it always spent all of wave 1's money in wave 1. It now also
+  tries half of it, and 10 units. No other level had such a hole.
+- **Its reserve is shown to matter again.** The retune had dropped half of a
+  test: that armies which lose by using a road twice win there when there is no
+  reserve. The reviewer found that most of its armies would have lost anyway.
+  Five others now show both halves, the level's par army is a new one that does
+  too, and saving everything for wave 2 with nobody in wave 1 is tried again.
+- **Each unit limit's test asks for more.** The retune replaced four tests, which
+  wanted about 18 wins of 20 without the limit, by one that accepted a single win.
+  It now wants 18, lifts only the limit in question, and says where that
+  can't be had: footmen without their limit win 6 of 20 on Tar Road, 11 on The
+  Lookout and, with 6 scouts, 10 on Down the Barrel. Those three limits hold to
+  the rule that no kind wins alone; they don't stop a sure thing. **The owner
+  hasn't approved this looser number for the three,** nor the replacement of the
+  four tests; both are in the report for them.
+- **`layout.mjs` looks for the studs** (an added check): gold on the board
+  exactly where the panel explains it. Nothing noticed when they weren't drawn.
+- **The sapper text no longer tells phones to click:** it names the button first.
+- **`SpamTest` has a CI machine of its own** (the part "spam").
+- **Not changed:** `(Tower.stats kind).maxHp` keeps its name, since only
+  `Tower.maxHp` reads it outside the tests. Keeping a sapper's wait when it walks
+  on would change nothing, as no two stopping places are within a tick's walk.
+  Tower numbers shifting at wave 2 is in OPEN-QUESTIONS.
+
 ## Telemetry for Rastro (2026-12-18)
 
 - **The owner approved a second port under hard rule 5 (2026-12-16).**

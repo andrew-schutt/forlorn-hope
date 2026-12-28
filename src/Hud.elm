@@ -99,17 +99,20 @@ view messages context =
         , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (unitText (UnitChoice.selected context.unitChoice) context.game) ]
         , viewCommands messages context
         , viewDefenders (Game.level context.game)
-        , viewControls messages context
-        , -- Last in the panel, so when it grows (a long tower description
-          -- wraps to two or three lines) it pushes nothing down: the Phase 8
-          -- player review saw it push Pause and Restart down mid-battle.
-          Html.p [ Html.Attributes.class "hover-line" ]
-            [ case context.hoveredTile |> Maybe.andThen (hoverText context.game) of
-                Just text ->
-                    Html.span [ Html.Attributes.class "hover-info" ] [ Html.text text ]
+        , Html.div [ Html.Attributes.class "footer" ]
+            [ viewControls messages context
+            , -- Last in the panel, so when it grows (a long tower description
+              -- wraps to two or three lines) it pushes nothing down: the Phase 8
+              -- player review saw it push Pause and Restart down mid-battle.
+              -- The footer is kept in view when the panel is too full.
+              Html.p [ Html.Attributes.class "hover-line" ]
+                [ case context.hoveredTile |> Maybe.andThen (hoverText context.game) of
+                    Just text ->
+                        Html.span [ Html.Attributes.class "hover-info" ] [ Html.text text ]
 
-                Nothing ->
-                    Html.text ""
+                    Nothing ->
+                        Html.text ""
+                ]
             ]
         ]
 
@@ -708,12 +711,12 @@ viewDefenders level =
         others : List (Html msg)
         others =
             List.concat
-                [ case Level.ranks level |> List.filter ((/=) Tower.RankOne) |> List.map Tower.rankName of
+                [ case List.filter ((/=) Tower.RankOne) (Level.ranks level) of
                     [] ->
                         []
 
                     built ->
-                        [ line ("Rank " ++ String.join " and " built) "Gold studs. More HP and faster fire." ]
+                        [ line "Gold studs" (String.join ". " (List.map rankText built) ++ ".") ]
                 , if List.all (.reserve >> List.isEmpty) (Level.waves level) then
                     []
 
@@ -760,6 +763,25 @@ viewDefenders level =
                 ++ others
             )
         ]
+
+
+{-| What a rank adds to a tower: "rank II, 40% more HP, 20% faster fire". Every
+kind has the same HP at rank I, so any will do to compare.
+-}
+rankText : Tower.Rank -> String
+rankText rank =
+    let
+        plain : Int
+        plain =
+            Tower.maxHp Tower.RankOne Tower.Archer
+    in
+    "rank "
+        ++ Tower.rankName rank
+        ++ ", "
+        ++ String.fromInt ((Tower.maxHp rank Tower.Archer - plain) * 100 // plain)
+        ++ "% more HP, "
+        ++ String.fromInt (Tower.fasterPercent rank)
+        ++ "% faster fire"
 
 
 {-| The most lines of the defenders list that fit beside a full set of units
@@ -872,10 +894,10 @@ sapperText : Game -> Tile -> String
 sapperText game tile =
     if Game.canMark tile game then
         if Maybe.map .tile (Game.markedTower game) == Just tile then
-            " Your sappers go for it; click to let it be."
+            " Your sappers go for it. The Sappers button chooses another."
 
         else
-            " Click it (or press the Sappers button) to send your sappers for it."
+            " The Sappers button (or a mouse click here) sends your sappers for it."
 
     else if List.member Unit.Sapper (Level.units (Game.level game)) && List.all (\lane -> Lane.sapStop lane tile == Nothing) (Level.lanes (Game.level game)) then
         " Too far from the road for sappers."

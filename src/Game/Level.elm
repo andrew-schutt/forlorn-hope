@@ -70,7 +70,7 @@ import Game.Clock as Clock
 import Game.Command exposing (Command)
 import Game.Lane as Lane exposing (Lane)
 import Game.Ticks exposing (Ticks)
-import Game.Tower exposing (Rank(..), TowerKind)
+import Game.Tower as Tower exposing (Rank, TowerKind)
 import Game.Unit exposing (UnitKind(..))
 
 
@@ -1038,7 +1038,7 @@ ranks given =
         sites =
             towers given ++ List.concatMap waveSites (waves given)
     in
-    List.filter (\rank -> List.any (\site -> site.rank == rank) sites) [ RankOne, RankTwo, RankThree ]
+    List.filter (\rank -> List.any (\site -> site.rank == rank) sites) Tower.ranks
 
 
 gates : Level -> List GateSite
