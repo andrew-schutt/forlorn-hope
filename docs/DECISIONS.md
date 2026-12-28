@@ -1616,6 +1616,11 @@ After part three's two reviews (2026-12-27):
   Back after turning recording off could bring the game back as it was,
   still recording. It now loads afresh, and turning recording off also
   forgets the tab's number. `tools/browser/recording.mjs` checks both.
+- **Opting out reaches every open tab (2026-12-28).** A second tab with the game
+  open went on recording while the privacy page said recording was off. It now
+  stops at once and its level goes on. What it recorded in the few seconds
+  before is still sent. Turning recording back on doesn't restart it there; the
+  next page load does. `tools/browser/recording.mjs` checks this too.
 
 ## Phones and touch (2026-12-20)
 

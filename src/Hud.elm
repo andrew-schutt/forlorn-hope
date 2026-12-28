@@ -908,6 +908,10 @@ viewBattleCounts game =
 
 {-| A unit's button: its name and cost, and, if the level limits it, how
 many more may be used this game.
+
+The recording knows a button by its text, and this one's changes from level
+to level and order to order. Its `data-telemetry-id` keeps it one button.
+
 -}
 unitButton : Messages msg -> Game -> UnitKind -> UnitKind -> Html msg
 unitButton messages game selected kind =
@@ -927,6 +931,7 @@ unitButton messages game selected kind =
     in
     Html.button
         [ Html.Events.onClick (messages.selectUnitType kind)
+        , Html.Attributes.attribute "data-telemetry-id" ("unit." ++ String.toLower stats.name)
         , Html.Attributes.attribute "aria-pressed"
             (if kind == selected then
                 "true"

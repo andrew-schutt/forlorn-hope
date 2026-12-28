@@ -1,5 +1,5 @@
 import { Elm } from "./src/Main.elm";
-import { collector, shouldRecord } from "./recording.js";
+import { collector, forgetVisit, shouldRecord } from "./recording.js";
 
 // For test runs only: on the dev server, ?level=<name> starts that level at
 // once (tools/browser/levels.mjs uses it). A production build passes null.
@@ -90,7 +90,16 @@ function startGame() {
       import.meta.env.VITE_RASTRO_ENDPOINT || "http://localhost:4318/v1/logs",
     );
   } else if (shouldRecord()) {
-    connectRastro(app, () => import("./vendor/rastro-elm.js"), collector);
+    const recording = connectRastro(app, () => import("./vendor/rastro-elm.js"), collector);
+    // Opted out in another tab: stop here too, and let the level go on.
+    window.addEventListener("storage", async () => {
+      if (shouldRecord()) return;
+      const stop = await recording;
+      stop?.();
+      forgetVisit();
+      // Rastro saves the number once more as the page goes away.
+      window.addEventListener("pagehide", forgetVisit);
+    });
     // Back from privacy.html can bring this page back as it was, still
     // recording. If the player has just opted out, load it afresh.
     window.addEventListener("pageshow", (event) => {
@@ -99,15 +108,20 @@ function startGame() {
   }
 }
 
+/** Resolves to a function that stops recording, or to nothing if it never started. */
 async function connectRastro(app, load, endpoint) {
   try {
     const { connectPort, otlpExporter, start } = await load();
     // "session": a reload is the same visit, and no lasting id is kept for the
     // player (the owner's choice; public/privacy.html says so).
     const rastro = start({ app: "forlorn-hope", persist: "session", exporter: otlpExporter({ endpoint }) });
-    connectPort(app.ports.telemetry, rastro);
+    const disconnect = connectPort(app.ports.telemetry, rastro);
     // Without the query, which holds the key.
     console.info(`[forlorn-hope] Rastro is recording this session (${rastro.sessionId}) to ${endpoint.split("?")[0]}.`);
+    return () => {
+      disconnect();
+      rastro.stop();
+    };
   } catch (error) {
     // A wrong path, an unbuilt checkout or no network: the game goes on.
     console.warn("[forlorn-hope] Rastro did not start:", error);
