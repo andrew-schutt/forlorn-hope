@@ -11,6 +11,11 @@ const hostedOn = "andrew-schutt.com";
 /** Set by the button on public/privacy.html, which repeats this name. */
 const optOutKey = "forlorn-hope.no-recording";
 
+/** Forget this tab's visit number, which Rastro keeps under this name. */
+export function forgetVisit() {
+  window.sessionStorage.removeItem("rastro.forlorn-hope.session");
+}
+
 export function shouldRecord() {
   if (window.location.hostname !== hostedOn) return false;
   try {
