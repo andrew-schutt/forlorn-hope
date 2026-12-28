@@ -91,13 +91,20 @@ function startGame() {
     );
   } else if (shouldRecord()) {
     connectRastro(app, () => import("./vendor/rastro-elm.js"), collector);
+    // Back from privacy.html can bring this page back as it was, still
+    // recording. If the player has just opted out, load it afresh.
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted && !shouldRecord()) window.location.reload();
+    });
   }
 }
 
 async function connectRastro(app, load, endpoint) {
   try {
     const { connectPort, otlpExporter, start } = await load();
-    const rastro = start({ app: "forlorn-hope", exporter: otlpExporter({ endpoint }) });
+    // "session": a reload is the same visit, and no lasting id is kept for the
+    // player (the owner's choice; public/privacy.html says so).
+    const rastro = start({ app: "forlorn-hope", persist: "session", exporter: otlpExporter({ endpoint }) });
     connectPort(app.ports.telemetry, rastro);
     // Without the query, which holds the key.
     console.info(`[forlorn-hope] Rastro is recording this session (${rastro.sessionId}) to ${endpoint.split("?")[0]}.`);
