@@ -36,7 +36,9 @@
 //      the width and 63% of the height, 5% below the middle);
 //   7. in a window of at least 1280 x 720, "Start assault" is still wholly
 //      in view after ordering an army in several runs, which the HUD lists
-//      (Phase 11: Crossroads' queue pushed it off the bottom);
+//      (Phase 11: Crossroads' queue pushed it off the bottom), and with
+//      every road holding the panel isn't too wide, even in a slightly wider
+//      font (Phase 12: the countdown on Hold was, on CI's machines only);
 //   8. at 1280 x 720 and 1440 x 900, with that army queued, whatever the pointer finds on the board (each
 //      tower, gate and tar pit) is described wholly in view, and Start
 //      assault stays in view too (Phase 12: The Last Keep's panel ran off
@@ -214,7 +216,15 @@ const orderAndFindStart = `(async () => {
   const rect = buttons().find((b) => b.textContent === "Start assault").getBoundingClientRect();
   const panel = document.querySelector(".hud");
   const held = [...document.querySelectorAll(".hud .queue-run")].filter((run) => run.textContent.includes(", held")).length;
-  return { held, sideways: panel.scrollWidth - panel.clientWidth, runs: document.querySelectorAll(".hud .queue-run").length, top: rect.top, bottom: rect.bottom, height: innerHeight };
+  const sideways = panel.scrollWidth - panel.clientWidth;
+  // System fonts differ in width: a row that just fits here can be too wide
+  // on another computer. So measure again with every letter a little wider.
+  // (Buttons don't inherit letter spacing.)
+  const wider = document.head.appendChild(document.createElement("style"));
+  wider.textContent = ".hud, .hud button { letter-spacing: 0.05em; }";
+  const sidewaysWide = panel.scrollWidth - panel.clientWidth;
+  wider.remove();
+  return { held, sideways, sidewaysWide, runs: document.querySelectorAll(".hud .queue-run").length, top: rect.top, bottom: rect.bottom, height: innerHeight };
 })()`;
 
 // Decode a PNG screenshot of the canvas in the page and return the box, in
@@ -347,6 +357,7 @@ async function check(level, size, port) {
       if (!start.runs) failures.push("ordering units queued nothing, so the check with a queue shows nothing");
       if (start.held !== start.runs) failures.push(`only ${start.held} of ${start.runs} queued runs show as held, though every road holds`);
       if (start.sideways > 0) failures.push(`with every road holding, the panel is ${start.sideways} px too wide`);
+      if (start.sidewaysWide > 0) failures.push(`with every road holding and a slightly wider font, the panel is ${start.sidewaysWide} px too wide`);
       if (start.top < 0 || start.bottom > start.height) {
         failures.push(`with ${start.runs} runs queued, Start assault is out of view: ${Math.round(start.top)} to ${Math.round(start.bottom)} in a ${start.height} px window`);
       }

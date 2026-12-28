@@ -1657,6 +1657,11 @@ about The Last Keep's limit and par army, and about the three footman limits:
   everyone held walks in, and no road can hold until the next wave. Playing "clear
   the road, then charge" with trained armies showed that waiting past about 15
   seconds never helps, so the limit ends idling and takes no good plan away.
+- **A road's buttons may wrap onto a second line.** The countdown made the
+  Hold button wider, and with every road holding the panel was 1 to 10 px too
+  wide on the CI machine, though not on a Mac, whose font is narrower.
+  `layout.mjs` now also measures that panel with slightly wider letters (an
+  added check), so it shows on any computer.
 - **The Last Keep is harder for a trained army.** Its mortar, cannon and sniper
   are rank III and its keep has 170 HP, not 160. Of 180 feints by well-trained
   armies, 47 always win, down from 67 (The Reserve: 17 of 60). Untrained armies
