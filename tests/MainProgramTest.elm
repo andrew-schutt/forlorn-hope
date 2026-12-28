@@ -208,6 +208,24 @@ hudFlows =
                             |> ProgramTest.clickButton "Ram (cost 30, 2 left)"
                             |> ProgramTest.clickButton "Deploy to North lane"
                             |> ProgramTest.expectViewHas [ Selector.text "Ram (cost 30, 1 left)" ]
+        , Test.test "a unit's button is the same button to Rastro, however many are left" <|
+            \_ ->
+                Fixtures.build ramLimitedDefinition <|
+                    \ramLimited ->
+                        let
+                            isRam : String -> ProgramTest Main.Model Main.Msg (Cmd Main.Msg) -> ProgramTest Main.Model Main.Msg (Cmd Main.Msg)
+                            isRam text =
+                                ProgramTest.ensureView
+                                    (Query.find [ Selector.attribute (Html.Attributes.attribute "data-telemetry-id" "unit.ram") ]
+                                        >> Query.has [ Selector.tag "button", Selector.text text ]
+                                    )
+                        in
+                        onCampaign [ ramLimited ] (Main.update (ChooseLevel ramLimited) >> Tuple.first)
+                            |> isRam "Ram (cost 30, 2 left)"
+                            |> ProgramTest.clickButton "Ram (cost 30, 2 left)"
+                            |> ProgramTest.clickButton "Deploy to North lane"
+                            |> isRam "Ram (cost 30, 1 left)"
+                            |> ProgramTest.done
         , Test.test "at its limit, a unit's deploy buttons are disabled though money is left" <|
             \_ ->
                 Fixtures.build ramLimitedDefinition <|
