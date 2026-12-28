@@ -338,6 +338,8 @@ that hands `{ type: "onLevel", msg }` to the level's own reducer.
 | `AimCommand command` | a command's button ("Rally (cost 15)", or "Cancel rally" while aiming) is clicked; shown on levels that offer the command, disabled unless `Game.canCommand` | Toggles: the command being aimed is put down; otherwise, if `Game.canCommand`, it is picked up (`aim = Aiming command`). The line under the button then says "Click the board where your units should rally.", and the board shows the command's reach around the hovered tile (`BoardView.aimRing`) |
 | `UseCommandAt command tile` | a board click while a command is aimed (`BoardView.boardClick`) | `Game.command command tile` (it does nothing unless `canCommand`), and the aim goes. Restart also clears the aim, and so does every message after which the game no longer allows the command (out of money, no units on the field, the wave over), so a lapsed aim can't come back by itself after a refund or in the next wave (`Session.dropLapsedAim`, Phase 10 seed review) |
 | `TakeBackOrder place order` | a run's "−" button in the queue ("Take back one Ram from North") | `Game.takeBack place order`: the order at that place in `Game.waiting` leaves the queue and is refunded, if it is still the order named. The queue (Phase 10) shows the orders not on the field, in order, as runs of the same unit on the same lane ("2 × Ram → North"; no lane on a one-lane level); each run's button takes back its last order. It is shown while planning, between waves and during the assault (orders still waiting to enter) |
+| `HoldEntry lane`, `OpenEntry lane` | a road's "Hold" button, pressed or pressed again (Phase 12). It shows as pressed while the road holds | `Game.hold`, `Game.open` |
+| `ChargeEntry lane` | a holding road's "Charge (n)" button; enabled during an assault with someone held there | `Game.charge` |
 | `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`); or a click or tap on the board has nothing else to do (not on a lane, no command aimed): it points at the tile tapped, or at nothing off the board, which is how a touch screen shows a tower's description and range ring | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP, description and damage ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line is last in the panel, so when a long description wraps it pushes no button down (the Phase 8 player review saw Pause and Restart move mid-battle) |
 | `TabVisibilityChanged v` | the tab is hidden or shown | `Hidden` pauses the clock (`TabHidden`) **only during the assault**; if the player had already paused, the pause stays the player's. While planning, between waves or after the end, nothing moves, so it does nothing. `Visible` never does anything: the player resumes with the button |
 
@@ -662,8 +664,10 @@ type ReserveTarget = EveryLane | Beside Lane
 | `gates` | the standing gates: the level's at full HP before the first assault, then the battle's (between waves too) |
 | `towers` | the level's towers, every one standing at full HP and ready, before the first assault; then the battle's, standing or destroyed (between waves, with the next wave's towers added). The renderer draws this list directly |
 | `units`, `shots` | what's on the field; empty lists while planning and between waves. After the end, `shots` still returns the last tick's bolts; the view chooses not to draw them |
-| `waiting` | orders paid for but not on the field yet: all orders while planning or between waves, then those still waiting for their lane |
-| `Assault Stalled` (in `status`) | during the **last** wave's assault, when nothing can happen until the player acts: no units on the field, none waiting, no bolts in flight, no gate being rebuilt (and so, since it isn't a defeat, money left to send more). Before the last wave an empty field isn't a stall: the next tick begins the break (this was a bug: the game stopped asking for frames and never reached the break). The HUD then says "Your units are spent and the keep still stands. Send more, or restart." and no animation frames are asked for |
+| `waiting` | orders paid for but not on the field yet: `marching`, then those mustered at the entries that hold |
+| `marching` | the orders that go in by themselves: all but the mustered ones while planning or between waves, then those still waiting for their lane |
+| `isHolding lane`, `mustered lane` | (Phase 12) whether units sent to this lane gather at its entry, and the orders gathered there, in the order they were sent |
+| `Assault Stalled` (in `status`) | during the **last** wave's assault, when nothing can happen until the player acts: no units on the field, none walking in, no bolts in flight, no gate being rebuilt (and so, since it isn't a defeat, units mustered or money left to send more). With units mustered, any wave can stall (Phase 12): the wave can't end while they wait, and the HUD says "Your units are holding. Charge when you are ready." Before the last wave an empty field isn't a stall: the next tick begins the break (this was a bug: the game stopped asking for frames and never reached the break). The HUD then says "Your units are spent and the keep still stands. Send more, or restart." and no animation frames are asked for |
 
 ### Changing a game
 
@@ -692,6 +696,18 @@ All pure: each takes a game and returns a new one.
   against the level's limit, but only if it is still the order named (a
   queue moves as units enter the field). Works while planning, between
   waves and during the assault; not once the game is over.
+- `hold lane`, `open lane`, `charge lane` and `canCharge lane` (Phase 12):
+  every lane's entry is open or holds. Units sent to one that holds gather
+  there (`mustered`) and never enter by themselves. `hold` also gathers the
+  units still outside, ahead of those already mustered. `charge` (only
+  during an assault, with someone mustered) moves the group to the end of
+  the queue, in order, and the entry **goes on holding**, so the next group
+  can gather meanwhile. `open` lets everyone in and stops holding. An entry
+  holds from one wave to the next; `restart` opens them all. A mustered unit
+  counts as ordered (against limits, and for where the reserve goes) and as
+  budget not risked; it can be taken back but can't change lanes. Inside,
+  `Game` keeps `holding : List Lane` and `musteredUnits : List Order` beside
+  the phase, so `Game.Battle` knows nothing of holding.
 - `remaining kind game`: how many more of that kind the level lets the
   player use this game (its limit minus every one bought so far, dead or
   alive), or `Nothing` if the level doesn't limit it.

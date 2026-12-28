@@ -1353,6 +1353,28 @@ owner's "splash damage effects where attackers slow down" was taken to mean
 that splash towers belong where attackers slow down, not that splash slows
 them; they were told so and agreed.
 
+### Phase 12, part two: Hold and Charge (2026-12-27)
+
+- **An entry is a road's first tile.** Levels already have one road for each
+  way in, with the defence uneven between them (Two Roads onwards), so
+  choosing where to enter needed no new kind of level. What was missing was
+  control of when each group goes in. New ways in come with the levels of
+  parts three and four.
+- **Hold and Charge are on every level,** the one-road levels too: gaps
+  between groups matter there as well. The owner's "the choice of entry
+  starts at Two Roads" still holds, since The Approach has one road.
+- **Charge sends the group and the road goes on holding.** With a plain
+  on/off switch, the next group would trickle in behind the first unless
+  the player pressed Hold again at the right moment. Pressing Hold again
+  opens the road.
+- **A wave can't end while units are held.** Held units neither carry over
+  nor vanish: the game waits, still, for a Charge or a take-back.
+- **Fifteen held units are drawn** at an entry, on the rim of ground outside
+  the board; the button counts them all. A banner beside each road is green
+  while it is open and red while it holds.
+- **Telemetry** gains `entry.held`, `entry.opened` and `entry.charged` (with
+  how many units); the privacy page says so.
+
 ### Phase 12, part one: what was built and chosen (2026-12-26)
 
 - **Prices: 3 renown for a first step, 5 for a second.** Everything costs
