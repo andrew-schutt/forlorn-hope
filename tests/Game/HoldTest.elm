@@ -133,6 +133,18 @@ suite =
                             |> (\game -> ( Game.status game, Game.status (Game.steps 1 game) ))
                         )
                             |> Expect.equal ( ( 1, Assault Stalled ), ( Assault Running, BetweenWaves ) )
+        , Test.test "when the last unit on the field is gone, a wave doesn't end while others are held" <|
+            \_ ->
+                Fixtures.build twoWaves <|
+                    \level ->
+                        Game.init level (Random.initialSeed 1)
+                            |> Game.hold north
+                            |> Game.deploy Footman north
+                            |> Game.deploy Footman south
+                            |> Game.startAssault
+                            |> Game.steps 3000
+                            |> (\game -> ( List.length (Game.units game), Game.status game, (summary game).north ))
+                            |> Expect.equal ( 0, Assault Stalled, [ "Footman North" ] )
         , Test.test "an entry holds from one wave to the next" <|
             \_ ->
                 Fixtures.build twoWaves <|
