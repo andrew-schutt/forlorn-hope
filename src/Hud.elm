@@ -49,6 +49,7 @@ type alias Messages msg =
     , holdEntry : Lane -> msg
     , openEntry : Lane -> msg
     , chargeEntry : Lane -> msg
+    , markTower : Tile -> msg
     }
 
 
@@ -96,6 +97,7 @@ view messages context =
         , viewUnitsAndLanes messages context
         , viewQueue messages context.game
         , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (unitText (UnitChoice.selected context.unitChoice) context.game) ]
+        , viewSapperTarget messages context.game
         , viewCommands messages context
         , viewDefenders (Game.level context.game)
         , viewControls messages context
@@ -777,6 +779,15 @@ hoverText game tile =
                                     Tower.Spots _ ->
                                         "speeding up " ++ countOf (List.length (Game.spedUpBy tile game)) "tower" "towers" ++ ", outlined in white."
                                )
+                            ++ (if Maybe.map .tile (Game.markedTower game) == Just tile then
+                                    " Your sappers go for it; click to let it be."
+
+                                else if Game.canMark tile game then
+                                    " Click to send your sappers for it."
+
+                                else
+                                    ""
+                               )
 
                     Battle.Destroyed ->
                         stats.name ++ ": destroyed."
@@ -973,3 +984,69 @@ viewEntry messages selected game lane =
           else
             Html.text ""
         ]
+
+
+{-| Which tower the sappers go for, and a button that marks the next one, as
+clicking it on the board does. Nothing where no sapper could attack one.
+-}
+viewSapperTarget : Messages msg -> Game -> Html msg
+viewSapperTarget messages game =
+    let
+        choices : List Battle.Tower
+        choices =
+            Game.markable game
+
+        marked : Maybe Tile
+        marked =
+            Maybe.map .tile (Game.markedTower game)
+
+        -- The choice after the marked one. After the last, the last again,
+        -- which takes the mark off it.
+        after : List Battle.Tower -> Maybe Tile
+        after remaining =
+            case remaining of
+                first :: ((following :: _) as rest) ->
+                    if Just first.tile == marked then
+                        Just following.tile
+
+                    else
+                        after rest
+
+                [ last ] ->
+                    Just last.tile
+
+                [] ->
+                    Nothing
+
+        next : Maybe Tile
+        next =
+            if marked == Nothing then
+                Maybe.map .tile (List.head choices)
+
+            else
+                after choices
+    in
+    case next of
+        Just tile ->
+            let
+                name : String
+                name =
+                    choices
+                        |> List.indexedMap Tuple.pair
+                        |> List.filter (\( _, tower ) -> Just tower.tile == marked)
+                        |> List.head
+                        |> Maybe.map (\( index, tower ) -> (Tower.stats tower.kind).name ++ " (" ++ String.fromInt (index + 1) ++ " of " ++ String.fromInt (List.length choices) ++ ")")
+                        |> Maybe.withDefault "the first tower beside the road"
+            in
+            Html.div [ Html.Attributes.class "group sapper-target" ]
+                [ Html.span [] [ Html.text ("Sappers attack: " ++ name) ]
+                , Html.button
+                    [ Html.Events.onClick (messages.markTower tile)
+                    , Html.Attributes.attribute "aria-label" "Choose the next tower for your sappers"
+                    , Html.Attributes.title "Or click a tower on the board."
+                    ]
+                    [ Html.text "Change" ]
+                ]
+
+        Nothing ->
+            Html.text ""

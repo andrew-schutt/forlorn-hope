@@ -1461,6 +1461,22 @@ them; they were told so and agreed.
 - **Speed checked with units carrying their own numbers:** `stress.sh` on an
   Apple M4 averages 16.7 ms a frame with 200 units in all three modes.
 
+### Phase 12, part three: four towers that work together (2026-12-27)
+
+- **A mortar's shell is aimed at where a unit stands, not at the unit,** and
+  lands 0.75 s later. Everything else hits at once. That is what makes it
+  good over tar and gates and poor against scouts, with no special rule.
+- **A spark jumps 0.7 m, and units march 0.75 m apart.** So a column in good
+  order loses one unit's worth to a storm spire, and a crowd loses five.
+- **The taunt works on all four,** as on the archer and ballista: a
+  shieldbearer turns the cannon's line, the mortar's aim, the spark's start
+  and the sniper's eye. Only the cauldron ignores it.
+- **Marking a tower** is a click on it, or a button in the panel, which
+  needs no aim and works from the keyboard. The mark is one tower for the
+  whole army, not one per sapper: orders stay per road, as with Hold.
+- **Sappers already at work leave** when a tower further on is marked. The
+  other way round, a click would seem to do nothing.
+
 ## Telemetry for Rastro (2026-12-18)
 
 - **The owner approved a second port under hard rule 5 (2026-12-16).**

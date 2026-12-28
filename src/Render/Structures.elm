@@ -1,4 +1,4 @@
-module Render.Structures exposing (entity, fullHeight, gatePostHeight, isRubble, solids, tops, towerHealth)
+module Render.Structures exposing (entity, fullHeight, gatePostHeight, isRubble, mark, solids, tops, towerHealth)
 
 {-| The keep, the defenders' towers and the gates of a level. A tower the
 game says is destroyed is drawn as rubble, and a damaged one shorter. A gate
@@ -14,6 +14,7 @@ draw call (every tower kind is 3, rubble 4, a gate 3).
 
 import Block3d
 import Color
+import Cone3d
 import Cylinder3d
 import Direction3d
 import Game exposing (Game)
@@ -29,6 +30,7 @@ import Point3d exposing (Point3d)
 import Render.Picking as Picking
 import Scene3d exposing (Entity)
 import Scene3d.Material as Material
+import Sphere3d
 
 
 {-| The level's keep, the game's towers (every one standing while
@@ -117,6 +119,18 @@ halfWidthOf kind =
         Lookout ->
             0.3
 
+        Cannon ->
+            0.42
+
+        Mortar ->
+            0.42
+
+        Spire ->
+            0.32
+
+        Sniper ->
+            0.34
+
 
 {-| What the mouse can point at above the ground: a box around each
 standing tower and gate, as tall as it is drawn now. Rubble is too low to
@@ -166,6 +180,22 @@ towerTop kind health =
         Lookout ->
             -- base 0.2, a post from 0.4 to 1.6 m, the beacon 0.25
             0.2 + (0.4 + 1.2 * h) + 0.25
+
+        Cannon ->
+            -- a low bastion from 0.2 to 0.55 m, the barrel 0.26 above it
+            (0.2 + 0.35 * h) + 0.26
+
+        Mortar ->
+            -- a round pit wall from 0.12 to 0.3 m, the tube 0.45 above it
+            (0.12 + 0.18 * h) + 0.45
+
+        Spire ->
+            -- base 0.2, a rod from 0.3 to 1.2 m, the orb 0.3
+            0.2 + (0.3 + 0.9 * h) + 0.3
+
+        Sniper ->
+            -- a square tower from 0.4 to 1.7 m, the roof 0.35
+            (0.4 + 1.3 * h) + 0.35
 
 
 {-| How tall a gate's stone posts are, in meters.
@@ -303,6 +333,18 @@ tower kind tile health =
         Lookout ->
             lookout tile health
 
+        Cannon ->
+            cannon tile health
+
+        Mortar ->
+            mortar tile health
+
+        Spire ->
+            spire tile health
+
+        Sniper ->
+            sniper tile health
+
 
 {-| A squat stone platform with a giant crossbow on top: a wooden stock
 along the road's direction (east-west) and a red bow across it. Lower and
@@ -390,6 +432,116 @@ lookout tile health =
         , Scene3d.block (Material.matte (Color.rgb255 240 200 60))
             (Block3d.from (Point3d.meters (x - 0.2) (y - 0.2) (0.2 + post)) (Point3d.meters (x + 0.2) (y + 0.2) (0.45 + post)))
         ]
+
+
+{-| A low, wide bastion of pale stone with a long black barrel lying on it,
+a brass band at its mouth.
+-}
+cannon : Tile -> Float -> Entity WorldCoordinates
+cannon tile health =
+    let
+        { x, y } =
+            Point2d.toMeters (Board.tileCenter tile)
+
+        top : Float
+        top =
+            towerTop Cannon health - 0.26
+    in
+    Scene3d.group
+        [ Scene3d.block (Material.matte (Color.rgb255 168 160 146))
+            (Block3d.from (Point3d.meters (x - 0.42) (y - 0.42) 0) (Point3d.meters (x + 0.42) (y + 0.42) top))
+        , Scene3d.block (Material.matte (Color.rgb255 34 34 40))
+            (Block3d.from (Point3d.meters (x - 0.4) (y - 0.12) top) (Point3d.meters (x + 0.34) (y + 0.12) (top + 0.24)))
+        , Scene3d.block (Material.matte (Color.rgb255 206 150 56))
+            (Block3d.from (Point3d.meters (x - 0.42) (y - 0.14) top) (Point3d.meters (x - 0.32) (y + 0.14) (top + 0.26)))
+        ]
+
+
+{-| A shallow round pit with a short, fat tube standing in it and its dark
+mouth on top: the lowest tower.
+-}
+mortar : Tile -> Float -> Entity WorldCoordinates
+mortar tile health =
+    let
+        { x, y } =
+            Point2d.toMeters (Board.tileCenter tile)
+
+        wall : Float
+        wall =
+            towerTop Mortar health - 0.45
+
+        ring : Float -> Float -> Float -> Color.Color -> Entity WorldCoordinates
+        ring radius bottom height color =
+            Scene3d.cylinder (Material.matte color)
+                (Cylinder3d.startingAt (Point3d.meters x y bottom) Direction3d.positiveZ { radius = Length.meters radius, length = Length.meters height })
+    in
+    Scene3d.group
+        [ ring 0.42 0 wall (Color.rgb255 150 120 84)
+        , ring 0.22 wall 0.42 (Color.rgb255 92 104 84)
+        , ring 0.16 (wall + 0.42) 0.03 (Color.rgb255 16 16 18)
+        ]
+
+
+{-| A thin copper rod on a dark base with a glowing violet orb.
+-}
+spire : Tile -> Float -> Entity WorldCoordinates
+spire tile health =
+    let
+        { x, y } =
+            Point2d.toMeters (Board.tileCenter tile)
+
+        orb : Float
+        orb =
+            towerTop Spire health - 0.15
+    in
+    Scene3d.group
+        [ Scene3d.block (Material.matte (Color.rgb255 58 54 74))
+            (Block3d.from (Point3d.meters (x - 0.32) (y - 0.32) 0) (Point3d.meters (x + 0.32) (y + 0.32) 0.2))
+        , Scene3d.cylinder (Material.matte (Color.rgb255 190 110 64))
+            (Cylinder3d.startingAt (Point3d.meters x y 0.2) Direction3d.positiveZ { radius = Length.meters 0.07, length = Length.meters (orb - 0.2) })
+        , Scene3d.sphere (Material.color (Color.rgb255 190 150 255))
+            (Sphere3d.atPoint (Point3d.meters x y orb) (Length.meters 0.15))
+        ]
+
+
+{-| A tall square tower, wider than the lookout's post, under a pointed
+green roof with a dark window.
+-}
+sniper : Tile -> Float -> Entity WorldCoordinates
+sniper tile health =
+    let
+        { x, y } =
+            Point2d.toMeters (Board.tileCenter tile)
+
+        top : Float
+        top =
+            towerTop Sniper health - 0.35
+    in
+    Scene3d.group
+        [ Scene3d.block (Material.matte (Color.rgb255 176 168 156))
+            (Block3d.from (Point3d.meters (x - 0.22) (y - 0.22) 0) (Point3d.meters (x + 0.22) (y + 0.22) top))
+        , Scene3d.block (Material.matte (Color.rgb255 24 24 30))
+            (Block3d.from (Point3d.meters (x - 0.12) (y - 0.24) (top - 0.24)) (Point3d.meters (x + 0.12) (y + 0.24) (top - 0.08)))
+        , Scene3d.cone (Material.matte (Color.rgb255 52 120 82))
+            (Cone3d.startingAt (Point3d.meters x y top) Direction3d.positiveZ { radius = Length.meters 0.34, length = Length.meters 0.35 })
+        ]
+
+
+{-| The mark over the tower the sappers go for: a red arrowhead pointing
+down at it.
+-}
+mark : Battle.Tower -> Entity WorldCoordinates
+mark given =
+    let
+        { x, y } =
+            Point2d.toMeters (Board.tileCenter given.tile)
+
+        tip : Float
+        tip =
+            towerTop given.kind (towerHealth given) + 0.3
+    in
+    Scene3d.cone (Material.color (Color.rgb255 235 60 48))
+        (Cone3d.startingAt (Point3d.meters x y (tip + 0.4)) Direction3d.negativeZ { radius = Length.meters 0.2, length = Length.meters 0.4 })
 
 
 {-| What is left of a tower: its stone base, lower, and a few fallen blocks.

@@ -1,14 +1,18 @@
-module Render.Shots exposing (entities)
+module Render.Shots exposing (entities, shells)
 
-{-| Bolts: a small glowing sphere travelling from whoever fired (a tower, or
-a catapult) to what it hit, over the bolt's lifetime. Every bolt is drawn
-the same way, falling from tower height to unit height, so a catapult's
-shot looks like an arrow (see OPEN-QUESTIONS). The number of bolts is capped by the
-simulation (`Battle.maxShots`).
+{-| What is in the air. A shot shows a hit already dealt, over its short
+life: an arrow (a small glowing sphere, for bolts and catapults too), a
+cannon's ball running along the ground, a spark of lightning, or a shell
+bursting. A mortar's shell is still on its way: it flies in an arc, and a
+red mark on the ground shows where it will land, so the player can see it
+miss. The number of shots is capped by the simulation (`Battle.maxShots`),
+and each mortar has one shell in the air at most.
 -}
 
 import Color
-import Game.Battle as Battle exposing (Shot)
+import Cylinder3d
+import Direction3d
+import Game.Battle as Battle exposing (Shell, Shot, ShotLook(..))
 import Game.Ticks as Ticks
 import Game.World exposing (WorldCoordinates)
 import Length
@@ -24,6 +28,13 @@ entities shots =
     List.map shotEntity shots
 
 
+{-| The shells in the air, each with its mark on the ground.
+-}
+shells : List Shell -> List (Entity WorldCoordinates)
+shells inTheAir =
+    List.map shellEntity inTheAir
+
+
 shotEntity : Shot -> Entity WorldCoordinates
 shotEntity shot =
     let
@@ -33,11 +44,54 @@ shotEntity shot =
 
         { x, y } =
             Point2d.toMeters (Point2d.interpolateFrom shot.from shot.to travelled)
-
-        -- From the tower top (1.5 m) down to unit height (0.3 m).
-        z : Float
-        z =
-            1.5 - 1.2 * travelled
     in
-    Scene3d.sphere (Material.color (Color.rgb255 255 236 140))
-        (Sphere3d.atPoint (Point3d.meters x y z) (Length.meters 0.09))
+    case shot.look of
+        Arrow ->
+            -- From the tower top (1.5 m) down to unit height (0.3 m).
+            Scene3d.sphere (Material.color (Color.rgb255 255 236 140))
+                (Sphere3d.atPoint (Point3d.meters x y (1.5 - 1.2 * travelled)) (Length.meters 0.09))
+
+        Ball ->
+            Scene3d.sphere (Material.color (Color.rgb255 40 40 48))
+                (Sphere3d.atPoint (Point3d.meters x y 0.35) (Length.meters 0.17))
+
+        Spark ->
+            let
+                from : { x : Float, y : Float }
+                from =
+                    Point2d.toMeters shot.from
+
+                to : { x : Float, y : Float }
+                to =
+                    Point2d.toMeters shot.to
+            in
+            Cylinder3d.from (Point3d.meters from.x from.y 0.5) (Point3d.meters to.x to.y 0.5) (Length.meters 0.04)
+                |> Maybe.map (Scene3d.cylinder (Material.color (Color.rgb255 210 180 255)))
+                -- No line to draw between two units on one spot.
+                |> Maybe.withDefault Scene3d.nothing
+
+        Burst ->
+            Scene3d.sphere (Material.color (Color.rgb255 255 150 60))
+                (Sphere3d.atPoint (Point3d.meters x y 0.1) (Length.meters (0.25 + 0.5 * travelled)))
+
+
+shellEntity : Shell -> Entity WorldCoordinates
+shellEntity shell =
+    let
+        travelled : Float
+        travelled =
+            1 - toFloat (Ticks.toInt shell.left) / toFloat (max 1 (Ticks.toInt shell.flight))
+
+        { x, y } =
+            Point2d.toMeters (Point2d.interpolateFrom shell.from shell.at travelled)
+
+        mark : { x : Float, y : Float }
+        mark =
+            Point2d.toMeters shell.at
+    in
+    Scene3d.group
+        [ Scene3d.sphere (Material.color (Color.rgb255 30 30 34))
+            (Sphere3d.atPoint (Point3d.meters x y (0.6 + 8 * travelled * (1 - travelled))) (Length.meters 0.14))
+        , Scene3d.cylinder (Material.color (Color.rgb255 220 70 50))
+            (Cylinder3d.startingAt (Point3d.meters mark.x mark.y 0.03) Direction3d.positiveZ { radius = Length.meters 0.12, length = Length.meters 0.02 })
+        ]

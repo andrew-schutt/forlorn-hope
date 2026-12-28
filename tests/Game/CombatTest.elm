@@ -188,7 +188,7 @@ oldShot =
         point =
             Lane.pointAt north (Length.meters 3)
     in
-    { from = point, to = point, ticksLeft = Battle.shotLifetimeTicks }
+    { from = point, to = point, ticksLeft = Battle.shotLifetimeTicks, look = Battle.Arrow }
 
 
 north : Lane

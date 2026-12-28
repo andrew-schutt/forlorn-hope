@@ -59,6 +59,7 @@ type Action
     | Hold Lane
     | Open Lane
     | Charge Lane
+    | Mark Tile
 
 
 {-| One army per wave (bought, then the wave started and run long enough
@@ -68,13 +69,15 @@ waiting the ticks given since the last (the wave still runs
 `ticksPerWave` in all, or longer if the waits add up to more).
 `upgrades` is how the army is trained. `flanks` has one list per wave: the
 entries that hold from before the wave starts, each with the ticks waited
-(after the last) before it charges and opens.
+(after the last) before it charges and opens. `marks` has the tower marked for
+the sappers as each wave begins, if any.
 -}
 type alias Campaign =
     { upgrades : Upgrades
     , armies : List (List ( UnitKind, Lane ))
     , commands : List (List ( Int, Command, Tile ))
     , flanks : List (List ( Int, Lane ))
+    , marks : List (Maybe Tile)
     , ticksPerWave : Int
     , afterwards : List Action
     }
@@ -120,7 +123,13 @@ campaignFuzzer ticksPerWave level =
                 , Fuzz.map Hold (Fuzz.oneOfValues (Level.lanes level))
                 , Fuzz.map Open (Fuzz.oneOfValues (Level.lanes level))
                 , Fuzz.map Charge (Fuzz.oneOfValues (Level.lanes level))
+                , Fuzz.map Mark aTower
                 ]
+
+        -- The tile of any tower the level ever has; (0, 0) if it has none.
+        aTower : Fuzzer Tile
+        aTower =
+            Fuzz.oneOfValues ({ column = 0, row = 0 } :: List.map .tile (Level.towers level ++ List.concatMap Level.waveSites (Level.waves level)))
 
         flank : Fuzzer ( Int, Lane )
         flank =
@@ -130,19 +139,21 @@ campaignFuzzer ticksPerWave level =
         waves =
             1 + List.length (Level.waves level)
     in
-    Fuzz.map5 (\upgrades armies commands flanks afterwards -> Campaign upgrades armies commands flanks ticksPerWave afterwards)
+    Fuzz.map6 (\upgrades armies commands flanks marks afterwards -> Campaign upgrades armies commands flanks marks ticksPerWave afterwards)
         (Fuzz.oneOf [ Fuzz.constant Armory.untrained, upgradesFuzzer ])
         (Fuzz.listOfLength waves (Fuzz.listOfLengthBetween (mostOrders // 2) mostOrders order))
         (Fuzz.listOfLength waves (Fuzz.listOfLengthBetween 0 4 use))
         (Fuzz.listOfLength waves (Fuzz.listOfLengthBetween 0 2 flank))
+        (Fuzz.listOfLength waves (Fuzz.maybe aTower))
         (Fuzz.listOfLengthBetween 0 6 action)
 
 
 actions : Campaign -> List Action
 actions campaign =
-    List.map3
-        (\army uses flanks ->
-            List.map (\( _, lane ) -> Hold lane) flanks
+    List.map4
+        (\army uses flanks marked ->
+            List.map Mark (List.filterMap identity [ marked ])
+                ++ List.map (\( _, lane ) -> Hold lane) flanks
                 ++ List.map (\( kind, lane ) -> Deploy kind lane) army
                 ++ [ Start ]
                 ++ List.concatMap (\( wait, given, at ) -> [ Tick wait, Use given at ]) uses
@@ -152,6 +163,7 @@ actions campaign =
         campaign.armies
         (campaign.commands ++ List.repeat (List.length campaign.armies) [])
         (campaign.flanks ++ List.repeat (List.length campaign.armies) [])
+        (campaign.marks ++ List.repeat (List.length campaign.armies) Nothing)
         |> List.concat
         |> (\played -> played ++ campaign.afterwards)
 
@@ -186,6 +198,9 @@ apply action game =
         Charge lane ->
             Game.charge lane game
 
+        Mark tile ->
+            Game.markTower tile game
+
 
 describe : Action -> String
 describe action =
@@ -213,6 +228,9 @@ describe action =
 
         Charge lane ->
             "charge " ++ Lane.name lane
+
+        Mark { column, row } ->
+            "mark (" ++ String.fromInt column ++ ", " ++ String.fromInt row ++ ")"
 
         Use given { column, row } ->
             (Command.stats given).name ++ " at (" ++ String.fromInt column ++ ", " ++ String.fromInt row ++ ")"
@@ -401,6 +419,10 @@ stateProblem level upgrades game =
       )
     , ( "the keep's HP left 0 to the level's", Game.keepHp game >= 0 && Game.keepHp game <= Level.keepHp level )
     , ( "more live bolts than the cap", List.length (Game.shots game) <= Battle.maxShots )
+    , ( "a shell is in the air for longer than its flight, or there are more of them than mortars"
+      , List.all (\shell -> Ticks.toInt shell.left >= 1 && Ticks.toInt shell.left <= Ticks.toInt shell.flight) (Game.shells game)
+            && (List.length (Game.shells game) <= List.length (List.filter (\tower -> tower.kind == Tower.Mortar) (Game.towers game)))
+      )
     , ( "the wave left 1 to the level's count", Game.wave game >= 1 && Game.wave game <= Game.waveCount game )
     , ( "a gate is both standing and broken, or a level whose gates stay broken is rebuilding one"
       , List.all (\broken -> List.all (\gate -> gate.id /= broken.gate.id) (Game.gates game)) (Game.brokenGates game)

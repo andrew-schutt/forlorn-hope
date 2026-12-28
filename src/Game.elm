@@ -13,6 +13,7 @@ module Game exposing
     , canCharge
     , canCommand
     , canDeploy
+    , canMark
     , charge
     , comingWave
     , command
@@ -27,6 +28,9 @@ module Game exposing
     , keepHp
     , level
     , marching
+    , markTower
+    , markable
+    , markedTower
     , mustered
     , open
     , remaining
@@ -36,6 +40,7 @@ module Game exposing
     , savings
     , seed
     , setTowerHp
+    , shells
     , shots
     , spedUpBy
     , startAssault
@@ -92,7 +97,8 @@ keep (an order taken back leaves it). It is what the level's unit limits
 count (`remaining`), across every wave, and what the defender's reserve
 goes by (`readPlayer`). `holding` are the lanes whose entry holds: units
 sent there gather in `musteredUnits`, in order, instead of joining the
-phase's queue (see `hold`).
+phase's queue (see `hold`). `marked` is the tower the sappers go for, if the
+player chose one; it may have fallen since (read it with `markedTower`).
 -}
 type alias State =
     { level : Level
@@ -103,6 +109,7 @@ type alias State =
     , bought : List Order
     , holding : List Lane
     , musteredUnits : List Order
+    , marked : Maybe Battle.TowerId
     }
 
 
@@ -206,6 +213,7 @@ initWith upgrades givenLevel givenSeed =
         , bought = []
         , holding = []
         , musteredUnits = []
+        , marked = Nothing
         }
 
 
@@ -241,7 +249,7 @@ progressOf : State -> WaveNumber -> Battle -> Progress
 progressOf game current battle =
     -- Before the last wave, an empty field with nobody mustered isn't
     -- stuck: the next tick begins the break.
-    if Battle.isFieldClear battle && List.isEmpty battle.shots && List.isEmpty battle.broken && (Level.isLastWave current game.level || not (List.isEmpty game.musteredUnits)) then
+    if Battle.isFieldClear battle && List.isEmpty battle.shots && List.isEmpty battle.shells && List.isEmpty battle.broken && (Level.isLastWave current game.level || not (List.isEmpty game.musteredUnits)) then
         Stalled
 
     else
@@ -536,6 +544,13 @@ shots =
     fromBattle [] .shots
 
 
+{-| Mortar shells in the air. None while planning.
+-}
+shells : Game -> List Battle.Shell
+shells =
+    fromBattle [] .shells
+
+
 {-| How many units, over every wave so far, entered the field and weren't
 killed: those that struck the keep (they leave the field, but no tower
 killed them) and those on the field now. Units still waiting to enter
@@ -697,6 +712,59 @@ changeQueue change phase =
 
         OverPhase _ _ _ ->
             phase
+
+
+{-| The standing tower the sappers have been told to attack.
+-}
+markedTower : Game -> Maybe Battle.Tower
+markedTower (Game game) =
+    towers (Game game)
+        |> List.filter (\tower -> Just tower.id == game.marked && tower.condition /= Battle.Destroyed)
+        |> List.head
+
+
+{-| Whether the tower at this tile can be marked: it stands beside a road, where a sapper on
+it could reach it, the level offers sappers, and the game isn't over.
+-}
+canMark : Tile -> Game -> Bool
+canMark tile (Game game) =
+    List.member Unit.Sapper (Level.units game.level)
+        && not (isOver game.phase)
+        && List.any (\tower -> tower.tile == tile && tower.condition /= Battle.Destroyed) (towers (Game game))
+        && List.any (\lane -> Lane.sapStop lane tile /= Nothing) (Level.lanes game.level)
+
+
+{-| The towers that can be marked (`canMark`), in the level's order.
+-}
+markable : Game -> List Battle.Tower
+markable game =
+    List.filter (\tower -> canMark tower.tile game) (towers game)
+
+
+{-| Mark the tower at this tile for the sappers: each on a road beside it
+walks past the other towers to attack it. Marking it again takes the mark
+off. Does nothing unless `canMark`.
+-}
+markTower : Tile -> Game -> Game
+markTower tile (Game game) =
+    if canMark tile (Game game) then
+        let
+            chosen : Maybe Battle.TowerId
+            chosen =
+                towers (Game game) |> List.filter (\tower -> tower.tile == tile) |> List.head |> Maybe.map .id
+        in
+        Game
+            { game
+                | marked =
+                    if game.marked == chosen then
+                        Nothing
+
+                    else
+                        chosen
+            }
+
+    else
+        Game game
 
 
 {-| Tell a lane's entry to hold: units sent there gather instead of walking
@@ -967,7 +1035,7 @@ step (Game game) =
                 Running ->
                     let
                         ( next, nextSeed ) =
-                            Battle.tick game.level game.seed battle
+                            Battle.tick game.level game.marked game.seed battle
                     in
                     case ( Battle.isFieldClear next && List.isEmpty game.musteredUnits && not (Hp.isEmpty next.keepHp), Level.waveAfter current game.level ) of
                         ( True, Just ( number, nextWave ) ) ->
@@ -1088,7 +1156,7 @@ rather than trusted:
   - units and orders past the level's limit for their kind are dropped
     (units count first, then orders), and the rest count as bought;
   - only the newest `Battle.maxShots` bolts are kept, each with 1 to
-    `Battle.shotLifetimeTicks` ticks left.
+    `Battle.shotLifetimeTicks` ticks left; no shell is in the air.
 
 Two things are allowed on purpose, because tests need them: a unit may start
 exactly at the end of its lane (the next tick it hits the keep), and units
@@ -1185,6 +1253,7 @@ assaultUnderWay given =
         , bought = List.map (\{ kind, lane } -> { kind = kind, lane = lane }) keptUnits ++ keptWaiting
         , holding = []
         , musteredUnits = []
+        , marked = Nothing
         }
 
 

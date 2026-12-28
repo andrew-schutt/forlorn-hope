@@ -115,7 +115,7 @@ suite =
 
                     bolt : Int -> Battle.Shot
                     bolt i =
-                        { from = start i, to = start i, ticksLeft = Ticks.fromInt 3 }
+                        { from = start i, to = start i, ticksLeft = Ticks.fromInt 3, look = Battle.Arrow }
                 in
                 Game.assaultUnderWay { setup | shots = List.map bolt (List.range 1 (Battle.maxShots + 5)) }
                     |> Game.shots
@@ -126,7 +126,7 @@ suite =
                 let
                     bolt : Int -> Battle.Shot
                     bolt ticksLeft =
-                        { from = Lane.pointAt north (Length.meters 0), to = Lane.pointAt north (Length.meters 0), ticksLeft = Ticks.fromInt ticksLeft }
+                        { from = Lane.pointAt north (Length.meters 0), to = Lane.pointAt north (Length.meters 0), ticksLeft = Ticks.fromInt ticksLeft, look = Battle.Arrow }
                 in
                 Game.assaultUnderWay { setup | shots = List.map bolt [ -4, 0, 3, 9999 ] }
                     |> Game.shots
@@ -201,7 +201,7 @@ setupFuzzer =
                 , waiting = waiting
                 , shots =
                     List.map
-                        (\ticksLeft -> { from = Lane.pointAt north (Length.meters 0), to = Lane.pointAt north (Length.meters 0), ticksLeft = Ticks.fromInt ticksLeft })
+                        (\ticksLeft -> { from = Lane.pointAt north (Length.meters 0), to = Lane.pointAt north (Length.meters 0), ticksLeft = Ticks.fromInt ticksLeft, look = Battle.Arrow })
                         shotLives
             }
         )

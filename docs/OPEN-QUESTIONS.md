@@ -228,9 +228,13 @@ From `docs/reviews/2026-12-26-phase12-part1-armory-player.md`, for part two:
 - **Targeting is a rule per tower kind:** the archer shoots the nearest
   unit in range (ties to the lowest id), the ballista the one with the
   most HP left (ties to the nearer). A shieldbearer in range taunts both:
-  the tower picks among shieldbearers only (`Battle.chooseTargets`). The
+  the tower picks among shieldbearers only (`Battle.aimAt`). The
   cauldron hits every unit in reach, and the taunt changes nothing.
   "First along the path", "lowest HP" and similar rules are open.
+- **The cannon, mortar, storm spire and sniper** (Phase 12, part three):
+  range 4, 5, 2.5 and 6 m; a shot every 2, 2.5, 1.25 and 3 s; 20, 30, 16
+  and 60 damage; 100 HP each. First numbers, chosen so each is strong in
+  its place and weak out of it.
 - **The ballista's, the cauldron's and the lookout's 100 HP are
   placeholders,** copied from the archer tower. A sapper takes the
   lookout down in 4 hits (about 2 s). Nothing in Heavy Bolts attacks a ballista

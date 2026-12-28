@@ -1,4 +1,4 @@
-module Game.Tower exposing (Damage(..), Role(..), Shooting, Stats, Targeting(..), TowerKind(..), after, all, shooting, stats)
+module Game.Tower exposing (Damage(..), Role(..), Shooting, Stats, Targeting(..), TowerKind(..), after, all, blindSpot, shooting, stats)
 
 {-| The kinds of defending tower a level can place, and their numbers.
 -}
@@ -12,6 +12,10 @@ type TowerKind
     | Ballista
     | Cauldron
     | Lookout
+    | Cannon
+    | Mortar
+    | Spire
+    | Sniper
 
 
 {-| Every kind, in the order the HUD lists them: from the archer tower,
@@ -52,6 +56,18 @@ after kind =
             Just Lookout
 
         Lookout ->
+            Just Cannon
+
+        Cannon ->
+            Just Mortar
+
+        Mortar ->
+            Just Spire
+
+        Spire ->
+            Just Sniper
+
+        Sniper ->
             Nothing
 
 
@@ -112,7 +128,7 @@ type Damage
     | ShareOfMaxHp { percent : Int }
 
 
-{-| Which units in range a shooter hits (`Battle.chooseTargets`).
+{-| Which units in range a shooter hits (`Battle.aimAt`).
 
   - `Nearest`: the nearest unit, ties to the lowest id.
 
@@ -122,15 +138,36 @@ type Damage
   - `Everyone`: every living unit in range at once, each for the tower's
     damage. The taunt changes nothing.
 
-`Nearest` and `MostHp` shoot one unit at a time, so a unit in range whose
-kind taunts (the shieldbearer) must be shot first: the rule then picks
-among taunting units only.
+  - `SpecialistsFirst`: the nearest unit with a craft (`Unit.isSpecialist`:
+    a sapper, catapult or priest); with none in range, the nearest unit.
+
+  - `ThroughNearest`: a ball flying at the nearest unit and on to the end
+    of the tower's range. It hits every unit within `halfWidth` of its line,
+    so a column walking straight at the tower is all in its way, and one
+    crossing in front of it hardly is.
+
+  - `Lob`: a shell at where the nearest unit stands, which lands
+    `flightTicks` later and hits every unit within `radius` of that point
+    then. It can't be aimed at a unit nearer than `blindSpot`.
+
+  - `JumpingFromNearest`: the nearest unit, then up to `jumps` more, each
+    the nearest to the last that hasn't been hit, if it is within `reach`
+    of it, inside the tower's range or not. `reach` is less than the
+    distance between units marching in line, so it is crowds that suffer.
+
+All but `Everyone` aim at one unit, so a unit in range whose kind taunts
+(the shieldbearer) must be aimed at first: the rule then picks among
+taunting units only.
 
 -}
 type Targeting
     = Nearest
     | MostHp
     | Everyone
+    | SpecialistsFirst
+    | ThroughNearest { halfWidth : Length }
+    | Lob { radius : Length, flightTicks : Ticks, blindSpot : Length }
+    | JumpingFromNearest { jumps : Int, reach : Length }
 
 
 stats : TowerKind -> Stats
@@ -168,6 +205,38 @@ stats kind =
             , role = Spots { fasterPercent = 25 }
             }
 
+        Cannon ->
+            { name = "Cannon"
+            , description = "Its ball goes through everyone in a line. Deadly looking down a straight road."
+            , range = Length.meters 4
+            , maxHp = 100
+            , role = Shoots { cooldownTicks = Ticks.fromInt 120, damage = Fixed 20, targeting = ThroughNearest { halfWidth = Length.meters 0.35 } }
+            }
+
+        Mortar ->
+            { name = "Mortar"
+            , description = "Slow shells burst on whoever stands still or bunches up. Can't hit within 1.5 m."
+            , range = Length.meters 5
+            , maxHp = 100
+            , role = Shoots { cooldownTicks = Ticks.fromInt 150, damage = Fixed 30, targeting = Lob { radius = Length.meters 0.9, flightTicks = Ticks.fromInt 45, blindSpot = Length.meters 1.5 } }
+            }
+
+        Spire ->
+            { name = "Storm spire"
+            , description = "Lightning that jumps between units close together, five at most."
+            , range = Length.meters 2.5
+            , maxHp = 100
+            , role = Shoots { cooldownTicks = Ticks.fromInt 75, damage = Fixed 16, targeting = JumpingFromNearest { jumps = 4, reach = Length.meters 0.7 } }
+            }
+
+        Sniper ->
+            { name = "Sniper"
+            , description = "Very long reach. Shoots sappers, catapults and priests first."
+            , range = Length.meters 6
+            , maxHp = 100
+            , role = Shoots { cooldownTicks = Ticks.fromInt 180, damage = Fixed 60, targeting = SpecialistsFirst }
+            }
+
 
 {-| A kind's shooting numbers, or nothing if it doesn't shoot.
 -}
@@ -178,4 +247,35 @@ shooting kind =
             Just numbers
 
         Spots _ ->
+            Nothing
+
+
+{-| How near a unit can stand and be safe from this kind's shots, for the
+one kind that has a blind spot.
+-}
+blindSpot : TowerKind -> Maybe Length
+blindSpot kind =
+    case shooting kind |> Maybe.map .targeting of
+        Just (Lob lob) ->
+            Just lob.blindSpot
+
+        Just Nearest ->
+            Nothing
+
+        Just MostHp ->
+            Nothing
+
+        Just Everyone ->
+            Nothing
+
+        Just SpecialistsFirst ->
+            Nothing
+
+        Just (ThroughNearest _) ->
+            Nothing
+
+        Just (JumpingFromNearest _) ->
+            Nothing
+
+        Nothing ->
             Nothing

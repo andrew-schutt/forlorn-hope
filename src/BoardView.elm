@@ -114,7 +114,8 @@ clickDecoder session window =
 
 {-| What a click on a tile does: while a command is aimed (and usable),
 use it there, on any tile; otherwise, on a lane tile, send the selected
-unit to that lane; elsewhere, nothing.
+unit to that lane; on a tower sappers could attack, mark it for them (or
+take the mark off); elsewhere, nothing.
 -}
 boardClick : Session -> Tile -> Maybe Msg
 boardClick session tile =
@@ -123,8 +124,16 @@ boardClick session tile =
             Just (UseCommandAt command tile)
 
         NotAiming ->
-            Level.laneAt (Game.level (Session.game session)) tile
-                |> Maybe.map DeployToLane
+            case Level.laneAt (Game.level (Session.game session)) tile of
+                Just lane ->
+                    Just (DeployToLane lane)
+
+                Nothing ->
+                    if Game.canMark tile (Session.game session) then
+                        Just (MarkTower tile)
+
+                    else
+                        Nothing
 
 
 
@@ -197,6 +206,13 @@ scene screen session =
                         Nothing ->
                             []
                     )
+                :: (case Game.markedTower game of
+                        Just tower ->
+                            Render.Structures.mark tower
+
+                        Nothing ->
+                            Scene3d.nothing
+                   )
                 :: Render.Entries.entities game
                 ++ battleEntities game
         }
@@ -222,7 +238,8 @@ aimRing session =
 
 
 {-| A tower's range ring: centred on its tile, as wide as its kind's
-range (how far it shoots, or for a lookout how far its speed-up reaches).
+range (how far it shoots, or for a lookout how far its speed-up reaches). A
+mortar has a second, inside: its blind spot.
 -}
 type alias Ring =
     { tile : Tile
@@ -256,7 +273,17 @@ rangeRings game hovered =
     in
     Game.towers game
         |> List.filter (\tower -> tower.condition /= Battle.Destroyed && (planning || Just tower.tile == hovered))
-        |> List.map (\tower -> { tile = tower.tile, kind = tower.kind, radius = (Tower.stats tower.kind).range })
+        |> List.concatMap
+            (\tower ->
+                { tile = tower.tile, kind = tower.kind, radius = (Tower.stats tower.kind).range }
+                    :: (case Tower.blindSpot tower.kind of
+                            Just radius ->
+                                [ { tile = tower.tile, kind = tower.kind, radius = radius } ]
+
+                            Nothing ->
+                                []
+                       )
+            )
 
 
 {-| Units are drawn during the assault and frozen after the end; bolts only
@@ -268,7 +295,7 @@ battleEntities : Game -> List (Scene3d.Entity WorldCoordinates)
 battleEntities game =
     case Game.status game of
         Assault _ ->
-            Render.Units.entities (Game.units game) ++ Render.Shots.entities (Game.shots game) ++ Render.Bars.entities (Render.Bars.bars game)
+            Render.Units.entities (Game.units game) ++ Render.Shots.entities (Game.shots game) ++ Render.Shots.shells (Game.shells game) ++ Render.Bars.entities (Render.Bars.bars game)
 
         Planning ->
             stillEntities game

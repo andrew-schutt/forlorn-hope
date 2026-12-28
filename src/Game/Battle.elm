@@ -7,7 +7,9 @@ module Game.Battle exposing
     , GateId
     , Hurry(..)
     , Order
+    , Shell
     , Shot
+    , ShotLook(..)
     , Tower
     , TowerCondition(..)
     , TowerId
@@ -41,6 +43,7 @@ defined below in the same order.
 -}
 
 import Dict exposing (Dict)
+import Direction2d
 import Duration exposing (Duration)
 import Game.Armory as Armory exposing (Upgrades)
 import Game.Board as Board exposing (Tile)
@@ -54,6 +57,7 @@ import Game.Tower as Tower exposing (TowerKind)
 import Game.Unit as Unit exposing (UnitKind)
 import Game.World exposing (WorldCoordinates)
 import Length exposing (Length, Meters)
+import LineSegment2d exposing (LineSegment2d)
 import Point2d exposing (Point2d)
 import Quantity
 import Random
@@ -65,6 +69,8 @@ command whose cooldown runs out leaves the list). `struckKeep` counts the
 units that reached the keep, in this wave and those before it (they leave
 the field, but no tower killed them; see `survivors`). `upgrades` are the
 army's (`Game.Armory`): a unit entering the field gets its numbers by them.
+`shells` are the mortars' shells in the air: unlike `shots`, which only show
+hits already dealt, they have yet to land.
 -}
 type alias Battle =
     { upgrades : Upgrades
@@ -75,6 +81,7 @@ type alias Battle =
     , gates : Dict Int Gate
     , broken : List BrokenGate
     , shots : List Shot
+    , shells : List Shell
     , keepHp : Hp
     , struckKeep : Int
     , cooldowns : List ( Command, Ticks )
@@ -225,12 +232,38 @@ type GateId
 
 {-| A purely visual bolt from a tower to the unit it hit, or from a
 catapult to the tower or gate it hit. The hit itself is instant; the bolt
-just shows it for `ticksLeft` more ticks.
+just shows it for `ticksLeft` more ticks, drawn by its `look`.
 -}
 type alias Shot =
     { from : Point2d Meters WorldCoordinates
     , to : Point2d Meters WorldCoordinates
     , ticksLeft : Ticks
+    , look : ShotLook
+    }
+
+
+{-| What a shot looks like: an arrow (or anything thrown), a cannon's ball,
+a spark of lightning, or a shell bursting where it landed (`from` and `to`
+are the same point).
+-}
+type ShotLook
+    = Arrow
+    | Ball
+    | Spark
+    | Burst
+
+
+{-| A mortar's shell in the air: where it was fired from, where it will land
+and when, and what it does there, to every unit within `radius`. `flight` is
+how long it flies in all.
+-}
+type alias Shell =
+    { from : Point2d Meters WorldCoordinates
+    , at : Point2d Meters WorldCoordinates
+    , left : Ticks
+    , flight : Ticks
+    , damage : Tower.Damage
+    , radius : Length
     }
 
 
@@ -327,6 +360,7 @@ begin upgrades orders given =
     , gates = given.gates
     , broken = given.broken
     , shots = []
+    , shells = []
     , keepHp = given.keepHp
     , struckKeep = given.struckKeep
     , cooldowns = []
@@ -520,13 +554,14 @@ applyEffect effect center battle =
 
 
 {-| One fixed tick (`Game.Clock.tickMs`) of the battle, on a level with these
-tar pits. Only the towers' damage rolls use the seed.
+tar pits, with this tower marked for the sappers, if one is. Only the
+towers' damage rolls use the seed.
 -}
-tick : Level -> Random.Seed -> Battle -> ( Battle, Random.Seed )
-tick level seed battle =
+tick : Level -> Maybe TowerId -> Random.Seed -> Battle -> ( Battle, Random.Seed )
+tick level marked seed battle =
     battle
         |> coolCommands
-        |> moveUnits (Level.tarPits level)
+        |> moveUnits marked (Level.tarPits level)
         |> attackGates
         |> sapTowers
         |> unitsReachKeep
@@ -534,7 +569,8 @@ tick level seed battle =
         |> fireCatapults
         |> healUnits
         |> rebuildGates (Level.gateRepair level) battle.gates
-        |> fireTowers seed
+        |> landShells seed
+        |> fireTowers
         |> Tuple.mapFirst (removeDead >> spawnWaiting)
 
 
@@ -560,9 +596,9 @@ tickDuration =
     Duration.milliseconds Clock.tickMs
 
 
-moveUnits : List Tile -> Battle -> Battle
-moveUnits tarPits battle =
-    { battle | units = List.map (moveUnit tarPits battle >> easeHurry) battle.units }
+moveUnits : Maybe TowerId -> List Tile -> Battle -> Battle
+moveUnits marked tarPits battle =
+    { battle | units = List.map (moveUnit marked tarPits battle >> easeHurry) battle.units }
 
 
 {-| One tick of a unit's hurry passes, walking or stopped.
@@ -589,27 +625,48 @@ easeHurry unit =
 {-| A walking unit moves on, but never past the next place it must stop: a
 standing gate on its lane, or, for a sapper, a standing tower beside it.
 On reaching one, the unit stops and starts attacking it. A unit whose gate
-or tower has fallen walks on.
+or tower has fallen walks on, and so does a sapper at work on one tower
+when another ahead of it is marked.
 -}
-moveUnit : List Tile -> Battle -> Unit -> Unit
-moveUnit tarPits battle unit =
+moveUnit : Maybe TowerId -> List Tile -> Battle -> Unit -> Unit
+moveUnit marked tarPits battle unit =
     case unit.action of
         Attacking attack ->
             if Dict.member (gateKey attack.gate) battle.gates then
                 unit
 
             else
-                walk tarPits battle { unit | action = Walking }
+                walk marked tarPits battle { unit | action = Walking }
 
         Sapping sap ->
-            if isStanding sap.tower battle.towers then
+            if isStanding sap.tower battle.towers && not (List.any (\ahead -> ahead.tower /= sap.tower) (markedAhead marked battle unit)) then
                 unit
 
             else
-                walk tarPits battle { unit | action = Walking }
+                walk marked tarPits battle { unit | action = Walking }
 
         Walking ->
-            walk tarPits battle unit
+            walk marked tarPits battle unit
+
+
+{-| The marked tower and where a unit on this lane would stop for it, if it
+stands beside the lane, there or further on. At most one.
+-}
+markedAhead : Maybe TowerId -> Battle -> Unit -> List { tower : TowerId, stop : Length }
+markedAhead marked battle unit =
+    standingBeside battle unit
+        |> List.filter (\beside -> Just beside.tower == marked)
+
+
+{-| Every standing tower beside a unit's lane, there or further on, and
+where a sapper stops for it.
+-}
+standingBeside : Battle -> Unit -> List { tower : TowerId, stop : Length }
+standingBeside battle unit =
+    Dict.values battle.towers
+        |> List.filter (\tower -> tower.condition /= Destroyed)
+        |> List.filterMap (\tower -> Lane.sapStop unit.lane tower.tile |> Maybe.map (\stop -> { tower = tower.id, stop = stop }))
+        |> List.filter (\{ stop } -> stop |> Quantity.greaterThanOrEqualTo unit.progress)
 
 
 isStanding : TowerId -> Dict Int Tower -> Bool
@@ -627,8 +684,8 @@ rally's hurry, and halved for a unit standing on a tar pit at the start of
 the tick (`Lane.tileAt`). Always more than nothing, so tar never stops a
 unit or turns it back.
 -}
-walk : List Tile -> Battle -> Unit -> Unit
-walk tarPits battle unit =
+walk : Maybe TowerId -> List Tile -> Battle -> Unit -> Unit
+walk marked tarPits battle unit =
     let
         kindStep : Length
         kindStep =
@@ -665,7 +722,7 @@ walk tarPits battle unit =
         moved =
             unit.progress |> Quantity.plus walked |> Quantity.min (Lane.length unit.lane)
     in
-    case nextStop battle unit of
+    case nextStop marked battle unit of
         Just ( action, stop ) ->
             if moved |> Quantity.greaterThanOrEqualTo stop then
                 { unit | progress = stop, action = action }
@@ -679,10 +736,11 @@ walk tarPits battle unit =
 
 {-| The nearest place ahead of (or exactly at) a unit where it must stop,
 and what it does there: attack a standing gate on its lane, or, for a
-sapper, sap a standing tower beside its lane.
+sapper, sap a standing tower beside its lane: the marked one if it is still
+ahead, otherwise the first.
 -}
-nextStop : Battle -> Unit -> Maybe ( UnitAction, Length )
-nextStop battle unit =
+nextStop : Maybe TowerId -> Battle -> Unit -> Maybe ( UnitAction, Length )
+nextStop marked battle unit =
     let
         gateStops : List ( UnitAction, Length )
         gateStops =
@@ -692,9 +750,14 @@ nextStop battle unit =
         towerStops : List ( UnitAction, Length )
         towerStops =
             if Unit.saps unit.stats then
-                Dict.values battle.towers
-                    |> List.filter (\tower -> tower.condition /= Destroyed)
-                    |> List.filterMap (\tower -> Lane.sapStop unit.lane tower.tile |> Maybe.map (\stop -> ( Sapping { tower = tower.id, cooldown = Ticks.zero }, stop )))
+                (case markedAhead marked battle unit of
+                    [] ->
+                        standingBeside battle unit
+
+                    (_ :: _) as onlyMarked ->
+                        onlyMarked
+                )
+                    |> List.map (\{ tower, stop } -> ( Sapping { tower = tower, cooldown = Ticks.zero }, stop ))
 
             else
                 []
@@ -1011,7 +1074,7 @@ fireCatapults battle =
         | units = units
         , towers = damageTowers (List.filterMap onTower hits) battle.towers
         , gates = damageGates (List.filterMap onGate hits) battle.gates
-        , shots = List.foldl (\{ from, to } -> addShot from to) battle.shots hits
+        , shots = List.foldl (\{ from, to } -> addShot Arrow from to) battle.shots hits
     }
 
 
@@ -1147,14 +1210,14 @@ reaches healer heal other =
 {-| Every tower acts in turn (`fireTower`), in level order, each seeing the
 damage dealt by the ones before.
 -}
-fireTowers : Random.Seed -> Battle -> ( Battle, Random.Seed )
-fireTowers startSeed battle =
+fireTowers : ( Battle, Random.Seed ) -> ( Battle, Random.Seed )
+fireTowers ( battle, startSeed ) =
     -- Dict.foldl goes in key order: the towers' ids, the level's order.
     Dict.foldl (\_ tower ( current, seed ) -> fireTower tower seed current) ( battle, startSeed ) battle.towers
 
 
 {-| A standing tower that shoots counts down its cooldown; when ready it
-hits its targets (see `chooseTargets`), each for its kind's damage, and
+hits its targets (see `aimAt`), each for its kind's damage, and
 shows one bolt, to the first target, however many it hits. A ready tower
 with no target stays ready. Destroyed towers and spotters (the lookout) do
 nothing here.
@@ -1171,31 +1234,41 @@ fireTower tower seed battle =
                 waiting : Ticks -> Dict Int Tower
                 waiting left =
                     Dict.insert (towerKey tower.id) { tower | condition = Standing { standing | cooldown = left } } battle.towers
-
-                targets : List Unit
-                targets =
-                    if Ticks.isZero cooldown then
-                        chooseTargets tower shooting.targeting battle.units
-
-                    else
-                        []
             in
-            case targets of
-                first :: _ ->
-                    let
-                        ( units, nextSeed ) =
-                            List.foldl (hitUnit shooting.damage) ( battle.units, seed ) targets
-                    in
-                    ( { battle
-                        | units = units
-                        , shots = addShot (Board.tileCenter tower.tile) (unitPosition first) battle.shots
-                        , towers = waiting (cooldownAfterShot (Dict.values battle.towers) tower shooting.cooldownTicks)
-                      }
-                    , nextSeed
-                    )
+            if Ticks.isZero cooldown then
+                let
+                    fired : Dict Int Tower
+                    fired =
+                        waiting (cooldownAfterShot (Dict.values battle.towers) tower shooting.cooldownTicks)
+                in
+                case aimAt tower shooting.targeting battle.units of
+                    Hits first others show ->
+                        let
+                            ( units, nextSeed ) =
+                                List.foldl (hitUnit shooting.damage) ( battle.units, seed ) (first :: others)
+                        in
+                        ( { battle | units = units, towers = fired, shots = List.foldl (\shot -> addShot shot.look shot.from shot.to) battle.shots show }
+                        , nextSeed
+                        )
 
-                [] ->
-                    ( { battle | towers = waiting cooldown }, seed )
+                    Lobs lob target ->
+                        let
+                            from : Point2d Meters WorldCoordinates
+                            from =
+                                Board.tileCenter tower.tile
+                        in
+                        ( { battle
+                            | towers = fired
+                            , shells = battle.shells ++ [ { from = from, at = unitPosition target, left = lob.flightTicks, flight = lob.flightTicks, damage = shooting.damage, radius = lob.radius } ]
+                          }
+                        , seed
+                        )
+
+                    HoldsFire ->
+                        ( { battle | towers = waiting cooldown }, seed )
+
+            else
+                ( { battle | towers = waiting cooldown }, seed )
 
         ( Just _, Destroyed ) ->
             ( battle, seed )
@@ -1239,41 +1312,199 @@ hitDamage damage target currentSeed =
             ( (target.stats.maxHp * share.percent + 99) // 100, currentSeed )
 
 
-{-| A tower's targets, by its kind's `targeting` rule (see
-`Tower.Targeting`): the nearest unit in range (`Nearest`, ties to the
-lowest id), the one with the most HP left (`MostHp`, ties to the nearer,
-then the lowest id), or every unit in range (`Everyone`, nearest first).
-For the single-target rules, a unit in range whose kind taunts (the
-shieldbearer) must be shot first: if there are any, the rule picks among
-them only.
+{-| What a ready tower does this tick, as its kind's targeting says
+(`Tower.Targeting`): hit units now (one at least, the first being the one
+aimed at), with the shots that show it; lob a shell at where a unit stands;
+or, with nobody to aim at, wait.
 -}
-chooseTargets : Tower -> Tower.Targeting -> List Unit -> List Unit
-chooseTargets tower targeting candidates =
+type Aimed
+    = Hits Unit (List Unit) (List { look : ShotLook, from : Point2d Meters WorldCoordinates, to : Point2d Meters WorldCoordinates })
+    | Lobs { radius : Length, flightTicks : Ticks, blindSpot : Length } Unit
+    | HoldsFire
+
+
+{-| Only living units in range can be aimed at, and while any of them taunts
+only those that do.
+-}
+aimAt : Tower -> Tower.Targeting -> List Unit -> Aimed
+aimAt tower targeting units =
     let
         inRange : List Unit
         inRange =
-            List.filter (isInRange tower) candidates
+            List.filter (isInRange tower) units
 
-        choices : List Unit
-        choices =
-            case List.filter (\unit -> Unit.taunts unit.stats) inRange of
+        tauntersFirst : List Unit -> List Unit
+        tauntersFirst candidates =
+            case List.filter (\unit -> Unit.taunts unit.stats) candidates of
                 [] ->
-                    inRange
+                    candidates
 
                 (_ :: _) as taunting ->
                     taunting
+
+        from : Point2d Meters WorldCoordinates
+        from =
+            Board.tileCenter tower.tile
+
+        -- Aim at the first of these.
+        at : List Unit -> (Unit -> Aimed) -> Aimed
+        at candidates aimed =
+            case candidates of
+                target :: _ ->
+                    aimed target
+
+                [] ->
+                    HoldsFire
+
+        arrowTo : Unit -> Aimed
+        arrowTo target =
+            Hits target [] [ { look = Arrow, from = from, to = unitPosition target } ]
     in
     case targeting of
         Tower.Nearest ->
-            List.take 1 (nearestFirst tower choices)
+            at (nearestFirst tower (tauntersFirst inRange)) arrowTo
 
         Tower.MostHp ->
-            choices
-                |> List.sortBy (\unit -> ( negate (Hp.left unit.hp), Length.inMeters (distanceFromTower tower unit), unit.id ))
-                |> List.take 1
+            at (List.sortBy (\unit -> ( negate (Hp.left unit.hp), Length.inMeters (distanceFromTower tower unit), unit.id )) (tauntersFirst inRange)) arrowTo
+
+        Tower.SpecialistsFirst ->
+            at
+                (nearestFirst tower (tauntersFirst inRange)
+                    |> List.partition (\unit -> Unit.isSpecialist unit.stats)
+                    |> (\( specialists, others ) -> specialists ++ others)
+                )
+                arrowTo
 
         Tower.Everyone ->
-            nearestFirst tower inRange
+            case nearestFirst tower inRange of
+                first :: others ->
+                    Hits first others [ { look = Arrow, from = from, to = unitPosition first } ]
+
+                [] ->
+                    HoldsFire
+
+        Tower.ThroughNearest { halfWidth } ->
+            at (nearestFirst tower (tauntersFirst inRange)) <|
+                \target ->
+                    let
+                        ball : LineSegment2d Meters WorldCoordinates
+                        ball =
+                            LineSegment2d.from from (farEnd (Tower.stats tower.kind).range from (unitPosition target))
+
+                        inItsWay : Unit -> Bool
+                        inItsWay unit =
+                            unit.id /= target.id && (distanceFromSegment ball (unitPosition unit) |> Quantity.lessThanOrEqualTo halfWidth)
+                    in
+                    Hits target (List.filter inItsWay inRange) [ { look = Ball, from = from, to = LineSegment2d.endPoint ball } ]
+
+        Tower.Lob lob ->
+            at (nearestFirst tower (tauntersFirst (List.filter (\unit -> distanceFromTower tower unit |> Quantity.greaterThanOrEqualTo lob.blindSpot) inRange)))
+                (Lobs lob)
+
+        Tower.JumpingFromNearest { jumps, reach } ->
+            at (nearestFirst tower (tauntersFirst inRange)) <|
+                \target ->
+                    let
+                        path : List Unit
+                        path =
+                            jumpsFrom reach jumps target (List.filter (\unit -> unit.id /= target.id && not (Hp.isEmpty unit.hp)) units)
+
+                        points : List (Point2d Meters WorldCoordinates)
+                        points =
+                            from :: unitPosition target :: List.map unitPosition path
+                    in
+                    Hits target path (List.map2 (\start end -> { look = Spark, from = start, to = end }) points (List.drop 1 points))
+
+
+{-| The units a spark jumps to from this one: the nearest of the others
+within reach, then the nearest to that, while jumps are left.
+-}
+jumpsFrom : Length -> Int -> Unit -> List Unit -> List Unit
+jumpsFrom reach left last others =
+    if left <= 0 then
+        []
+
+    else
+        let
+            away : Unit -> Length
+            away unit =
+                Point2d.distanceFrom (unitPosition last) (unitPosition unit)
+        in
+        case List.sortBy (\unit -> ( Length.inMeters (away unit), unit.id )) (List.filter (\unit -> away unit |> Quantity.lessThanOrEqualTo reach) others) of
+            next :: _ ->
+                next :: jumpsFrom reach (left - 1) next (List.filter (\unit -> unit.id /= next.id) others)
+
+            [] ->
+                []
+
+
+{-| The point this far from the first, towards the second (the first itself
+if they are the same).
+-}
+farEnd : Length -> Point2d Meters WorldCoordinates -> Point2d Meters WorldCoordinates -> Point2d Meters WorldCoordinates
+farEnd range from towards =
+    case Direction2d.from from towards of
+        Just direction ->
+            Point2d.translateIn direction range from
+
+        Nothing ->
+            from
+
+
+distanceFromSegment : LineSegment2d Meters WorldCoordinates -> Point2d Meters WorldCoordinates -> Length
+distanceFromSegment segment point =
+    let
+        start : { x : Float, y : Float }
+        start =
+            Point2d.toMeters (LineSegment2d.startPoint segment)
+
+        end : { x : Float, y : Float }
+        end =
+            Point2d.toMeters (LineSegment2d.endPoint segment)
+
+        lengthSquared : Float
+        lengthSquared =
+            (end.x - start.x) ^ 2 + (end.y - start.y) ^ 2
+
+        -- How far along the segment the nearest point is, from 0 to 1.
+        along : Float
+        along =
+            if lengthSquared == 0 then
+                0
+
+            else
+                let
+                    { x, y } =
+                        Point2d.toMeters point
+                in
+                clamp 0 1 (((x - start.x) * (end.x - start.x) + (y - start.y) * (end.y - start.y)) / lengthSquared)
+    in
+    Point2d.distanceFrom point (LineSegment2d.interpolate segment along)
+
+
+{-| Every shell in the air flies on; one whose flight is over bursts and
+hits every living unit within its radius, whoever fired it and whether or
+not that tower still stands.
+-}
+landShells : Random.Seed -> Battle -> ( Battle, Random.Seed )
+landShells seed battle =
+    let
+        ( landing, flying ) =
+            battle.shells
+                |> List.map (\shell -> { shell | left = Ticks.countDown shell.left })
+                |> List.partition (\shell -> Ticks.isZero shell.left)
+
+        land : Shell -> ( Battle, Random.Seed ) -> ( Battle, Random.Seed )
+        land shell ( current, currentSeed ) =
+            let
+                ( units, nextSeed ) =
+                    current.units
+                        |> List.filter (\unit -> not (Hp.isEmpty unit.hp) && (Point2d.distanceFrom shell.at (unitPosition unit) |> Quantity.lessThanOrEqualTo shell.radius))
+                        |> List.foldl (hitUnit shell.damage) ( current.units, currentSeed )
+            in
+            ( { current | units = units, shots = addShot Burst shell.at shell.at current.shots }, nextSeed )
+    in
+    List.foldl land ( { battle | shells = flying }, seed ) landing
 
 
 {-| Units by their distance from a tower, ties to the lowest id.
@@ -1339,9 +1570,9 @@ speedUp spotter tower =
 {-| Show a new bolt, dropping the oldest if there would be more than
 `maxShots`.
 -}
-addShot : Point2d Meters WorldCoordinates -> Point2d Meters WorldCoordinates -> List Shot -> List Shot
-addShot from to live =
-    List.drop (List.length live + 1 - maxShots) live ++ [ { from = from, to = to, ticksLeft = shotLifetimeTicks } ]
+addShot : ShotLook -> Point2d Meters WorldCoordinates -> Point2d Meters WorldCoordinates -> List Shot -> List Shot
+addShot look from to live =
+    List.drop (List.length live + 1 - maxShots) live ++ [ { from = from, to = to, ticksLeft = shotLifetimeTicks, look = look } ]
 
 
 ageShots : Battle -> Battle
