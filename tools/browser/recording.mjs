@@ -104,6 +104,24 @@ try {
   assert.equal(recorded(await play(hosted), "after a reload"), visit, "a reload is the same visit");
   assert.deepEqual(await kept(), [["rastro.forlorn-hope.session"], []], "a number for this tab is kept, and none for the player");
 
+  // Opting out in another tab. A frame stands in for it: a page hears of a
+  // change to localStorage from either.
+  await browser.evaluate(`new Promise((done) => {
+    const other = document.createElement("iframe");
+    other.src = "privacy.html";
+    other.onload = () => { other.contentDocument.getElementById("toggle").click(); setTimeout(() => { window.__sent = []; done(); }, 500); };
+    document.body.append(other);
+  })`);
+  await browser.evaluate(`void document.querySelector("iframe").remove()`);
+  await press("button", "Deploy to");
+  await sleep(6500);
+  assert.deepEqual(JSON.parse(await browser.evaluate("JSON.stringify(window.__sent)")), [], "opting out in another tab stops this one");
+  assert.deepEqual(await kept(), [[], []], "opting out in another tab forgets this one's number");
+  assert.ok(await browser.evaluate(`document.querySelector(".hud") !== null`), "and its level goes on");
+  notRecorded(await play(hosted), "after opting out in another tab");
+  assert.deepEqual(await kept(), [[], []], "leaving the page doesn't bring the number back");
+  await browser.evaluate(`void localStorage.removeItem("forlorn-hope.no-recording")`);
+
   // Opt out the way a player does: from the list's link.
   await browser.send("Page.navigate", { url: hosted });
   await sleep(2000);
