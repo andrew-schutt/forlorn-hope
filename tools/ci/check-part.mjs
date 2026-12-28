@@ -11,11 +11,12 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
 // The test files slow enough for a machine each (most of elm-test's time is
-// in these three, 2026-12-26).
+// in these four, 2026-12-28).
 const slowTests = {
   "par-armies": "tests/Game/ParArmyTest.elm",
   "game-fuzz": "tests/GameFuzzTest.elm",
   "all-levels-fuzz": "tests/Game/AllLevelsFuzzTest.elm",
+  spam: "tests/Game/SpamTest.elm",
 };
 // check:tools copies files into tests/, so it can't share a folder with
 // elm-test; the balance report also keeps every core busy.

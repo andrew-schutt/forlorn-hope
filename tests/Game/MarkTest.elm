@@ -14,7 +14,7 @@ import Game.Hp as Hp
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level
 import Game.Levels as Levels
-import Game.Tower exposing (TowerKind(..))
+import Game.Tower exposing (Rank(..), TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Length
 import Random
@@ -60,7 +60,7 @@ suite =
                 let
                     pair : Level.Definition
                     pair =
-                        { level | towers = List.map (\tile -> { tile = tile, kind = Lookout }) [ near, across ] }
+                        { level | towers = List.map (\tile -> { tile = tile, kind = Lookout, rank = RankOne }) [ near, across ] }
 
                     lost : (Int -> Game -> Game) -> Result String Int
                     lost before =
@@ -127,7 +127,7 @@ suite =
 
                     mixed : Level.Definition
                     mixed =
-                        { level | towers = [ { tile = last, kind = Lookout }, { tile = southern, kind = Lookout }, { tile = far, kind = Cannon }, { tile = near, kind = Lookout } ] }
+                        { level | towers = [ { tile = last, kind = Lookout, rank = RankOne }, { tile = southern, kind = Lookout, rank = RankOne }, { tile = far, kind = Cannon, rank = RankOne }, { tile = near, kind = Lookout, rank = RankOne } ] }
                 in
                 withGameOn mixed (\game -> ( names game, names (Game.setTowerHp near 0 game) ))
                     |> Expect.equal
@@ -172,7 +172,7 @@ level =
         base =
             Level.definition Levels.twoRoads
     in
-    { base | name = "Lookouts", units = Unit.all, towers = List.map (\tile -> { tile = tile, kind = Lookout }) [ near, far, last, southern, outOfReach ] }
+    { base | name = "Lookouts", units = Unit.all, towers = List.map (\tile -> { tile = tile, kind = Lookout, rank = RankOne }) [ near, far, last, southern, outOfReach ] }
 
 
 near : Tile

@@ -9,7 +9,7 @@ import Game exposing (Game)
 import Game.Lane as Lane exposing (Heading(..))
 import Game.Level as Level exposing (Definition, Level)
 import Game.Levels as Levels
-import Game.Tower exposing (TowerKind(..))
+import Game.Tower exposing (Rank(..), TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
 import Random
 import Support.Fixtures as Fixtures
@@ -110,7 +110,7 @@ crossroads =
         , budget = 1000
         , keep = { southWest = { column = 7, row = 3 }, northEast = { column = 7, row = 5 } }
         , keepHp = 1000
-        , towers = [ { tile = { column = 4, row = 7 }, kind = Archer } ]
+        , towers = [ { tile = { column = 4, row = 7 }, kind = Archer, rank = RankOne } ]
         , lanes =
             [ { name = "Along", start = { column = 0, row = 6 }, legs = [ ( East, 7 ) ] }
             , { name = "Down", start = { column = 3, row = 8 }, legs = [ ( South, 6 ), ( East, 4 ) ] }

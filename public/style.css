@@ -25,8 +25,8 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .hud .stat { font-weight: 600; }
 .hud .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .hud .group button { white-space: nowrap; }
-/* A road's buttons stay together (Phase 12). */
-.hud .entry { display: inline-flex; gap: 2px; }
+/* A road's buttons stay together (Phase 12), on one line where they fit. */
+.hud .entry { display: inline-flex; flex-wrap: wrap; gap: 2px; }
 .hud .readout { font-family: ui-monospace, monospace; font-size: 12px; color: #9fb4c8; }
 .hud button { font: inherit; padding: 6px 10px; border-radius: 4px; border: 1px solid #5a5f6b; background: #2c3038; color: inherit; cursor: pointer; }
 .hud button:hover:not(:disabled) { background: #3a3f4a; }
@@ -66,17 +66,19 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .levels .reset button.primary { border-color: #c9a945; background: #5a4a1e; }
 .hud .defenders { display: flex; gap: 8px; font-size: 13px; color: #b8b2a2; }
 .hud .defenders ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.hud .footer { display: flex; flex-direction: column; gap: inherit; }
 .hud .hover-line { min-height: 1.3em; font-size: 13px; }
 /* The queue (Phase 10): runs of orders as small chips that wrap, each
    with a narrow take-back button, so a long army stays a few lines. */
 .hud .queue { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
 .hud .queue-run { display: inline-flex; align-items: center; gap: 4px; padding: 1px 2px 1px 7px; border-radius: 4px; background: #262a31; border: 1px solid #343842; white-space: nowrap; }
 .hud .queue-run button { padding: 0 6px; line-height: 1.3; }
-/* With a mouse and the panel beside the board, the assault controls stay
-   in view at the panel's bottom while the rest scrolls behind them: a long
+/* With a mouse and the panel beside the board, the assault controls, and
+   what the pointer is on, stay in view at the panel's bottom while the rest scrolls behind them: a long
    queue pushed "Start assault" out of sight (Phase 11). */
 @media not all and (pointer: coarse) {
-  .playing:not(.board-above) .hud .controls { position: sticky; bottom: 0; padding: 4px 0; background: #1d1f24; }
+  .playing:not(.board-above) .hud .footer { position: sticky; bottom: 0; background: #1d1f24; }
+  .playing:not(.board-above) .hud .controls { padding: 4px 0; }
 }
 /* In windows up to 1100 px high the defenders list goes under its label and
    uses the panel's full width, so its lines wrap less, the game's name sits

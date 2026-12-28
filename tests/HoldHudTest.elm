@@ -67,7 +67,7 @@ suite =
                     |> updates [ FrameElapsed 20 ]
                     |> hud
                     |> Query.find [ Selector.class "status" ]
-                    |> Query.has [ Selector.text "Your units are holding. Charge when you are ready." ]
+                    |> Query.has [ Selector.text "Your units are holding. Charge when you are ready, before their time is up." ]
         , Test.test "with a gate being rebuilt, the status line doesn't call held units spent (review 2026-12-27, 7.1)" <|
             \_ ->
                 let
@@ -92,8 +92,20 @@ suite =
             \_ ->
                 Expect.all
                     [ \_ -> after [] |> button "Hold units at North" |> Query.has [ Selector.exactText "Hold", Selector.disabled False ]
-                    , \_ -> after [ HoldEntry north ] |> button "Hold units at North" |> Query.has [ Selector.exactText "Holding" ]
+                    , \_ -> after [ HoldEntry north ] |> button "Hold units at North" |> Query.has [ Selector.exactText "Holding (45 s)" ]
                     , \_ -> after (List.repeat 24 (DeployToLane north) ++ [ StartAssault ]) |> playedUntil (Game.canHold >> not) 4000 |> button "Hold units at North" |> Query.has [ Selector.disabled True ]
+                    ]
+                    ()
+        , Test.test "the button counts down while someone is held in the assault, and Hold can't be pressed once the time is up" <|
+            \_ ->
+                let
+                    held : Main.Model
+                    held =
+                        after [ HoldEntry north, DeployToLane north, StartAssault ]
+                in
+                Expect.all
+                    [ \_ -> held |> updates (List.repeat 100 (FrameElapsed 50)) |> button "Hold units at North" |> Query.has [ Selector.exactText "Holding (40 s)" ]
+                    , \_ -> held |> playedUntil (Game.canHold >> not) 4000 |> button "Hold units at North" |> Query.has [ Selector.exactText "Hold", Selector.disabled True ]
                     ]
                     ()
         , Test.test "pressing Hold again opens the road" <|

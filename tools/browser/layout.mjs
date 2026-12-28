@@ -36,7 +36,15 @@
 //      the width and 63% of the height, 5% below the middle);
 //   7. in a window of at least 1280 x 720, "Start assault" is still wholly
 //      in view after ordering an army in several runs, which the HUD lists
-//      (Phase 11: Crossroads' queue pushed it off the bottom).
+//      (Phase 11: Crossroads' queue pushed it off the bottom), and with
+//      every road holding the panel isn't too wide, even in a slightly wider
+//      font (Phase 12: the countdown on Hold was, on CI's machines only);
+//   8. at 1280 x 720 and 1440 x 900, with that army queued, whatever the pointer finds on the board (each
+//      tower, gate and tar pit) is described wholly in view, and Start
+//      assault stays in view too (Phase 12: The Last Keep's panel ran off
+//      the bottom);
+//   9. the board shows the gold of tower studs exactly where the panel
+//      explains them (Phase 12: nothing noticed when they weren't drawn).
 //
 // The army has both steps of every upgrade (Phase 12), whose names make each
 // unit's description as long as it gets.
@@ -208,11 +216,20 @@ const orderAndFindStart = `(async () => {
   const rect = buttons().find((b) => b.textContent === "Start assault").getBoundingClientRect();
   const panel = document.querySelector(".hud");
   const held = [...document.querySelectorAll(".hud .queue-run")].filter((run) => run.textContent.includes(", held")).length;
-  return { held, sideways: panel.scrollWidth - panel.clientWidth, runs: document.querySelectorAll(".hud .queue-run").length, top: rect.top, bottom: rect.bottom, height: innerHeight };
+  const sideways = panel.scrollWidth - panel.clientWidth;
+  // System fonts differ in width: a row that just fits here can be too wide
+  // on another computer. So measure again with every letter a little wider.
+  // (Buttons don't inherit letter spacing.)
+  const wider = document.head.appendChild(document.createElement("style"));
+  wider.textContent = ".hud, .hud button { letter-spacing: 0.05em; }";
+  const sidewaysWide = panel.scrollWidth - panel.clientWidth;
+  wider.remove();
+  return { held, sideways, sidewaysWide, runs: document.querySelectorAll(".hud .queue-run").length, top: rect.top, bottom: rect.bottom, height: innerHeight };
 })()`;
 
 // Decode a PNG screenshot of the canvas in the page and return the box, in
-// screenshot pixels, around every pixel that isn't the background colour.
+// screenshot pixels, around every pixel that isn't the background colour, and
+// how many pixels have the colour of a tower's gold studs (Render.Structures).
 const contentBox = (base64) => `(async () => {
   const image = new Image();
   image.src = "data:image/png;base64,${base64}";
@@ -224,10 +241,11 @@ const contentBox = (base64) => `(async () => {
   g.drawImage(image, 0, 0);
   const { data } = g.getImageData(0, 0, c.width, c.height);
   const bg = ${JSON.stringify(background)};
-  let left = c.width, right = -1, top = c.height, bottom = -1;
+  let left = c.width, right = -1, top = c.height, bottom = -1, gold = 0;
   for (let y = 0; y < c.height; y++) {
     for (let x = 0; x < c.width; x++) {
       const i = (y * c.width + x) * 4;
+      if (Math.abs(data[i] - 255) + Math.abs(data[i + 1] - 205) + Math.abs(data[i + 2] - 70) <= 12) gold++;
       const diff = Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]);
       if (diff > 24) {
         if (x < left) left = x;
@@ -237,7 +255,7 @@ const contentBox = (base64) => `(async () => {
       }
     }
   }
-  return { width: c.width, height: c.height, box: right < 0 ? null : { left, right, top, bottom } };
+  return { width: c.width, height: c.height, gold, box: right < 0 ? null : { left, right, top, bottom } };
 })()`;
 
 async function check(level, size, port) {
@@ -310,6 +328,9 @@ async function check(level, size, port) {
       }
       const pixels = await browser.evaluate(contentBox(shot.data));
       const b = pixels.box;
+      const studs = await browser.evaluate(`document.querySelector(".hud").textContent.includes("Gold studs")`);
+      if (studs && pixels.gold < 4) failures.push(`the panel explains gold studs, but only ${pixels.gold} pixels of the board are gold`);
+      if (!studs && pixels.gold >= 4) failures.push(`${pixels.gold} pixels of the board are gold, though the panel mentions no studs`);
       if (!b) {
         failures.push("nothing is drawn on the canvas");
       } else {
@@ -336,8 +357,15 @@ async function check(level, size, port) {
       if (!start.runs) failures.push("ordering units queued nothing, so the check with a queue shows nothing");
       if (start.held !== start.runs) failures.push(`only ${start.held} of ${start.runs} queued runs show as held, though every road holds`);
       if (start.sideways > 0) failures.push(`with every road holding, the panel is ${start.sideways} px too wide`);
+      if (start.sidewaysWide > 0) failures.push(`with every road holding and a slightly wider font, the panel is ${start.sidewaysWide} px too wide`);
       if (start.top < 0 || start.bottom > start.height) {
         failures.push(`with ${start.runs} runs queued, Start assault is out of view: ${Math.round(start.top)} to ${Math.round(start.bottom)} in a ${start.height} px window`);
+      }
+      // Slow (about 10 s), so only where room is shortest.
+      if (size.height <= 900 && size.ratio === 1) {
+        const pointed = await browser.evaluate(pointEverywhere);
+        if (!pointed.seen) failures.push("pointing at the board described nothing, so the check of descriptions shows nothing");
+        if (pointed.hidden.length) failures.push(`${pointed.hidden.length} out of view while pointing at the board, such as ${pointed.hidden[0]}`);
       }
     }
   } catch (error) {
@@ -347,6 +375,31 @@ async function check(level, size, port) {
   }
   return { label, failures, seconds: ((Date.now() - started) / 1000).toFixed(1) };
 }
+
+// Sweep the pointer over the board and, for each different description it
+// brings up, say if the text or Start assault is out of view.
+const pointEverywhere = `(async () => {
+  const canvas = document.querySelector(".board canvas");
+  const area = canvas.getBoundingClientRect();
+  const seen = new Set();
+  const hidden = [];
+  for (let down = 0.03; down < 1; down += 0.05) {
+    for (let across = 0.02; across < 1; across += 0.035) {
+      const at = { clientX: area.left + area.width * across, clientY: area.top + area.height * down, bubbles: true };
+      canvas.dispatchEvent(new MouseEvent("mousemove", at));
+      // Elm asks for its frame while handling the event, so before this does.
+      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+      const info = document.querySelector(".hud .hover-info");
+      if (!info || seen.has(info.textContent)) continue;
+      seen.add(info.textContent);
+      const start = [...document.querySelectorAll(".hud button")].find((b) => b.textContent === "Start assault");
+      for (const [name, box] of [["the text", info.getBoundingClientRect()], ["Start assault", start.getBoundingClientRect()]]) {
+        if (box.top < 0 || box.bottom > innerHeight) hidden.push(name + " at " + Math.round(box.top) + " to " + Math.round(box.bottom) + ", pointing at: " + info.textContent.slice(0, 40));
+      }
+    }
+  }
+  return { seen: seen.size, hidden };
+})()`;
 
 const allLevels = option("levels", null)?.split(",").map((n) => n.trim()) || (await gameLevels(firstPort));
 const levels = shard ? takeShard(allLevels, shard) : allLevels;

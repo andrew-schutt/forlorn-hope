@@ -216,7 +216,7 @@ oneTowerDefinition =
 towerOnly : Tile -> Level.Definition
 towerOnly tile =
     Level.definition Levels.twoRoads
-        |> (\definition -> { definition | units = Unit.all, towers = [ { tile = tile, kind = Archer } ] })
+        |> (\definition -> { definition | units = Unit.all, towers = [ { tile = tile, kind = Archer, rank = Tower.RankOne } ] })
 
 
 duel : Level -> List UnitSetup -> Game

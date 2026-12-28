@@ -52,7 +52,7 @@ suite =
                     |> updates [ OnLevel (MarkTower first) ]
                     |> hud
                     |> Query.find [ Selector.class "hover-info" ]
-                    |> Query.has [ Selector.containing [ Selector.text "Your sappers go for it; click to let it be." ] ]
+                    |> Query.has [ Selector.containing [ Selector.text "Your sappers go for it. The Sappers button chooses another." ] ]
         , Test.test "a tower no sapper can reach isn't marked by a click" <|
             \_ ->
                 Main.startCampaign [ Levels.outOfReach ] (Random.initialSeed 1)
@@ -84,7 +84,7 @@ suite =
                     |> updates [ OnLevel (PointAtTile (Just first)) ]
                     |> hud
                     |> Query.find [ Selector.class "hover-info" ]
-                    |> Query.has [ Selector.containing [ Selector.text "Click it (or press the Sappers button) to send your sappers for it." ] ]
+                    |> Query.has [ Selector.containing [ Selector.text "The Sappers button (or a mouse click here) sends your sappers for it." ] ]
         , Test.test "and at one no sapper can reach, that it is too far, but only on a level with sappers" <|
             \_ ->
                 Fixtures.build withoutSappers <|
@@ -120,7 +120,7 @@ suite =
                             |> Expect.all
                                 [ Query.has [ Selector.containing [ Selector.text "Victory!" ] ]
                                 , Query.find [ Selector.class "hover-info" ] >> Query.has [ Selector.containing [ Selector.text "Archer tower (" ] ]
-                                , Query.hasNot [ Selector.containing [ Selector.text "click to let it be" ] ]
+                                , Query.hasNot [ Selector.containing [ Selector.text "Your sappers go for it" ] ]
                                 ]
         , Test.test "marking and unmarking are reported" <|
             \_ ->

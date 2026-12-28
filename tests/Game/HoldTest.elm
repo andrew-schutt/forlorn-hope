@@ -11,7 +11,8 @@ import Game exposing (Game, Outcome(..), Progress(..), Status(..))
 import Game.Lane as Lane exposing (Lane)
 import Game.Level as Level
 import Game.Levels as Levels
-import Game.Tower exposing (TowerKind(..))
+import Game.Ticks as Ticks
+import Game.Tower exposing (Rank(..), TowerKind(..))
 import Game.Unit as Unit exposing (UnitKind(..))
 import Random
 import Support.Fixtures as Fixtures
@@ -33,13 +34,13 @@ suite =
                     |> Game.deploy Ram north
                     |> summary
                     |> Expect.equal { queued = [ "Footman South" ], northHolds = True, southHolds = False, north = [ "Ram North", "Footman North", "Ram North" ], south = [] }
-        , Test.test "the assault starts without the mustered units, and they stay outside however long it runs" <|
+        , Test.test "the assault starts without the mustered units, and they stay outside until the time for holding is up" <|
             \_ ->
                 planned [ ( Ram, north ), ( Footman, south ) ]
                     |> Game.hold north
                     |> Game.startAssault
                     |> Game.steps 60
-                    |> (\game -> ( List.map (.lane >> Lane.name) (Game.units game), (summary game).north, (summary (Game.steps 3000 game)).north ))
+                    |> (\game -> ( List.map (.lane >> Lane.name) (Game.units game), (summary game).north, (summary (Game.steps (holdTicks - 61) game)).north ))
                     |> Expect.equal ( [ "South" ], [ "Ram North" ], [ "Ram North" ] )
         , Test.test "Charge sends in the units mustered at that entry, in the order they were sent; the other entry's stay" <|
             \_ ->
@@ -138,7 +139,7 @@ suite =
                 , Game.charge north mustered == mustered
                 )
                     |> Expect.equal ( [ False, True, False ], True )
-        , Test.test "a field with only mustered units left is stalled, not lost, even with no money: Charge gets it going" <|
+        , Test.test "a field with only mustered units left isn't lost, even with no money: they walk in when the time for holding is up" <|
             \_ ->
                 let
                     broke : Game
@@ -149,10 +150,10 @@ suite =
                             |> Game.steps 600
                 in
                 ( ( Game.budget broke < 10, Game.status broke )
-                , Game.steps 100 broke == broke
-                , Game.status (Game.charge north broke)
+                , List.length (Game.units broke)
+                , List.isEmpty (Game.units (Game.steps (holdTicks - 600) broke))
                 )
-                    |> Expect.equal ( ( True, Assault Stalled ), True, Assault Running )
+                    |> Expect.equal ( ( True, Assault Running ), 0, False )
         , Test.test "before the last wave, mustered units keep the wave going until they charge or are taken back" <|
             \_ ->
                 Fixtures.build twoWaves <|
@@ -171,7 +172,7 @@ suite =
                             |> Game.takeBack 0 { kind = Footman, lane = north }
                             |> (\game -> ( Game.status game, Game.status (Game.steps 1 game) ))
                         )
-                            |> Expect.equal ( ( 1, Assault Stalled ), ( Assault Running, BetweenWaves ) )
+                            |> Expect.equal ( ( 1, Assault Running ), ( Assault Running, BetweenWaves ) )
         , Test.test "when the last unit on the field is gone, a wave doesn't end while others are held" <|
             \_ ->
                 Fixtures.build twoWaves <|
@@ -181,9 +182,9 @@ suite =
                             |> Game.deploy Footman north
                             |> Game.deploy Footman south
                             |> Game.startAssault
-                            |> Game.steps 3000
+                            |> Game.steps (holdTicks - 1)
                             |> (\game -> ( List.length (Game.units game), Game.status game, (summary game).north ))
-                            |> Expect.equal ( 0, Assault Stalled, [ "Footman North" ] )
+                            |> Expect.equal ( 0, Assault Running, [ "Footman North" ] )
         , Test.test "an entry holds from one wave to the next" <|
             \_ ->
                 Fixtures.build twoWaves <|
@@ -240,6 +241,57 @@ suite =
                 in
                 ( Game.status over, List.map (\change -> change over == over) [ Game.hold south, Game.open south, Game.charge south ] )
                     |> Expect.equal ( Over Victory, [ True, True, True ] )
+        , Test.test "when the time for holding is up, every road opens and everyone held walks in, road by road" <|
+            \_ ->
+                let
+                    held : Game
+                    held =
+                        planned [ ( Ram, north ), ( Footman, south ), ( Footman, north ) ]
+                            |> Game.hold north
+                            |> Game.hold south
+                            |> Game.startAssault
+                in
+                ( Game.steps (holdTicks - 1) held |> summary
+                , Game.steps holdTicks held |> (\game -> ( List.map .kind (Game.units game), summary game ))
+                )
+                    |> Expect.equal
+                        ( { queued = [], northHolds = True, southHolds = True, north = [ "Ram North", "Footman North" ], south = [ "Footman South" ] }
+                        , ( [ Ram, Footman ], { queued = [ "Footman North" ], northHolds = False, southHolds = False, north = [], south = [] } )
+                        )
+        , Test.test "the time runs only while someone is held, and Hold is refused once it is up" <|
+            \_ ->
+                let
+                    started : Game
+                    started =
+                        planned [ ( Footman, south ) ] |> Game.hold north |> Game.startAssault
+                in
+                ( Ticks.toInt (Game.holdLeft (Game.steps 100 started))
+                , Ticks.toInt (Game.holdLeft (started |> Game.deploy Footman north |> Game.steps 100))
+                , started
+                    |> Game.deploy Footman north
+                    |> Game.steps holdTicks
+                    |> Game.hold north
+                    |> (\game -> ( Game.canHold game, Game.isHolding north game ))
+                )
+                    |> Expect.equal ( holdTicks, holdTicks - 100, ( False, False ) )
+        , Test.test "planning takes none of it, and each wave starts with all of it" <|
+            \_ ->
+                Fixtures.build twoWaves <|
+                    \level ->
+                        let
+                            nextWave : Game
+                            nextWave =
+                                Game.init level (Random.initialSeed 1)
+                                    |> Game.hold north
+                                    |> Game.deploy Footman north
+                                    |> Game.steps 50
+                                    |> Game.startAssault
+                                    |> Game.steps 100
+                                    |> Game.takeBack 0 { kind = Footman, lane = north }
+                                    |> Game.steps 1
+                        in
+                        ( Game.status nextWave, Game.holdLeft nextWave, Game.canHold nextWave )
+                            |> Expect.equal ( BetweenWaves, Level.holdLimit level, True )
         , Test.test "a lane that isn't the level's can't hold" <|
             \_ ->
                 let
@@ -269,6 +321,13 @@ summary game =
     }
 
 
+{-| How long Two Roads lets units be held in a wave, in ticks.
+-}
+holdTicks : Int
+holdTicks =
+    Ticks.toInt (Level.holdLimit Levels.twoRoads)
+
+
 describe : { a | kind : UnitKind, lane : Lane } -> String
 describe order =
     (Unit.stats order.kind).name ++ " " ++ Lane.name order.lane
@@ -286,7 +345,7 @@ twoWaves =
         base =
             Level.definition Levels.twoRoads
     in
-    { base | name = "Two waves", waves = [ { budget = 60, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Archer } ] } ] }
+    { base | name = "Two waves", waves = [ { budget = 60, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Archer, rank = RankOne } ] } ] }
 
 
 north : Lane

@@ -96,7 +96,7 @@ it also runs the browser checks: every level played with its par army
 
 Both are split over several machines working at once (since 2026-12-26):
 
-- `npm run check` in five parts: the three slow test files, `check:tools`,
+- `npm run check` in six parts: the four slow test files, `check:tools`,
   and the rest. `tools/ci/check-part.mjs` works the parts out from
   `package.json` and the test files, so a new check or test file is always
   in one of them. It is for CI; use `npm run check` locally.
@@ -308,7 +308,9 @@ resolution, and the board drawn on it isn't cut off at any edge, fills at
 least 90% of its width or height, and sits within 3% of its middle. The
 last two read the pixels of a screenshot. The army has both steps of every
 upgrade (since 2026-12-26), so each unit's description is as long as it
-gets. Prints a line per level and
+gets. At 1280×720 and 1440×900 it also queues an army and sweeps the pointer
+over the board (since 2026-12-28): each description must be in view, and so
+must Start assault. Prints a line per level and
 size and exits 1 if any check failed. Run it after changing the HUD, the
 CSS or the camera.
 

@@ -1343,7 +1343,7 @@ have a core one. They agreed to all four of these:
   only one or two.** Requiring them everywhere would leave one strategy.
 - **Four short new levels, one a tower, then the later levels reworked**
   around the combinations.
-- **(Agreed; to be built in part four, with the retune.) An early win no longer counts the next wave's unspent money** towards
+- **An early win no longer counts the next wave's unspent money** towards
   the "budget left" goal, which it made almost free. (Reverses part one's
   choice below.)
 
@@ -1368,7 +1368,8 @@ them; they were told so and agreed.
   the player pressed Hold again at the right moment. Pressing Hold again
   opens the road.
 - **A wave can't end while units are held.** Held units neither carry over
-  nor vanish: the game waits, still, for a Charge or a take-back.
+  nor vanish: the wave waits for a Charge, a take-back or, since part four, the
+  end of the time for holding.
 - **Fifteen held units are drawn** at an entry, on the rim of ground outside
   the board; the button counts them all. A banner beside each road is green
   while it is open and red while it holds.
@@ -1554,6 +1555,129 @@ After part three's two reviews (2026-12-27):
   (only the picture suffers in a very crowded fight), and a `Burst` is still a
   shot whose two ends are the same point; the roadmap gives shots a type of
   their own in Phase 13.
+
+### Phase 12, part four: tower ranks and the retune (2026-12-28)
+
+- **A rank is 40 more HP and 20% faster fire,** up to rank III (180 HP, 40%
+  faster). It reads as a number in the panel ("Archer tower II") and as gold
+  studs on the tower. A lookout's 25% is added to the rank's share, not
+  multiplied by it, and a lookout's own rank only makes it tougher.
+- **Ranks rise slowly.** Levels 1 to 11 have only rank I, so their numbers
+  and lessons are unchanged. The first rank II towers stand on Tar Road
+  (12). The four levels that teach a new tower go back to rank I, all but The
+  Storm. Rank III is only in the two reserves (The Reserve, The Last Keep).
+- **From Tar Road on, no army of a single kind wins, however it is trained.**
+  `SpamTest` tries every kind with every full training, on every road, and
+  every pair of roads where there are two waves. Before the retune, most
+  of these twelve levels fell to one. Levels 1 to 11 still do in places
+  (OPEN-QUESTIONS lists them): there it is the armory paying off on levels
+  the player has already learnt.
+- **More unit limits, each with its reason in a test.** Ranks alone
+  couldn't stop a crowd of one trained kind without also stopping untrained
+  mixed armies. Each limit from Tar Road on has an army in
+  `SpamTest.forbidden` that wins without it and never with it, and a limit
+  with no such army fails the test. Three limits the retune first added were
+  taken out again because nothing needed them.
+- **The last four levels are rebuilt around towers that work together,** a
+  different pair on each road: a mortar over the queue at Crossroads' gate, a
+  spire over its tar; a spire over The Watch's tar and a cannon at its gate; a
+  cannon, spire and cauldron as The Reserve's answer; one of the new towers on
+  each of The Last Keep's roads. Without the key tower, armies that never win
+  on a road win nearly always (`CombinationTest`).
+- **Untrained armies still win every level.** Each level's par army is
+  untrained. Crossroads' North road is the exception by road: only
+  trained armies were found to win there, while the West road wins untrained.
+- **The later waves bring more money** (300 on The Reserve, 340 on The Last
+  Keep, 200 before) because their second waves meet more and better towers.
+- **Maces and Powder kegs add 3 keep damage a hit, not 5.** With 5, trained
+  footmen or sappers took keeps by numbers alone wherever they were offered.
+- **Money for a wave never played isn't "budget left"** (agreed with the
+  owner, 2026-12-27). Winning in wave 1 saves what was left of wave 1's money.
+  It is still a win, and still pays its renown.
+- **Goals from Tar Road on were chosen again,** each reached by an army in
+  `GoalTest` with training that plain wins would have paid for by then. Best
+  results already saved stay, even where the old rules made them easier.
+- **Crowded levels name their towers instead of describing them.** With seven
+  kinds of tower, The Last Keep's panel ran 126 px past a 1280 x 720 window
+  (the layout check caught it). Where the defenders list would pass seven
+  lines, the towers are named on a line for each wave, and pointing at one
+  says what it does. That is levels 20 to 23, where every kind has been met.
+- **Crossroads' "waiting costs" is now shown with the mortar gone.** The
+  mortar beats the slow gate-breakers that lesson was about whenever the
+  footmen follow, so with it the test would show nothing about the gate.
+
+After part four's player review (2026-12-28), which won all 23 levels:
+
+- **A tower's description stays in view.** With a full queue on The Last Keep
+  it ran off the panel's bottom at every desktop size, not only the one the
+  player tried. It now shares the assault buttons' footer, which stays in view.
+  **`layout.mjs` checks it** (an added check): it sweeps the pointer over the
+  board in the two smaller desktop windows, and failed before the fix.
+- **What a rank does is said in numbers** ("Gold studs: rank II, 40% more HP,
+  20% faster fire"), and Tar Road's briefing introduces the studs.
+- **Not changed, for the owner to choose** (OPEN-QUESTIONS, "What part four's
+  player review asks"): waiting being free, ranks not changing plans, and The
+  Last Keep being easier than The Reserve.
+
+After part four's independent review (2026-12-28):
+
+- **The Last Keep allows 38 footmen.** Footmen alone won it on 20 of 20 seeds:
+  10 South to draw the reserve, then 42 East with the money saved. `SpamTest`
+  missed it because it always spent all of wave 1's money in wave 1. It now also
+  tries half of it, and 10 units. No other level had such a hole.
+- **Its reserve is shown to matter again.** The retune had dropped half of a
+  test: that armies which lose by using a road twice win there when there is no
+  reserve. The reviewer found that most of its armies would have lost anyway.
+  Five others now show both halves, the level's par army is a new one that does
+  too, and saving everything for wave 2 with nobody in wave 1 is tried again.
+- **Each unit limit's test asks for more.** The retune replaced four tests, which
+  wanted about 18 wins of 20 without the limit, by one that accepted a single win.
+  It now wants 18, lifts only the limit in question, and says where that
+  can't be had: footmen without their limit win 6 of 20 on Tar Road, 11 on The
+  Lookout and, with 6 scouts, 10 on Down the Barrel. Those three limits hold to
+  the rule that no kind wins alone; they don't stop a sure thing. **The owner
+  hasn't approved this looser number for the three,** nor the replacement of the
+  four tests; both are in the report for them.
+- **`layout.mjs` looks for the studs** (an added check): gold on the board
+  exactly where the panel explains it. Nothing noticed when they weren't drawn.
+- **The sapper text no longer tells phones to click:** it names the button first.
+- **`SpamTest` has a CI machine of its own** (the part "spam").
+- **Not changed:** `(Tower.stats kind).maxHp` keeps its name, since only
+  `Tower.maxHp` reads it outside the tests. Keeping a sapper's wait when it walks
+  on would change nothing, as no two stopping places are within a tick's walk.
+  Tower numbers shifting at wave 2 is in OPEN-QUESTIONS.
+
+After the owner's answers (2026-12-28), which replace what the list above says
+about The Last Keep's limit and par army, and about the three footman limits:
+
+- **Holding has a time limit in each wave:** 30 seconds of the assault on levels
+  with one road, 45 where several groups have to be timed. Waiting costs nothing,
+  as the owner asked. The time runs only while someone is held, is shown on the
+  Hold button, and planning uses none of it. When it is up every road opens,
+  everyone held walks in, and no road can hold until the next wave. Playing "clear
+  the road, then charge" with trained armies showed that waiting past about 15
+  seconds never helps, so the limit ends idling and takes no good plan away.
+- **A road's buttons may wrap onto a second line.** The countdown made the
+  Hold button wider, and with every road holding the panel was 1 to 10 px too
+  wide on the CI machine, though not on a Mac, whose font is narrower.
+  `layout.mjs` now also measures that panel with slightly wider letters (an
+  added check), so it shows on any computer.
+- **The Last Keep is harder for a trained army.** Its mortar, cannon and sniper
+  are rank III and its keep has 170 HP, not 160. Of 180 feints by well-trained
+  armies, 47 always win, down from 67 (The Reserve: 17 of 60). Untrained armies
+  still can. The spire stays at rank II: at III hardly any plan won on the South
+  road. **Its footman limit is gone again:** 52 footmen no longer win.
+- **The three footman limits are tested over 200 games** (the owner: "go ahead").
+  Footmen alone win 46, 81 and 42 of 200 without them; the test wants 30, and none
+  with them. Down the Barrel's limit went from 17 to 16, as 17 still won 2 of 200.
+- **Faster tests, none dropped.** The simulation does the same work in under half
+  the time: a road keeps its bends and their lengths, tower numbers are constants,
+  and a tick no longer rebuilds what nothing changed. 384 armies on all 23 levels
+  end exactly as before. The biggest single tests are split by unit kind or by
+  level, so that every core has work. On ten cores `check:quick` went from
+  1 min 52 s to 43 s, and the full check, its parts side by side, from 5 or 6
+  minutes to a little over 2. The owner asked for the quick check's list of
+  files to stay as it is.
 
 ## Telemetry for Rastro (2026-12-18)
 

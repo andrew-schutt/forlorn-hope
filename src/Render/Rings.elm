@@ -42,7 +42,8 @@ trimmed to its board.
 The meshes stay inside a function, not in a list, because this sits in the
 model and Elm's debugger (on in `npm run dev`) walks every list in the model
 after every message. With the triangles in reach, The Last Keep ran at 11
-frames a second there (`tools/browser/stress.sh ... last-keep`).
+frames a second there (`tools/browser/stress.sh ... last-keep`). So never
+compare two sessions with `==`: Elm crashes on comparing functions.
 
 -}
 type Meshes

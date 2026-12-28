@@ -13,7 +13,7 @@ import Game.Command exposing (Command(..))
 import Game.Lane as Lane exposing (Heading(..))
 import Game.Level as Level exposing (GateRepair(..), Level, noLimits)
 import Game.Ticks as Ticks
-import Game.Tower exposing (TowerKind(..))
+import Game.Tower exposing (Rank(..), TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
 
 
@@ -65,10 +65,11 @@ approach =
         , keepHp = 50
         , budget = 100
         , towers =
-            [ { tile = { column = 3, row = 5 }, kind = Archer }
-            , { tile = { column = 7, row = 1 }, kind = Archer }
+            [ { tile = { column = 3, row = 5 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 7, row = 1 }, kind = Archer, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
@@ -102,14 +103,15 @@ twoRoads =
         , keepHp = 120
         , budget = 240
         , towers =
-            [ { tile = { column = 3, row = 6 }, kind = Archer }
-            , { tile = { column = 3, row = 2 }, kind = Archer }
-            , { tile = { column = 7, row = 4 }, kind = Archer }
-            , { tile = { column = 10, row = 4 }, kind = Archer }
-            , { tile = { column = 11, row = 2 }, kind = Archer }
-            , { tile = { column = 12, row = 2 }, kind = Archer }
+            [ { tile = { column = 3, row = 6 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 3, row = 2 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 7, row = 4 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 10, row = 4 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 11, row = 2 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 12, row = 2 }, kind = Archer, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (45 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
@@ -144,15 +146,16 @@ longWay =
         , keepHp = 120
         , budget = 200
         , towers =
-            [ { tile = { column = 2, row = 6 }, kind = Archer }
-            , { tile = { column = 5, row = 4 }, kind = Archer }
-            , { tile = { column = 7, row = 6 }, kind = Archer }
-            , { tile = { column = 9, row = 6 }, kind = Archer }
-            , { tile = { column = 11, row = 6 }, kind = Archer }
-            , { tile = { column = 5, row = 1 }, kind = Archer }
-            , { tile = { column = 12, row = 2 }, kind = Archer }
+            [ { tile = { column = 2, row = 6 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 5, row = 4 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 7, row = 6 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 9, row = 6 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 11, row = 6 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 5, row = 1 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 12, row = 2 }, kind = Archer, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (45 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
@@ -190,14 +193,15 @@ killZone =
         , keepHp = 90
         , budget = 330
         , towers =
-            [ { tile = { column = 8, row = 6 }, kind = Archer }
-            , { tile = { column = 10, row = 6 }, kind = Archer }
-            , { tile = { column = 12, row = 6 }, kind = Archer }
-            , { tile = { column = 8, row = 3 }, kind = Archer }
-            , { tile = { column = 10, row = 3 }, kind = Archer }
-            , { tile = { column = 12, row = 3 }, kind = Archer }
+            [ { tile = { column = 8, row = 6 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 10, row = 6 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 12, row = 6 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 8, row = 3 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 10, row = 3 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 12, row = 3 }, kind = Archer, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (45 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = { noLimits | ram = Just 5, footman = Just 18 }
@@ -229,15 +233,16 @@ gatehouse =
         , keepHp = 60
         , budget = 200
         , towers =
-            [ { tile = { column = 3, row = 6 }, kind = Archer }
-            , { tile = { column = 6, row = 6 }, kind = Archer }
-            , { tile = { column = 9, row = 6 }, kind = Archer }
-            , { tile = { column = 10, row = 4 }, kind = Archer }
-            , { tile = { column = 12, row = 6 }, kind = Archer }
-            , { tile = { column = 8, row = 2 }, kind = Archer }
-            , { tile = { column = 6, row = 4 }, kind = Archer }
+            [ { tile = { column = 3, row = 6 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 6, row = 6 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 9, row = 6 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 10, row = 4 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 12, row = 6 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 8, row = 2 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 6, row = 4 }, kind = Archer, rank = RankOne }
             ]
         , gates = [ { tile = { column = 7, row = 3 }, hp = 500 } ]
+        , holdLimit = Ticks.fromInt (45 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
@@ -266,12 +271,13 @@ drawingFire =
         , keepHp = 40
         , budget = 150
         , towers =
-            [ { tile = { column = 10, row = 3 }, kind = Archer }
-            , { tile = { column = 11, row = 5 }, kind = Archer }
-            , { tile = { column = 12, row = 3 }, kind = Archer }
-            , { tile = { column = 12, row = 5 }, kind = Archer }
+            [ { tile = { column = 10, row = 3 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 11, row = 5 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 12, row = 3 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 12, row = 5 }, kind = Archer, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
@@ -307,12 +313,13 @@ shieldWall =
         , keepHp = 60
         , budget = 260
         , towers =
-            [ { tile = { column = 6, row = 3 }, kind = Archer }
-            , { tile = { column = 6, row = 5 }, kind = Archer }
-            , { tile = { column = 8, row = 3 }, kind = Archer }
-            , { tile = { column = 8, row = 5 }, kind = Archer }
+            [ { tile = { column = 6, row = 3 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 6, row = 5 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 8, row = 3 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 8, row = 5 }, kind = Archer, rank = RankOne }
             ]
         , gates = [ { tile = { column = 7, row = 4 }, hp = 500 } ]
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
@@ -342,14 +349,15 @@ sappersRoad =
         , keepHp = 60
         , budget = 200
         , towers =
-            [ { tile = { column = 3, row = 5 }, kind = Archer }
-            , { tile = { column = 5, row = 3 }, kind = Archer }
-            , { tile = { column = 7, row = 5 }, kind = Archer }
-            , { tile = { column = 9, row = 3 }, kind = Archer }
-            , { tile = { column = 11, row = 5 }, kind = Archer }
-            , { tile = { column = 12, row = 3 }, kind = Archer }
+            [ { tile = { column = 3, row = 5 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 5, row = 3 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 7, row = 5 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 9, row = 3 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 11, row = 5 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 12, row = 3 }, kind = Archer, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
@@ -381,14 +389,15 @@ outOfReach =
         , keepHp = 110
         , budget = 250
         , towers =
-            [ { tile = { column = 4, row = 6 }, kind = Archer }
-            , { tile = { column = 4, row = 2 }, kind = Archer }
-            , { tile = { column = 8, row = 6 }, kind = Archer }
-            , { tile = { column = 8, row = 2 }, kind = Archer }
-            , { tile = { column = 11, row = 6 }, kind = Archer }
-            , { tile = { column = 11, row = 2 }, kind = Archer }
+            [ { tile = { column = 4, row = 6 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 4, row = 2 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 8, row = 6 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 8, row = 2 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 11, row = 6 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 11, row = 2 }, kind = Archer, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
@@ -420,12 +429,13 @@ heavyBolts =
         , keepHp = 70
         , budget = 200
         , towers =
-            [ { tile = { column = 5, row = 2 }, kind = Ballista }
-            , { tile = { column = 5, row = 6 }, kind = Ballista }
-            , { tile = { column = 10, row = 2 }, kind = Ballista }
-            , { tile = { column = 10, row = 6 }, kind = Ballista }
+            [ { tile = { column = 5, row = 2 }, kind = Ballista, rank = RankOne }
+            , { tile = { column = 5, row = 6 }, kind = Ballista, rank = RankOne }
+            , { tile = { column = 10, row = 2 }, kind = Ballista, rank = RankOne }
+            , { tile = { column = 10, row = 6 }, kind = Ballista, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
@@ -461,12 +471,13 @@ boilingOil =
         , keepHp = 45
         , budget = 280
         , towers =
-            [ { tile = { column = 6, row = 3 }, kind = Cauldron }
-            , { tile = { column = 6, row = 5 }, kind = Cauldron }
-            , { tile = { column = 7, row = 3 }, kind = Cauldron }
-            , { tile = { column = 7, row = 5 }, kind = Cauldron }
+            [ { tile = { column = 6, row = 3 }, kind = Cauldron, rank = RankOne }
+            , { tile = { column = 6, row = 5 }, kind = Cauldron, rank = RankOne }
+            , { tile = { column = 7, row = 3 }, kind = Cauldron, rank = RankOne }
+            , { tile = { column = 7, row = 5 }, kind = Cauldron, rank = RankOne }
             ]
         , gates = [ { tile = { column = 7, row = 4 }, hp = 300 } ]
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = { noLimits | ram = Just 4 }
@@ -477,40 +488,41 @@ boilingOil =
 
 
 {-| Level 12, the tar pit's level. One road with five tiles of tar in the
-middle, between four archer towers that stand beside it. Units on tar walk
+middle, between four archer towers that stand beside it, the last two of
+rank II (the first towers of the campaign above rank I). Units on tar walk
 at half speed, so anything that walks through spends twice as long under
-the arrows. Sappers stand still to work anyway, and catapults shell from
-beyond reach, so the answer is to bring the towers down first: 4 sappers
-then 10 footmen win. 10 shieldbearers, and 2 shieldbearers leading 16
-footmen, lose here and win once the tar is taken away. Rams aren't
-offered: they won by toughness alone. Columns led by 4 or 5
-shieldbearers still win (the taunt soaks the arrows), so the level shows a
-strong answer, not the only one.
+the arrows. Sappers stand still to work anyway, so the answer is to bring
+the towers down first: 4 sappers then 10 footmen win. One sapper too few is
+what the tar punishes: 1 sapper with 12 scouts and 11 footmen lose here and
+win once the tar is taken away. Rams aren't offered: they won by toughness
+alone. Each limit stops an army that won without a sapper
+(`SpamTest.forbidden` lists them, for this level and all after it).
 -}
 tarRoad : Level
 tarRoad =
     Level.builtIn
         { name = "Tar Road"
-        , briefing = "Tar slows everyone to half speed, right under the archers: walking through takes twice the arrows."
+        , briefing = "Tar slows everyone to half speed, right under the archers: walking through takes twice the arrows. Gold studs mark towers built up to rank II: tougher, and quicker to fire."
         , units = ( Footman, [ Scout, Shieldbearer, Sapper, Catapult ] )
         , size = { columns = 15, rows = 9 }
         , lanes = ( Lane.fromDefinition { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
-        , keepHp = 45
+        , keepHp = 70
         , budget = 200
         , towers =
-            [ { tile = { column = 5, row = 3 }, kind = Archer }
-            , { tile = { column = 6, row = 5 }, kind = Archer }
-            , { tile = { column = 8, row = 3 }, kind = Archer }
-            , { tile = { column = 9, row = 5 }, kind = Archer }
+            [ { tile = { column = 5, row = 3 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 6, row = 5 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 8, row = 3 }, kind = Archer, rank = RankTwo }
+            , { tile = { column = 9, row = 5 }, kind = Archer, rank = RankTwo }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = [ { column = 5, row = 4 }, { column = 6, row = 4 }, { column = 7, row = 4 }, { column = 8, row = 4 }, { column = 9, row = 4 } ]
-        , unitLimits = noLimits
+        , unitLimits = { noLimits | footman = Just 17, scout = Just 25, catapult = Just 2 }
         , waves = []
         , commands = [ Rally ]
-        , goals = { budgetLeft = 45, survivors = 9 }
+        , goals = { budgetLeft = 30, survivors = 11 }
         }
 
 
@@ -519,9 +531,9 @@ beside it, the first tower a sapper meets, with three archer towers within
 its 2 m, and one more archer near the keep. While the lookout stands, the
 three near it fire 25% faster. Sappers sent first tear the lookout down
 before anything else, and the archers slow to their usual pace: 3 sappers
-then 12 footmen win. Columns led by shieldbearers, which win without the
-lookout, lose with it. Rams aren't offered: they won by toughness alone on
-every layout tried.
+then 12 footmen win. 6 shieldbearers leading 8 footmen, which win without
+the lookout, lose with it. Rams aren't offered: they won by toughness alone
+on every layout tried.
 -}
 lookout : Level
 lookout =
@@ -532,36 +544,36 @@ lookout =
         , size = { columns = 15, rows = 9 }
         , lanes = ( Lane.fromDefinition { name = "Road", start = { column = 0, row = 4 }, legs = [ ( East, 13 ) ] }, [] )
         , keep = { southWest = { column = 14, row = 3 }, northEast = { column = 14, row = 5 } }
-        , keepHp = 60
+        , keepHp = 80
         , budget = 200
         , towers =
-            [ { tile = { column = 5, row = 5 }, kind = Lookout }
-            , { tile = { column = 4, row = 6 }, kind = Archer }
-            , { tile = { column = 6, row = 6 }, kind = Archer }
-            , { tile = { column = 7, row = 5 }, kind = Archer }
-            , { tile = { column = 11, row = 3 }, kind = Archer }
+            [ { tile = { column = 5, row = 5 }, kind = Lookout, rank = RankOne }
+            , { tile = { column = 4, row = 6 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 6, row = 6 }, kind = Archer, rank = RankTwo }
+            , { tile = { column = 7, row = 5 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 11, row = 3 }, kind = Archer, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
-        , unitLimits = noLimits
+        , unitLimits = { noLimits | footman = Just 14, shieldbearer = Just 6, catapult = Just 2 }
         , waves = []
         , commands = [ Rally ]
-        , goals = { budgetLeft = 45, survivors = 11 }
+        , goals = { budgetLeft = 45, survivors = 12 }
         }
 
 
 {-| Level 14, the war priest's level. One road, with seven archer towers
-beside it, alternating sides, each covering its own stretch, so anyone
-walking the road is shot all the way along it. Shieldbearers draw every
-arrow, but alone they wear down before the keep. A priest walking right
-behind each shieldbearer heals it (6 HP a second, within 1 m) and the
-column holds: 1 shieldbearer, then 3 shieldbearer-priest pairs, then 7
-footmen win. The same column with each priest swapped for another
-shieldbearer loses, and so do the priests in a block behind the
+beside it (all but two of rank II), alternating sides, each covering its own
+stretch, so anyone walking the road is shot all the way along it.
+Shieldbearers draw every arrow, but alone they wear down before the keep. A
+priest walking right behind each shieldbearer heals it (6 HP a second,
+within 1 m) and the column holds: 1 shieldbearer, then 3 shieldbearer-priest
+pairs, then 7 footmen win. The same column with each priest swapped for
+another shieldbearer loses, and so do the priests in a block behind the
 shieldbearers (out of reach of most of them), footmen alone and
-shieldbearers alone. With the heal switched off in a trial build, every
-army tried lost. Rams aren't offered.
+shieldbearers alone. Rams aren't offered.
 -}
 gauntlet : Level
 gauntlet =
@@ -575,18 +587,19 @@ gauntlet =
         , keepHp = 60
         , budget = 240
         , towers =
-            [ { tile = { column = 2, row = 6 }, kind = Archer }
-            , { tile = { column = 4, row = 2 }, kind = Archer }
-            , { tile = { column = 6, row = 6 }, kind = Archer }
-            , { tile = { column = 8, row = 2 }, kind = Archer }
-            , { tile = { column = 10, row = 6 }, kind = Archer }
-            , { tile = { column = 12, row = 2 }, kind = Archer }
-            , { tile = { column = 13, row = 6 }, kind = Archer }
+            [ { tile = { column = 2, row = 6 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 4, row = 2 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 6, row = 6 }, kind = Archer, rank = RankTwo }
+            , { tile = { column = 8, row = 2 }, kind = Archer, rank = RankTwo }
+            , { tile = { column = 10, row = 6 }, kind = Archer, rank = RankTwo }
+            , { tile = { column = 12, row = 2 }, kind = Archer, rank = RankTwo }
+            , { tile = { column = 13, row = 6 }, kind = Archer, rank = RankTwo }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
-        , unitLimits = noLimits
+        , unitLimits = { noLimits | shieldbearer = Just 6 }
         , waves = []
         , commands = [ Rally ]
         , goals = { budgetLeft = 50, survivors = 9 }
@@ -616,21 +629,22 @@ reinforcements =
         , keepHp = 120
         , budget = 160
         , towers =
-            [ { tile = { column = 3, row = 5 }, kind = Archer }
-            , { tile = { column = 5, row = 3 }, kind = Archer }
-            , { tile = { column = 7, row = 5 }, kind = Archer }
-            , { tile = { column = 9, row = 3 }, kind = Archer }
+            [ { tile = { column = 3, row = 5 }, kind = Archer, rank = RankTwo }
+            , { tile = { column = 5, row = 3 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 7, row = 5 }, kind = Archer, rank = RankTwo }
+            , { tile = { column = 9, row = 3 }, kind = Archer, rank = RankTwo }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
-        , unitLimits = noLimits
+        , unitLimits = { noLimits | catapult = Just 3 }
         , waves =
             [ { budget = 120
               , towers =
-                    [ { tile = { column = 11, row = 6 }, kind = Archer }
-                    , { tile = { column = 11, row = 2 }, kind = Archer }
-                    , { tile = { column = 7, row = 2 }, kind = Archer }
+                    [ { tile = { column = 11, row = 6 }, kind = Archer, rank = RankTwo }
+                    , { tile = { column = 11, row = 2 }, kind = Archer, rank = RankTwo }
+                    , { tile = { column = 7, row = 2 }, kind = Archer, rank = RankTwo }
                     ]
               , reserve = []
               }
@@ -641,8 +655,8 @@ reinforcements =
 
 
 {-| Level 16, the first with a cannon. It stands where the road's long
-straight ends, so its ball flies back down the whole column: 25 footmen, who
-win without it, lose. Sappers sent first clear the two archers on the way and
+straight ends, so its ball flies back down the whole column: 16 footmen and
+16 scouts, who win without it, lose. Sappers sent first clear the two archers on the way and
 then the cannon (3, then 17 footmen). Six shieldbearers in front soak the
 balls instead, and so do shieldbearers with priests between them
 (`CombinationTest`).
@@ -659,15 +673,16 @@ downTheBarrel =
         , keepHp = 80
         , budget = 250
         , towers =
-            [ { tile = { column = 4, row = 7 }, kind = Archer }
-            , { tile = { column = 11, row = 6 }, kind = Cannon }
-            , { tile = { column = 8, row = 7 }, kind = Archer }
-            , { tile = { column = 9, row = 4 }, kind = Archer }
+            [ { tile = { column = 4, row = 7 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 11, row = 6 }, kind = Cannon, rank = RankOne }
+            , { tile = { column = 8, row = 7 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 9, row = 4 }, kind = Archer, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
-        , unitLimits = noLimits
+        , unitLimits = { noLimits | footman = Just 16, shieldbearer = Just 6 }
         , waves = []
         , commands = [ Rally ]
         , goals = { budgetLeft = 40, survivors = 14 }
@@ -693,15 +708,16 @@ fallingFire =
         , keepHp = 90
         , budget = 270
         , towers =
-            [ { tile = { column = 9, row = 8 }, kind = Mortar }
-            , { tile = { column = 4, row = 2 }, kind = Archer }
-            , { tile = { column = 6, row = 6 }, kind = Archer }
-            , { tile = { column = 11, row = 2 }, kind = Archer }
+            [ { tile = { column = 9, row = 8 }, kind = Mortar, rank = RankOne }
+            , { tile = { column = 4, row = 2 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 6, row = 6 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 11, row = 2 }, kind = Archer, rank = RankOne }
             ]
         , gates = [ { tile = { column = 8, row = 4 }, hp = 240 } ]
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
-        , unitLimits = { noLimits | catapult = Just 3 }
+        , unitLimits = { noLimits | shieldbearer = Just 6, catapult = Just 3 }
         , waves = []
         , commands = [ Rally ]
         , goals = { budgetLeft = 40, survivors = 10 }
@@ -709,8 +725,8 @@ fallingFire =
 
 
 {-| Level 18, the first with a storm spire. On a straight road,
-units marching in line are too far apart for its spark to jump, but tar slows them until they bunch up, and
-the spire stands over the tar. This is a level that asks for sappers: 2 of
+units marching in line are too far apart for its spark to jump, but tar slows
+them until they bunch up, and the spire stands over the tar. This is a level that asks for sappers: 2 of
 them behind which 6 shieldbearers or 2 priests lead the rest, or 5 alone in
 front.
 -}
@@ -726,19 +742,20 @@ theStorm =
         , keepHp = 80
         , budget = 250
         , towers =
-            [ { tile = { column = 3, row = 5 }, kind = Archer }
-            , { tile = { column = 6, row = 5 }, kind = Spire }
-            , { tile = { column = 8, row = 3 }, kind = Archer }
-            , { tile = { column = 9, row = 5 }, kind = Archer }
-            , { tile = { column = 11, row = 6 }, kind = Archer }
+            [ { tile = { column = 3, row = 5 }, kind = Archer, rank = RankTwo }
+            , { tile = { column = 6, row = 5 }, kind = Spire, rank = RankOne }
+            , { tile = { column = 8, row = 3 }, kind = Archer, rank = RankTwo }
+            , { tile = { column = 9, row = 5 }, kind = Archer, rank = RankTwo }
+            , { tile = { column = 11, row = 6 }, kind = Archer, rank = RankTwo }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = [ { column = 6, row = 4 }, { column = 7, row = 4 }, { column = 8, row = 4 } ]
         , unitLimits = noLimits
         , waves = []
         , commands = [ Rally ]
-        , goals = { budgetLeft = 40, survivors = 14 }
+        , goals = { budgetLeft = 60, survivors = 13 }
         }
 
 
@@ -764,19 +781,20 @@ marksman =
         , keepHp = 80
         , budget = 280
         , towers =
-            [ { tile = { column = 2, row = 7 }, kind = Lookout }
-            , { tile = { column = 4, row = 5 }, kind = Lookout }
-            , { tile = { column = 6, row = 7 }, kind = Lookout }
-            , { tile = { column = 11, row = 6 }, kind = Cannon }
-            , { tile = { column = 7, row = 3 }, kind = Sniper }
-            , { tile = { column = 8, row = 5 }, kind = Lookout }
-            , { tile = { column = 8, row = 8 }, kind = Archer }
-            , { tile = { column = 12, row = 5 }, kind = Spire }
+            [ { tile = { column = 2, row = 7 }, kind = Lookout, rank = RankOne }
+            , { tile = { column = 4, row = 5 }, kind = Lookout, rank = RankOne }
+            , { tile = { column = 6, row = 7 }, kind = Lookout, rank = RankOne }
+            , { tile = { column = 11, row = 6 }, kind = Cannon, rank = RankOne }
+            , { tile = { column = 7, row = 3 }, kind = Sniper, rank = RankOne }
+            , { tile = { column = 8, row = 5 }, kind = Lookout, rank = RankOne }
+            , { tile = { column = 8, row = 8 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 12, row = 5 }, kind = Spire, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
-        , unitLimits = { noLimits | catapult = Just 3 }
+        , unitLimits = { noLimits | footman = Just 18, scout = Just 20, shieldbearer = Just 6, catapult = Just 3 }
         , waves = []
         , commands = [ Rally ]
         , goals = { budgetLeft = 20, survivors = 10 }
@@ -784,27 +802,26 @@ marksman =
 
 
 {-| Level 20, the first exam level, and the first with a way in from the
-north and with roads that cross. It teaches nothing new: every unit is
-offered, most defenders stand here, and each road asks for something else.
-The West road is short, barred by a 300 HP gate beside a cauldron: rams
-behind the taunt break it (4 rams, 4 shieldbearers, 8 footmen). The North
-road has no gate, but goes the long way round over tar, under two archers
-sped up by a lookout: 4 sappers then 16 footmen take the towers down. A
-ballista watches the crossing. Each road's answer has rivals (`ParArmyTest`
-plays seven winners), but no single kind wins, nor does the rams' army on
-the North road, nor any army split evenly. Catapults are limited to 2: six
-of them won down either road.
+north and with roads that cross. It teaches nothing new, but its towers work
+together, a different pair on each road. The West road is short, barred by a
+300 HP gate beside a cauldron, with a mortar trained on the queue in front
+of the gate: 3 sappers fell the cauldron and 20 footmen come through before
+the mortar can thin them. The North road has no gate, but goes the long way
+round over tar, and a spire chains through whoever the tar bunches up. No
+untrained army found wins there; trained ones do. Take the mortar, or the
+spire, away and armies that never win on its road nearly always do
+(`CombinationTest`).
 
-The gate is rebuilt 15 s after it falls, so waiting costs something here:
-rams and shieldbearers, then the footmen within 6 s of the gate falling, win;
-the same footmen 10 s after it fall short (`ParArmyTest`).
+The gate is rebuilt 15 s after it falls, so waiting costs something here.
+The mortar hides that by beating the slow gate-breakers, so `ParArmyTest`
+shows it with the mortar gone.
 
 -}
 crossroads : Level
 crossroads =
     Level.builtIn
         { name = "Crossroads"
-        , briefing = "Two roads cross under a ballista. West: a cauldron, and a gate they rebuild 15 s after it falls. North: tar, archers and a lookout."
+        , briefing = "West: a gate they rebuild, with oil beside it and a mortar for whoever waits there. North: tar, and lightning over it."
         , units = ( Footman, [ Ram, Scout, Shieldbearer, Sapper, Catapult, Priest ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
@@ -812,49 +829,50 @@ crossroads =
             , [ Lane.fromDefinition { name = "North", start = { column = 5, row = 8 }, legs = [ ( South, 6 ), ( East, 7 ) ] } ]
             )
         , keep = { southWest = { column = 12, row = 3 }, northEast = { column = 12, row = 5 } }
-        , keepHp = 100
+        , keepHp = 120
         , budget = 280
         , towers =
-            [ { tile = { column = 6, row = 6 }, kind = Ballista }
-            , { tile = { column = 4, row = 2 }, kind = Archer }
-            , { tile = { column = 7, row = 5 }, kind = Cauldron }
-            , { tile = { column = 8, row = 1 }, kind = Archer }
-            , { tile = { column = 10, row = 1 }, kind = Archer }
-            , { tile = { column = 9, row = 1 }, kind = Lookout }
+            [ { tile = { column = 6, row = 6 }, kind = Ballista, rank = RankTwo }
+            , { tile = { column = 4, row = 2 }, kind = Mortar, rank = RankTwo }
+            , { tile = { column = 7, row = 5 }, kind = Cauldron, rank = RankTwo }
+            , { tile = { column = 8, row = 1 }, kind = Spire, rank = RankTwo }
+            , { tile = { column = 10, row = 1 }, kind = Archer, rank = RankTwo }
+            , { tile = { column = 9, row = 1 }, kind = Lookout, rank = RankOne }
             ]
         , gates = [ { tile = { column = 8, row = 4 }, hp = 300 } ]
+        , holdLimit = Ticks.fromInt (45 * 60)
         , gateRepair = RebuiltAfter (Ticks.fromInt (15 * 60))
         , tarPits = [ { column = 8, row = 2 }, { column = 9, row = 2 }, { column = 10, row = 2 } ]
         , unitLimits = { noLimits | catapult = Just 2 }
         , waves = []
         , commands = [ Rally ]
-        , goals = { budgetLeft = 50, survivors = 13 }
+        , goals = { budgetLeft = 50, survivors = 20 }
         }
 
 
 {-| Level 21, the first where the defender responds. The keep stands in the
 middle with a road from each side, so towers beside one road do little for
 the other. Wave 1 meets two archers a road, and a gate on the West one.
-Before wave 2 both roads get ballistas, and the reserve (a ballista, two
-cauldrons and an archer) goes up beside the road that saw the most units.
+Before wave 2 both roads get ballistas, and the reserve goes up beside the
+road that saw the most units: a cannon, a spire, a cauldron and an archer,
+all rank III.
 
-So the road that worked is the wrong one to use again: a shieldbearer and
-13 footmen down East, then 2 rams, 3 priests and 5 footmen, win if wave 2
-takes the West road and lose if it takes the East again. The other way
-round works too, and so does a feint: scouts down one road while the real
-attack takes the other. `ParArmyTest` plays them all.
+So the road that worked is the wrong one to use again: 3 sappers and 9
+footmen down East, then 7 shieldbearers, 3 priests and 7 footmen, win if
+wave 2 takes the West road and lose if it takes the East again. The other
+way round works too, and so does a feint: scouts down one road while the
+real attack takes the other. `ParArmyTest` plays them all.
 
 Saving everything for wave 2 behind a scout or two loses, because the
-reserve then covers both roads (`fewestToRead`). Each limit stops one army
-that won whatever the defender did: 11 footmen then 22, 6 priests healing a
-crowd, or 18 scouts soaking up the shots. Rams and catapults need none here.
+reserve then covers both roads (`fewestToRead`). Each limit stops an army
+that won whatever the defender did.
 
 -}
 theReserve : Level
 theReserve =
     Level.builtIn
         { name = "The Reserve"
-        , briefing = "Two roads, lightly held at first. Before wave 2 come oil, ballistas and a reserve beside the road you used most, and 200 more to spend."
+        , briefing = "Two roads, lightly held at first. Before wave 2 come ballistas, and a strong reserve beside the road you used most: a cannon, lightning and oil. You get 300 more to spend."
         , units = ( Footman, [ Ram, Scout, Shieldbearer, Sapper, Catapult, Priest ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
@@ -862,43 +880,56 @@ theReserve =
             , [ Lane.fromDefinition { name = "East", start = { column = 14, row = 2 }, legs = [ ( West, 3 ), ( North, 4 ), ( West, 3 ), ( South, 2 ) ] } ]
             )
         , keep = { southWest = { column = 7, row = 3 }, northEast = { column = 7, row = 5 } }
-        , keepHp = 140
+        , keepHp = 185
         , budget = 170
-        , towers = [ { tile = { column = 2, row = 4 }, kind = Archer }, { tile = { column = 2, row = 2 }, kind = Archer }, { tile = { column = 12, row = 4 }, kind = Archer }, { tile = { column = 10, row = 7 }, kind = Archer } ]
+        , towers =
+            [ { tile = { column = 2, row = 4 }, kind = Archer, rank = RankTwo }
+            , { tile = { column = 2, row = 2 }, kind = Archer, rank = RankTwo }
+            , { tile = { column = 12, row = 4 }, kind = Archer, rank = RankTwo }
+            , { tile = { column = 10, row = 7 }, kind = Archer, rank = RankTwo }
+            ]
         , gates = [ { tile = { column = 3, row = 4 }, hp = 300 } ]
+        , holdLimit = Ticks.fromInt (45 * 60)
         , gateRepair = StaysBroken
         , tarPits = [ { column = 10, row = 6 }, { column = 9, row = 6 } ]
         , unitLimits = { noLimits | footman = Just 18, scout = Just 10, priest = Just 3 }
         , waves =
-            [ { budget = 200
-              , towers = [ { tile = { column = 1, row = 4 }, kind = Ballista }, { tile = { column = 2, row = 1 }, kind = Ballista }, { tile = { column = 13, row = 4 }, kind = Ballista }, { tile = { column = 12, row = 7 }, kind = Ballista }, { tile = { column = 10, row = 4 }, kind = Cauldron } ]
+            [ { budget = 300
+              , towers =
+                    [ { tile = { column = 1, row = 4 }, kind = Ballista, rank = RankTwo }
+                    , { tile = { column = 2, row = 1 }, kind = Ballista, rank = RankTwo }
+                    , { tile = { column = 13, row = 4 }, kind = Ballista, rank = RankTwo }
+                    , { tile = { column = 12, row = 7 }, kind = Ballista, rank = RankTwo }
+                    , { tile = { column = 10, row = 4 }, kind = Cauldron, rank = RankTwo }
+                    ]
               , reserve =
-                    [ { kind = Ballista, tiles = [ ( "West", { column = 5, row = 4 } ), ( "East", { column = 9, row = 4 } ) ] }
-                    , { kind = Cauldron, tiles = [ ( "West", { column = 5, row = 3 } ), ( "East", { column = 9, row = 5 } ) ] }
-                    , { kind = Cauldron, tiles = [ ( "West", { column = 5, row = 1 } ), ( "East", { column = 9, row = 7 } ) ] }
-                    , { kind = Archer, tiles = [ ( "West", { column = 6, row = 1 } ), ( "East", { column = 8, row = 7 } ) ] }
+                    [ { kind = Cannon, rank = RankThree, tiles = [ ( "West", { column = 7, row = 2 } ), ( "East", { column = 7, row = 6 } ) ] }
+                    , { kind = Spire, rank = RankThree, tiles = [ ( "West", { column = 5, row = 3 } ), ( "East", { column = 9, row = 5 } ) ] }
+                    , { kind = Cauldron, rank = RankThree, tiles = [ ( "West", { column = 5, row = 1 } ), ( "East", { column = 9, row = 7 } ) ] }
+                    , { kind = Archer, rank = RankThree, tiles = [ ( "West", { column = 6, row = 1 } ), ( "East", { column = 8, row = 7 } ) ] }
                     ]
               }
             ]
         , commands = [ Rally ]
-        , goals = { budgetLeft = 60, survivors = 14 }
+        , goals = { budgetLeft = 55, survivors = 22 }
         }
 
 
-{-| Level 22. Two roads, each driven by a lookout that stands beside it, so
-the watch is what a player must deal with. The South road runs over tar
-under two archers, a ballista and oil: sappers fell the lookout, then a
-crowd of footmen gets through. The East road has a gate, two archers and
-oil by the keep: shieldbearers and catapults carry it, with a sapper or two.
-`ParArmyTest` plays several armies for each road, and shows that footmen
-and catapults alone would do on the South road without the lookouts.
-Catapults are limited to 2, since 4 with footmen walked down the East road.
+{-| Level 22. Two roads, each driven by a lookout that stands beside it. The
+South road runs over tar under two archers, a ballista and a spire that
+chains through whoever the tar bunches up: sappers fell the lookout, then
+catapults and footmen follow. The East road has a gate with a cannon beside
+it that hits the crowd waiting there; trained priests or rams get an army
+through. `CombinationTest` plays armies for both roads, and shows each is
+much easier without its spire or its cannon; `ParArmyTest` shows the
+lookouts matter too. Catapults are limited to 2, since 4 with footmen walked
+down either road.
 -}
 watch : Level
 watch =
     Level.builtIn
         { name = "The Watch"
-        , briefing = "A lookout drives the towers on each road. South: tar, then oil. East: a gate, and oil by the keep."
+        , briefing = "A lookout drives the towers on each road. South: tar, with lightning over it. East: a gate, then a straight run at a cannon."
         , units = ( Footman, [ Ram, Scout, Shieldbearer, Sapper, Catapult, Priest ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
@@ -906,33 +937,44 @@ watch =
             , [ Lane.fromDefinition { name = "East", start = { column = 14, row = 1 }, legs = [ ( West, 3 ), ( North, 6 ), ( West, 2 ) ] } ]
             )
         , keep = { southWest = { column = 6, row = 7 }, northEast = { column = 8, row = 7 } }
-        , keepHp = 110
+        , keepHp = 120
         , budget = 280
-        , towers = [ { tile = { column = 4, row = 2 }, kind = Lookout }, { tile = { column = 4, row = 4 }, kind = Archer }, { tile = { column = 5, row = 2 }, kind = Archer }, { tile = { column = 8, row = 4 }, kind = Ballista }, { tile = { column = 10, row = 3 }, kind = Lookout }, { tile = { column = 10, row = 4 }, kind = Archer }, { tile = { column = 12, row = 3 }, kind = Archer }, { tile = { column = 10, row = 6 }, kind = Cauldron }, { tile = { column = 6, row = 2 }, kind = Cauldron } ]
+        , towers =
+            [ { tile = { column = 4, row = 2 }, kind = Lookout, rank = RankOne }
+            , { tile = { column = 4, row = 4 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 5, row = 2 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 8, row = 4 }, kind = Ballista, rank = RankTwo }
+            , { tile = { column = 10, row = 3 }, kind = Lookout, rank = RankOne }
+            , { tile = { column = 10, row = 4 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 12, row = 3 }, kind = Archer, rank = RankOne }
+            , { tile = { column = 11, row = 8 }, kind = Cannon, rank = RankTwo }
+            , { tile = { column = 6, row = 2 }, kind = Spire, rank = RankTwo }
+            ]
         , gates = [ { tile = { column = 11, row = 4 }, hp = 200 } ]
+        , holdLimit = Ticks.fromInt (45 * 60)
         , gateRepair = StaysBroken
         , tarPits = [ { column = 6, row = 3 }, { column = 7, row = 3 }, { column = 7, row = 4 } ]
         , unitLimits = { noLimits | catapult = Just 2 }
         , waves = []
         , commands = [ Rally ]
-        , goals = { budgetLeft = 60, survivors = 16 }
+        , goals = { budgetLeft = 60, survivors = 22 }
         }
 
 
 {-| Level 23, the last: three roads from three edges, two waves, and a
-reserve that can answer only one road. West has a gate, South is short but
-runs over tar past oil, East is long under a lookout. Before wave 2 a
-ballista reaches the West and South roads, another and oil the East, and
-the reserve (a ballista and three cauldrons) goes up beside the road used
-most. So the player picks two roads and an army for each: five of the six
-ways to turn have winning armies, in different mixes. Using one road twice
-is much harder, though not impossible down South or East.
+reserve that can answer only one road. A mortar, a spire and a cannon each
+cover a road from wave 1 on. Before wave 2 an archer, a sniper and a
+cauldron go up, and the reserve (three cauldrons and a spire, rank III)
+beside the road used most. So the player picks two roads and an army for
+each: five of the six ways to turn have winning armies, in different mixes.
+Using one road twice is much harder; only trained sappers in the East were
+found to manage it. Saving everything for wave 2 behind one scout loses.
 -}
 lastKeep : Level
 lastKeep =
     Level.builtIn
         { name = "The Last Keep"
-        , briefing = "A gate West, oil South, a lookout East. Wave 2 adds a reserve beside your busiest road, and 200 more to spend."
+        , briefing = "West: a gate under a mortar. South: tar under lightning. East: a cannon and its lookout. Wave 2 adds a sniper, a reserve beside your busiest road, and 340 more to spend."
         , units = ( Footman, [ Ram, Scout, Shieldbearer, Sapper, Catapult, Priest ] )
         , size = { columns = 15, rows = 9 }
         , lanes =
@@ -942,19 +984,38 @@ lastKeep =
               ]
             )
         , keep = { southWest = { column = 7, row = 4 }, northEast = { column = 7, row = 6 } }
-        , keepHp = 150
+        , keepHp = 170
         , budget = 180
-        , towers = [ { tile = { column = 4, row = 5 }, kind = Archer }, { tile = { column = 2, row = 4 }, kind = Archer }, { tile = { column = 6, row = 0 }, kind = Cauldron }, { tile = { column = 5, row = 2 }, kind = Archer }, { tile = { column = 8, row = 2 }, kind = Archer }, { tile = { column = 12, row = 4 }, kind = Archer }, { tile = { column = 12, row = 3 }, kind = Lookout }, { tile = { column = 9, row = 6 }, kind = Archer } ]
+        , towers =
+            [ { tile = { column = 4, row = 5 }, kind = Archer, rank = RankTwo }
+            , { tile = { column = 2, row = 4 }, kind = Mortar, rank = RankThree }
+            , { tile = { column = 6, row = 0 }, kind = Spire, rank = RankTwo }
+            , { tile = { column = 5, row = 2 }, kind = Archer, rank = RankTwo }
+            , { tile = { column = 8, row = 2 }, kind = Archer, rank = RankTwo }
+            , { tile = { column = 11, row = 6 }, kind = Cannon, rank = RankThree }
+            , { tile = { column = 12, row = 5 }, kind = Lookout, rank = RankOne }
+            , { tile = { column = 9, row = 6 }, kind = Archer, rank = RankTwo }
+            ]
         , gates = [ { tile = { column = 3, row = 5 }, hp = 300 } ]
+        , holdLimit = Ticks.fromInt (45 * 60)
         , gateRepair = StaysBroken
         , tarPits = [ { column = 5, row = 1 }, { column = 6, row = 1 } ]
         , unitLimits = { noLimits | catapult = Just 2 }
         , waves =
-            [ { budget = 200
-              , towers = [ { tile = { column = 5, row = 3 }, kind = Ballista }, { tile = { column = 10, row = 3 }, kind = Ballista }, { tile = { column = 10, row = 6 }, kind = Cauldron } ]
-              , reserve = [ { kind = Ballista, tiles = [ ( "West", { column = 2, row = 7 } ), ( "South", { column = 6, row = 3 } ), ( "East", { column = 12, row = 5 } ) ] }, { kind = Cauldron, tiles = [ ( "West", { column = 6, row = 5 } ), ( "South", { column = 6, row = 2 } ), ( "East", { column = 9, row = 4 } ) ] }, { kind = Cauldron, tiles = [ ( "West", { column = 5, row = 5 } ), ( "South", { column = 8, row = 3 } ), ( "East", { column = 10, row = 4 } ) ] }, { kind = Cauldron, tiles = [ ( "West", { column = 2, row = 5 } ), ( "South", { column = 8, row = 1 } ), ( "East", { column = 8, row = 6 } ) ] } ]
+            [ { budget = 340
+              , towers =
+                    [ { tile = { column = 5, row = 3 }, kind = Archer, rank = RankTwo }
+                    , { tile = { column = 9, row = 7 }, kind = Sniper, rank = RankThree }
+                    , { tile = { column = 10, row = 6 }, kind = Cauldron, rank = RankTwo }
+                    ]
+              , reserve =
+                    [ { kind = Cauldron, rank = RankThree, tiles = [ ( "West", { column = 2, row = 7 } ), ( "South", { column = 5, row = 0 } ), ( "East", { column = 12, row = 3 } ) ] }
+                    , { kind = Spire, rank = RankThree, tiles = [ ( "West", { column = 6, row = 5 } ), ( "South", { column = 6, row = 2 } ), ( "East", { column = 9, row = 4 } ) ] }
+                    , { kind = Cauldron, rank = RankThree, tiles = [ ( "West", { column = 5, row = 5 } ), ( "South", { column = 8, row = 3 } ), ( "East", { column = 10, row = 4 } ) ] }
+                    , { kind = Cauldron, rank = RankThree, tiles = [ ( "West", { column = 2, row = 5 } ), ( "South", { column = 8, row = 1 } ), ( "East", { column = 8, row = 6 } ) ] }
+                    ]
               }
             ]
         , commands = [ Rally ]
-        , goals = { budgetLeft = 60, survivors = 19 }
+        , goals = { budgetLeft = 80, survivors = 28 }
         }

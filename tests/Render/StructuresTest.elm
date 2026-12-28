@@ -6,6 +6,7 @@ import Game.Battle as Battle
 import Game.Board exposing (Tile)
 import Game.Level as Level
 import Game.Levels as Levels
+import Game.Tower exposing (Rank(..))
 import Point3d
 import Random
 import Render.Structures
@@ -53,6 +54,10 @@ suite =
                 , healthAt (Game.towers planning) { column = 3, row = 6 }
                 )
                     |> Expect.equal ( [ 0.25 ], [ 1 ], [ 1 ] )
+        , Test.test "each rank above the first is drawn with studs of its own number" <|
+            \_ ->
+                List.map Render.Structures.studCount [ RankOne, RankTwo, RankThree ]
+                    |> Expect.equal [ 0, 2, 3 ]
         , Test.test "the camera's high points cover every tile a reserve tower may take, on both roads" <|
             \_ ->
                 let

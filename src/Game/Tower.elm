@@ -1,4 +1,4 @@
-module Game.Tower exposing (Damage(..), Role(..), Shooting, Stats, Targeting(..), TowerKind(..), after, all, blindSpot, shooting, stats)
+module Game.Tower exposing (Damage(..), Rank(..), Role(..), Shooting, Stats, Targeting(..), TowerKind(..), after, all, blindSpot, fasterPercent, maxHp, rankName, ranks, shooting, stats)
 
 {-| The kinds of defending tower a level can place, and their numbers.
 -}
@@ -74,7 +74,7 @@ after kind =
 {-| Every tower has a `range` and HP; what it does is its `role`. For a
 shooter, `range` is how far it shoots; for a spotter, how far its
 speed-up reaches. `description` is one line for the HUD saying what it
-does.
+does. `maxHp` is a rank I tower's; read a tower's own from `maxHp`.
 -}
 type alias Stats =
     { name : String
@@ -90,7 +90,8 @@ type alias Stats =
   - `Shoots`: it fires at units in range (see `Shooting`).
   - `Spots`: it never fires. Instead, every other tower within its range
     fires `fasterPercent` faster while it stands: the other tower waits
-    100 / (100 + `fasterPercent`) of its usual cooldown, rounded up.
+    100 / (100 + `fasterPercent`) of its usual cooldown, rounded up (the
+    other tower's rank adds to the percentage).
     Spotters don't stack; the biggest speed-up in reach applies
     (`Battle.cooldownAfterShot`).
 
@@ -176,68 +177,194 @@ stats : TowerKind -> Stats
 stats kind =
     case kind of
         Archer ->
-            { name = "Archer tower"
-            , description = "Quick, light shots at the nearest unit."
-            , range = Length.meters 2.5
-            , maxHp = 100
-            , role = Shoots { cooldownTicks = Ticks.fromInt 40, damage = Roll { min = 8, max = 12 }, targeting = Nearest }
-            }
+            archer
 
         Ballista ->
-            { name = "Ballista"
-            , description = "Long reach, slow to reload. Shoots the unit with the most HP; each hit takes half its max HP."
-            , range = Length.meters 3.5
-            , maxHp = 100
-            , role = Shoots { cooldownTicks = Ticks.fromInt 120, damage = ShareOfMaxHp { percent = 50 }, targeting = MostHp }
-            }
+            ballista
 
         Cauldron ->
-            { name = "Oil cauldron"
-            , description = "Scalds every unit close to it at once."
-            , range = Length.meters 1.5
-            , maxHp = 100
-            , role = Shoots { cooldownTicks = Ticks.fromInt 150, damage = Fixed 15, targeting = Everyone }
-            }
+            cauldron
 
         Lookout ->
-            { name = "Lookout tower"
-            , description = "Never shoots. Other towers within 2 m fire 25% faster while it stands."
-            , range = Length.meters 2
-            , maxHp = 100
-            , role = Spots { fasterPercent = 25 }
-            }
+            lookout
 
         Cannon ->
-            { name = "Cannon"
-            , description = "Its ball goes through everyone in a line. Deadly looking down a straight road."
-            , range = Length.meters 4
-            , maxHp = 100
-            , role = Shoots { cooldownTicks = Ticks.fromInt 120, damage = Fixed 20, targeting = ThroughNearest { halfWidth = Length.meters 0.35 } }
-            }
+            cannon
 
         Mortar ->
-            { name = "Mortar"
-            , description = "Slow shells burst on whoever stands still or bunches up. Can't hit within 1.5 m."
-            , range = Length.meters 5
-            , maxHp = 100
-            , role = Shoots { cooldownTicks = Ticks.fromInt 150, damage = Fixed 20, targeting = Lob { radius = Length.meters 0.9, flightTicks = Ticks.fromInt 45, blindSpot = Length.meters 1.5 } }
-            }
+            mortar
 
         Spire ->
-            { name = "Storm spire"
-            , description = "Lightning that jumps between units close together, five at most."
-            , range = Length.meters 2.5
-            , maxHp = 100
-            , role = Shoots { cooldownTicks = Ticks.fromInt 75, damage = Fixed 16, targeting = JumpingFromNearest { jumps = 4, reach = Length.meters 0.7 } }
-            }
+            spire
 
         Sniper ->
-            { name = "Sniper"
-            , description = "Very long reach. Shoots sappers, catapults and priests first, unless a shieldbearer is in range."
-            , range = Length.meters 6
-            , maxHp = 100
-            , role = Shoots { cooldownTicks = Ticks.fromInt 180, damage = Fixed 60, targeting = SpecialistsFirst }
-            }
+            sniper
+
+
+
+-- Each kind's numbers are a constant, so asking for them in every tick, for every
+-- tower and unit, builds nothing.
+
+
+archer : Stats
+archer =
+    { name = "Archer tower"
+    , description = "Quick, light shots at the nearest unit."
+    , range = Length.meters 2.5
+    , maxHp = 100
+    , role = Shoots { cooldownTicks = Ticks.fromInt 40, damage = Roll { min = 8, max = 12 }, targeting = Nearest }
+    }
+
+
+ballista : Stats
+ballista =
+    { name = "Ballista"
+    , description = "Long reach, slow to reload. Shoots the unit with the most HP; each hit takes half its max HP."
+    , range = Length.meters 3.5
+    , maxHp = 100
+    , role = Shoots { cooldownTicks = Ticks.fromInt 120, damage = ShareOfMaxHp { percent = 50 }, targeting = MostHp }
+    }
+
+
+cauldron : Stats
+cauldron =
+    { name = "Oil cauldron"
+    , description = "Scalds every unit close to it at once."
+    , range = Length.meters 1.5
+    , maxHp = 100
+    , role = Shoots { cooldownTicks = Ticks.fromInt 150, damage = Fixed 15, targeting = Everyone }
+    }
+
+
+lookout : Stats
+lookout =
+    { name = "Lookout tower"
+    , description = "Never shoots. Other towers within 2 m fire 25% faster while it stands."
+    , range = Length.meters 2
+    , maxHp = 100
+    , role = Spots { fasterPercent = 25 }
+    }
+
+
+cannon : Stats
+cannon =
+    { name = "Cannon"
+    , description = "Its ball goes through everyone in a line. Deadly looking down a straight road."
+    , range = Length.meters 4
+    , maxHp = 100
+    , role = Shoots { cooldownTicks = Ticks.fromInt 120, damage = Fixed 20, targeting = ThroughNearest { halfWidth = Length.meters 0.35 } }
+    }
+
+
+mortar : Stats
+mortar =
+    { name = "Mortar"
+    , description = "Slow shells burst on whoever stands still or bunches up. Can't hit within 1.5 m."
+    , range = Length.meters 5
+    , maxHp = 100
+    , role = Shoots { cooldownTicks = Ticks.fromInt 150, damage = Fixed 20, targeting = Lob { radius = Length.meters 0.9, flightTicks = Ticks.fromInt 45, blindSpot = Length.meters 1.5 } }
+    }
+
+
+spire : Stats
+spire =
+    { name = "Storm spire"
+    , description = "Lightning that jumps between units close together, five at most."
+    , range = Length.meters 2.5
+    , maxHp = 100
+    , role = Shoots { cooldownTicks = Ticks.fromInt 75, damage = Fixed 16, targeting = JumpingFromNearest { jumps = 4, reach = Length.meters 0.7 } }
+    }
+
+
+sniper : Stats
+sniper =
+    { name = "Sniper"
+    , description = "Very long reach. Shoots sappers, catapults and priests first, unless a shieldbearer is in range."
+    , range = Length.meters 6
+    , maxHp = 100
+    , role = Shoots { cooldownTicks = Ticks.fromInt 180, damage = Fixed 60, targeting = SpecialistsFirst }
+    }
+
+
+{-| How far the defenders have built a tower up. A rank is the same tower,
+harder to bring down and quicker to fire (`maxHp`, `fasterPercent`); it hits
+no harder and no further. Ranks rise over the campaign, as the player's army
+is trained.
+-}
+type Rank
+    = RankOne
+    | RankTwo
+    | RankThree
+
+
+{-| Every rank, lowest first: from rank I, each one's `rankAfter`.
+-}
+ranks : List Rank
+ranks =
+    ranksFrom RankOne
+
+
+ranksFrom : Rank -> List Rank
+ranksFrom rank =
+    case rankAfter rank of
+        Just next ->
+            rank :: ranksFrom next
+
+        Nothing ->
+            [ rank ]
+
+
+{-| The next rank up, or nothing for the highest. It names every rank, so a
+new one is a compile error here until it has a place.
+-}
+rankAfter : Rank -> Maybe Rank
+rankAfter rank =
+    case rank of
+        RankOne ->
+            Just RankTwo
+
+        RankTwo ->
+            Just RankThree
+
+        RankThree ->
+            Nothing
+
+
+{-| How many ranks above the first.
+-}
+stepsUp : Rank -> Int
+stepsUp rank =
+    case rank of
+        RankOne ->
+            0
+
+        RankTwo ->
+            1
+
+        RankThree ->
+            2
+
+
+{-| As the HUD writes it: "II" for the second.
+-}
+rankName : Rank -> String
+rankName rank =
+    String.repeat (1 + stepsUp rank) "I"
+
+
+{-| A tower's full HP: its kind's, and 40 more for each rank above the first.
+-}
+maxHp : Rank -> TowerKind -> Int
+maxHp rank kind =
+    (stats kind).maxHp + 40 * stepsUp rank
+
+
+{-| How much faster a tower fires than one of rank I, in percent. A
+lookout's speed-up is added to it (`Battle.cooldownAfterShot`).
+-}
+fasterPercent : Rank -> Int
+fasterPercent rank =
+    20 * stepsUp rank
 
 
 {-| A kind's shooting numbers, or nothing if it doesn't shoot.

@@ -11,11 +11,12 @@ entry says what was chosen for now and why.
   makes picking easy to test. No other reason. There is no upper limit on
   board size yet; a very large board would be slow to build and too small
   on screen to play.
-- **Nineteen built-in levels** (`Game.Levels.all`), in campaign order: The
+- **Twenty-three built-in levels** (`Game.Levels.all`), in campaign order: The
   Approach, Two Roads, The Long Way, Kill Zone, The Gatehouse, Drawing
   Fire, Shield Wall, Sappers' Road, Out of Reach, Heavy Bolts, Boiling
   Oil, Tar Road, The Lookout, The Gauntlet, Reinforcements (two
-  waves), Crossroads, The Reserve (two waves, and a defender that
+  waves), Down the Barrel, Falling Fire, The Storm, The Marksman,
+  Crossroads, The Reserve (two waves, and a defender that
   responds), The Watch and The Last Keep (two waves, a reserve, three
   roads). All but the last four have their lanes
   starting on the west edge (red spawn tiles) and a keep covering a 1 × 3
@@ -76,8 +77,8 @@ entry says what was chosen for now and why.
   on its card (◆◆◇). Since Phase 11 the list also shows a won level's best
   result: budget left and units alive.
 - **Cheap scouts make survivors easy** where a crowd of them wins (40 on
-  Heavy Bolts): the survivors goal counts heads, not cost. Part two's
-  retune should look at it.
+  Heavy Bolts): the survivors goal counts heads, not cost. The retune left
+  it so.
 - **Levels are beaten in order.** Won levels can be replayed. There is no
   way to skip a level; "Reset progress" (on the list, once something is
   won, with a question first) forgets every win.
@@ -109,42 +110,32 @@ seeds 1–5 and all 20 of seeds 1–20):
 - **Catapults are strong wherever they are offered**: they win alone on
   three levels and take part in most winners on the others.
 
-### One-kind armies that win, by training (2026-12-26, Phase 12)
+### One-kind armies that win, by training (Phase 12)
 
-The whole budget on one kind, down one road, winning on most of 5 seeds.
-For part two's retune; rams are already covered by `SpamTest`.
+The whole budget on one kind, down one road, winning on most of 5 seeds,
+measured 2026-12-26. Part four's retune ended this from Tar Road (level 12)
+on, at any training (`SpamTest`). Levels 1 to 11 are as they were:
 
 - **Untrained:** footmen on The Approach (it offers nothing else), Two
-  Roads, The Long Way and Heavy Bolts; scouts on Heavy Bolts; catapults on
-  Tar Road and The Lookout.
-- **With one step more:** footmen and scouts on Drawing Fire and Tar Road,
-  shieldbearers on Tar Road, The Lookout and The Gauntlet, footmen on
-  Crossroads and The Last Keep.
-- **With both steps more:** footmen on Shield Wall, The Gatehouse, The Lookout, The
-  Reserve and The Watch; scouts on Crossroads and The Lookout; shieldbearers
-  on Shield Wall, Sappers' Road, Out of Reach, Boiling Oil and Crossroads;
-  sappers on Sappers' Road, Tar Road, The Lookout and Crossroads.
+  Roads, The Long Way and Heavy Bolts; scouts on Heavy Bolts.
+- **With one step more:** footmen and scouts on Drawing Fire.
+- **With both steps more:** footmen on Shield Wall and The Gatehouse;
+  shieldbearers on Shield Wall, Sappers' Road, Out of Reach and Boiling Oil;
+  sappers on Sappers' Road.
 
-(Measured again after Shield Wall's and Boiling Oil's keeps and budgets
-changed, 2026-12-26.)
+Open: whether that matters. Training pays for itself most on levels already
+won, but Drawing Fire is there to teach scouts.
 
 ### What the player review found for the retune (2026-12-26, Phase 12)
 
 From `docs/reviews/2026-12-26-phase12-part1-armory-player.md`, for part two:
 
-- **A trained army skips the second wave.** With only Padded coats (3
-  renown), 18 footmen down the East road take The Last Keep in wave 1, both
-  times tried; untrained they leave its keep at 10 to 20 of 150. A fully
-  trained army also takes The Reserve and Reinforcements in wave 1.
-- **Money for a wave never played counts as "budget left".** The owner agreed
-  on 2026-12-27 that it shouldn't; part four changes it with the retune.
 - **The two extra goals often mean the same plan twice,** once cheap and
   once with everything spent (levels 1, 5, 6, 8 and 11).
 - **The armory runs out of choices:** 57 renown, and one option on every step
   costs 56. Footmen first was the obvious pick throughout.
-- **Two recipes win too much:** two shieldbearers and two sappers, then
-  footmen (Sappers' Road, Crossroads, The Watch); two catapults alone nearly
-  take Tar Road, untrained. Waiting costs nothing on most levels.
+- **One recipe wins too much:** two shieldbearers and two sappers, then
+  footmen (Sappers' Road). Waiting costs nothing on most levels.
 - **Trained footmen alone win Drawing Fire,** which is there to teach scouts.
 - **Rally was never worth its 15** to this player.
 - **Units at a gate stack on one spot,** so they can't be counted.
@@ -163,22 +154,51 @@ From `docs/reviews/2026-12-27-phase12-part2-player.md`:
   punish. Should a group, not a road, be what is held while planning?
 - **A catapult's card doesn't give its reach** (3.5 m); only the armory does.
 
-### Left for the retune by the four new levels (2026-12-27)
+### Left open by the retune (2026-12-28)
 
-- **The Marksman: 28 footmen, some swapped for rallies, win 5 of 20.** Without
-  Rally they never win. A gamble, not a plan, so it stays for now.
-- **One kind alone wins with a little training** (both part three reviews):
-  footmen, scouts or shieldbearers on The Marksman with one first upgrade (3
-  renown), shieldbearers on Down the Barrel with one and on Falling Fire with
-  two, sappers on Down the Barrel with two. The Storm holds.
-- **The Reserve and The Last Keep fall in wave 1** to footmen down the East
-  road with one upgrade, and the money for wave 2 then counts as saved.
-- **`check:quick` is slower again:** `CombinationTest` took 84 s in the review,
-  on a busy machine. Moving it out of the quick check is the owner's to decide.
-- **No speed check has drawn the new towers' shots:** `stress.sh` runs on The
-  Last Keep, which has none of them, and sends only rams.
-- **A perfect campaign now pays 69 renown and all training costs 56,** so the
-  armory runs out of choices even sooner.
+- **A mixed, trained army can still take a two-wave level in wave 1** (the
+  army search found one on The Last Keep; on Reinforcements, 2 sappers and 11
+  footmen with both steps each, 16 renown, win 18 of 20). It no longer earns the budget goal
+  for it, and no single kind manages it.
+- **Footmen are in nearly every winning army.** What goes with them changes
+  from level to level; armies without them are rare.
+- **The Marksman: footmen with some swapped for rallies won 5 of 20** before
+  its footman limit. It is a gamble, not a plan.
+- **Answered 2026-12-28: `check:quick` keeps all its files** (43 s on ten
+  cores now, 1 min 52 s before). It was slow, mostly
+  `CombinationTest`, `SpamTest` and the long games. Moving them out of the
+  quick check was the other choice.
+- **A tower's number can change when wave 2 comes.** New towers are numbered
+  with the old, in the order an army meets them, so "Archer tower 2" can become
+  3 at the break. The mark stays on the right tower.
+- **Each gold stud is a draw call of its own** (56 on The Last Keep, which still
+  ran at 60 frames a second). One mesh per rank would do if that ever matters.
+- **A perfect campaign pays 69 renown and all training costs 56,** so the
+  armory runs out of choices before the end.
+- **Cheap scouts still make survivors easy**: the goal counts heads, not cost.
+
+### What part four's player review asks (2026-12-28)
+
+From `docs/reviews/2026-12-28-phase12-part4-player.md`. The first three are the
+owner's to decide:
+
+- **Answered 2026-12-28: waiting costs nothing, but holding has a time limit**
+  (DECISIONS). It doesn't cover money kept back: a player can still clear the
+  road, wait, and only then buy the footmen. And the plan below loses nothing by
+  charging within about 15 seconds, so the limit stops idling, not the plan.
+- **Waiting is free, so one plan won 9 of the 12 levels from Tar Road on:**
+  shieldbearers and sappers clear the road while the footmen are held, then
+  charge. It can skip what Down the Barrel, The Storm and The Watch are about.
+  Ideas: holding costs something, defenders repair, or more of the towers a
+  level is about stand out of a sapper's reach, as on The Marksman.
+- **Left as it is (the owner, 2026-12-28): ranks ask for more of the same army, not a different one.** Rank III is
+  only in the two reserves, which a feint sends to the wrong road.
+- **Made harder 2026-12-28 (DECISIONS). The Last Keep fell on the first try with 85 budget left; The Reserve took
+  four.** That player had trained well (57 renown).
+- **Smaller:** Restart on a level with waves goes back to wave 1; the reason
+  for a unit limit isn't said; Out of Reach offers sappers with nothing in
+  reach; studs can hide behind another tower; many range rings overlap in a
+  second wave; war priests matter on few levels.
 
 ## Player and units
 
@@ -386,35 +406,14 @@ From `docs/reviews/2026-12-27-phase12-part2-player.md`:
     2 footmen none. Everything in wave 1 wins none; everything held for
     wave 2 wins 23 or 4; footmen in both waves, and shieldbearers and
     footmen in both, win none.
-  - *Crossroads* (every unit, budget 280, keep 100, at most 2
-    catapults; two roads that cross). Army search, 194 random armies: 20
-    won on 3 of 3 seeds, on both roads, in many different mixes, and none
-    of a single kind. The cheapest cost 270.
-  - *The Reserve* (every unit; two waves: budget 170 then 200 more, keep
-    140; at most 18 footmen, 10 scouts and 3 priests; two roads, West with
-    a gate, East with tar). Of 50: a shieldbearer and 13 footmen East,
-    then 2 rams, 3 priests and 5 footmen West win 50, and East again none.
-    2 catapults and 8 footmen West, then a ram, 3 priests and 6 footmen
-    East win 50, and West again none. 8 scouts East while 2 catapults and 4
-    footmen go West, then 3 priests and 11 footmen West win 50. One scout
-    East, then everything West wins none. Army search, about 1,800 plans:
-    winners turning both ways and after feints, in many mixes; none sending
-    everything down one road twice. Open: a whole wave of 10 scouts as a decoy
-    (50 of the 170) is a strong plan; judge by playing whether it feels
-    like a trick or a loophole.
-  - *The Watch* (every unit, budget 280, keep 110, at most 2 catapults; a
-    South road and an East road, a lookout beside each). Of 50: 6 sappers
-    and 13 footmen win 50 South and none East; 2 catapults, a sapper and 8
-    shieldbearers win 50 East and 23 South. 28 footmen win none on either.
-    2 catapults and 19 footmen South win 18, or all with no lookouts.
-  - *The Last Keep* (every unit; two waves: budget 180 then 200 more, keep
-    150, at most 2 catapults; three roads and a reserve). Of 50: 18
-    footmen East, then 2 catapults, 2 sappers and 6 footmen South win 50,
-    and East again none. Army search, about 3,500 plans: winners in five
-    of the six ways of turning (South then West found none), none down
-    West twice, and one army each down South twice and East twice (2
-    catapults and 9 footmen, then 6 priests and 2 footmen South, win 50).
-    A first wave of 10 scouts as a decoy works here too.
+  - *Crossroads, The Reserve, The Watch and The Last Keep* were rebuilt in
+    Phase 12, part four, so their old numbers are gone from here. Their
+    winning and losing armies are tests (`ParArmyTest`, `CombinationTest`).
+    A hill-climbing search over armies, roads and training found winners in
+    five of The Last Keep's six ways of turning (South then West untrained,
+    West then South none) and, on The Reserve, none down one road twice.
+    Tar Road, The Lookout, The Gauntlet and Reinforcements above were
+    measured before their towers had ranks.
   With towers at 8–12 damage every 0.67 s. On Two Roads, weaker towers
   let every army win and stronger towers made every army lose. Real
   balance is open.

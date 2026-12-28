@@ -915,7 +915,8 @@ after Phase 11**, which stays as planned.
    particular build. Par armies are recorded with the upgrades they
    assume. The part one player review adds: no trained army should take
    Reinforcements, The Reserve or The Last Keep in wave 1 (OPEN-QUESTIONS,
-   "What the player review found for the retune").
+   "What the player review found for the retune"). On Reinforcements and
+   The Last Keep a well-trained mixed army still can.
 
 7. **Towers that upgrade** (the owner's idea, 2026-12-26). Each tower a
    level places has a rank, and ranks rise slowly over the campaign, so
@@ -965,10 +966,11 @@ phase comes in four parts, each with its own reviews and pull request:
 
 1. groundwork and items 1 to 3 (done);
 2. items 4 and 5: ways in, Hold and Charge. First of the three left,
-   because spacing is what splash towers test;
+   because spacing is what splash towers test (done);
 3. item 8: the four new towers, their combinations, and sappers told what
-   to attack;
-4. items 7 and 6: tower ranks, then the retune, once, with everything in.
+   to attack (done);
+4. items 7 and 6: tower ranks, then the retune, once, with everything in
+   (done and reviewed; DECISIONS, "Phase 12, part four").
 
 ## Phase 13: Juice
 

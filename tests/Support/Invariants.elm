@@ -383,6 +383,11 @@ stateProblem level upgrades game =
       , List.all (\lane -> Game.isHolding lane game || List.isEmpty (Game.mustered lane game)) (Level.lanes level)
             && (List.length (Game.waiting game) == List.length (Game.marching game) + List.sum (List.map (\lane -> List.length (Game.mustered lane game)) (Level.lanes level)))
       )
+    , ( "units are held in an assault whose time for holding is up, or that time is more than the level's"
+      , (not (Game.isInAssault game) || not (Ticks.isZero (Game.holdLeft game)) || List.all (\lane -> List.isEmpty (Game.mustered lane game)) (Level.lanes level))
+            && Ticks.toInt (Game.holdLeft game)
+            <= Ticks.toInt (Level.holdLimit level)
+      )
     , ( "the game was lost with orders still waiting or mustered"
       , Game.status game /= Over Game.Defeat || List.isEmpty (Game.waiting game)
       )
@@ -408,7 +413,7 @@ stateProblem level upgrades game =
                 (\tower ->
                     case tower.condition of
                         Battle.Standing { hp, cooldown } ->
-                            Hp.left hp >= 1 && Hp.most hp == (Tower.stats tower.kind).maxHp && Ticks.toInt cooldown >= 0
+                            Hp.left hp >= 1 && Hp.most hp == Tower.maxHp tower.rank tower.kind && Ticks.toInt cooldown >= 0
 
                         Battle.Destroyed ->
                             True
@@ -537,12 +542,12 @@ newTowersFit before after =
         joined =
             Game.towers after
                 |> List.drop (List.length (Game.towers before))
-                |> List.map (\tower -> { tile = tower.tile, kind = tower.kind })
+                |> List.map (\tower -> { tile = tower.tile, kind = tower.kind, rank = tower.rank })
 
         sites : List String -> Level.ReserveTower -> List Level.TowerSite
         sites roads tower =
             List.filter (\( road, _ ) -> List.member road roads) tower.tiles
-                |> List.map (\( _, tile ) -> { tile = tile, kind = tower.kind })
+                |> List.map (\( _, tile ) -> { tile = tile, kind = tower.kind, rank = tower.rank })
     in
     case ( Game.comingWave after, Game.reserveAnswered after ) of
         ( Just coming, Just target ) ->

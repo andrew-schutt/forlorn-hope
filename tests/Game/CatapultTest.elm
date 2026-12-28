@@ -216,7 +216,7 @@ gateLevelWithHp hp towerTiles =
     Level.definition Levels.twoRoads
         |> (\definition ->
                 { definition
-                    | towers = List.map (\tile -> { tile = tile, kind = Archer }) towerTiles
+                    | towers = List.map (\tile -> { tile = tile, kind = Archer, rank = Tower.RankOne }) towerTiles
                     , gates = [ { tile = { column = 5, row = 7 }, hp = hp } ]
                 }
            )

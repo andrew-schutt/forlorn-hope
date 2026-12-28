@@ -99,17 +99,20 @@ view messages context =
         , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (unitText (UnitChoice.selected context.unitChoice) context.game) ]
         , viewCommands messages context
         , viewDefenders (Game.level context.game)
-        , viewControls messages context
-        , -- Last in the panel, so when it grows (a long tower description
-          -- wraps to two or three lines) it pushes nothing down: the Phase 8
-          -- player review saw it push Pause and Restart down mid-battle.
-          Html.p [ Html.Attributes.class "hover-line" ]
-            [ case context.hoveredTile |> Maybe.andThen (hoverText context.game) of
-                Just text ->
-                    Html.span [ Html.Attributes.class "hover-info" ] [ Html.text text ]
+        , Html.div [ Html.Attributes.class "footer" ]
+            [ viewControls messages context
+            , -- Last in the panel, so when it grows (a long tower description
+              -- wraps to two or three lines) it pushes nothing down: the Phase 8
+              -- player review saw it push Pause and Restart down mid-battle.
+              -- The footer is kept in view when the panel is too full.
+              Html.p [ Html.Attributes.class "hover-line" ]
+                [ case context.hoveredTile |> Maybe.andThen (hoverText context.game) of
+                    Just text ->
+                        Html.span [ Html.Attributes.class "hover-info" ] [ Html.text text ]
 
-                Nothing ->
-                    Html.text ""
+                    Nothing ->
+                        Html.text ""
+                ]
             ]
         ]
 
@@ -147,7 +150,7 @@ viewGoals { game, campaign } =
             else
                 Html.span [ Html.Attributes.class "goal" ] [ Html.text ("◇ " ++ text) ]
     in
-    Html.p [ Html.Attributes.class "goals", Html.Attributes.title "◆ is earned already, in this or an earlier victory; ◇ is not. Each pays 1 renown, once. They can be reached in different victories. Orders still waiting and the money for waves never needed count as budget left." ]
+    Html.p [ Html.Attributes.class "goals", Html.Attributes.title "◆ is earned already, in this or an earlier victory; ◇ is not. Each pays 1 renown, once. They can be reached in different victories. Orders still waiting count as budget left." ]
         (Html.span [] [ Html.text "Renown:" ]
             :: List.map goal
                 [ ( Campaign.standing level campaign == Just Campaign.Won, "winning" )
@@ -630,20 +633,24 @@ runningStatusText { clock, game, campaign } =
                 ++ ", then start it."
 
         Assault Stalled ->
-            if List.isEmpty (Game.waiting game) then
-                "Your units are spent and the keep still stands. Send more, or restart."
-
-            else
-                "Your units are holding. Charge when you are ready."
+            "Your units are spent and the keep still stands. Send more, or restart."
 
         Assault Running ->
-            if List.isEmpty (Game.units game) && List.isEmpty (Game.marching game) && not (List.isEmpty (Game.brokenGates game)) then
+            let
+                fieldIsEmpty : Bool
+                fieldIsEmpty =
+                    List.isEmpty (Game.units game) && List.isEmpty (Game.marching game)
+            in
+            if fieldIsEmpty && not (List.isEmpty (Game.brokenGates game)) then
                 -- Only the rebuilding goes on: say what waiting costs.
                 if List.isEmpty (Game.waiting game) then
                     "Your units are spent and the defenders are rebuilding. Send more before the gate closes, or restart."
 
                 else
                     "Your units are holding and the defenders are rebuilding. Charge before the gate closes."
+
+            else if fieldIsEmpty && not (List.isEmpty (Game.waiting game)) then
+                "Your units are holding. Charge when you are ready, before their time is up."
 
             else
                 case Clock.speed clock of
@@ -692,28 +699,44 @@ targetName target =
             Lane.name lane
 
 
-{-| A line for each kind of tower on the level, then a reserve, gates and tar if it
-has any, saying what each does.
+{-| What stands on the level: a line for each kind of tower, then ranks above
+the first, a reserve, gates and tar if it has any, saying what each does. Where
+that is more than `mostDefenderLines`, the towers are only named, on a line for
+each wave: by then the player has met them all, and pointing at one describes
+it.
 -}
 viewDefenders : Level -> Html msg
 viewDefenders level =
     let
-        towerLine : Tower.TowerKind -> Maybe (Html msg)
-        towerLine kind =
-            Level.firstWaveOf kind level
-                |> Maybe.map
-                    (\waveNumber ->
-                        line
-                            ((Tower.stats kind).name
-                                ++ (if waveNumber > 1 then
-                                        " (from wave " ++ String.fromInt waveNumber ++ ")"
+        kinds : List ( Int, Tower.TowerKind )
+        kinds =
+            List.filterMap (\kind -> Level.firstWaveOf kind level |> Maybe.map (\wave -> ( wave, kind ))) Tower.all
 
-                                    else
-                                        ""
-                                   )
-                            )
-                            (Tower.stats kind).description
-                    )
+        others : List (Html msg)
+        others =
+            List.concat
+                [ case List.filter ((/=) Tower.RankOne) (Level.ranks level) of
+                    [] ->
+                        []
+
+                    built ->
+                        [ line "Gold studs" (String.join ". " (List.map rankText built) ++ ".") ]
+                , if List.all (.reserve >> List.isEmpty) (Level.waves level) then
+                    []
+
+                  else
+                    [ line "Reserve" Level.reserveDescription ]
+                , if List.isEmpty (Level.gates level) then
+                    []
+
+                  else
+                    [ line "Gate" (Level.gateDescription level) ]
+                , if List.isEmpty (Level.tarPits level) then
+                    []
+
+                  else
+                    [ line "Tar" Level.tarPitDescription ]
+                ]
 
         line : String -> String -> Html msg
         line name description =
@@ -722,27 +745,79 @@ viewDefenders level =
     Html.div [ Html.Attributes.class "defenders" ]
         [ Html.span [] [ Html.text "Defenders:" ]
         , Html.ul []
-            (List.filterMap towerLine Tower.all
-                ++ (if List.all (.reserve >> List.isEmpty) (Level.waves level) then
-                        []
+            ((if List.length kinds + List.length others > mostDefenderLines then
+                viewKindsNamed kinds
 
-                    else
-                        [ line "Reserve" Level.reserveDescription ]
-                   )
-                ++ (if List.isEmpty (Level.gates level) then
-                        []
+              else
+                List.map
+                    (\( wave, kind ) ->
+                        line
+                            ((Tower.stats kind).name
+                                ++ (if wave > 1 then
+                                        " (from wave " ++ String.fromInt wave ++ ")"
 
-                    else
-                        [ line "Gate" (Level.gateDescription level) ]
-                   )
-                ++ (if List.isEmpty (Level.tarPits level) then
-                        []
-
-                    else
-                        [ line "Tar" Level.tarPitDescription ]
-                   )
+                                    else
+                                        ""
+                                   )
+                            )
+                            (Tower.stats kind).description
+                    )
+                    kinds
+             )
+                ++ others
             )
         ]
+
+
+{-| What a rank adds to a tower: "rank II, 40% more HP, 20% faster fire". Every
+kind has the same HP at rank I, so any will do to compare.
+-}
+rankText : Tower.Rank -> String
+rankText rank =
+    let
+        plain : Int
+        plain =
+            Tower.maxHp Tower.RankOne Tower.Archer
+    in
+    "rank "
+        ++ Tower.rankName rank
+        ++ ", "
+        ++ String.fromInt ((Tower.maxHp rank Tower.Archer - plain) * 100 // plain)
+        ++ "% more HP, "
+        ++ String.fromInt (Tower.fasterPercent rank)
+        ++ "% faster fire"
+
+
+{-| The most lines of the defenders list that fit beside a full set of units
+in the smallest desktop window, 1280 x 720.
+-}
+mostDefenderLines : Int
+mostDefenderLines =
+    7
+
+
+{-| These kinds of tower by name, those there from the start first, then a
+line for each later wave that brings new ones.
+-}
+viewKindsNamed : List ( Int, Tower.TowerKind ) -> List (Html msg)
+viewKindsNamed kinds =
+    let
+        ( first, later ) =
+            List.partition (\( wave, _ ) -> wave == 1) kinds
+
+        names : List ( Int, Tower.TowerKind ) -> String
+        names some =
+            String.join ", " (List.map (\( _, kind ) -> (Tower.stats kind).name) some)
+    in
+    Html.li [] [ Html.text (names first ++ ". Point at (or tap) a tower to see what it does.") ]
+        :: (List.map Tuple.first later
+                |> List.maximum
+                |> Maybe.map (List.range 2)
+                |> Maybe.withDefault []
+                |> List.map (\number -> ( number, List.filter (\( wave, _ ) -> wave == number) later ))
+                |> List.filter (\( _, brought ) -> not (List.isEmpty brought))
+                |> List.map (\( number, brought ) -> Html.li [] [ Html.text ("From wave " ++ String.fromInt number ++ ": " ++ names brought ++ ".") ])
+           )
 
 
 {-| What the hovered tile holds, if anything worth describing: a tower (its
@@ -757,15 +832,23 @@ hoverText game tile =
                 stats : Tower.Stats
                 stats =
                     Tower.stats tower.kind
+
+                called : String
+                called =
+                    if tower.rank == Tower.RankOne then
+                        stats.name
+
+                    else
+                        stats.name ++ " " ++ Tower.rankName tower.rank
             in
             Just
                 (case tower.condition of
                     Battle.Standing standing ->
-                        stats.name
+                        called
                             ++ " ("
                             ++ String.fromInt (Hp.left standing.hp)
                             ++ "/"
-                            ++ String.fromInt stats.maxHp
+                            ++ String.fromInt (Tower.maxHp tower.rank tower.kind)
                             ++ " HP): "
                             ++ (case stats.role of
                                     Tower.Shoots shooter ->
@@ -777,7 +860,7 @@ hoverText game tile =
                             ++ sapperText game tile
 
                     Battle.Destroyed ->
-                        stats.name ++ ": destroyed."
+                        called ++ ": destroyed."
                 )
 
         [] ->
@@ -815,10 +898,10 @@ sapperText : Game -> Tile -> String
 sapperText game tile =
     if Game.canMark tile game then
         if Maybe.map .tile (Game.markedTower game) == Just tile then
-            " Your sappers go for it; click to let it be."
+            " Your sappers go for it. The Sappers button chooses another."
 
         else
-            " Click it (or press the Sappers button) to send your sappers for it."
+            " The Sappers button (or a mouse click here) sends your sappers for it."
 
     else if List.member Unit.Sapper (Level.units (Game.level game)) && List.all (\lane -> Lane.sapStop lane tile == Nothing) (Level.lanes (Game.level game)) then
         " Too far from the road for sappers."
@@ -961,6 +1044,10 @@ viewEntry messages selected game lane =
         holding : Bool
         holding =
             Game.isHolding lane game
+
+        seconds : String
+        seconds =
+            String.fromInt (Clock.toSeconds (Game.holdLeft game)) ++ " s"
     in
     Html.span [ Html.Attributes.class "entry" ]
         [ deployButton messages selected game lane
@@ -983,15 +1070,18 @@ viewEntry messages selected game lane =
             , Html.Attributes.disabled (not (Game.canHold game))
             , Html.Attributes.title
                 (if holding then
-                    "Units sent here wait outside until you press Charge. Press to stop holding: everyone here walks in, and so do those you send next."
+                    "Units sent here wait outside until you press Charge, for " ++ seconds ++ " of the assault at most; then every road opens. Press to stop holding: everyone here walks in, and so do those you send next."
+
+                 else if Game.canHold game then
+                    "Units sent here, and those still outside, will wait until you press Charge, for " ++ seconds ++ " of the assault at most."
 
                  else
-                    "Units sent here, and those still outside, will wait until you press Charge."
+                    "There is no time left for holding in this assault."
                 )
             ]
             [ Html.text
                 (if holding then
-                    "Holding"
+                    "Holding (" ++ seconds ++ ")"
 
                  else
                     "Hold"

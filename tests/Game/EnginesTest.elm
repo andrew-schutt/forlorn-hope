@@ -275,7 +275,7 @@ oneTower tile kind =
         base =
             Level.definition Levels.twoRoads
     in
-    { base | units = Unit.all, towers = [ { tile = tile, kind = kind } ] }
+    { base | units = Unit.all, towers = [ { tile = tile, kind = kind, rank = Tower.RankOne } ] }
 
 
 at : UnitKind -> Float -> UnitSetup

@@ -35,9 +35,20 @@ type Lane
     = Lane
         { definition : Definition
         , tiles : List Tile
-        , path : Polyline2d Meters WorldCoordinates
+        , legs : List Leg
+        , end : Point2d Meters WorldCoordinates
         , length : Length
         }
+
+
+{-| One straight stretch between two bends. Its length is kept because `pointAt`
+needs it for every unit, many times a tick, and working it out takes a square
+root.
+-}
+type alias Leg =
+    { line : LineSegment2d Meters WorldCoordinates
+    , length : Length
+    }
 
 
 type Heading
@@ -60,7 +71,8 @@ fromDefinition given =
     Lane
         { definition = given
         , tiles = tilesOf given
-        , path = path
+        , legs = List.map (\line -> { line = line, length = LineSegment2d.length line }) (Polyline2d.segments path)
+        , end = List.reverse (Polyline2d.vertices path) |> List.head |> Maybe.withDefault Point2d.origin
         , length = Polyline2d.length path
         }
 
@@ -159,11 +171,26 @@ the k-th tile's center is k meters from the start.)
 -}
 gateStop : Lane -> Tile -> Maybe Length
 gateStop (Lane lane) tile =
-    lane.tiles
-        |> List.indexedMap Tuple.pair
-        |> List.filter (\( _, candidate ) -> candidate == tile)
-        |> List.head
-        |> Maybe.map (\( index, _ ) -> Length.meters (toFloat index - 0.5))
+    indexOfFirst (\candidate -> candidate == tile) 0 lane.tiles
+        |> Maybe.map (\index -> Length.meters (toFloat index - 0.5))
+
+
+{-| The place of the first tile that passes the test, if one does, counting on
+from this number. Every unit asks for its next stop in every tick, so this
+looks no further than it must.
+-}
+indexOfFirst : (Tile -> Bool) -> Int -> List Tile -> Maybe Int
+indexOfFirst passes index candidates =
+    case candidates of
+        tile :: rest ->
+            if passes tile then
+                Just index
+
+            else
+                indexOfFirst passes (index + 1) rest
+
+        [] ->
+            Nothing
 
 
 {-| Where a sapper on this lane stops to attack a tower at this tile: at
@@ -176,13 +203,21 @@ keep). `Nothing` if no other lane tile touches the tower.
 -}
 sapStop : Lane -> Tile -> Maybe Length
 sapStop (Lane lane) tower =
-    lane.tiles
-        |> List.indexedMap Tuple.pair
-        |> List.drop 1
-        |> List.take (List.length lane.tiles - 2)
-        |> List.filter (\( _, tile ) -> Board.isNeighbor tile tower)
-        |> List.head
-        |> Maybe.map (\( index, _ ) -> Length.meters (toFloat index))
+    case indexOfFirst (\tile -> Board.isNeighbor tile tower) 1 (List.drop 1 lane.tiles) of
+        Just index ->
+            let
+                lastIndex : Int
+                lastIndex =
+                    List.length lane.tiles - 1
+            in
+            if index < lastIndex then
+                Just (Length.meters (toFloat index))
+
+            else
+                Nothing
+
+        Nothing ->
+            Nothing
 
 
 length : Lane -> Length
@@ -195,37 +230,32 @@ start or past the end are clamped to the path's ends.
 -}
 pointAt : Lane -> Length -> Point2d Meters WorldCoordinates
 pointAt (Lane lane) distance =
-    let
-        walk : Length -> List (LineSegment2d Meters WorldCoordinates) -> Point2d Meters WorldCoordinates
-        walk remaining segments =
-            case segments of
-                [] ->
-                    List.reverse (Polyline2d.vertices lane.path)
-                        |> List.head
-                        |> Maybe.withDefault Point2d.origin
-
-                [ last ] ->
-                    LineSegment2d.interpolate last (fractionOf last remaining)
-
-                segment :: rest ->
-                    if remaining |> Quantity.lessThanOrEqualTo (LineSegment2d.length segment) then
-                        LineSegment2d.interpolate segment (fractionOf segment remaining)
-
-                    else
-                        walk (remaining |> Quantity.minus (LineSegment2d.length segment)) rest
-    in
-    walk (Quantity.max Quantity.zero distance) (Polyline2d.segments lane.path)
+    alongLegs lane.end lane.legs (Quantity.max Quantity.zero distance)
 
 
-fractionOf : LineSegment2d Meters WorldCoordinates -> Length -> Float
-fractionOf segment distance =
-    let
-        segmentLength : Length
-        segmentLength =
-            LineSegment2d.length segment
-    in
-    if segmentLength |> Quantity.greaterThanZero then
-        clamp 0 1 (Quantity.ratio distance segmentLength)
+{-| The point this far along these legs, or `end` if there are none.
+-}
+alongLegs : Point2d Meters WorldCoordinates -> List Leg -> Length -> Point2d Meters WorldCoordinates
+alongLegs end legs remaining =
+    case legs of
+        [] ->
+            end
+
+        [ last ] ->
+            LineSegment2d.interpolate last.line (fractionOf last remaining)
+
+        leg :: rest ->
+            if remaining |> Quantity.lessThanOrEqualTo leg.length then
+                LineSegment2d.interpolate leg.line (fractionOf leg remaining)
+
+            else
+                alongLegs end rest (remaining |> Quantity.minus leg.length)
+
+
+fractionOf : Leg -> Length -> Float
+fractionOf leg distance =
+    if leg.length |> Quantity.greaterThanZero then
+        clamp 0 1 (Quantity.ratio distance leg.length)
 
     else
         0

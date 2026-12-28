@@ -27,7 +27,7 @@ checks it). `src/Render/*` draws and has no game rules.
 1. Write the test, and watch it fail. Rules are tested in `tests/Game/`,
    mostly by setting up one situation with `Game.assaultUnderWay` and running
    a few ticks. HUD flows are in `tests/MainProgramTest.elm`.
-2. Make it pass. `npm run check:quick` takes about 10 seconds.
+2. Make it pass. `npm run check:quick` takes about 45 seconds.
 3. If `Model`, `Msg` or the game's state changed, update `docs/STATE.md` in
    the same commit.
 4. `npm run check` must pass before the work is done. It takes about 5

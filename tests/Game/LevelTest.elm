@@ -7,7 +7,7 @@ import Game.Command exposing (Command(..))
 import Game.Lane as Lane exposing (Heading(..), Lane)
 import Game.Level as Level exposing (Definition, Problem(..), noLimits)
 import Game.Levels as Levels
-import Game.Tower exposing (TowerKind(..))
+import Game.Tower exposing (Rank(..), TowerKind(..))
 import Game.Unit exposing (UnitKind(..))
 import Support.Fixtures as Fixtures
 import Test exposing (Test)
@@ -167,7 +167,7 @@ checkingDefinitions =
                 let
                     withTower : Definition
                     withTower =
-                        { base | towers = base.towers ++ [ { tile = { column = 5, row = 9 }, kind = Archer } ] }
+                        { base | towers = base.towers ++ [ { tile = { column = 5, row = 9 }, kind = Archer, rank = RankOne } ] }
                 in
                 ( Level.fromDefinition withTower |> Result.mapError (List.member (TowerOffBoard { column = 5, row = 9 })) |> Result.map (always ())
                 , Level.fromDefinition { withTower | size = { columns = 15, rows = 10 } } |> Result.map Level.size
@@ -300,50 +300,50 @@ checkingDefinitions =
         , rejects "a negative budget" NegativeBudget <|
             { base | budget = -1 }
         , rejects "a tower off the board" (TowerOffBoard { column = -1, row = 0 }) <|
-            { base | towers = base.towers ++ [ { tile = { column = -1, row = 0 }, kind = Archer } ] }
+            { base | towers = base.towers ++ [ { tile = { column = -1, row = 0 }, kind = Archer, rank = RankOne } ] }
         , rejects "a tower on a lane" (TowerOnLane { column = 4, row = 7 }) <|
-            { base | towers = base.towers ++ [ { tile = { column = 4, row = 7 }, kind = Archer } ] }
+            { base | towers = base.towers ++ [ { tile = { column = 4, row = 7 }, kind = Archer, rank = RankOne } ] }
         , rejects "a tower on the keep" (TowerOnKeep { column = 14, row = 4 }) <|
-            { base | towers = base.towers ++ [ { tile = { column = 14, row = 4 }, kind = Archer } ] }
+            { base | towers = base.towers ++ [ { tile = { column = 14, row = 4 }, kind = Archer, rank = RankOne } ] }
         , rejects "two towers on one tile" (TowersShareTile { column = 3, row = 6 }) <|
-            { base | towers = base.towers ++ [ { tile = { column = 3, row = 6 }, kind = Archer } ] }
+            { base | towers = base.towers ++ [ { tile = { column = 3, row = 6 }, kind = Archer, rank = RankOne } ] }
         , rejects "a later wave's tower on a lane" (TowerOnLane { column = 4, row = 7 }) <|
-            { base | waves = [ { budget = 50, reserve = [], towers = [ { tile = { column = 4, row = 7 }, kind = Archer } ] } ] }
+            { base | waves = [ { budget = 50, reserve = [], towers = [ { tile = { column = 4, row = 7 }, kind = Archer, rank = RankOne } ] } ] }
         , rejects "a later wave's tower off the board" (TowerOffBoard { column = 20, row = 0 }) <|
-            { base | waves = [ { budget = 50, reserve = [], towers = [ { tile = { column = 20, row = 0 }, kind = Archer } ] } ] }
+            { base | waves = [ { budget = 50, reserve = [], towers = [ { tile = { column = 20, row = 0 }, kind = Archer, rank = RankOne } ] } ] }
         , rejects "a later wave's tower on the keep" (TowerOnKeep { column = 14, row = 4 }) <|
-            { base | waves = [ { budget = 50, reserve = [], towers = [ { tile = { column = 14, row = 4 }, kind = Archer } ] } ] }
+            { base | waves = [ { budget = 50, reserve = [], towers = [ { tile = { column = 14, row = 4 }, kind = Archer, rank = RankOne } ] } ] }
         , rejects "a later wave's tower on a first-wave tower's tile" (TowersShareTile { column = 3, row = 6 }) <|
-            { base | waves = [ { budget = 50, reserve = [], towers = [ { tile = { column = 3, row = 6 }, kind = Ballista } ] } ] }
+            { base | waves = [ { budget = 50, reserve = [], towers = [ { tile = { column = 3, row = 6 }, kind = Ballista, rank = RankOne } ] } ] }
         , rejects "two later waves' towers on one tile" (TowersShareTile { column = 1, row = 4 }) <|
             { base
                 | waves =
-                    [ { budget = 50, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Archer } ] }
-                    , { budget = 50, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Archer } ] }
+                    [ { budget = 50, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Archer, rank = RankOne } ] }
+                    , { budget = 50, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Archer, rank = RankOne } ] }
                     ]
             }
         , rejects "a reserve tower with no tile for one of the lanes" (ReserveMissesLane "South") <|
-            { base | waves = [ { budget = 50, towers = [], reserve = [ { kind = Archer, tiles = [ ( "North", { column = 1, row = 4 } ) ] } ] } ] }
+            { base | waves = [ { budget = 50, towers = [], reserve = [ { kind = Archer, rank = RankOne, tiles = [ ( "North", { column = 1, row = 4 } ) ] } ] } ] }
         , rejects "a reserve tower with two tiles for one lane" (ReserveListsLaneTwice "North") <|
-            { base | waves = [ { budget = 50, towers = [], reserve = [ { kind = Archer, tiles = [ ( "North", { column = 1, row = 4 } ), ( "South", { column = 2, row = 4 } ), ( "North", { column = 3, row = 4 } ) ] } ] } ] }
+            { base | waves = [ { budget = 50, towers = [], reserve = [ { kind = Archer, rank = RankOne, tiles = [ ( "North", { column = 1, row = 4 } ), ( "South", { column = 2, row = 4 } ), ( "North", { column = 3, row = 4 } ) ] } ] } ] }
         , rejects "a reserve tower with a tile for a lane the level doesn't have" (ReserveForUnknownLane "East") <|
-            { base | waves = [ { budget = 50, towers = [], reserve = [ { kind = Archer, tiles = [ ( "North", { column = 1, row = 4 } ), ( "South", { column = 2, row = 4 } ), ( "East", { column = 3, row = 4 } ) ] } ] } ] }
+            { base | waves = [ { budget = 50, towers = [], reserve = [ { kind = Archer, rank = RankOne, tiles = [ ( "North", { column = 1, row = 4 } ), ( "South", { column = 2, row = 4 } ), ( "East", { column = 3, row = 4 } ) ] } ] } ] }
         , rejects "a reserve tower that may land on a lane, whichever lane it answers" (TowerOnLane { column = 4, row = 7 }) <|
-            { base | waves = [ { budget = 50, towers = [], reserve = [ { kind = Archer, tiles = [ ( "North", { column = 1, row = 4 } ), ( "South", { column = 4, row = 7 } ) ] } ] } ] }
+            { base | waves = [ { budget = 50, towers = [], reserve = [ { kind = Archer, rank = RankOne, tiles = [ ( "North", { column = 1, row = 4 } ), ( "South", { column = 4, row = 7 } ) ] } ] } ] }
         , rejects "a reserve tower that may land on a first-wave tower's tile" (TowersShareTile { column = 3, row = 6 }) <|
-            { base | waves = [ { budget = 50, towers = [], reserve = [ { kind = Archer, tiles = [ ( "North", { column = 3, row = 6 } ), ( "South", { column = 1, row = 4 } ) ] } ] } ] }
+            { base | waves = [ { budget = 50, towers = [], reserve = [ { kind = Archer, rank = RankOne, tiles = [ ( "North", { column = 3, row = 6 } ), ( "South", { column = 1, row = 4 } ) ] } ] } ] }
         , Test.test "accepts a reserve tower with a tile for each lane" <|
             \_ ->
-                Level.fromDefinition { base | waves = [ { budget = 50, towers = [], reserve = [ { kind = Archer, tiles = [ ( "North", { column = 1, row = 4 } ), ( "South", { column = 2, row = 4 } ) ] } ] } ] }
+                Level.fromDefinition { base | waves = [ { budget = 50, towers = [], reserve = [ { kind = Archer, rank = RankOne, tiles = [ ( "North", { column = 1, row = 4 } ), ( "South", { column = 2, row = 4 } ) ] } ] } ] }
                     |> isOk
                     |> Expect.equal True
         , rejects "a negative budget for a later wave, naming the wave" (NegativeWaveBudget 3) <|
             { base | waves = [ { budget = 0, reserve = [], towers = [] }, { budget = -1, reserve = [], towers = [] } ] }
         , Test.test "accepts a level with a later wave, and gives its waves back" <|
             \_ ->
-                Level.fromDefinition { base | waves = [ { budget = 60, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Archer } ] } ] }
+                Level.fromDefinition { base | waves = [ { budget = 60, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Archer, rank = RankOne } ] } ] }
                     |> Result.map Level.waves
-                    |> Expect.equal (Ok [ { budget = 60, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Archer } ] } ])
+                    |> Expect.equal (Ok [ { budget = 60, reserve = [], towers = [ { tile = { column = 1, row = 4 }, kind = Archer, rank = RankOne } ] } ])
         , Test.test "every built-in level but Reinforcements, The Reserve and The Last Keep has a single assault" <|
             \_ ->
                 Levels.all
@@ -795,8 +795,8 @@ changeFuzzer =
         reserveFuzzer =
             Fuzz.frequency
                 [ ( 2, Fuzz.constant [] )
-                , ( 2, Fuzz.map2 (\one other -> [ { kind = Ballista, tiles = [ ( "North", one ), ( "South", other ) ] } ]) towerTile towerTile )
-                , ( 1, Fuzz.map (\tiles -> [ { kind = Ballista, tiles = tiles } ]) (Fuzz.listOfLengthBetween 0 3 (Fuzz.pair (Fuzz.oneOfValues [ "North", "South", "East" ]) towerTile)) )
+                , ( 2, Fuzz.map2 (\one other -> [ { kind = Ballista, rank = RankOne, tiles = [ ( "North", one ), ( "South", other ) ] } ]) towerTile towerTile )
+                , ( 1, Fuzz.map (\tiles -> [ { kind = Ballista, rank = RankOne, tiles = tiles } ]) (Fuzz.listOfLengthBetween 0 3 (Fuzz.pair (Fuzz.oneOfValues [ "North", "South", "East" ]) towerTile)) )
                 ]
 
         mapLane : Int -> (Lane.Definition -> Lane.Definition) -> Definition -> Definition
@@ -823,7 +823,7 @@ changeFuzzer =
                             List.indexedMap
                                 (\i site ->
                                     if i == index then
-                                        { tile = tile, kind = Archer }
+                                        { tile = tile, kind = Archer, rank = RankOne }
 
                                     else
                                         site
@@ -834,7 +834,7 @@ changeFuzzer =
                 (Fuzz.intRange 0 5)
                 towerTile
           )
-        , ( 3, Fuzz.map (\tile d -> { d | towers = d.towers ++ [ { tile = tile, kind = Archer } ] }) towerTile )
+        , ( 3, Fuzz.map (\tile d -> { d | towers = d.towers ++ [ { tile = tile, kind = Archer, rank = RankOne } ] }) towerTile )
         , ( 2, Fuzz.map2 (\sw ne d -> { d | keep = { southWest = sw, northEast = ne } }) nearBoard nearBoard )
         , ( 1, Fuzz.map (\tile d -> { d | keep = { southWest = tile, northEast = { tile | row = tile.row + 2 } } }) nearBoard )
         , ( 2
@@ -874,7 +874,7 @@ changeFuzzer =
           , Fuzz.map (\waves d -> { d | waves = waves })
                 (Fuzz.listOfLengthBetween 0
                     2
-                    (Fuzz.map3 (\amount tiles reserve -> { budget = amount, towers = List.map (\tile -> { tile = tile, kind = Archer }) tiles, reserve = reserve })
+                    (Fuzz.map3 (\amount tiles reserve -> { budget = amount, towers = List.map (\tile -> { tile = tile, kind = Archer, rank = RankOne }) tiles, reserve = reserve })
                         (Fuzz.intRange -2 100)
                         (Fuzz.listOfLengthBetween 0 2 towerTile)
                         reserveFuzzer

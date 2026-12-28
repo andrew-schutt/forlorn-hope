@@ -207,6 +207,15 @@ it.
   a lookout with damage or a cooldown can't be written. `range` is how far
   a shooter shoots, or how far a spotter's speed-up reaches.
 
+  Each tower also has a `Rank` (Phase 12): `RankOne | RankTwo | RankThree`,
+  written I, II and III. A rank is 40 more HP (`Tower.maxHp rank kind`;
+  `stats.maxHp` is a rank I tower's) and 20% faster fire
+  (`Tower.fasterPercent`) than the one below, and changes nothing else. The
+  level gives it, and it never changes during a game. The board shows it as
+  gold studs in front of the tower (none, two or three,
+  `Render.Structures.studCount`); the HUD names it on hover ("Archer tower
+  II") and says once what the studs mean.
+
   ```elm
   type Role
       = Shoots { cooldownTicks : Ticks, damage : Damage, targeting : Targeting }
@@ -269,8 +278,8 @@ lanes, units and keep HP from there, and the renderer draws it:
   towers); then the battle's. `Game.gates` likewise gives the level's
   gates at full HP before the first assault, and the standing ones after. They use
   elm-3d-scene's shared primitives, which cost nothing to build, though
-  each block is still its own draw call (by count, about 100 on The Last Keep with all three
-  roads answered, before any units, and before the two draw calls of each
+  each block is still its own draw call (by count, about 135 on The Last Keep with all three
+  roads answered, 56 of them gold studs, before any units, and before the two draw calls of each
   road's banner).
 - `Render.Entries` draws the way in to each road (Phase 12): a banner, green
   or, while the road holds, red, and up to 14 of the units held there, at 60%
@@ -346,7 +355,7 @@ that hands `{ type: "onLevel", msg }` to the level's own reducer.
 | `AimCommand command` | a command's button ("Rally (cost 15)", or "Cancel rally" while aiming) is clicked; shown on levels that offer the command, disabled unless `Game.canCommand` | Toggles: the command being aimed is put down; otherwise, if `Game.canCommand`, it is picked up (`aim = Aiming command`). The line under the button then says "Click the board where your units should rally.", and the board shows the command's reach around the hovered tile (`BoardView.aimRing`) |
 | `UseCommandAt command tile` | a board click while a command is aimed (`BoardView.boardClick`) | `Game.command command tile` (it does nothing unless `canCommand`), and the aim goes. Restart also clears the aim, and so does every message after which the game no longer allows the command (out of money, no units on the field, the wave over), so a lapsed aim can't come back by itself after a refund or in the next wave (`Session.dropLapsedAim`, Phase 10 seed review) |
 | `TakeBackOrder place order` | a run's "−" button in the queue ("Take back one Ram from North") | `Game.takeBack place order`: the order at that place in `Game.waiting` leaves the queue and is refunded, if it is still the order named. The queue (Phase 10) shows the orders not on the field, in order, as runs of the same unit on the same lane ("2 × Ram → North"; no lane on a one-lane level); each run's button takes back its last order. Held runs come last, marked ", held". It is shown while planning, between waves and during the assault (orders still waiting to enter) |
-| `HoldEntry lane`, `OpenEntry lane` | a road's "Hold" button, pressed or pressed again (Phase 12). It reads "Holding" and shows as pressed while the road holds, and is disabled once the game is over (`Game.canHold`) | `Game.hold`, `Game.open` |
+| `HoldEntry lane`, `OpenEntry lane` | a road's "Hold" button, pressed or pressed again (Phase 12). It reads "Holding (45 s)", with the seconds left, and shows as pressed while the road holds. It is disabled once the game is over, or the time for holding is up in this assault (`Game.canHold`) | `Game.hold`, `Game.open` |
 | `ChargeEntry lane` | a holding road's "Charge (n)" button; enabled during an assault with someone held there | `Game.charge` |
 | `MarkTower tile` | a mouse click (not a tap) on a standing tower beside a road, on a level with sappers (`Game.canMark`), or the panel's "Sappers:" button, which is labelled with the tower they go for and steps through them in the order an army meets them and then off | `Game.markTower`; also sets `hoveredTile`, so the panel describes that tower |
 | `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`); or a click or tap on the board has nothing else to do (not on a lane or, with a mouse, on a tower that can be marked; no command aimed): it points at the tile tapped, or at nothing off the board, which is how a touch screen shows a tower's description and range ring | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP, description and damage ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line is last in the panel, so when a long description wraps it pushes no button down (the Phase 8 player review saw Pause and Restart move mid-battle) |
@@ -471,6 +480,7 @@ type Game
         , phase : Phase
         , bought : List Order  -- every unit bought this game and its lane, dead or alive, every wave
         , held : List HeldEntry -- the roads that hold (Phase 12): { lane : Lane, mustered : List Order }
+    , holdLeft : Ticks -- how much longer units can be held in this wave
         , marked : Maybe TowerId -- the tower the sappers go for (Phase 12), if one was chosen
         }
 
@@ -504,7 +514,7 @@ type ReserveTarget = EveryLane | Beside Lane
   unit's cost up front. The starting budget comes from the level
   (`Level.budget`, from 100 on The Approach to 330 on Kill Zone). On a
   level with waves, each wave's budget is added at the break before it
-  (Reinforcements, The Reserve and The Last Keep; for example 180, then 200
+  (Reinforcements, The Reserve and The Last Keep; for example 180, then 340
   more).
 - The wave number lives inside the phases that have one, so "planning,
   but wave 2" can't be written: planning is always wave 1. `Game.wave`
@@ -565,7 +575,7 @@ type ReserveTarget = EveryLane | Beside Lane
     real game the first unit is 0 (`startAssault` starts the count at 0);
     the test fixture below numbers from 1. Ids only break ties (lowest
     wins), so nothing depends on where they start.
-  - `towers : Dict Int Tower`: `Tower` is `{ id : TowerId, tile, kind : TowerKind, condition : TowerCondition }`,
+  - `towers : Dict Int Tower`: `Tower` is `{ id : TowerId, tile, kind : TowerKind, rank : Rank, condition : TowerCondition }`,
     in a map by id (Phase 11). Towers are numbered from 1 in the level's
     order, and a later wave's new towers after every tower so far, so the
     map's order is the level's order; a destroyed tower keeps its id.
@@ -581,7 +591,8 @@ type ReserveTarget = EveryLane | Beside Lane
     ```
 
     Like `{ kind: "standing", hp, cooldown } | { kind: "destroyed" }`.
-    `hp` runs from 1 to the kind's `maxHp` (100 for the archer tower);
+    `hp` runs from 1 to `Tower.maxHp rank kind` (100 for every kind at rank
+    I);
     `cooldown` counts down the ticks until it can fire again (0 means
     ready). A destroyed tower is rubble: it has no HP or cooldown, so it
     can't fire and its HP can't go below zero. Sappers damage towers
@@ -603,7 +614,7 @@ type ReserveTarget = EveryLane | Beside Lane
     are never more than `maxShots` (32); when a new one would exceed that,
     the oldest is dropped.
   - `keepHp` starts at the level's keep HP (`keepHp` in each level of
-    `Game.Levels`, from 40 to 150) and never goes below 0. Between waves it carries over as it was.
+    `Game.Levels`, from 40 to 185) and never goes below 0. Between waves it carries over as it was.
 - `Unit` is `{ id, kind, stats, lane, progress : Length, hp : Hp, action : UnitAction, ability : AbilityState, hurry : Hurry }`.
   `stats` (Phase 12) are the unit's own numbers: its kind's, with the army's
   training counted when it entered the field. Everything a unit does reads
@@ -680,7 +691,7 @@ type ReserveTarget = EveryLane | Beside Lane
 | `level`, `budget`, `seed` | the fields of the same name |
 | `unitStats kind` | a kind's numbers in this game, training counted: what the HUD shows |
 | `unitUpgrades kind` | the names of the upgrades the kind has in this game, for the HUD's "Trained: …" |
-| `savings` | what a victory now would leave unspent (Phase 12): the budget, plus the cost of orders still waiting, plus the budget of waves still to come. A level's budget goal and best result count this |
+| `savings` | what a victory now would leave unspent (Phase 12): the budget, plus the cost of orders still waiting. The money of a wave never played isn't counted. A level's budget goal and best result count this |
 | `keepHp` | the level's value before the first assault, the battle's afterwards (between waves too) |
 | `brokenGates` | the gates being rebuilt, each `{ gate, left }`: the gate as it will stand (full HP) and the ticks until then, 0 when it is only waiting for units in its gateway to pass. Always empty on a level whose `gateRepair` is `StaysBroken` |
 | `gates` | the standing gates: the level's at full HP before the first assault, then the battle's (between waves too) |
@@ -690,8 +701,9 @@ type ReserveTarget = EveryLane | Beside Lane
 | `units`, `shots` | what's on the field; empty lists while planning and between waves. After the end, `shots` still returns the last tick's bolts; the view chooses not to draw them |
 | `waiting` | orders paid for but not on the field yet: `marching`, then those mustered at the entries that hold |
 | `marching` | the orders that go in by themselves: all but the mustered ones while planning or between waves, then those still waiting for their lane |
+| `canHold`, `holdLeft` | (Phase 12) whether a road can be told to hold, and the ticks left for holding in this wave: the level's `holdLimit` at the start of each wave, running down only in the assault, while someone is held. At zero every road opens, everyone held walks in, and no road can hold until the next wave |
 | `isHolding lane`, `mustered lane` | (Phase 12) whether units sent to this lane gather at its entry, and the orders gathered there, in the order they were sent |
-| `Assault Stalled` (in `status`) | during an assault, when nothing can happen until the player acts: no units on the field, none walking in, no bolts or shells in flight and no gate being rebuilt. No animation frames are asked for. Two cases. **Units are mustered** (Phase 12), in any wave: the HUD says "Your units are holding. Charge when you are ready." **Nobody is left, but there is money to send more**, in the last wave only: "Your units are spent and the keep still stands. Send more, or restart." Before the last wave an empty field with nobody mustered isn't a stall: the next tick begins the break (this was a bug: the game stopped asking for frames and never reached the break) |
+| `Assault Stalled` (in `status`) | during an assault, when nothing can happen until the player acts: no units on the field, none walking in, no bolts or shells in flight, no gate being rebuilt and nobody held outside (held units walk in when their time is up, so something will happen). No animation frames are asked for. There is money to send more, and it is the last wave: "Your units are spent and the keep still stands. Send more, or restart." Before the last wave an empty field with nobody mustered isn't a stall: the next tick begins the break (this was a bug: the game stopped asking for frames and never reached the break) |
 
 ### Changing a game
 
@@ -850,9 +862,10 @@ order; step 10 is `Game`'s own (the unexported `step` and `decide`):
    the seed, once per unit hit; a fixed amount or a share of max HP
    doesn't), adds the shots that show it (one arrow or ball; a spark for each
    jump of a storm spire; none for a mortar until its shell lands), and resets its
-   cooldown to its kind's `cooldownTicks`, or 4/5 of it (rounded up) if a
-   standing lookout tower has it within 2 m (`Battle.cooldownAfterShot`;
-   lookouts don't stack). `Game.spedUpBy tile game` lists the standing
+   cooldown to its kind's `cooldownTicks`, shortened by its rank and by a
+   standing lookout tower within 2 m (`Battle.cooldownAfterShot`): the two
+   percentages are added, so 45% faster means 100/145 of the wait, rounded
+   up. Lookouts don't stack. `Game.spedUpBy tile game` lists the standing
    shooters the lookout on that tile is speeding up, by the same reach
    test (`Battle.speedUp`), for the HUD. A ready tower with nobody in
    range stays ready. Archer tower: 2.5 m, 8–12, 40 ticks. Ballista:
@@ -921,8 +934,9 @@ type alias Definition =
     , keep : Keep                -- { southWest : Tile, northEast : Tile }
     , keepHp : Int
     , budget : Int               -- what the player starts with
-    , towers : List TowerSite    -- { tile : Tile, kind : TowerKind }
+    , towers : List TowerSite    -- { tile : Tile, kind : TowerKind, rank : Rank }
     , gates : List GateSite      -- { tile : Tile, hp : Int }
+    , holdLimit : Ticks          -- how long units can be held in each wave: 30 s with one road, 45 s with more
     , gateRepair : GateRepair    -- StaysBroken, or RebuiltAfter ticks (Crossroads only)
     , tarPits : List Tile        -- lane tiles where units walk at half speed
     , unitLimits : UnitLimits    -- { footman : Maybe Int, ram : Maybe Int, … }: most of a kind per game, Nothing = budget only; levels write { noLimits | ram = Just 4 }
@@ -999,7 +1013,7 @@ rule), and a test checks that every level in `Levels.all`
 would pass it.
 
 **A reserve** (Phase 11) is a wave's towers whose place the player decides:
-`ReserveTower = { kind : TowerKind, tiles : List ( String, Tile ) }`, one
+`ReserveTower = { kind : TowerKind, rank : Rank, tiles : List ( String, Tile ) }`, one
 tile per lane. When the wave before it ends, `Game` asks `readPlayer` which
 lane was used most and `Level.arriving lanes wave` gives the towers that
 join: the fixed ones, then the reserve on those lanes' tiles. An order
@@ -1018,11 +1032,13 @@ and a locked level's isn't shown at all. It also says "N of M won" (counting lev
 names that don't count yet), and
 "Every level won" once they are.
 
-Reading a level: `definition`, `name`, `briefing`, `units`, `firstUnit`, `size`, `lanes`, `firstLane`, `keep`, `keepHp`, `budget`, `gates`, `gateRepair`,
-`towers`, `tarPits`, `waves` (the assaults after the first), `waveAfter`,
+Reading a level: `definition`, `name`, `briefing`, `units`, `firstUnit`, `size`, `lanes`, `firstLane`, `keep`, `keepHp`, `budget`, `gates`, `holdLimit`, `gateRepair`,
+`towers`, `ranks` (those its towers have in any wave), `tarPits`, `waves` (the assaults after the first), `waveAfter`,
 `laterWave` and `firstWaveOf` and `isLastWave` (wave numbers), `commands`, `goals`, `unitLimit`, `keepTiles`, `laneAt`,
 and the HUD's lines `gateDescription`, `tarPitDescription` and `reserveDescription`. `describeProblem` turns a `Problem` into a
-sentence. Two changes can't make a level invalid, so they're
+sentence. The panel describes each kind of tower in a line, unless that would
+take more than `Hud.mostDefenderLines` (7): then it names each wave's towers,
+and pointing at one describes it. Two changes can't make a level invalid, so they're
 offered for tests and later for level variants: `withBudget` (a negative
 amount becomes 0) and `keepTowers` (keep only the towers that pass a test,
 in every wave).
