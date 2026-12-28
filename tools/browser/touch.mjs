@@ -78,8 +78,10 @@ async function holdAndCharge(browser) {
 
 // Send the sappers for the first tower, then the second, with the panel's button.
 async function markATower(browser) {
-  const next = "Choose the next tower for your sappers";
-  return tapThrough(browser, "Sappers' Road", [next, next], `document.querySelector(".sapper-target span").innerText`);
+  return tapThrough(browser, "Sappers' Road", [
+    "Sappers attack: the first tower beside the road. Choose the next tower",
+    "Sappers attack: Archer tower (1 of 6). Choose the next tower",
+  ], `document.querySelector(".sapper-target button").innerText`);
 }
 
 // Tap these buttons in turn on a level; what `read` (an expression) says after each.
@@ -118,8 +120,8 @@ try {
     "1 on the field, 0 waiting to enter",
   ]);
   check("marking a tower for the sappers by tapping", await markATower(browser), [
-    "Sappers attack: Archer tower (1 of 4)",
-    "Sappers attack: Archer tower (2 of 4)",
+    "Archer tower 1",
+    "Archer tower 2",
   ]);
   for (const level of ["Crossroads", "The Last Keep"]) {
     check(`${level} on the upright phone: the same`, await tryAt(browser, 390, 844, level), works);

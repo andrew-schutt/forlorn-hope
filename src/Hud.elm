@@ -97,7 +97,6 @@ view messages context =
         , viewUnitsAndLanes messages context
         , viewQueue messages context.game
         , Html.p [ Html.Attributes.class "unit-description" ] [ Html.text (unitText (UnitChoice.selected context.unitChoice) context.game) ]
-        , viewSapperTarget messages context.game
         , viewCommands messages context
         , viewDefenders (Game.level context.game)
         , viewControls messages context
@@ -486,14 +485,20 @@ viewRun messages namingLanes run =
         ]
 
 
-{-| The level's commands, if it offers any: a button each, and one line
-saying what they do, or, while aiming, where to click.
+{-| A row with the level's commands, if it offers any, a button each, and
+who the sappers attack; under it a line saying what the commands do, or,
+while aiming, where to click.
 -}
 viewCommands : Messages msg -> Context -> Html msg
 viewCommands messages context =
     case Level.commands (Game.level context.game) of
         [] ->
-            Html.text ""
+            case viewSapperTarget messages context.game of
+                [] ->
+                    Html.text ""
+
+                sapperTarget ->
+                    Html.div [ Html.Attributes.class "row" ] sapperTarget
 
         offered ->
             let
@@ -523,9 +528,10 @@ viewCommands messages context =
             in
             Html.div []
                 [ Html.div [ Html.Attributes.class "row" ]
-                    [ Html.div [ Html.Attributes.class "group" ]
+                    (Html.div [ Html.Attributes.class "group" ]
                         (Html.span [] [ Html.text "Command:" ] :: List.map (commandButton messages context.game aim) offered)
-                    ]
+                        :: viewSapperTarget messages context.game
+                    )
                 , Html.p [ Html.Attributes.class "command-description" ] [ Html.text line ]
                 ]
 
@@ -988,9 +994,10 @@ viewEntry messages selected game lane =
 
 
 {-| Which tower the sappers go for, and a button that marks the next one, as
-clicking it on the board does. Nothing where no sapper could attack one.
+clicking it on the board does. The button's own text is the tower's name.
+Nothing where no sapper could attack one.
 -}
-viewSapperTarget : Messages msg -> Game -> Html msg
+viewSapperTarget : Messages msg -> Game -> List (Html msg)
 viewSapperTarget messages game =
     let
         choices : List Battle.Tower
@@ -1030,24 +1037,30 @@ viewSapperTarget messages game =
     case next of
         Just tile ->
             let
-                name : String
+                name : { short : String, long : String }
                 name =
                     choices
                         |> List.indexedMap Tuple.pair
                         |> List.filter (\( _, tower ) -> Just tower.tile == marked)
                         |> List.head
-                        |> Maybe.map (\( index, tower ) -> (Tower.stats tower.kind).name ++ " (" ++ String.fromInt (index + 1) ++ " of " ++ String.fromInt (List.length choices) ++ ")")
-                        |> Maybe.withDefault "the first tower beside the road"
+                        |> Maybe.map
+                            (\( index, tower ) ->
+                                { short = (Tower.stats tower.kind).name ++ " " ++ String.fromInt (index + 1)
+                                , long = (Tower.stats tower.kind).name ++ " (" ++ String.fromInt (index + 1) ++ " of " ++ String.fromInt (List.length choices) ++ ")"
+                                }
+                            )
+                        |> Maybe.withDefault { short = "first tower", long = "the first tower beside the road" }
             in
-            Html.div [ Html.Attributes.class "group sapper-target" ]
-                [ Html.span [] [ Html.text ("Sappers attack: " ++ name) ]
+            [ Html.div [ Html.Attributes.class "group sapper-target" ]
+                [ Html.span [] [ Html.text "Sappers:" ]
                 , Html.button
                     [ Html.Events.onClick (messages.markTower tile)
-                    , Html.Attributes.attribute "aria-label" "Choose the next tower for your sappers"
-                    , Html.Attributes.title "Or click a tower on the board."
+                    , Html.Attributes.attribute "aria-label" ("Sappers attack: " ++ name.long ++ ". Choose the next tower")
+                    , Html.Attributes.title "The tower your sappers attack. Click for the next one, or click a tower on the board."
                     ]
-                    [ Html.text "Change" ]
+                    [ Html.text name.short ]
                 ]
+            ]
 
         Nothing ->
-            Html.text ""
+            []

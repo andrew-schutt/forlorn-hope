@@ -147,9 +147,9 @@ it.
   level is inserted mid-campaign, or a level this campaign lacks): they are
   saved again with the rest, so a save never loses a win, and they count as
   soon as every level before them is won.
-- `LevelInPlay` (in `src/LevelInPlay.elm`) is opaque: a `Game` and the
-  board meshes built for its level. It can only be made by
-  `LevelInPlay.start upgrades level seed`, which builds both, and its game can only
+- `LevelInPlay` (in `src/LevelInPlay.elm`) is opaque: a `Game`, and the
+  board and range ring meshes built for its level. It can only be made by
+  `LevelInPlay.start upgrades level seed`, which builds them all, and its game can only
   be changed with `LevelInPlay.mapGame`, which ignores a change that would
   leave a game on another level. So the board drawn is always the level
   being played.
@@ -344,7 +344,7 @@ that hands `{ type: "onLevel", msg }` to the level's own reducer.
 | `TakeBackOrder place order` | a run's "−" button in the queue ("Take back one Ram from North") | `Game.takeBack place order`: the order at that place in `Game.waiting` leaves the queue and is refunded, if it is still the order named. The queue (Phase 10) shows the orders not on the field, in order, as runs of the same unit on the same lane ("2 × Ram → North"; no lane on a one-lane level); each run's button takes back its last order. Held runs come last, marked ", held". It is shown while planning, between waves and during the assault (orders still waiting to enter) |
 | `HoldEntry lane`, `OpenEntry lane` | a road's "Hold" button, pressed or pressed again (Phase 12). It reads "Holding" and shows as pressed while the road holds, and is disabled once the game is over (`Game.canHold`) | `Game.hold`, `Game.open` |
 | `ChargeEntry lane` | a holding road's "Charge (n)" button; enabled during an assault with someone held there | `Game.charge` |
-| `MarkTower tile` | a click or tap on a standing tower beside a road, on a level with sappers (`Game.canMark`), or the panel's "Sappers attack: … Change" button, which steps through them and then off | `Game.markTower`; also sets `hoveredTile`, so a tap still describes the tower |
+| `MarkTower tile` | a click or tap on a standing tower beside a road, on a level with sappers (`Game.canMark`), or the panel's "Sappers:" button, which is labelled with the tower they go for and steps through them and then off | `Game.markTower`; also sets `hoveredTile`, so a tap still describes the tower |
 | `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`); or a click or tap on the board has nothing else to do (not on a lane, no command aimed): it points at the tile tapped, or at nothing off the board, which is how a touch screen shows a tower's description and range ring | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP, description and damage ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line is last in the panel, so when a long description wraps it pushes no button down (the Phase 8 player review saw Pause and Restart move mid-battle) |
 | `TabVisibilityChanged v` | the tab is hidden or shown | `Hidden` pauses the clock (`TabHidden`) **only during the assault**; if the player had already paused, the pause stays the player's. While planning, between waves or after the end, nothing moves, so it does nothing. `Visible` never does anything: the player resumes with the button |
 
@@ -404,14 +404,15 @@ canvas fills it exactly, and `offsetX`/`offsetY` are measured from the
 canvas (the event target).
 
 **Range rings** (Phase 8). `BoardView.rangeRings game hoveredTile` returns a
-list of `BoardView.Ring` records, `{ tile, kind, radius }` (the tower's tile,
-its kind, and its kind's range, which `Render.Rings` scales its ring
-mesh to), and decides
+list of `Render.Rings.Ring` records, `{ tile, kind, radius }` (the tower's
+tile, its kind, and its kind's range), and decides
 which towers get a ring on the ground as wide as their range (how far
 they shoot, or how far a lookout's speed-up reaches): every standing
 tower while planning and between waves, and during the battle and after
 the end only the hovered tower. A mortar has a second, inner one: its blind spot. Rubble has none. `Render.Rings` draws
-them (cream for shooters, yellow for lookouts).
+them (cream for shooters, yellow for lookouts). Each ring is trimmed where
+it would leave the ground, so its mesh is built for its level, once, with
+the board (`LevelInPlay.rings`).
 
 **Health bars** (Phase 8). `Render.Bars.bars game` lists a bar over
 every hurt unit, damaged standing tower and damaged standing gate, as

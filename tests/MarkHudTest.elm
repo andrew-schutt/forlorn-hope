@@ -32,7 +32,7 @@ suite =
                 Main.startCampaign [ Levels.outOfReach ] (Random.initialSeed 1)
                     |> updates [ ChooseLevel Levels.outOfReach ]
                     |> hud
-                    |> Query.hasNot [ Selector.text "Sappers attack:" ]
+                    |> Query.hasNot [ Selector.text "Sappers:" ]
         , Test.test "the panel says who the sappers go for, and its button moves the mark along the towers and off again" <|
             \_ ->
                 List.range 0 (count + 1)
@@ -45,7 +45,7 @@ suite =
                     |> Expect.equal ( [ Nothing, Just first ], [ False, True ] )
         , Test.test "it names the tower and its place among them" <|
             \_ ->
-                playing |> press 1 |> hud |> Query.has [ Selector.text ("Sappers attack: Archer tower (1 of " ++ String.fromInt count ++ ")") ]
+                playing |> press 1 |> hud |> Query.find [ Selector.class "sapper-target" ] |> Query.find [ Selector.tag "button" ] |> Query.has [ Selector.text "Archer tower 1", Selector.attribute (Html.Attributes.attribute "aria-label" ("Sappers attack: Archer tower (1 of " ++ String.fromInt count ++ "). Choose the next tower")) ]
         , Test.test "pointing at a tower says a click sends the sappers for it" <|
             \_ ->
                 playing
@@ -98,7 +98,8 @@ press times model =
     else
         case
             hud model
-                |> Query.find [ Selector.tag "button", Selector.attribute (Html.Attributes.attribute "aria-label" "Choose the next tower for your sappers") ]
+                |> Query.find [ Selector.class "sapper-target" ]
+                |> Query.find [ Selector.tag "button" ]
                 |> Event.simulate Event.click
                 |> Event.toResult
         of

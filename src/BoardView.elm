@@ -1,4 +1,4 @@
-module BoardView exposing (Ring, aimRing, boardClick, rangeRings, view)
+module BoardView exposing (aimRing, boardClick, rangeRings, view)
 
 {-| The board while a level is played: the 3D scene, and which tile the
 mouse or a tap is on. It has no game rules: it reads the `Session` and
@@ -14,7 +14,6 @@ import Game.Battle as Battle
 import Game.Board exposing (Tile)
 import Game.Command as Command
 import Game.Level as Level exposing (Level)
-import Game.Tower as Tower
 import Game.World exposing (WorldCoordinates)
 import Html exposing (Html)
 import Html.Attributes
@@ -190,7 +189,7 @@ scene screen session =
             Render.Board.entity (LevelInPlay.board session.play)
                 :: Render.Structures.entity game
                 :: Render.Board.hoverHighlight session.hoveredTile
-                :: Scene3d.group (Render.Rings.entities (rangeRings game session.hoveredTile))
+                :: Scene3d.group (Render.Rings.entities (LevelInPlay.rings session.play) (rangeRings game session.hoveredTile))
                 :: (case aimRing session of
                         Just ring ->
                             Render.Rings.reach ring
@@ -237,23 +236,12 @@ aimRing session =
             Nothing
 
 
-{-| A tower's range ring: centred on its tile, as wide as its kind's
-range (how far it shoots, or for a lookout how far its speed-up reaches). A
-mortar has a second, inside: its blind spot.
--}
-type alias Ring =
-    { tile : Tile
-    , kind : Tower.TowerKind
-    , radius : Length.Length
-    }
-
-
 {-| Which towers' range rings to draw (the owner's choice in Phase 8):
 every standing tower's while the player plans, before the assault and
 between waves; during the battle and after the end, only the hovered
 tower's. Rubble has none.
 -}
-rangeRings : Game -> Maybe Tile -> List Ring
+rangeRings : Game -> Maybe Tile -> List Render.Rings.Ring
 rangeRings game hovered =
     let
         planning : Bool
@@ -273,17 +261,7 @@ rangeRings game hovered =
     in
     Game.towers game
         |> List.filter (\tower -> tower.condition /= Battle.Destroyed && (planning || Just tower.tile == hovered))
-        |> List.concatMap
-            (\tower ->
-                { tile = tower.tile, kind = tower.kind, radius = (Tower.stats tower.kind).range }
-                    :: (case Tower.blindSpot tower.kind of
-                            Just radius ->
-                                [ { tile = tower.tile, kind = tower.kind, radius = radius } ]
-
-                            Nothing ->
-                                []
-                       )
-            )
+        |> List.concatMap Render.Rings.around
 
 
 {-| Units are drawn during the assault and frozen after the end; bolts only

@@ -1510,6 +1510,13 @@ After part two's two reviews (2026-12-27):
   worth destroying, so it guards a cannon, out of a sapper's reach, with empty
   lookouts on the way to waste the sappers' time. Three sapper armies win 20
   of 20 with the cannon marked and none without.
+- **Range rings stop at the edge of the ground.** The mortar's and sniper's
+  ran off the canvas. Drawing the board smaller to fit them would have cost
+  those levels some size; nothing can stand out there. So a level's rings are
+  built once with its board, no longer one shared ring scaled to size.
+- **Who the sappers attack is a button beside Rally,** labelled with the
+  tower. With a row of its own, The Last Keep's panel no longer fitted with
+  every road holding. Buttons in short windows are 2 px less tall.
 - **The mortar does 20 damage, not the 30 first planned.** At 30 a shell
   killed footmen outright and almost nothing won; at 20 it needs an archer to
   finish the job, which is the point of towers that work together.
