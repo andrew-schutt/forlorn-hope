@@ -84,12 +84,17 @@ suite runs =
                         )
                     |> List.map Level.name
                     |> Expect.equal []
-        , Test.test "a siege fills the field: the level's units in turn, down its roads in turn" <|
-            \_ ->
+        , Test.describe "a siege fills the field: the level's units in turn, down its roads in turn"
+            (List.map
+                (\level ->
+                    Test.test (Level.name level) <|
+                        \_ ->
+                            Fixtures.accept (siege level)
+                                |> Result.map (\sieged -> reachesCap sieged (everyKindInTurn sieged))
+                                |> Expect.equal (Ok True)
+                )
                 gateLevels
-                    |> List.filter (\level -> Fixtures.accept (siege level) |> Result.map (\sieged -> reachesCap sieged (everyKindInTurn sieged)) |> (/=) (Ok True))
-                    |> List.map Level.name
-                    |> Expect.equal []
+            )
         , Test.test "the wave level is accepted and built as meant" <|
             \_ ->
                 Fixtures.accept waveLevel

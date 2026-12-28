@@ -22,6 +22,7 @@ module Game exposing
     , deploy
     , gates
     , hold
+    , holdLeft
     , init
     , initWith
     , isHolding
@@ -98,7 +99,8 @@ it was sent to, in order, including units since killed or gone into the
 keep (an order taken back leaves it). It is what the level's unit limits
 count (`remaining`), across every wave, and what the defender's reserve
 goes by (`readPlayer`). `held` are the entries that hold, each with
-the units gathered there instead of in the phase's queue (see `hold`). `marked` is
+the units gathered there instead of in the phase's queue (see `hold`), and
+`holdLeft` is how much longer units can be held in this wave. `marked` is
 the tower the sappers go for, if the player chose one; it may have fallen
 since (read it with `markedTower`).
 -}
@@ -110,6 +112,7 @@ type alias State =
     , phase : Phase
     , bought : List Order
     , held : List HeldEntry
+    , holdLeft : Ticks
     , marked : Maybe Battle.TowerId
     }
 
@@ -177,15 +180,15 @@ type Status
 {-| How an assault under way is going.
 
   - `Running`: something can still happen without the player: units on
-    the field or walking in, bolts in flight, or a broken gate being
-    rebuilt (so waiting with an empty field costs the open gate).
+    the field or walking in, bolts in flight, a broken gate being
+    rebuilt (so waiting with an empty field costs the open gate), or units
+    held outside, who walk in when the time for holding is up.
   - `Stalled`: nothing can happen until the player acts: no units on the
     field, none walking in, and no bolts still in flight, in the last wave
-    or with units still mustered (otherwise, before the last wave, an empty
-    field begins the break on the next tick). The game isn't lost, because
-    there are mustered units or money left to send more (otherwise the last
+    (before it, an empty field begins the break on the next tick). The game
+    isn't lost, because there is money left to send more (otherwise the last
     tick would have declared defeat). Nothing moves until the player
-    charges, deploys again, restarts or leaves.
+    deploys again, restarts or leaves.
 
 -}
 type Progress
@@ -221,6 +224,7 @@ initWith upgrades givenLevel givenSeed =
         , phase = PlanningPhase []
         , bought = []
         , held = []
+        , holdLeft = Level.holdLimit givenLevel
         , marked = Nothing
         }
 
@@ -256,8 +260,9 @@ status (Game game) =
 progressOf : State -> WaveNumber -> Battle -> Progress
 progressOf game current battle =
     -- Before the last wave, an empty field with nobody mustered isn't
-    -- stuck: the next tick begins the break.
-    if Battle.isFieldClear battle && List.isEmpty battle.shots && List.isEmpty battle.shells && List.isEmpty battle.broken && (Level.isLastWave current game.level || not (List.isEmpty (allMustered (Game game)))) then
+    -- stuck: the next tick begins the break. Nor is one with units mustered:
+    -- they walk in when the time for holding is up.
+    if Battle.isFieldClear battle && List.isEmpty battle.shots && List.isEmpty battle.shells && List.isEmpty battle.broken && Level.isLastWave current game.level && List.isEmpty (allMustered (Game game)) then
         Stalled
 
     else
@@ -833,21 +838,67 @@ markTower tile (Game game) =
         Game game
 
 
-{-| Whether entries can be told to hold: until the game is over.
+{-| Whether entries can be told to hold: until the game is over, except in an
+assault whose time for holding is up.
 -}
 canHold : Game -> Bool
 canHold (Game game) =
-    not (isOver game.phase)
+    case game.phase of
+        PlanningPhase _ ->
+            True
+
+        RegroupPhase _ ->
+            True
+
+        AssaultPhase _ _ ->
+            not (Ticks.isZero game.holdLeft)
+
+        OverPhase _ _ _ ->
+            False
+
+
+{-| How much longer units can be held outside in this wave. It runs down only
+during the assault, while someone is held.
+-}
+holdLeft : Game -> Ticks
+holdLeft (Game game) =
+    game.holdLeft
+
+
+{-| One tick of the time for holding, if anyone is mustered. When it is up,
+every entry opens and everyone mustered joins the units walking in.
+-}
+passHoldingTime : State -> Battle -> ( State, Battle )
+passHoldingTime game battle =
+    let
+        gathered : List Order
+        gathered =
+            allMustered (Game game)
+    in
+    if List.isEmpty gathered then
+        ( game, battle )
+
+    else
+        let
+            left : Ticks
+            left =
+                Ticks.countDown game.holdLeft
+        in
+        if Ticks.isZero left then
+            ( { game | holdLeft = left, held = [] }, { battle | waiting = battle.waiting ++ gathered } )
+
+        else
+            ( { game | holdLeft = left }, battle )
 
 
 {-| Tell a lane's entry to hold: units sent there gather instead of walking
 in, those still outside now included (they were sent first, so they go
 ahead of any already mustered). Does nothing for a lane the level doesn't
-have, or once the game is over.
+have, or unless `canHold`.
 -}
 hold : Lane -> Game -> Game
 hold lane (Game game) =
-    if not (List.member lane (Level.lanes game.level)) || isOver game.phase then
+    if not (List.member lane (Level.lanes game.level) && canHold (Game game)) then
         Game game
 
     else
@@ -1135,23 +1186,27 @@ step (Game game) =
 
                 Running ->
                     let
+                        ( timed, joined ) =
+                            passHoldingTime game battle
+
                         ( next, nextSeed ) =
-                            Battle.tick game.level game.marked game.seed battle
+                            Battle.tick timed.level timed.marked timed.seed joined
                     in
-                    case ( Battle.isFieldClear next && List.isEmpty (allMustered (Game game)) && not (Hp.isEmpty next.keepHp), Level.waveAfter current game.level ) of
+                    case ( Battle.isFieldClear next && List.isEmpty (allMustered (Game timed)) && not (Hp.isEmpty next.keepHp), Level.waveAfter current timed.level ) of
                         ( True, Just ( number, nextWave ) ) ->
                             Game
-                                { game
+                                { timed
                                     | seed = nextSeed
-                                    , budget = game.budget + nextWave.budget
-                                    , phase = RegroupPhase (breakBefore number nextWave game next)
+                                    , holdLeft = Level.holdLimit timed.level
+                                    , budget = timed.budget + nextWave.budget
+                                    , phase = RegroupPhase (breakBefore number nextWave timed next)
                                 }
 
                         ( True, Nothing ) ->
-                            Game { game | seed = nextSeed, phase = decide game current next }
+                            Game { timed | seed = nextSeed, phase = decide timed current next }
 
                         ( False, _ ) ->
-                            Game { game | seed = nextSeed, phase = decide game current next }
+                            Game { timed | seed = nextSeed, phase = decide timed current next }
 
         PlanningPhase _ ->
             Game game
@@ -1353,6 +1408,7 @@ assaultUnderWay given =
                 }
         , bought = List.map (\{ kind, lane } -> { kind = kind, lane = lane }) keptUnits ++ keptWaiting
         , held = []
+        , holdLeft = Level.holdLimit given.level
         , marked = Nothing
         }
 

@@ -383,6 +383,11 @@ stateProblem level upgrades game =
       , List.all (\lane -> Game.isHolding lane game || List.isEmpty (Game.mustered lane game)) (Level.lanes level)
             && (List.length (Game.waiting game) == List.length (Game.marching game) + List.sum (List.map (\lane -> List.length (Game.mustered lane game)) (Level.lanes level)))
       )
+    , ( "units are held in an assault whose time for holding is up, or that time is more than the level's"
+      , (not (Game.isInAssault game) || not (Ticks.isZero (Game.holdLeft game)) || List.all (\lane -> List.isEmpty (Game.mustered lane game)) (Level.lanes level))
+            && Ticks.toInt (Game.holdLeft game)
+            <= Ticks.toInt (Level.holdLimit level)
+      )
     , ( "the game was lost with orders still waiting or mustered"
       , Game.status game /= Over Game.Defeat || List.isEmpty (Game.waiting game)
       )

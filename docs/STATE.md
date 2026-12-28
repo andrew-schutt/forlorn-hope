@@ -355,7 +355,7 @@ that hands `{ type: "onLevel", msg }` to the level's own reducer.
 | `AimCommand command` | a command's button ("Rally (cost 15)", or "Cancel rally" while aiming) is clicked; shown on levels that offer the command, disabled unless `Game.canCommand` | Toggles: the command being aimed is put down; otherwise, if `Game.canCommand`, it is picked up (`aim = Aiming command`). The line under the button then says "Click the board where your units should rally.", and the board shows the command's reach around the hovered tile (`BoardView.aimRing`) |
 | `UseCommandAt command tile` | a board click while a command is aimed (`BoardView.boardClick`) | `Game.command command tile` (it does nothing unless `canCommand`), and the aim goes. Restart also clears the aim, and so does every message after which the game no longer allows the command (out of money, no units on the field, the wave over), so a lapsed aim can't come back by itself after a refund or in the next wave (`Session.dropLapsedAim`, Phase 10 seed review) |
 | `TakeBackOrder place order` | a run's "−" button in the queue ("Take back one Ram from North") | `Game.takeBack place order`: the order at that place in `Game.waiting` leaves the queue and is refunded, if it is still the order named. The queue (Phase 10) shows the orders not on the field, in order, as runs of the same unit on the same lane ("2 × Ram → North"; no lane on a one-lane level); each run's button takes back its last order. Held runs come last, marked ", held". It is shown while planning, between waves and during the assault (orders still waiting to enter) |
-| `HoldEntry lane`, `OpenEntry lane` | a road's "Hold" button, pressed or pressed again (Phase 12). It reads "Holding" and shows as pressed while the road holds, and is disabled once the game is over (`Game.canHold`) | `Game.hold`, `Game.open` |
+| `HoldEntry lane`, `OpenEntry lane` | a road's "Hold" button, pressed or pressed again (Phase 12). It reads "Holding (45 s)", with the seconds left, and shows as pressed while the road holds. It is disabled once the game is over, or the time for holding is up in this assault (`Game.canHold`) | `Game.hold`, `Game.open` |
 | `ChargeEntry lane` | a holding road's "Charge (n)" button; enabled during an assault with someone held there | `Game.charge` |
 | `MarkTower tile` | a mouse click (not a tap) on a standing tower beside a road, on a level with sappers (`Game.canMark`), or the panel's "Sappers:" button, which is labelled with the tower they go for and steps through them in the order an army meets them and then off | `Game.markTower`; also sets `hoveredTile`, so the panel describes that tower |
 | `PointAtTile tile` | the mouse moves over the board, or leaves it (`Nothing`); or a click or tap on the board has nothing else to do (not on a lane or, with a mouse, on a tower that can be marked; no command aimed): it points at the tile tapped, or at nothing off the board, which is how a touch screen shows a tower's description and range ring | sets `hoveredTile`. The HUD's hover line then describes what is on that tile: a tower's name, HP, description and damage ("destroyed" if rubble), or for a lookout how many towers it is speeding up (`Game.spedUpBy`), which the board outlines in white; a gate's HP ("broken" once down); or tar. The line is last in the panel, so when a long description wraps it pushes no button down (the Phase 8 player review saw Pause and Restart move mid-battle) |
@@ -480,6 +480,7 @@ type Game
         , phase : Phase
         , bought : List Order  -- every unit bought this game and its lane, dead or alive, every wave
         , held : List HeldEntry -- the roads that hold (Phase 12): { lane : Lane, mustered : List Order }
+    , holdLeft : Ticks -- how much longer units can be held in this wave
         , marked : Maybe TowerId -- the tower the sappers go for (Phase 12), if one was chosen
         }
 
@@ -700,8 +701,9 @@ type ReserveTarget = EveryLane | Beside Lane
 | `units`, `shots` | what's on the field; empty lists while planning and between waves. After the end, `shots` still returns the last tick's bolts; the view chooses not to draw them |
 | `waiting` | orders paid for but not on the field yet: `marching`, then those mustered at the entries that hold |
 | `marching` | the orders that go in by themselves: all but the mustered ones while planning or between waves, then those still waiting for their lane |
+| `canHold`, `holdLeft` | (Phase 12) whether a road can be told to hold, and the ticks left for holding in this wave: the level's `holdLimit` at the start of each wave, running down only in the assault, while someone is held. At zero every road opens, everyone held walks in, and no road can hold until the next wave |
 | `isHolding lane`, `mustered lane` | (Phase 12) whether units sent to this lane gather at its entry, and the orders gathered there, in the order they were sent |
-| `Assault Stalled` (in `status`) | during an assault, when nothing can happen until the player acts: no units on the field, none walking in, no bolts or shells in flight and no gate being rebuilt. No animation frames are asked for. Two cases. **Units are mustered** (Phase 12), in any wave: the HUD says "Your units are holding. Charge when you are ready." **Nobody is left, but there is money to send more**, in the last wave only: "Your units are spent and the keep still stands. Send more, or restart." Before the last wave an empty field with nobody mustered isn't a stall: the next tick begins the break (this was a bug: the game stopped asking for frames and never reached the break) |
+| `Assault Stalled` (in `status`) | during an assault, when nothing can happen until the player acts: no units on the field, none walking in, no bolts or shells in flight, no gate being rebuilt and nobody held outside (held units walk in when their time is up, so something will happen). No animation frames are asked for. There is money to send more, and it is the last wave: "Your units are spent and the keep still stands. Send more, or restart." Before the last wave an empty field with nobody mustered isn't a stall: the next tick begins the break (this was a bug: the game stopped asking for frames and never reached the break) |
 
 ### Changing a game
 
@@ -934,6 +936,7 @@ type alias Definition =
     , budget : Int               -- what the player starts with
     , towers : List TowerSite    -- { tile : Tile, kind : TowerKind, rank : Rank }
     , gates : List GateSite      -- { tile : Tile, hp : Int }
+    , holdLimit : Ticks          -- how long units can be held in each wave: 30 s with one road, 45 s with more
     , gateRepair : GateRepair    -- StaysBroken, or RebuiltAfter ticks (Crossroads only)
     , tarPits : List Tile        -- lane tiles where units walk at half speed
     , unitLimits : UnitLimits    -- { footman : Maybe Int, ram : Maybe Int, … }: most of a kind per game, Nothing = budget only; levels write { noLimits | ram = Just 4 }
@@ -1029,7 +1032,7 @@ and a locked level's isn't shown at all. It also says "N of M won" (counting lev
 names that don't count yet), and
 "Every level won" once they are.
 
-Reading a level: `definition`, `name`, `briefing`, `units`, `firstUnit`, `size`, `lanes`, `firstLane`, `keep`, `keepHp`, `budget`, `gates`, `gateRepair`,
+Reading a level: `definition`, `name`, `briefing`, `units`, `firstUnit`, `size`, `lanes`, `firstLane`, `keep`, `keepHp`, `budget`, `gates`, `holdLimit`, `gateRepair`,
 `towers`, `ranks` (those its towers have in any wave), `tarPits`, `waves` (the assaults after the first), `waveAfter`,
 `laterWave` and `firstWaveOf` and `isLastWave` (wave numbers), `commands`, `goals`, `unitLimit`, `keepTiles`, `laneAt`,
 and the HUD's lines `gateDescription`, `tarPitDescription` and `reserveDescription`. `describeProblem` turns a `Problem` into a

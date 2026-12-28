@@ -633,20 +633,24 @@ runningStatusText { clock, game, campaign } =
                 ++ ", then start it."
 
         Assault Stalled ->
-            if List.isEmpty (Game.waiting game) then
-                "Your units are spent and the keep still stands. Send more, or restart."
-
-            else
-                "Your units are holding. Charge when you are ready."
+            "Your units are spent and the keep still stands. Send more, or restart."
 
         Assault Running ->
-            if List.isEmpty (Game.units game) && List.isEmpty (Game.marching game) && not (List.isEmpty (Game.brokenGates game)) then
+            let
+                fieldIsEmpty : Bool
+                fieldIsEmpty =
+                    List.isEmpty (Game.units game) && List.isEmpty (Game.marching game)
+            in
+            if fieldIsEmpty && not (List.isEmpty (Game.brokenGates game)) then
                 -- Only the rebuilding goes on: say what waiting costs.
                 if List.isEmpty (Game.waiting game) then
                     "Your units are spent and the defenders are rebuilding. Send more before the gate closes, or restart."
 
                 else
                     "Your units are holding and the defenders are rebuilding. Charge before the gate closes."
+
+            else if fieldIsEmpty && not (List.isEmpty (Game.waiting game)) then
+                "Your units are holding. Charge when you are ready, before their time is up."
 
             else
                 case Clock.speed clock of
@@ -1035,6 +1039,10 @@ viewEntry messages selected game lane =
         holding : Bool
         holding =
             Game.isHolding lane game
+
+        seconds : String
+        seconds =
+            String.fromInt (Clock.toSeconds (Game.holdLeft game)) ++ " s"
     in
     Html.span [ Html.Attributes.class "entry" ]
         [ deployButton messages selected game lane
@@ -1057,15 +1065,18 @@ viewEntry messages selected game lane =
             , Html.Attributes.disabled (not (Game.canHold game))
             , Html.Attributes.title
                 (if holding then
-                    "Units sent here wait outside until you press Charge. Press to stop holding: everyone here walks in, and so do those you send next."
+                    "Units sent here wait outside until you press Charge, for " ++ seconds ++ " of the assault at most; then every road opens. Press to stop holding: everyone here walks in, and so do those you send next."
+
+                 else if Game.canHold game then
+                    "Units sent here, and those still outside, will wait until you press Charge, for " ++ seconds ++ " of the assault at most."
 
                  else
-                    "Units sent here, and those still outside, will wait until you press Charge."
+                    "There is no time left for holding in this assault."
                 )
             ]
             [ Html.text
                 (if holding then
-                    "Holding"
+                    "Holding (" ++ seconds ++ ")"
 
                  else
                     "Hold"

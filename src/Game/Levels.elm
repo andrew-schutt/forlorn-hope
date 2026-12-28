@@ -69,6 +69,7 @@ approach =
             , { tile = { column = 7, row = 1 }, kind = Archer, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
@@ -110,6 +111,7 @@ twoRoads =
             , { tile = { column = 12, row = 2 }, kind = Archer, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (45 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
@@ -153,6 +155,7 @@ longWay =
             , { tile = { column = 12, row = 2 }, kind = Archer, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (45 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
@@ -198,6 +201,7 @@ killZone =
             , { tile = { column = 12, row = 3 }, kind = Archer, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (45 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = { noLimits | ram = Just 5, footman = Just 18 }
@@ -238,6 +242,7 @@ gatehouse =
             , { tile = { column = 6, row = 4 }, kind = Archer, rank = RankOne }
             ]
         , gates = [ { tile = { column = 7, row = 3 }, hp = 500 } ]
+        , holdLimit = Ticks.fromInt (45 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
@@ -272,6 +277,7 @@ drawingFire =
             , { tile = { column = 12, row = 5 }, kind = Archer, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
@@ -313,6 +319,7 @@ shieldWall =
             , { tile = { column = 8, row = 5 }, kind = Archer, rank = RankOne }
             ]
         , gates = [ { tile = { column = 7, row = 4 }, hp = 500 } ]
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
@@ -350,6 +357,7 @@ sappersRoad =
             , { tile = { column = 12, row = 3 }, kind = Archer, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
@@ -389,6 +397,7 @@ outOfReach =
             , { tile = { column = 11, row = 2 }, kind = Archer, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
@@ -426,6 +435,7 @@ heavyBolts =
             , { tile = { column = 10, row = 6 }, kind = Ballista, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = noLimits
@@ -467,6 +477,7 @@ boilingOil =
             , { tile = { column = 7, row = 5 }, kind = Cauldron, rank = RankOne }
             ]
         , gates = [ { tile = { column = 7, row = 4 }, hp = 300 } ]
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = { noLimits | ram = Just 4 }
@@ -505,6 +516,7 @@ tarRoad =
             , { tile = { column = 9, row = 5 }, kind = Archer, rank = RankTwo }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = [ { column = 5, row = 4 }, { column = 6, row = 4 }, { column = 7, row = 4 }, { column = 8, row = 4 }, { column = 9, row = 4 } ]
         , unitLimits = { noLimits | footman = Just 17, scout = Just 25, catapult = Just 2 }
@@ -542,6 +554,7 @@ lookout =
             , { tile = { column = 11, row = 3 }, kind = Archer, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = { noLimits | footman = Just 14, shieldbearer = Just 6, catapult = Just 2 }
@@ -583,6 +596,7 @@ gauntlet =
             , { tile = { column = 13, row = 6 }, kind = Archer, rank = RankTwo }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = { noLimits | shieldbearer = Just 6 }
@@ -621,6 +635,7 @@ reinforcements =
             , { tile = { column = 9, row = 3 }, kind = Archer, rank = RankTwo }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = { noLimits | catapult = Just 3 }
@@ -664,9 +679,10 @@ downTheBarrel =
             , { tile = { column = 9, row = 4 }, kind = Archer, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
-        , unitLimits = { noLimits | footman = Just 17, shieldbearer = Just 6 }
+        , unitLimits = { noLimits | footman = Just 16, shieldbearer = Just 6 }
         , waves = []
         , commands = [ Rally ]
         , goals = { budgetLeft = 40, survivors = 14 }
@@ -698,6 +714,7 @@ fallingFire =
             , { tile = { column = 11, row = 2 }, kind = Archer, rank = RankOne }
             ]
         , gates = [ { tile = { column = 8, row = 4 }, hp = 240 } ]
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = { noLimits | shieldbearer = Just 6, catapult = Just 3 }
@@ -732,6 +749,7 @@ theStorm =
             , { tile = { column = 11, row = 6 }, kind = Archer, rank = RankTwo }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = [ { column = 6, row = 4 }, { column = 7, row = 4 }, { column = 8, row = 4 } ]
         , unitLimits = noLimits
@@ -773,6 +791,7 @@ marksman =
             , { tile = { column = 12, row = 5 }, kind = Spire, rank = RankOne }
             ]
         , gates = []
+        , holdLimit = Ticks.fromInt (30 * 60)
         , gateRepair = StaysBroken
         , tarPits = []
         , unitLimits = { noLimits | footman = Just 18, scout = Just 20, shieldbearer = Just 6, catapult = Just 3 }
@@ -821,6 +840,7 @@ crossroads =
             , { tile = { column = 9, row = 1 }, kind = Lookout, rank = RankOne }
             ]
         , gates = [ { tile = { column = 8, row = 4 }, hp = 300 } ]
+        , holdLimit = Ticks.fromInt (45 * 60)
         , gateRepair = RebuiltAfter (Ticks.fromInt (15 * 60))
         , tarPits = [ { column = 8, row = 2 }, { column = 9, row = 2 }, { column = 10, row = 2 } ]
         , unitLimits = { noLimits | catapult = Just 2 }
@@ -869,6 +889,7 @@ theReserve =
             , { tile = { column = 10, row = 7 }, kind = Archer, rank = RankTwo }
             ]
         , gates = [ { tile = { column = 3, row = 4 }, hp = 300 } ]
+        , holdLimit = Ticks.fromInt (45 * 60)
         , gateRepair = StaysBroken
         , tarPits = [ { column = 10, row = 6 }, { column = 9, row = 6 } ]
         , unitLimits = { noLimits | footman = Just 18, scout = Just 10, priest = Just 3 }
@@ -930,6 +951,7 @@ watch =
             , { tile = { column = 6, row = 2 }, kind = Spire, rank = RankTwo }
             ]
         , gates = [ { tile = { column = 11, row = 4 }, hp = 200 } ]
+        , holdLimit = Ticks.fromInt (45 * 60)
         , gateRepair = StaysBroken
         , tarPits = [ { column = 6, row = 3 }, { column = 7, row = 3 }, { column = 7, row = 4 } ]
         , unitLimits = { noLimits | catapult = Just 2 }
@@ -947,8 +969,6 @@ beside the road used most. So the player picks two roads and an army for
 each: five of the six ways to turn have winning armies, in different mixes.
 Using one road twice is much harder; only trained sappers in the East were
 found to manage it. Saving everything for wave 2 behind one scout loses.
-38 footmen at most, since 52 with one upgrade won alone: 10 to draw the
-reserve South and the rest East.
 -}
 lastKeep : Level
 lastKeep =
@@ -964,27 +984,28 @@ lastKeep =
               ]
             )
         , keep = { southWest = { column = 7, row = 4 }, northEast = { column = 7, row = 6 } }
-        , keepHp = 160
+        , keepHp = 170
         , budget = 180
         , towers =
             [ { tile = { column = 4, row = 5 }, kind = Archer, rank = RankTwo }
-            , { tile = { column = 2, row = 4 }, kind = Mortar, rank = RankTwo }
+            , { tile = { column = 2, row = 4 }, kind = Mortar, rank = RankThree }
             , { tile = { column = 6, row = 0 }, kind = Spire, rank = RankTwo }
             , { tile = { column = 5, row = 2 }, kind = Archer, rank = RankTwo }
             , { tile = { column = 8, row = 2 }, kind = Archer, rank = RankTwo }
-            , { tile = { column = 11, row = 6 }, kind = Cannon, rank = RankTwo }
+            , { tile = { column = 11, row = 6 }, kind = Cannon, rank = RankThree }
             , { tile = { column = 12, row = 5 }, kind = Lookout, rank = RankOne }
             , { tile = { column = 9, row = 6 }, kind = Archer, rank = RankTwo }
             ]
         , gates = [ { tile = { column = 3, row = 5 }, hp = 300 } ]
+        , holdLimit = Ticks.fromInt (45 * 60)
         , gateRepair = StaysBroken
         , tarPits = [ { column = 5, row = 1 }, { column = 6, row = 1 } ]
-        , unitLimits = { noLimits | footman = Just 38, catapult = Just 2 }
+        , unitLimits = { noLimits | catapult = Just 2 }
         , waves =
             [ { budget = 340
               , towers =
                     [ { tile = { column = 5, row = 3 }, kind = Archer, rank = RankTwo }
-                    , { tile = { column = 9, row = 7 }, kind = Sniper, rank = RankTwo }
+                    , { tile = { column = 9, row = 7 }, kind = Sniper, rank = RankThree }
                     , { tile = { column = 10, row = 6 }, kind = Cauldron, rank = RankTwo }
                     ]
               , reserve =

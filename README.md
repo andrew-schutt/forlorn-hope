@@ -25,7 +25,7 @@ see "Recording the hosted game" below.)
 | Dev server (http://localhost:5173) | `npm run dev` |
 | Production build (into `dist/`) | `npm run build` |
 | All done-checks | `npm run check` |
-| Quick local check while working (not done; about 2 minutes) | `npm run check:quick` |
+| Quick local check while working (not done; about 45 s) | `npm run check:quick` |
 | Compile (optimized, rejects `Debug.*`) | `npm run check:make` |
 | Tests | `npm run check:test` (or `npx elm-test`) |
 | Lint | `npm run check:review` (or `npx elm-review`) |
@@ -52,7 +52,7 @@ in `tools/check.sh`, almost all of it the balance report, and about 95 s
 in elm-test, most of it `tests/GameFuzzTest.elm`. While working,
 `npm run check:quick` compiles, runs every test file except the three slow
 ones (listed in `tools/quick-tests.sh`), and runs elm-review and
-elm-format, in about 2 minutes. It is a shortcut, not the definition of
+elm-format, in about 45 seconds. It is a shortcut, not the definition of
 done; CI runs the full check on every push, split over several machines
 (`.github/workflows/check.yml`; `tools/README.md` says how).
 

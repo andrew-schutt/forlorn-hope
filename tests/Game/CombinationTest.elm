@@ -98,7 +98,7 @@ combinations =
       , road = "Road"
       , key = Cannon
       , marks = []
-      , core = Plan "sappers first" [] [ ( 3, Sapper ), ( 17, Footman ) ]
+      , core = Plan "sappers first" [] [ ( 3, Sapper ), ( 16, Footman ) ]
       , others = [ Plan "a wall of shieldbearers" [] [ ( 6, Shieldbearer ), ( 13, Footman ) ], Plan "sappers and scouts" [] [ ( 5, Sapper ), ( 25, Scout ) ] ]
       , easierWith = ( "footmen and scouts", [ ( 16, Footman ), ( 16, Scout ) ] )
       }

@@ -1368,7 +1368,8 @@ them; they were told so and agreed.
   the player pressed Hold again at the right moment. Pressing Hold again
   opens the road.
 - **A wave can't end while units are held.** Held units neither carry over
-  nor vanish: the game waits, still, for a Charge or a take-back.
+  nor vanish: the wave waits for a Charge, a take-back or, since part four, the
+  end of the time for holding.
 - **Fifteen held units are drawn** at an entry, on the rim of ground outside
   the board; the button counts them all. A banner beside each road is green
   while it is open and red while it holds.
@@ -1645,6 +1646,33 @@ After part four's independent review (2026-12-28):
   `Tower.maxHp` reads it outside the tests. Keeping a sapper's wait when it walks
   on would change nothing, as no two stopping places are within a tick's walk.
   Tower numbers shifting at wave 2 is in OPEN-QUESTIONS.
+
+After the owner's answers (2026-12-28), which replace what the list above says
+about The Last Keep's limit and par army, and about the three footman limits:
+
+- **Holding has a time limit in each wave:** 30 seconds of the assault on levels
+  with one road, 45 where several groups have to be timed. Waiting costs nothing,
+  as the owner asked. The time runs only while someone is held, is shown on the
+  Hold button, and planning uses none of it. When it is up every road opens,
+  everyone held walks in, and no road can hold until the next wave. Playing "clear
+  the road, then charge" with trained armies showed that waiting past about 15
+  seconds never helps, so the limit ends idling and takes no good plan away.
+- **The Last Keep is harder for a trained army.** Its mortar, cannon and sniper
+  are rank III and its keep has 170 HP, not 160. Of 180 feints by well-trained
+  armies, 47 always win, down from 67 (The Reserve: 17 of 60). Untrained armies
+  still can. The spire stays at rank II: at III hardly any plan won on the South
+  road. **Its footman limit is gone again:** 52 footmen no longer win.
+- **The three footman limits are tested over 200 games** (the owner: "go ahead").
+  Footmen alone win 46, 81 and 42 of 200 without them; the test wants 30, and none
+  with them. Down the Barrel's limit went from 17 to 16, as 17 still won 2 of 200.
+- **Faster tests, none dropped.** The simulation does the same work in under half
+  the time: a road keeps its bends and their lengths, tower numbers are constants,
+  and a tick no longer rebuilds what nothing changed. 384 armies on all 23 levels
+  end exactly as before. The biggest single tests are split by unit kind or by
+  level, so that every core has work. On ten cores `check:quick` went from
+  1 min 52 s to 43 s, and the full check, its parts side by side, from 5 or 6
+  minutes to a little over 2. The owner asked for the quick check's list of
+  files to stay as it is.
 
 ## Telemetry for Rastro (2026-12-18)
 

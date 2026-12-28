@@ -351,23 +351,25 @@ suite =
                     ]
                         |> List.map (Siege.winsOver seeds Levels.crossroads)
                         |> Expect.equal [ 0, 0 ]
-            , Test.test "no army of a single kind, as many as the budget and limits allow, wins on any of 20 seeds down either road or split" <|
-                \_ ->
-                    Level.units Levels.crossroads
-                        |> List.concatMap
-                            (\kind ->
-                                let
-                                    count : Int
-                                    count =
-                                        Level.budget Levels.crossroads // (Unit.stats kind).cost
-                                in
-                                [ down "West" [ ( count, kind ) ]
-                                , down "North" [ ( count, kind ) ]
-                                , List.concat (List.repeat (count // 2 + 1) [ ( kind, "West" ), ( kind, "North" ) ])
-                                ]
-                            )
-                        |> List.filter (\army -> Siege.winsOver seeds Levels.crossroads army > 0)
-                        |> Expect.equal []
+            , Test.describe "no army of a single kind, as many as the budget and limits allow, wins on any of 20 seeds down either road or split"
+                (Level.units Levels.crossroads
+                    |> List.map
+                        (\kind ->
+                            Test.test (Unit.stats kind).name <|
+                                \_ ->
+                                    let
+                                        count : Int
+                                        count =
+                                            Level.budget Levels.crossroads // (Unit.stats kind).cost
+                                    in
+                                    [ down "West" [ ( count, kind ) ]
+                                    , down "North" [ ( count, kind ) ]
+                                    , List.concat (List.repeat (count // 2 + 1) [ ( kind, "West" ), ( kind, "North" ) ])
+                                    ]
+                                        |> List.filter (\army -> Siege.winsOver seeds Levels.crossroads army > 0)
+                                        |> Expect.equal []
+                        )
+                )
             , Test.test "waiting costs, even with the mortar gone: rams and shieldbearers, then the footmen, win on at least 18 of 20 seeds up to 6 s after the gate falls, and on none from 10 s, when it is about to close" <|
                 \_ ->
                     Fixtures.build crossroadsWithoutMortarDefinition <|
@@ -426,12 +428,18 @@ suite =
                             ]
                                 |> List.map (\armies -> ( Siege.winsOverWaves seeds Levels.theReserve armies, Siege.winsOverWaves seeds withoutReserve armies >= 18 ))
                                 |> Expect.equal (List.repeat 3 ( 0, True ))
-            , Test.test "no single kind of unit, as many as the money and limits allow in both waves, wins on any of 20 seeds, whichever roads the waves take" <|
-                \_ ->
-                    Level.units Levels.theReserve
-                        |> List.concatMap (\kind -> List.map (\( first, second ) -> [ down first [ ( 40, kind ) ], down second [ ( 40, kind ) ] ]) [ ( "West", "West" ), ( "East", "East" ), ( "West", "East" ), ( "East", "West" ) ])
-                        |> List.filter (\armies -> Siege.winsOverWaves seeds Levels.theReserve armies > 0)
-                        |> Expect.equal []
+            , Test.describe "no single kind of unit, as many as the money and limits allow in both waves, wins on any of 20 seeds, whichever roads the waves take"
+                (Level.units Levels.theReserve
+                    |> List.map
+                        (\kind ->
+                            Test.test (Unit.stats kind).name <|
+                                \_ ->
+                                    [ ( "West", "West" ), ( "East", "East" ), ( "West", "East" ), ( "East", "West" ) ]
+                                        |> List.map (\( first, second ) -> [ down first [ ( 40, kind ) ], down second [ ( 40, kind ) ] ])
+                                        |> List.filter (\armies -> Siege.winsOverWaves seeds Levels.theReserve armies > 0)
+                                        |> Expect.equal []
+                        )
+                )
             ]
         , Test.describe "The Watch: each road's towers are driven by a lookout"
             [ Test.test "the lookouts matter: two armies for each road win on none of 20 seeds, and all but one on at least 18 with the lookouts gone" <|
@@ -451,23 +459,28 @@ suite =
                                     |> List.any (\tower -> tower.tile == { column = 4, row = 2 } && tower.condition /= Battle.Destroyed)
                             )
                         |> Expect.equal []
-            , Test.test "no army of a single kind, as many as the budget and limits allow, wins on any of 20 seeds down either road or split" <|
-                \_ ->
-                    Level.units Levels.watch
-                        |> List.concatMap (\kind -> [ down "South" [ ( 60, kind ) ], down "East" [ ( 60, kind ) ], List.concat (List.repeat 30 (down "South" [ ( 1, kind ) ] ++ down "East" [ ( 1, kind ) ])) ])
-                        |> List.filter (\army -> Siege.winsOver seeds Levels.watch army > 0)
-                        |> Expect.equal []
+            , Test.describe "no army of a single kind, as many as the budget and limits allow, wins on any of 20 seeds down either road or split"
+                (Level.units Levels.watch
+                    |> List.map
+                        (\kind ->
+                            Test.test (Unit.stats kind).name <|
+                                \_ ->
+                                    [ down "South" [ ( 60, kind ) ], down "East" [ ( 60, kind ) ], List.concat (List.repeat 30 (down "South" [ ( 1, kind ) ] ++ down "East" [ ( 1, kind ) ])) ]
+                                        |> List.filter (\army -> Siege.winsOver seeds Levels.watch army > 0)
+                                        |> Expect.equal []
+                        )
+                )
             ]
         , Test.describe "The Last Keep: three roads, and a reserve that can answer only one"
             [ Test.test "seven different plans win on at least 18 of 20 seeds, turning from one road to another in five of the six ways, three of them untrained" <|
                 \_ ->
-                    [ ( [], [ down "East" [ ( 3, Priest ), ( 1, Shieldbearer ), ( 10, Footman ) ], down "West" [ ( 5, Priest ), ( 1, Shieldbearer ), ( 17, Footman ) ] ] )
-                    , ( [], [ down "East" [ ( 18, Footman ) ], down "West" [ ( 5, Priest ), ( 1, Shieldbearer ), ( 17, Footman ) ] ] )
-                    , ( [], [ down "South" [ ( 3, Priest ), ( 1, Ram ), ( 6, Footman ) ], down "West" [ ( 4, Priest ), ( 3, Shieldbearer ), ( 16, Footman ) ] ] )
-                    , ( [ ( Scout, TwoSteps Former Former ), ( Sapper, TwoSteps Latter Former ), ( Footman, OneStep Former ) ], [ down "East" [ ( 2, Sapper ), ( 10, Scout ), ( 8, Footman ) ], down "South" [ ( 5, Sapper ), ( 2, Catapult ), ( 12, Footman ) ] ] )
-                    , ( [ ( Footman, TwoSteps Latter Former ) ], [ down "South" [ ( 2, Ram ), ( 2, Shieldbearer ), ( 8, Footman ) ], down "East" [ ( 3, Shieldbearer ), ( 3, Sapper ), ( 20, Footman ) ] ] )
-                    , ( [ ( Shieldbearer, TwoSteps Latter Latter ), ( Ram, TwoSteps Latter Former ), ( Priest, OneStep Former ) ], [ down "West" [ ( 1, Ram ), ( 2, Priest ), ( 9, Footman ) ], down "East" [ ( 8, Ram ), ( 5, Shieldbearer ) ] ] )
-                    , ( [ ( Priest, OneStep Former ), ( Footman, TwoSteps Former Former ), ( Catapult, TwoSteps Latter Former ), ( Scout, OneStep Former ) ], [ down "South" [ ( 3, Shieldbearer ), ( 1, Catapult ), ( 7, Footman ) ], down "West" [ ( 4, Priest ), ( 20, Scout ), ( 12, Footman ) ] ] )
+                    [ ( [], [ down "East" [ ( 3, Priest ), ( 1, Shieldbearer ), ( 7, Footman ) ], down "West" [ ( 5, Priest ), ( 1, Shieldbearer ), ( 17, Footman ) ] ] )
+                    , ( [], [ down "East" [ ( 6, Scout ), ( 4, Footman ) ], down "West" [ ( 2, Shieldbearer ), ( 4, Priest ), ( 29, Footman ) ] ] )
+                    , ( [], [ down "South" [ ( 10, Scout ) ], down "West" [ ( 3, Scout ), ( 6, Priest ), ( 2, Shieldbearer ), ( 23, Footman ) ] ] )
+                    , ( [ ( Footman, TwoSteps Former Former ), ( Priest, OneStep Former ), ( Sapper, OneStep Latter ) ], [ down "West" [ ( 1, Ram ), ( 2, Priest ), ( 9, Footman ) ], down "East" [ ( 5, Ram ), ( 3, Priest ), ( 10, Footman ) ] ] )
+                    , ( [ ( Footman, TwoSteps Former Former ), ( Priest, OneStep Former ), ( Sapper, OneStep Latter ) ], [ down "South" [ ( 10, Scout ) ], down "East" [ ( 2, Catapult ), ( 3, Scout ), ( 5, Sapper ), ( 24, Footman ) ] ] )
+                    , ( [ ( Catapult, TwoSteps Former Former ), ( Sapper, TwoSteps Latter Former ), ( Footman, TwoSteps Former Former ) ], [ down "East" [ ( 3, Priest ), ( 7, Footman ) ], down "South" [ ( 5, Sapper ), ( 2, Catapult ), ( 12, Footman ) ] ] )
+                    , ( [ ( Footman, TwoSteps Latter Former ), ( Shieldbearer, TwoSteps Latter Latter ), ( Ram, TwoSteps Latter Former ) ], [ down "East" [ ( 10, Scout ) ], down "West" [ ( 4, Sapper ), ( 6, Priest ), ( 3, Shieldbearer ), ( 13, Footman ) ] ] )
                     ]
                         |> List.map (\( trained, armies ) -> winsTrained trained Levels.lastKeep armies >= 18)
                         |> Expect.equal (List.repeat 7 True)
@@ -482,9 +495,9 @@ suite =
                             in
                             [ ( trained, ( "East", [ ( 1, Ram ), ( 2, Priest ), ( 9, Footman ) ] ), ( "West", [ ( 6, Shieldbearer ), ( 4, Priest ), ( 10, Footman ) ] ) )
                             , ( trained, ( "South", [ ( 10, Scout ) ] ), ( "West", [ ( 4, Sapper ), ( 4, Priest ), ( 24, Footman ) ] ) )
-                            , ( trained, ( "South", [ ( 10, Scout ) ] ), ( "East", [ ( 2, Catapult ), ( 4, Sapper ), ( 4, Priest ), ( 16, Footman ) ] ) )
-                            , ( trained, ( "East", [ ( 1, Ram ), ( 2, Priest ), ( 9, Footman ) ] ), ( "South", [ ( 5, Sapper ), ( 6, Priest ), ( 3, Footman ) ] ) )
-                            , ( [ ( Footman, TwoSteps Latter Former ), ( Shieldbearer, TwoSteps Latter Latter ), ( Ram, TwoSteps Latter Former ) ], ( "West", [ ( 6, Scout ), ( 4, Footman ) ] ), ( "East", [ ( 4, Ram ), ( 4, Sapper ), ( 4, Priest ), ( 11, Footman ) ] ) )
+                            , ( trained, ( "West", [ ( 1, Ram ), ( 2, Priest ), ( 9, Footman ) ] ), ( "East", [ ( 5, Ram ), ( 3, Priest ), ( 10, Footman ) ] ) )
+                            , ( trained, ( "East", [ ( 6, Scout ), ( 4, Footman ) ] ), ( "West", [ ( 2, Catapult ), ( 5, Priest ), ( 21, Footman ) ] ) )
+                            , ( [ ( Catapult, TwoSteps Former Former ), ( Sapper, TwoSteps Latter Former ), ( Footman, TwoSteps Former Former ) ], ( "East", [ ( 3, Priest ), ( 7, Footman ) ] ), ( "South", [ ( 5, Sapper ), ( 2, Catapult ), ( 12, Footman ) ] ) )
                             ]
                                 |> List.map (turningAgainstStaying Levels.lastKeep withoutReserve)
                                 |> Expect.equal (List.repeat 5 ( True, 0, True ))
@@ -496,21 +509,27 @@ suite =
                             , [ [], down "West" [ ( 2, Catapult ), ( 4, Sapper ), ( 4, Priest ), ( 21, Footman ) ] ]
                             , [ down "South" [ ( 1, Scout ) ], down "West" [ ( 4, Sapper ), ( 4, Priest ), ( 28, Footman ) ] ]
                             , [ down "South" [ ( 1, Scout ) ], down "West" [ ( 2, Catapult ), ( 4, Sapper ), ( 4, Priest ), ( 21, Footman ) ] ]
-                            , [ down "West" [ ( 1, Scout ) ], down "East" [ ( 2, Catapult ), ( 4, Sapper ), ( 4, Priest ), ( 21, Footman ) ] ]
+                            , [ down "East" [ ( 1, Scout ) ], down "West" [ ( 2, Catapult ), ( 4, Sapper ), ( 4, Priest ), ( 20, Footman ) ] ]
                             ]
                                 |> List.map (\armies -> ( Siege.winsOverWaves seeds Levels.lastKeep armies, Siege.winsOverWaves seeds withoutReserve armies >= 18 ))
                                 |> Expect.equal (List.repeat 5 ( 0, True ))
-            , Test.test "no single kind of unit, as many as the money and limits allow in both waves, wins on any of 20 seeds, whichever roads the waves take" <|
-                \_ ->
-                    let
-                        roads : List String
-                        roads =
-                            List.map Lane.name (Level.lanes Levels.lastKeep)
-                    in
-                    Level.units Levels.lastKeep
-                        |> List.concatMap (\kind -> List.concatMap (\first -> List.map (\second -> [ down first [ ( 40, kind ) ], down second [ ( 40, kind ) ] ]) roads) roads)
-                        |> List.filter (\armies -> Siege.winsOverWaves seeds Levels.lastKeep armies > 0)
-                        |> Expect.equal []
+            , Test.describe "no single kind of unit, as many as the money and limits allow in both waves, wins on any of 20 seeds, whichever roads the waves take"
+                (Level.units Levels.lastKeep
+                    |> List.map
+                        (\kind ->
+                            Test.test (Unit.stats kind).name <|
+                                \_ ->
+                                    let
+                                        roads : List String
+                                        roads =
+                                            List.map Lane.name (Level.lanes Levels.lastKeep)
+                                    in
+                                    roads
+                                        |> List.concatMap (\first -> List.map (\second -> [ down first [ ( 40, kind ) ], down second [ ( 40, kind ) ] ]) roads)
+                                        |> List.filter (\armies -> Siege.winsOverWaves seeds Levels.lastKeep armies > 0)
+                                        |> Expect.equal []
+                        )
+                )
             ]
         , Test.describe "Reinforcements: wave 1 clears the road, wave 2 meets the new towers"
             [ Test.test "two waves: four archers beside the road, then three more set back from it and 120 budget" <|
@@ -787,7 +806,7 @@ parArmies =
       }
     , { description = "Down the Barrel (teaches that a cannon punishes a column on a straight road)"
       , level = Levels.downTheBarrel
-      , wins = ( "3 sappers, then 17 footmen", [ sappers 3 ++ footmen 17 ] )
+      , wins = ( "3 sappers, then 16 footmen", [ sappers 3 ++ footmen 16 ] )
       , loses = ( "25 footmen, the whole budget", [ footmen 25 ] )
       }
     , { description = "Falling Fire (teaches that a mortar punishes standing still, so break the gate fast)"
@@ -822,8 +841,8 @@ parArmies =
       }
     , { description = "The Last Keep (three roads, and a reserve that can answer only one)"
       , level = Levels.lastKeep
-      , wins = ( "3 sappers and 7 footmen down East, then 6 shieldbearers, 4 priests and 13 footmen down West", [ down "East" [ ( 3, Sapper ), ( 7, Footman ) ], down "West" [ ( 6, Shieldbearer ), ( 4, Priest ), ( 13, Footman ) ] ] )
-      , loses = ( "the same units, both waves down East", [ down "East" [ ( 3, Sapper ), ( 7, Footman ) ], down "East" [ ( 6, Shieldbearer ), ( 4, Priest ), ( 13, Footman ) ] ] )
+      , wins = ( "6 scouts and 4 footmen down East, then 2 shieldbearers, 4 priests and 29 footmen down West", [ down "East" [ ( 6, Scout ), ( 4, Footman ) ], down "West" [ ( 2, Shieldbearer ), ( 4, Priest ), ( 29, Footman ) ] ] )
+      , loses = ( "the same units, both waves down East", [ down "East" [ ( 6, Scout ), ( 4, Footman ) ], down "East" [ ( 2, Shieldbearer ), ( 4, Priest ), ( 29, Footman ) ] ] )
       }
     ]
 

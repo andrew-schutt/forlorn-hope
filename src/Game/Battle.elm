@@ -595,12 +595,16 @@ again leaves the list.
 -}
 coolCommands : Battle -> Battle
 coolCommands battle =
-    { battle
-        | cooldowns =
-            battle.cooldowns
-                |> List.map (Tuple.mapSecond Ticks.countDown)
-                |> List.filter (Tuple.second >> Ticks.isZero >> not)
-    }
+    if List.isEmpty battle.cooldowns then
+        battle
+
+    else
+        { battle
+            | cooldowns =
+                battle.cooldowns
+                    |> List.map (Tuple.mapSecond Ticks.countDown)
+                    |> List.filter (Tuple.second >> Ticks.isZero >> not)
+        }
 
 
 
@@ -840,9 +844,17 @@ dealt once everyone has had their turn.
 -}
 everyUnit : (Unit -> ( Unit, Maybe hit )) -> Battle -> ( List Unit, List hit )
 everyUnit turn battle =
-    List.map turn battle.units
-        |> List.unzip
-        |> Tuple.mapSecond (List.filterMap identity)
+    List.foldr
+        (\unit ( units, hits ) ->
+            case turn unit of
+                ( after, Just hit ) ->
+                    ( after :: units, hit :: hits )
+
+                ( after, Nothing ) ->
+                    ( after :: units, hits )
+        )
+        ( [], [] )
+        battle.units
 
 
 {-| Every unit at a standing gate counts down its cooldown and, when ready,
@@ -938,9 +950,13 @@ whose HP reaches 0 falls and is removed.
 -}
 damageGates : List ( GateId, Int ) -> Dict Int Gate -> Dict Int Gate
 damageGates hits standing =
-    standing
-        |> Dict.map (\_ gate -> { gate | hp = Hp.damage (damageTo gate.id hits) gate.hp })
-        |> Dict.filter (\_ gate -> not (Hp.isEmpty gate.hp))
+    if List.isEmpty hits then
+        standing
+
+    else
+        standing
+            |> Dict.map (\_ gate -> { gate | hp = Hp.damage (damageTo gate.id hits) gate.hp })
+            |> Dict.filter (\_ gate -> not (Hp.isEmpty gate.hp))
 
 
 {-| On a level whose gates are rebuilt, start the countdown of each gate
@@ -994,25 +1010,29 @@ in play.)
 -}
 damageTowers : List ( TowerId, Int ) -> Dict Int Tower -> Dict Int Tower
 damageTowers hits towerById =
-    Dict.map
-        (\_ tower ->
-            case tower.condition of
-                Standing standing ->
-                    let
-                        hp : Hp
-                        hp =
-                            Hp.damage (damageTo tower.id hits) standing.hp
-                    in
-                    if Hp.isEmpty hp then
-                        { tower | condition = Destroyed }
-
-                    else
-                        { tower | condition = Standing { standing | hp = hp } }
-
-                Destroyed ->
-                    tower
-        )
+    if List.isEmpty hits then
         towerById
+
+    else
+        Dict.map
+            (\_ tower ->
+                case tower.condition of
+                    Standing standing ->
+                        let
+                            hp : Hp
+                            hp =
+                                Hp.damage (damageTo tower.id hits) standing.hp
+                        in
+                        if Hp.isEmpty hp then
+                            { tower | condition = Destroyed }
+
+                        else
+                            { tower | condition = Standing { standing | hp = hp } }
+
+                    Destroyed ->
+                        tower
+            )
+            towerById
 
 
 {-| Units at the end of their lane hit the keep for their `keepDamage` and
@@ -1174,6 +1194,28 @@ a ready priest stays ready.
 -}
 healUnits : Battle -> Battle
 healUnits battle =
+    if List.any (\unit -> canHeal unit.ability) battle.units then
+        healFrom battle
+
+    else
+        battle
+
+
+canHeal : AbilityState -> Bool
+canHeal ability =
+    case ability of
+        Heals _ _ ->
+            True
+
+        Shells _ _ ->
+            False
+
+        NoTimedAbility ->
+            False
+
+
+healFrom : Battle -> Battle
+healFrom battle =
     let
         -- Each unit's position, worked out once: finding a point on a lane
         -- walks along it, too slow to repeat for every pair.
@@ -1282,8 +1324,10 @@ fireTower tower seed battle =
             in
             if Ticks.isZero cooldown then
                 let
-                    fired : Dict Int Tower
-                    fired =
+                    -- A function, so that a tower with nobody to shoot doesn't work
+                    -- out its reload in every tick.
+                    fired : () -> Dict Int Tower
+                    fired () =
                         waiting (cooldownAfterShot (Dict.values battle.towers) tower shooting.cooldownTicks)
                 in
                 case aimAt tower shooting.targeting battle.units of
@@ -1292,7 +1336,7 @@ fireTower tower seed battle =
                             ( units, nextSeed ) =
                                 List.foldl (hitUnit shooting.damage) ( battle.units, seed ) (first :: others)
                         in
-                        ( { battle | units = units, towers = fired, shots = List.foldl (\shot -> addShot shot.look shot.from shot.to) battle.shots show }
+                        ( { battle | units = units, towers = fired (), shots = List.foldl (\shot -> addShot shot.look shot.from shot.to) battle.shots show }
                         , nextSeed
                         )
 
@@ -1303,14 +1347,19 @@ fireTower tower seed battle =
                                 Board.tileCenter tower.tile
                         in
                         ( { battle
-                            | towers = fired
+                            | towers = fired ()
                             , shells = battle.shells ++ [ { from = from, at = unitPosition target, left = lob.flightTicks, flight = lob.flightTicks, damage = shooting.damage, radius = lob.radius } ]
                           }
                         , seed
                         )
 
                     HoldsFire ->
-                        ( { battle | towers = waiting cooldown }, seed )
+                        if Ticks.isZero standing.cooldown then
+                            -- Ready before and still ready: nothing to change.
+                            ( battle, seed )
+
+                        else
+                            ( { battle | towers = waiting cooldown }, seed )
 
             else
                 ( { battle | towers = waiting cooldown }, seed )
@@ -1659,12 +1708,17 @@ spawnWaiting battle =
 
             else
                 { current | waiting = order :: current.waiting }
-
-        entered : Battle
-        entered =
-            List.foldl enterOrWait { battle | waiting = [] } battle.waiting
     in
-    { entered | waiting = List.reverse entered.waiting }
+    if List.isEmpty battle.waiting then
+        battle
+
+    else
+        let
+            entered : Battle
+            entered =
+                List.foldl enterOrWait { battle | waiting = [] } battle.waiting
+        in
+        { entered | waiting = List.reverse entered.waiting }
 
 
 isLaneClear : Lane -> List Unit -> Bool

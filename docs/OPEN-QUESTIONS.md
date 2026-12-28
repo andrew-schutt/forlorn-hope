@@ -164,9 +164,10 @@ From `docs/reviews/2026-12-27-phase12-part2-player.md`:
   from level to level; armies without them are rare.
 - **The Marksman: footmen with some swapped for rallies won 5 of 20** before
   its footman limit. It is a gamble, not a plan.
-- **`check:quick` is slow** (about two minutes on ten cores, more on a busy machine), mostly
+- **Answered 2026-12-28: `check:quick` keeps all its files** (43 s on ten
+  cores now, 1 min 52 s before). It was slow, mostly
   `CombinationTest`, `SpamTest` and the long games. Moving them out of the
-  quick check is the owner's to decide.
+  quick check was the other choice.
 - **A tower's number can change when wave 2 comes.** New towers are numbered
   with the old, in the order an army meets them, so "Archer tower 2" can become
   3 at the break. The mark stays on the right tower.
@@ -181,14 +182,18 @@ From `docs/reviews/2026-12-27-phase12-part2-player.md`:
 From `docs/reviews/2026-12-28-phase12-part4-player.md`. The first three are the
 owner's to decide:
 
+- **Answered 2026-12-28: waiting costs nothing, but holding has a time limit**
+  (DECISIONS). It doesn't cover money kept back: a player can still clear the
+  road, wait, and only then buy the footmen. And the plan below loses nothing by
+  charging within about 15 seconds, so the limit stops idling, not the plan.
 - **Waiting is free, so one plan won 9 of the 12 levels from Tar Road on:**
   shieldbearers and sappers clear the road while the footmen are held, then
   charge. It can skip what Down the Barrel, The Storm and The Watch are about.
   Ideas: holding costs something, defenders repair, or more of the towers a
   level is about stand out of a sapper's reach, as on The Marksman.
-- **Ranks ask for more of the same army, not a different one.** Rank III is
+- **Left as it is (the owner, 2026-12-28): ranks ask for more of the same army, not a different one.** Rank III is
   only in the two reserves, which a feint sends to the wrong road.
-- **The Last Keep fell on the first try with 85 budget left; The Reserve took
+- **Made harder 2026-12-28 (DECISIONS). The Last Keep fell on the first try with 85 budget left; The Reserve took
   four.** That player had trained well (57 renown).
 - **Smaller:** Restart on a level with waves goes back to wave 1; the reason
   for a unit limit isn't said; Out of Reach offers sappers with nothing in

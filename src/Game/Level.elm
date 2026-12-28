@@ -29,6 +29,7 @@ module Game.Level exposing
     , gateRepair
     , gates
     , goals
+    , holdLimit
     , isLastWave
     , keep
     , keepHp
@@ -95,6 +96,7 @@ type alias Checked =
     , budget : Int
     , towers : List TowerSite
     , gates : List GateSite
+    , holdLimit : Ticks
     , gateRepair : GateRepair
     , tarPits : List Tile
     , unitLimits : UnitLimits
@@ -121,6 +123,7 @@ type alias Definition =
     , budget : Int
     , towers : List TowerSite
     , gates : List GateSite
+    , holdLimit : Ticks
     , gateRepair : GateRepair
     , tarPits : List Tile
     , unitLimits : UnitLimits
@@ -365,6 +368,7 @@ fromDefinition given =
                     , budget = given.budget
                     , towers = given.towers
                     , gates = given.gates
+                    , holdLimit = given.holdLimit
                     , gateRepair = given.gateRepair
                     , tarPits = given.tarPits
                     , unitLimits = given.unitLimits
@@ -814,6 +818,14 @@ builtIn =
 -- READING A LEVEL
 
 
+{-| How long units can be held outside in each wave's assault, counted only
+while someone is (`Game.holdLeft`).
+-}
+holdLimit : Level -> Ticks
+holdLimit (Level given) =
+    given.holdLimit
+
+
 {-| @test-helper: only tests use this so far.
 -}
 definition : Level -> Definition
@@ -828,6 +840,7 @@ definition (Level given) =
     , budget = given.budget
     , towers = given.towers
     , gates = given.gates
+    , holdLimit = given.holdLimit
     , gateRepair = given.gateRepair
     , tarPits = given.tarPits
     , unitLimits = given.unitLimits

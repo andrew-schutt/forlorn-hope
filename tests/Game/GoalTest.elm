@@ -158,7 +158,7 @@ ways =
       }
     , { level = Levels.downTheBarrel
       , budgetLeft = Way [] [ [ ( 4, Sapper, "Road" ), ( 10, Footman, "Road" ) ] ]
-      , survivors = Way [] [ [ ( 3, Sapper, "Road" ), ( 17, Footman, "Road" ) ] ]
+      , survivors = Way [] [ [ ( 3, Sapper, "Road" ), ( 16, Footman, "Road" ) ] ]
       }
     , { level = Levels.fallingFire
       , budgetLeft = Way [] [ [ ( 3, Catapult, "Gated" ), ( 9, Footman, "Gated" ) ] ]
@@ -185,7 +185,7 @@ ways =
       , survivors = Way [ ( Sapper, TwoSteps Former Former ), ( Scout, TwoSteps Former Former ) ] [ [ ( 3, Sapper, "South" ), ( 10, Scout, "South" ), ( 15, Footman, "South" ) ] ]
       }
     , { level = Levels.lastKeep
-      , budgetLeft = Way [ ( Footman, TwoSteps Former Former ), ( Priest, OneStep Former ) ] [ [ ( 16, Footman, "East" ) ], [ ( 4, Priest, "West" ), ( 12, Footman, "West" ) ] ]
-      , survivors = Way [ ( Footman, TwoSteps Former Former ), ( Priest, OneStep Former ) ] [ [ ( 18, Footman, "East" ) ], [ ( 5, Priest, "West" ), ( 1, Shieldbearer, "West" ), ( 17, Footman, "West" ) ] ]
+      , budgetLeft = Way [ ( Footman, TwoSteps Former Former ), ( Priest, OneStep Former ), ( Sapper, OneStep Latter ) ] [ [ ( 3, Priest, "East" ), ( 9, Footman, "East" ) ], [ ( 1, Ram, "West" ), ( 3, Priest, "West" ), ( 12, Footman, "West" ) ] ]
+      , survivors = Way [ ( Footman, TwoSteps Former Former ), ( Priest, OneStep Former ), ( Sapper, OneStep Latter ) ] [ [ ( 10, Scout, "East" ) ], [ ( 5, Priest, "West" ), ( 2, Sapper, "West" ), ( 27, Footman, "West" ) ] ]
       }
     ]
